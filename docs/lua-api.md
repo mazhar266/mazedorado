@@ -47,7 +47,7 @@ return Player
 | `on_late_update(dt)` | every step, after physics, contacts and animation. For things that follow others, such as health bars |
 | `on_contact_begin(other, contact)` | two colliders touch. `other` is always valid here |
 | `on_contact_end(other, contact)` | they part. `other:valid()` is false if it was destroyed |
-| `on_animation_end(clip)` | a clip that does not loop reached its end |
+| `on_animation_end(clip)` | a clip that does not loop has played for its full duration, including its last frame |
 | `on_destroy()` | inside `entity:destroy()`, while the entity still exists: all its functions work. Also called when `on_start` has not run yet. Not called when the scene changes or the game ends |
 | `on_reload()` | after the file was changed and loaded again |
 | `runs_when_paused` | set to `true` to get `on_update` and `on_late_update` while the game is paused |
@@ -148,7 +148,7 @@ local on_ground = #maze.physics.overlap_box(x, y + 17, 20, 4, { ignore = self.en
 
 | Function | Returns | Notes |
 |---|---|---|
-| `play(sound, options?)` | voice | options: `volume` (1), `pitch` (1), `loop` (false) |
+| `play(sound, options?)` | voice | options: `volume` (1), `pitch` (1), `loop` (false). Very low pitches are raised to a minimum between 0.02 and 0.1, depending on the file |
 | `stop(voice)` | | |
 | `set_volume(voice, volume)` | | |
 | `playing(voice)` | bool | |
@@ -217,6 +217,8 @@ Messages between scripts. Handlers end when the scene changes, and with `owner` 
 ## maze.save
 
 Saved games are JSON files in the user's preference folder for this game. A slot name has 1 to 64 letters, digits, `_` or `-`, and cannot be a path; another name raises an error.
+
+Names that Windows reserves for devices (`CON`, `PRN`, `AUX`, `NUL`, `COM1` to `COM9`, `LPT1` to `LPT9`, in upper or lower case) are not valid slot names on any system.
 
 | Function | Returns | Notes |
 |---|---|---|

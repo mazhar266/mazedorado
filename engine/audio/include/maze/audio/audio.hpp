@@ -37,7 +37,7 @@ using VoiceId = std::uint64_t;           // 0: nothing was played
 
 struct PlayOptions {
     float volume = 1.0f;
-    float pitch = 1.0f;                  // 2: twice as fast and one octave higher
+    float pitch = 1.0f;                  // 2: twice as fast and one octave higher; at least 0.02 to 0.1, by file
     bool loop = false;
     AudioBus bus = AudioBus::Sfx;
 };

@@ -20,6 +20,7 @@ void render_scene(Renderer2D& renderer, AssetManager& assets, const Registry& re
                   float alpha);
 
 // Upright world bounds of what the entity draws, tilemap included; empty when nothing. For picking in the editor.
+// In screen units for entities in screen space.
 Rect entity_bounds(AssetManager& assets, const Registry& registry, Entity e);
 
 }  // namespace maze
