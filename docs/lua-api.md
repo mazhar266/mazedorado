@@ -258,6 +258,8 @@ Not available: `io`, `debug`, `package`, the rest of `os`, `load`, `loadfile`, `
 
 A callback that runs for more than 2 seconds is stopped with an error, which `pcall` does not catch. Everything it calls counts, such as event handlers, but not the time to load files. One call of a library function cannot be interrupted: a slow pattern in `string.find` runs to its end.
 
+These limits catch mistakes. They are **not** a protection against hostile scripts: there is no limit on memory, so a script can use up all of it, and a slow library function can stop the program for good. Run only games you trust, as you would with any other program.
+
 ## Errors
 
 An error is logged with the script ID, line, entity and call stack:

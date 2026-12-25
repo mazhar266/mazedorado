@@ -90,6 +90,8 @@ my-game/
 
 Only the names `project.json` and the manifest it points to matter. Every other path comes from the manifest.
 
+Asset paths cannot leave the project folder, and `maze.save` writes only below the user's preference folder for the game. Lua has no `io`, no file functions and no way to start programs. This keeps mistakes small, but it is not a boundary for untrusted games: Lua memory is not limited, and a call of a library function cannot be interrupted. Run only games you trust.
+
 ### project.json
 
 ```json
@@ -153,7 +155,7 @@ An ID is a stable name with the characters `a-z 0-9 _ - . /`. Scenes, prefabs an
 | `scene` | scene JSON | |
 | `prefab` | prefab JSON | |
 
-Tiled maps and tilesets name their images by path. The loader looks each path up in the manifest, so tileset images need an entry of type `texture`. External `.tsj` tilesets do not need an entry.
+Tiled maps and tilesets name their images by path. The loader looks each path up in the manifest, so tileset images need an entry of type `texture`. External `.tsj` tilesets do not need an entry. Some Tiled features are not read; [components.md](components.md#tilemap) lists them.
 
 ### Animation file
 

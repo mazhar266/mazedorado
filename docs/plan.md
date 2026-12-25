@@ -71,6 +71,32 @@ docs/
 
 M6 is the real test of "general purpose". If a sample needs a C++ change that only it would use, the design needs work.
 
+### Status
+
+As of 25 December 2026. "Met" means met on Linux, where the build and all tests pass. **Nothing has been built or run on Windows or macOS yet**: the CI workflow covers both, but it has never run.
+
+| # | Status | Evidence | Missing |
+|---|---|---|---|
+| M0 | Partly met | Builds and runs on Linux | A green CI run on Windows and macOS |
+| M1 | Partly met | Tests for input, a simulated gamepad and movement at different frame rates | A try with a real gamepad and on a second machine |
+| M2 | Met | `tests/scene`: load, save and load give the same file | |
+| M3 | Met | A recorded replay finishes both platformer levels | |
+| M4 | Met | Replays of both tank levels; no tank rules in C++ | |
+| M5 | Met | `tests/editor` makes, saves, reopens and plays a level through the editor's functions; other tests use its mouse and keyboard input | A person making a level with the mouse |
+| M6 | Met | Replays of the shooter, platformer and RPG with the same `maze_player` | |
+| M7 | Not met | API documentation, guide and tutorial are written. The game of the tutorial runs | Someone else following the tutorial; tested packages for all three systems; the 2.0 tag |
+
+### After 2.0
+
+Left out of 2.0 on purpose, in this order. The documentation names each limit.
+
+1. **Text shaping with HarfBuzz**, and text from right to left. Without it, Bengali, Arabic and similar scripts are not shown correctly.
+2. **A memory limit for Lua**, and a way to stop slow library calls such as a bad `string.find` pattern.
+3. **More of Tiled**: animated tiles, tileset drawing offset, and the points of polygon objects.
+4. **Camera rotation.**
+5. **Backgrounds in screen space** that are drawn behind the world. For now a script moves the background with the camera, as in the platformer sample.
+6. **A short Lua function to set z.** For now: `entity:set("Transform", { position = { x, y, z } })`.
+
 ### Not in version 2
 
 Networking, mobile and console builds, visual scripting and 3D.

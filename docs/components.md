@@ -64,7 +64,7 @@ Needs a `Sprite` on the same entity.
 
 | Field | Type | Default | Meaning |
 |---|---|---|---|
-| `text` | string | `""` | UTF-8; `\n` starts a new line |
+| `text` | string | `""` | UTF-8; `\n` starts a new line. See the limit below |
 | `font` | asset `font` | `""` | |
 | `size` | float | `16` | font height |
 | `pivot` | vec2 | `[0, 0]` | |
@@ -72,9 +72,11 @@ Needs a `Sprite` on the same entity.
 | `color` | color | white | |
 | `layer`, `visible`, `space` | | as in Sprite | |
 
+Text is drawn letter by letter, from left to right, without *shaping*. That is enough for scripts such as Latin, Greek and Cyrillic. Bengali, Arabic, Hindi and other scripts whose letters join, change shape or change order, or that run from right to left, are not shown correctly, even with a font that contains them.
+
 ## Camera
 
-The entity's position is the centre of the view. If several cameras are active, the first one is used. Without a camera, world and screen coordinates are the same.
+The entity's position is the centre of the view. The rotation and scale of its `Transform` are ignored: the view is always upright, and `zoom` sets its size. If several cameras are active, the first one is used. Without a camera, world and screen coordinates are the same.
 
 | Field | Type | Default | Meaning |
 |---|---|---|---|
@@ -106,6 +108,17 @@ Custom properties in Tiled that the engine reads:
 | tile in a tileset | `solid` (bool) | this tile is solid in any layer |
 
 Object layers are not drawn. Scripts read them with `maze.tilemap.objects`.
+
+Not everything in Tiled is supported:
+
+| In Tiled | What happens |
+|---|---|
+| animated tiles | the tile does not move |
+| drawing offset of a tileset; tint colour and parallax factor of a layer | ignored |
+| collision shapes drawn on a tile | ignored; use the property `solid`, which makes the whole tile solid |
+| polygon, polyline, ellipse, point and text objects | read like rectangles: position, size, rotation and properties, without the points, the kind of shape or the text |
+| image layers, object templates, tilesets that are a collection of images, `.tsx` tilesets | the map does not load; the error says what to do instead |
+| infinite maps, maps that are not orthogonal, compressed layers | the same |
 
 ## RigidBody
 
