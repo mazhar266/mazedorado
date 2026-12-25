@@ -21,8 +21,8 @@ public:
     // Once per frame, between the start of the ImGui frame and drawing. An error names the step.
     // On the start screen both pointers are null; only steps that need no project work there.
     Result<void> run_step(EditorSession* session, EditorUi* ui);
-    // Puts the mouse where the script wants it. Before ImGui starts the frame.
-    void feed_mouse() const;
+    // Sets the mouse position and the length of the frame. Before ImGui starts the frame.
+    void before_frame() const;
     bool finished() const { return next_ >= steps_.size() && wait_ == 0; }
 
 private:

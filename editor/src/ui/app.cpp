@@ -198,7 +198,7 @@ void App::run_script_step() {
 
 bool App::project_frame() {
     imgui_->begin_frame([this] {
-        if (script_) script_->feed_mouse();
+        if (script_) script_->before_frame();
     });
     run_script_step();
     ui_->draw();
@@ -268,7 +268,7 @@ bool App::start_frame() {
         }))
         return false;
     imgui_->begin_frame([this] {
-        if (script_) script_->feed_mouse();
+        if (script_) script_->before_frame();
     });
     run_script_step();
     draw_start_screen();

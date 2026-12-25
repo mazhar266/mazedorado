@@ -68,7 +68,12 @@ Result<ScriptedInput> ScriptedInput::load(const std::filesystem::path& file) {
     return ScriptedInput(std::move(json).value());
 }
 
-void ScriptedInput::feed_mouse() const { ImGui::GetIO().AddMousePosEvent(mouse_.x, mouse_.y); }
+void ScriptedInput::before_frame() const {
+    ImGuiIO& io = ImGui::GetIO();
+    // Same time in every run: on a slow machine two clicks would otherwise be too far apart for a double click.
+    io.DeltaTime = 1.0f / 60.0f;
+    io.AddMousePosEvent(mouse_.x, mouse_.y);
+}
 
 Result<void> ScriptedInput::run_step(EditorSession* session, EditorUi* ui) {
     if (wait_ > 0) {
