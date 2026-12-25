@@ -37,11 +37,24 @@ The positions, pictures, speeds, damage and shooting intervals come from the lev
 
 ## Tests
 
-Each `tests` folder has input replays that play the game without a person:
+Input replays play the games without a person. `smoke.json` in each game plays the first 900 frames, starting at the title. The `tests` folders have longer ones:
+
+| Replay | Frames | Start scene | What happens | Look for in the log |
+|---|---|---|---|---|
+| `tank/tests/level1.json` | 1900 | title | flies to the landing base | `landed in scenes/level1` |
+| `tank/tests/level2.json` | 6500 | `scenes/level2` | drives to the last base, back to the title | `landed in scenes/level2` |
+| `tank/tests/gameover.json` | 900 | title | is shot down, tries again | `player destroyed` |
+| `shooter/tests/waves.json` | 1600 | title | clears two waves | `wave 2 cleared` |
+| `shooter/tests/gameover.json` | 1400 | title | pauses, is defeated, plays again | `game over` |
+| `platformer/tests/win.json` | 2300 | title | finishes both levels | `game won` |
+| `rpg/tests/quest.json` | 4600 | `scenes/village` | saves, loads, finishes the quest | `quest done` |
+| `rpg/tests/faint.json` | 900 | `scenes/cave` | is hurt, drinks a potion, faints | `player fainted` |
 
 ```
-maze_player samples/rpg --fixed --hidden --strict --input samples/rpg/tests/quest.json --frames 6000
+maze_player samples/rpg --scene scenes/village --fixed --hidden --strict --input samples/rpg/tests/quest.json --frames 4600
 ```
+
+A replay depends on the exact positions in the game. After a change to a level or to speeds, the replay may have to be recorded again.
 
 ## Origin of the files
 

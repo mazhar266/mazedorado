@@ -23,6 +23,11 @@ end
 function Enemy:on_contact_begin(other)
     if not other:has_tag("obstacle") or not self.entity:has("RigidBody") then return end
     local vx, vy = self.entity:velocity()
+    -- Only when driving towards it. Two obstacles touched at once would turn the enemy twice.
+    local x, y = self.entity:position()
+    local other_x, other_y = other:position()
+    if (other_x - x) * vx + (other_y - y) * vy <= 0 then return end
+
     local sprite = self.entity:get("Sprite")
     self.entity:set("Sprite", {
         flip_x = sprite.flip_x ~= (vx ~= 0),

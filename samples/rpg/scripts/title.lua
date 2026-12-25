@@ -4,9 +4,9 @@ local Title = {}
 
 function Title:on_start()
     self.options = { { "New game", game.new } }
-    if game.can_load() then table.insert(self.options, 1, { "Continue", game.load }) end
+    if game.can_load() then self.options[2] = { "Continue", game.load } end
+    self.selected = #self.options
     self.options[#self.options + 1] = { "Quit", maze.quit }
-    self.selected = 1
     self:show()
 end
 
@@ -20,7 +20,7 @@ function Title:on_update()
     if maze.scene.loading() then return end
     local move = (maze.input.pressed("down") and 1 or 0) - (maze.input.pressed("up") and 1 or 0)
     if move ~= 0 then
-        self.selected = (self.selected - 1 + move) % #self.options + 1
+        self.selected = maze.math.clamp(self.selected + move, 1, #self.options)
         maze.audio.play("sounds/select", { volume = 0.4 })
         self:show()
     end
