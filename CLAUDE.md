@@ -2,68 +2,61 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
-Mazedorado is a 2D game engine in C++17 using SDL2, Lua (through sol2), GLM and Dear ImGui.
+Mazedorado 2 is a general purpose 2D game engine in C++20. A game is a folder of JSON and Lua with **no C++**; the generic `maze_player` runs it and `maze_editor` edits it. Version 1 (SDL2, Makefile) is separate code in the history before this version.
 
 ## Commands
 
-Dependencies on Ubuntu (the Makefile targets Linux; Windows libraries are zipped in `win64_redist/`):
+System packages for Linux are listed in `README.md`. CMake downloads the pinned libraries on the first configuration.
 
 ```bash
-sudo apt install build-essential libsdl2-dev libsdl2-image-dev libsdl2-ttf-dev libsdl2-mixer-dev liblua5.4-dev
+cmake --preset debug            # or: release. Output goes to build/<preset>/
+cmake --build --preset debug
+./build/debug/bin/maze_player samples/tank
+./build/debug/bin/maze_editor samples/tank
 ```
 
 ```bash
-make         # compiles everything in one g++ call (no incremental build) into ./gameengine
-make run     # run from the repository root: asset paths are relative to it
-make clean
+ctest --preset debug -j3                 # everything, several minutes because of the replays
+ctest --preset debug -LE "smoke|replay"  # unit tests only
+ctest --preset debug -R physics2d        # one module
+./build/debug/tests/maze_test_script -tc="*reload*"   # single doctest cases (set SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy)
+ctest --preset debug -R replay_rpg_quest # one recorded playthrough
 ```
-
-There are no tests and no linter. To smoke test without a display, run headless and look for `ERR:` lines:
 
 ```bash
-SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy timeout 5 ./gameengine 2>&1 | grep -a "ERR:"
+cmake -DMODE=fix -P cmake/Format.cmake   # clang-format 18; CI fails without it
 ```
 
-- `-Wsign-compare` warnings from `ECS.h` and `ECS.cpp` are existing noise.
-- `./gameengine` is not in `.gitignore`; do not commit it.
-- `SRC_FILES` in the Makefile lists directories one by one, so a `.cpp` file in a new directory must be added there. Systems, components and events are header only.
+Run a game without a display, the way the tests do:
 
-In the game: arrow keys move, space shoots, F1 toggles debug mode (colliders and the ImGui enemy spawner), Escape quits.
+```bash
+SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy ./build/debug/bin/maze_player samples/tank --hidden --fixed --strict --frames 300 --screenshot out.png
+```
+
+New `.cpp` files in `engine/<module>/src`, `editor/src` and `tests/<module>` are globbed; do not edit CMake for them.
 
 ## Architecture
 
-`Game` (`src/Game/Game.cpp`) owns the `Registry`, `AssetStore`, `EventBus` and Lua state. `Setup()` registers the systems, creates the Lua bindings and loads a level; the level number is hard coded there. `Run()` then loops over `ProcessInput`, `Update` and `Render`. The frame rate is not capped (`FPS` in `Game.h` is unused); movement uses delta time.
+The contracts are in the docs. Read the relevant one before changing behaviour, and update it in the same change:
 
-### ECS (`src/ECS/`)
+- `docs/architecture.md`: modules, frame order, entity lifetime, threads, file formats, player options
+- `docs/lua-api.md`: everything scripts can call, and the callbacks
+- `docs/components.md`: JSON fields, defaults and units of every component
+- `docs/plan.md`: roadmap, decisions, and what is deliberately left for later
 
-- `Entity` is an id plus a `Registry*`. Components live in a packed `Pool<T>` per type; each entity has a `Signature` bitset (at most 32 component types).
-- A system calls `RequireComponent<T>()` in its constructor and iterates `GetSystemEntities()`. There is no virtual `Update`: each system has its own signature, and `Game` calls it explicitly in `Update()` or `Render()`.
-- Creating and killing entities is deferred to `Registry::Update()`, once per frame. Entities are matched to systems only at that point, so adding or removing a component later does **not** change which systems see the entity.
-- `GetComponent` returns a reference into a vector that may be resized: adding a component of the same type can invalidate it. Use `auto&` to modify a component; plain `auto` copies it.
-- Components need a constructor with defaults for all arguments, because pools are pre-sized.
+Rules that span the code base:
 
-### Events (`src/EventBus/`)
+- **No game rules in the engine.** If a sample needs a C++ change only it would use, the design is wrong. Health, damage and enemies belong in Lua.
+- **Dependency direction** follows the module table in `docs/architecture.md`. `core`, `platform`, `ecs`, `assets` and `scene` must not assume 2D, because version 3 will reuse them.
+- **Third-party headers stay out of public headers** (`engine/<module>/include`), except nlohmann/json. SDL, Box2D, Lua and sol2 are private to their modules.
+- **Components are described once**, in `register_*_components`. Scene files, the editor's inspector and Lua's `entity:get/set/add` all come from that description.
+- **Destroy entities with `Registry::queue_destroy` during a step**, never `destroy`. Component references are invalid after adding or removing a component of that type, so do not hold them across calls into Lua.
+- **Only the main thread** touches the registry, Lua, the renderer and audio. Asset loaders decode on worker threads and return a function that finishes on the main thread.
+- Functions that can fail return `Result<T>`; library exceptions are caught inside the module.
+- Scenes and scripts name assets by ID from the manifest (`assets.json`), never by path. Unknown keys in data files are errors.
 
-Events are dispatched synchronously. All subscriptions are cleared and made again every frame in `Game::Update()`, so a system that listens to events needs its `SubscribeToEvents` call there. Key events are emitted in `ProcessInput()`, before that reset, and reach the previous frame's subscribers.
+The sensor and overlap logic in `physics2d` replaces Box2D's own sensors on purpose: those miss tile chains and fast bodies.
 
-### Game rules in C++
+## Tests
 
-Behaviour depends on hard coded names: the tag `player` and the groups `enemies`, `projectiles` and `obstacles` (see `DamageSystem`, `MovementSystem`, `ProjectileEmitSystem`). Projectiles always use the asset id `bullet-texture`, so a level with emitters must define it.
-
-### Levels (`assets/scripts/LevelN.lua`)
-
-Each script defines a global `Level` table with `assets`, `tilemap` and `entities`, which `LevelLoader.cpp` turns into entities and components.
-
-- Lists **start at index 0** (`[0] =` on the first item) and loading stops at the first missing index. Without `[0]`, nothing loads.
-- Lua component keys do not always match the C++ names, for example `keyboard_controller` and `on_update_script`. A new component needs a block in `LevelLoader.cpp` to be usable from Lua.
-- Emitter `repeat_frequency` and `projectile_duration` are whole seconds in Lua and milliseconds in C++.
-- `.map` files hold two digits per tile, row then column in the tileset, with one separator character. Every tile becomes an entity.
-- `on_update_script = { [0] = function(entity, delta_time, ellapsed_time) ... end }` runs every frame. The functions Lua can call are bound in `ScriptSystem::CreateLuaBindings`.
-
-### Bundled libraries (`libs/`)
-
-GLM, ImGui, sol2 and the Lua headers are vendored. The Lua headers are 5.4 and must match the linked version (`-llua5.4`).
-
-## Roadmap
-
-`docs/plan.md` describes Mazedorado 2 (a general purpose 2D engine, to live in a separate `mazedorado2` repository) and Mazedorado 3 (3D). This repository is version 1.
+`samples/` doubles as the integration test. `samples/<game>/smoke.json` and `samples/<game>/tests/*.json` are recorded input played with `--fixed`; `tests/smoke/replays.json` lists their length and the log text that proves the outcome. A change to physics, frame order or a sample's scripts can shift a replay: find out why before recording a new one.
