@@ -4,8 +4,8 @@ Last updated: 25 December 2026. This is a proposal; change anything that does no
 
 | Version | What it is | State |
 |---|---|---|
-| Mazedorado 1 | 2D engine in C++17, SDL2 and Lua | Done, branch `main` |
-| Mazedorado 2 | General purpose **2D** engine | In progress, branch `v2` |
+| Mazedorado 1 | 2D engine in C++17, SDL2 and Lua | Done, branch `v1` |
+| Mazedorado 2 | General purpose **2D** engine | In progress, branch `main` |
 | Mazedorado 3 | **3D** engine, built on the core of version 2 | Later |
 
 "General purpose" here means that one engine can make a shooter, a platformer, an RPG or a puzzle game **without changing C++ code**.
@@ -176,7 +176,7 @@ Particles (on the GPU), animation blending and inverse kinematics, navigation me
 | Decision | Choice | State |
 |---|---|---|
 | Version 2 scope | 2D only | Decided |
-| Where version 2 lives | Branch `v2` of this repository | Decided |
+| Where version 2 lives | Branch `main` of this repository; version 1 is on `v1` | Decided |
 | ECS | Write your own again | Decided |
 | 3D physics | Jolt | Decided |
 | 3D rendering | Own renderer on NRI | Proposed |

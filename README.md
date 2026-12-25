@@ -12,7 +12,7 @@ A game is a folder with data files and Lua scripts. The engine knows nothing abo
 - Scenes and prefabs in JSON files
 - An editor
 
-This is version 2. [Version 1](https://github.com/mazhar266/mazedorado/tree/main) is on the `main` branch.
+This is version 2. [Version 1](https://github.com/mazhar266/mazedorado/tree/v1) is on the `v1` branch.
 
 ## Build
 

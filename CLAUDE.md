@@ -2,7 +2,7 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
-Mazedorado 2 is a general purpose 2D game engine in C++20. A game is a folder of JSON and Lua with **no C++**; the generic `maze_player` runs it and `maze_editor` edits it. Version 1 (SDL2, Makefile) is separate code in the history before this version.
+Mazedorado 2 is a general purpose 2D game engine in C++20. A game is a folder of JSON and Lua with **no C++**; the generic `maze_player` runs it and `maze_editor` edits it. Version 1 (SDL2, Makefile) is separate code on the branch `v1`.
 
 ## Commands
 
