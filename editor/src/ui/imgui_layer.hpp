@@ -3,6 +3,7 @@
 #include <filesystem>
 #include <functional>
 #include <string>
+#include <vector>
 
 union SDL_Event;
 
@@ -15,8 +16,10 @@ namespace maze::editor {
 
 class ImGuiLayer {
 public:
-    // `layout_file`: where window positions are stored; empty: nowhere.
-    ImGuiLayer(Window& window, Renderer2D& renderer, const std::filesystem::path& layout_file);
+    // `layout_file`: where window positions are stored; empty: nowhere. `fonts`: more fonts, for letters that the
+    // fonts of the program do not have.
+    ImGuiLayer(Window& window, Renderer2D& renderer, const std::filesystem::path& layout_file,
+               const std::vector<std::filesystem::path>& fonts);
     ~ImGuiLayer();
     ImGuiLayer(const ImGuiLayer&) = delete;
     ImGuiLayer& operator=(const ImGuiLayer&) = delete;

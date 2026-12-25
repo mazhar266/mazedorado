@@ -7,6 +7,8 @@
 #include <fstream>
 #include <mutex>
 
+#include "maze/core/path.hpp"
+
 namespace maze::log {
 namespace {
 
@@ -79,7 +81,7 @@ Result<void> configure(Config config) {
     std::error_code error;
     if (s.config.file.has_parent_path()) std::filesystem::create_directories(s.config.file.parent_path(), error);
     s.file.open(s.config.file, std::ios::binary | std::ios::app);
-    if (!s.file.is_open()) return Error{std::format("cannot write the log file {}", s.config.file.string())};
+    if (!s.file.is_open()) return Error{std::format("cannot write the log file {}", path_to_utf8(s.config.file))};
     const std::uintmax_t size = std::filesystem::file_size(s.config.file, error);
     s.file_bytes = error ? 0 : size;
     return {};

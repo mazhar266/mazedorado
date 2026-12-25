@@ -7,6 +7,7 @@
 #include <vector>
 
 #include "maze/core/asset_id.hpp"
+#include "maze/core/path.hpp"
 #include "maze/core/result.hpp"
 
 namespace maze {
@@ -15,9 +16,8 @@ class AssetManager;
 
 namespace maze::editor {
 
-// UTF-8 text for messages and input fields, on every system.
-std::string path_text(const std::filesystem::path& path);
-std::filesystem::path path_from_text(std::string_view text);
+// "file:///home/a%20b" for an absolute path.
+std::string file_url(const std::filesystem::path& path);
 
 struct NewProject {
     std::filesystem::path dir;  // created if missing; must not contain a project
@@ -32,6 +32,9 @@ bool is_project(const std::filesystem::path& dir);
 
 // "My Tank (1)" -> "my-tank-1". Only characters that are allowed in an asset ID; never empty.
 std::string make_slug(std::string_view text);
+// The same for the ID and folder of a project. A name without Latin letters, such as a Bengali one, gives
+// "game-" and a number made from the name, so that two games never share their saved files.
+std::string project_slug(std::string_view name);
 
 // Manifest type for a file name, or nullopt. Every ".json" file is an animation when imported.
 std::optional<std::string> asset_type_for(const std::filesystem::path& file);

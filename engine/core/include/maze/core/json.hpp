@@ -13,6 +13,9 @@ namespace maze {
 
 using Json = nlohmann::json;
 
+// parse_json refuses files that are nested deeper, because they would overflow the stack later.
+inline constexpr int kMaxJsonDepth = 200;
+
 // Never throws. `source` is the file name used in the error, which includes line and column.
 Result<Json> parse_json(std::string_view text, std::string_view source);
 

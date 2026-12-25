@@ -3,7 +3,7 @@
 `maze_editor` makes and changes the same project folders that `maze_player` runs. Everything it writes is described in [architecture.md](architecture.md), so you can also edit the files by hand.
 
 ```
-maze_editor [project folder] [--scene <id>] [--size <w>x<h>]
+maze_editor [project folder] [--scene <id>] [--size <w>x<h>] [--font <file>]
 ```
 
 Without a folder, it shows a start screen where you open a project or make a new one. A new project has one scene with a camera, and input for moving, `jump` and `fire`.
@@ -16,12 +16,12 @@ Without a folder, it shows a start screen where you open a project or make a new
 2. For a game with gravity, open **File > Project settings** and set **Gravity** to 0 and 900. **Save** opens the project again.
 3. Press **+ Create > Solid block**. In the inspector, set the size in both `Shape` and `Collider`, for example 320 and 32. Drag the block to the bottom of the scene.
 4. Press **Import...** in the asset browser and choose a picture, or drop the file onto the window. Drag it from the list into the scene.
-5. With the new entity selected, press **+ Add component** and add a `Collider` and a `RigidBody`.
+5. With the new entity selected, press **+ Add component** and add a `Collider`, then a `RigidBody`. A new collider is 32 x 32: change its `size` until the green outline fits the picture.
 6. Right click the entity and choose **Save as prefab...**. Now drag the prefab from the asset browser into the scene as often as you like.
 7. Press **Play** (F5). Press it again to go back: the scene is as it was before.
 8. Save with Ctrl+S.
 
-To give an entity behaviour, press **New script...**, drag the script onto the entity, and double click it in the list to open it in your text editor. Saved changes are used at once, also while the game runs. The [Lua API](lua-api.md) lists what scripts can do.
+To give an entity behaviour, press **New script...**, drag the script onto the entity (in the scene or in the list), and double click it in the list to open it in your text editor. Saved changes are used at once, also while the game runs. The [Lua API](lua-api.md) lists what scripts can do.
 
 ## Panels
 
@@ -31,11 +31,21 @@ To give an entity behaviour, press **New script...**, drag the script onto the e
 
 **Inspector** shows the components of the selected entity. Hold the mouse on a number and drag to change it, or double click to type. If several entities are selected, a change applies to all that have the component. Right click a field name to go back to the default. Lists, such as tags, are written with commas. Below a `Script` you find the values of the script's `properties` table. With nothing selected, the panel shows the scene's preload list.
 
-**Assets** lists the files in the asset manifest. Drag a texture, prefab, tilemap, sound, font or script into the scene, or an asset onto a matching field in the inspector. Double click a scene to open it. **Import...** copies files into the project and gives each one an ID. A Tiled map brings its tileset images along. **Remove from project...** removes the entry, not the file.
+**Assets** lists the files in the asset manifest. Drag a texture, prefab, tilemap, sound, font or script into the scene, or an asset onto a matching field in the inspector. Double click a scene to open it. Right click a font and use **Fallback fonts** to choose fonts for letters that it does not have; the numbers show the order. **Import...** copies files into the project and gives each one an ID. A Tiled map brings its tileset images along. **Remove from project...** removes the entry, not the file.
 
 **Log** shows the messages of the engine and of `print` in scripts. **Profiler** shows how long the parts of a frame take.
 
 You can drag panels by their tabs. **View > Reset layout** puts them back.
+
+## Text in other languages
+
+Names, tags, texts and file names can be in any language, and are saved unchanged. The scene view shows a `Text` as the game does, with joined letters and the right direction.
+
+The panels show Latin, Greek, Cyrillic, Bengali, Hindi, Arabic and Hebrew letters, but they put them one after the other, from left to right. There, Bengali, Hindi and Arabic may look unjoined, and Arabic and Hebrew run the wrong way. Only the look differs, not the saved text.
+
+Chinese, Japanese and Korean letters come from a font of your system. If they appear as `?`, start the editor with `--font <file>`, or put a `.ttf`, `.otf` or `.ttc` file into the folder `fonts` of the editor's settings. This is `%APPDATA%\mazedorado\editor` on Windows, `~/Library/Application Support/mazedorado/editor` on macOS and `~/.local/share/mazedorado/editor` on Linux.
+
+Asset IDs use only `a` to `z`, digits, `-` and `_`. A file with a name in another script gets an ID such as `textures/asset`, and a project a folder such as `game-1f3a90c2`.
 
 ## Prefabs
 
@@ -82,10 +92,10 @@ For tests and screenshots, the editor can run without a person:
 
 ```
 maze_editor <project> --frames <n> [--screenshot <file>] [--hidden]
-maze_editor <project> --script <file> [--screenshot <file>] [--hidden]
+maze_editor [project] --script <file> [--screenshot <file>] [--hidden]
 ```
 
-A script is a JSON list of steps. Each takes at least one frame:
+A script is a JSON list of steps. Without a project it begins on the start screen, where only `wait`, `mouse`, the mouse buttons, `wheel`, `key` and `text` work. Each takes at least one frame:
 
 | Step | Meaning |
 |---|---|
@@ -93,6 +103,7 @@ A script is a JSON list of steps. Each takes at least one frame:
 | `{"mouse": [x, y]}`, `{"mouse_world": [x, y]}` | move the mouse to a place in the window, or to a position in the scene |
 | `{"click": "left"}`, `{"down": "left"}`, `{"up": "left"}`, `{"wheel": 1}` | mouse buttons and wheel |
 | `{"key": "ctrl+z"}`, `{"text": "abc"}` | keyboard, for the editor |
+| `{"ime_text": "abc"}` | text as an input method of the system sends it |
 | `{"game_key": "Right", "pressed": true}` | keyboard, for the running game |
 | `{"close_window": true}` | press the window's close button |
 | `{"screenshot": "a.png"}` | save a picture of this frame |

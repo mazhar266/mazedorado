@@ -28,8 +28,8 @@ constexpr ImU32 kCameraColor = IM_COL32(120, 170, 255, 200);
 void label(ImDrawList* list, ImVec2 at, ImU32 color, const char* text) {
     if (!*text) return;
     const ImVec2 size = ImGui::CalcTextSize(text);
-    list->AddRectFilled({at.x - 3.0f, at.y - 1.0f}, {at.x + size.x + 3.0f, at.y + size.y + 1.0f}, IM_COL32(20, 23, 29, 170),
-                        3.0f);
+    list->AddRectFilled({at.x - 3.0f, at.y - 1.0f}, {at.x + size.x + 3.0f, at.y + size.y + 1.0f},
+                        IM_COL32(20, 23, 29, 170), 3.0f);
     list->AddText(at, color, text);
 }
 
@@ -69,9 +69,11 @@ void EditorUi::focus_selection() {
         all.h = bottom - all.y;
     };
     if (doc().selection().empty())
-        for (std::size_t i = 0; i < doc().size(); ++i) add(doc().at(i).key);
+        for (std::size_t i = 0; i < doc().size(); ++i)
+            add(doc().at(i).key);
     else
-        for (const EntityKey key : doc().selection()) add(key);
+        for (const EntityKey key : doc().selection())
+            add(key);
     if (!all.empty()) camera_.frame(all);
 }
 
@@ -109,8 +111,10 @@ void EditorUi::draw_scene_panel() {
             same_size_frames_ = view_size_ == Vec2{size.x, size.y} ? same_size_frames_ + 1 : 0;
             view_size_ = {size.x, size.y};
             view_pixels_ = std::max(ImGui::GetIO().DisplayFramebufferScale.x, 0.1f);
-            if (session_->playing()) draw_game_view(view_origin_, view_size_);
-            else draw_edit_view(view_origin_, view_size_, view_pixels_);
+            if (session_->playing())
+                draw_game_view(view_origin_, view_size_);
+            else
+                draw_edit_view(view_origin_, view_size_, view_pixels_);
         }
     }
     ImGui::End();
@@ -208,8 +212,13 @@ void EditorUi::draw_edit_view(Vec2 origin, Vec2 size, float pixels) {
         const ImVec2 mouse = ImGui::GetMousePos();
         const Vec2 panel = (Vec2{mouse.x, mouse.y} - origin) * pixels;
         const Vec2 world = camera_.to_world(panel);
-        accept_dropped_asset(grid_.snap ? snap(world, grid_.size) : world,
-                             pick(engine.assets(), engine.registry(), camera_, panel));
+        // The selected entity goes first, so that something in front of it can be avoided.
+        Entity target = doc().entity(doc().primary());
+        if (!engine.registry().valid(target) ||
+            !pick_bounds(engine.assets(), engine.registry(), target, marker_size(engine.registry(), target, camera_))
+                 .contains(in_screen_space(engine.registry(), target) ? panel : world))
+            target = pick(engine.assets(), engine.registry(), camera_, panel);
+        accept_dropped_asset(grid_.snap ? snap(world, grid_.size) : world, target);
         ImGui::EndDragDropTarget();
     }
     if (ImGui::BeginPopup("##scene_menu")) {
@@ -305,7 +314,8 @@ void EditorUi::handle_scene_mouse(Vec2 origin, float pixels) {
             const Vec2 from = drag_positions_.front().second;
             const Vec2 to = grid_.snap != io.KeyAlt ? snap(from + delta, grid_.size) : from + delta;
             std::vector<std::pair<EntityKey, Vec2>> positions = drag_positions_;
-            for (auto& [key, position] : positions) position += to - from;
+            for (auto& [key, position] : positions)
+                position += to - from;
             edit([this, positions = std::move(positions)] { return doc().set_positions(positions, "drag"); });
         }
     }
@@ -338,8 +348,8 @@ void EditorUi::handle_scene_mouse(Vec2 origin, float pixels) {
 void EditorUi::accept_dropped_asset(Vec2 position, Entity target) {
     const ImGuiPayload* payload = ImGui::AcceptDragDropPayload(kAssetPayload);
     if (!payload) return;
-    const AssetId id(std::string_view(static_cast<const char*>(payload->Data),
-                                      static_cast<std::size_t>(payload->DataSize)));
+    const AssetId id(
+        std::string_view(static_cast<const char*>(payload->Data), static_cast<std::size_t>(payload->DataSize)));
     const AssetInfo* info = session_->engine().assets().info(id);
     if (!info) return;
     if (info->type == "scene") {
@@ -408,7 +418,8 @@ void EditorUi::draw_scene_overlay(ImDrawList* list, Vec2 origin, Vec2 size, floa
             const Collider* collider = registry.try_get<Collider>(e);
             const ImU32 color = collider && collider->sensor ? kSensorColor : kColliderColor;
             std::vector<ImVec2> points;
-            for (const Vec2 p : collider_outline(registry, e)) points.push_back(at(p));
+            for (const Vec2 p : collider_outline(registry, e))
+                points.push_back(at(p));
             if (!points.empty())
                 list->AddPolyline(points.data(), static_cast<int>(points.size()), color, ImDrawFlags_Closed, 1.5f);
             for (const Rect& r : solid_tiles(assets, registry, e, camera_.view().visible_bounds()))
@@ -420,7 +431,8 @@ void EditorUi::draw_scene_overlay(ImDrawList* list, Vec2 origin, Vec2 size, floa
         if (!visible_thing) {
             const ImVec2 c = on_screen ? to_window(transform->position.xy()) : at(transform->position.xy());
             const float r = 7.0f;
-            list->AddQuadFilled({c.x, c.y - r}, {c.x + r, c.y}, {c.x, c.y + r}, {c.x - r, c.y}, IM_COL32(30, 34, 42, 200));
+            list->AddQuadFilled({c.x, c.y - r}, {c.x + r, c.y}, {c.x, c.y + r}, {c.x - r, c.y},
+                                IM_COL32(30, 34, 42, 200));
             list->AddQuad({c.x, c.y - r}, {c.x + r, c.y}, {c.x, c.y + r}, {c.x - r, c.y},
                           selected ? kSelectedColor : IM_COL32(190, 200, 215, 255), 1.5f);
             if (!registry.has<Camera>(e))

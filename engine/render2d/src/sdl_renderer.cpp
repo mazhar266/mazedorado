@@ -351,32 +351,31 @@ void SdlRenderer::draw_sprite(const SpriteDraw& s) {
 
 // --- Text --------------------------------------------------------------------
 
-const Glyph* SdlRenderer::glyph(FontFile& font, FontFace& face, std::uint32_t codepoint) {
-    if (const auto it = face.glyphs.find(codepoint); it != face.glyphs.end()) return &it->second;
+const Glyph* SdlRenderer::glyph(FontFile& font, FontFace& face, std::uint32_t index, bool hinted, int shift) {
+    auto& glyphs = hinted ? face.hinted_glyphs : face.exact_glyphs;
+    const std::uint32_t key = hinted ? index : index * FontFace::kFine + static_cast<std::uint32_t>(shift);
+    if (const auto it = glyphs.find(key); it != glyphs.end()) return &it->second;
     Glyph g;
-    int min_x = 0, max_x = 0, max_y = 0;
-    if (TTF_GetGlyphMetrics(face.ttf.get(), codepoint, &min_x, &max_x, nullptr, &max_y, nullptr) && max_x > min_x) {
-        if (SurfacePtr picture{TTF_GetGlyphImage(face.ttf.get(), codepoint, nullptr)}) {
-            GlyphAtlas::Slot slot = atlas_.add(sdl_, *picture);
-            if (!slot.texture) {
-                // Full: draw what waits, then start again with an empty atlas.
-                flush();
-                atlas_.clear();
-                for (FontFile* f : shared_->fonts)
-                    f->forget_glyphs();
-                slot = atlas_.add(sdl_, *picture);
-            }
-            g = {slot.texture, slot.region, {static_cast<float>(min_x), static_cast<float>(-max_y)}};
+    if (const FontFile::Picture picture = font.picture(face, index, hinted, shift); picture.surface) {
+        GlyphAtlas::Slot slot = atlas_.add(sdl_, *picture.surface);
+        if (!slot.texture) {
+            // Full: draw what waits, then start again with an empty atlas.
+            flush();
+            atlas_.clear();
+            for (FontFile* f : shared_->fonts)
+                f->forget_glyphs();
+            slot = atlas_.add(sdl_, *picture.surface);
         }
+        g = {slot.texture, slot.region, picture.offset};
     }
-    (void)font;
-    return &(face.glyphs[codepoint] = g);
+    return &(glyphs[key] = g);
 }
 
 void SdlRenderer::draw_text(const TextDraw& t) {
     auto* font = dynamic_cast<FontFile*>(const_cast<Font*>(t.font));
     if (!font || t.color.a == 0) return;
-    const TextLayout layout = font->layout(t.text, t.size, t.wrap_width);
+    const std::shared_ptr<const TextLayout> kept = font->layout(t.text, t.size, t.wrap_width, t.direction, t.align);
+    const TextLayout& layout = *kept;
     if (layout.glyphs.empty()) return;
 
     // Text units, from the top left corner of the text, to pixels.
@@ -389,20 +388,35 @@ void SdlRenderer::draw_text(const TextDraw& t) {
     const float scale_x = length(Vec2{m.a, m.b}), scale_y = length(Vec2{m.c, m.d});
     const float wanted = t.size * std::max(scale_x, scale_y);
     if (!(wanted > 0.0f)) return;
-    FontFace* face = font->face(std::round(wanted * 4.0f) / 4.0f);
-    if (!face) return;
-    const float to_text = t.size / face->size;       // picture pixels to text units
+    const std::vector<FontFile*>& fonts = font->fonts();
+    std::vector<FontFace*> faces(fonts.size());
+    for (const PlacedGlyph& placed : layout.glyphs) {
+        FontFace*& face = faces[placed.font];
+        if (!face) face = fonts[placed.font]->face(std::round(wanted * 4.0f) / 4.0f);
+        if (!face) return;
+    }
+    const float to_text = t.size / faces[layout.glyphs[0].font]->size;       // picture pixels to text units
     const bool upright = m.b == 0.0f && m.c == 0.0f && m.a > 0.0f && m.d > 0.0f;
     const bool exact = upright && std::abs(m.a * to_text - 1.0f) < 0.005f && std::abs(m.d * to_text - 1.0f) < 0.005f;
 
     for (const PlacedGlyph& placed : layout.glyphs) {
-        const Glyph* g = glyph(*font, *face, placed.codepoint);
+        Vec2 pixel;
+        int shift = 0;
+        if (exact) {  // on whole pixels, the rest is in the picture
+            const Vec2 p = m.apply(placed.pen);
+            pixel = {std::floor(p.x + 0.5f), std::floor(p.y + 0.5f)};
+            if (!placed.hinted && faces[placed.font]->size <= FontFace::kLargestFine) {
+                const float x = std::floor(p.x * FontFace::kFine + 0.5f) / FontFace::kFine;
+                pixel.x = std::floor(x);
+                shift = static_cast<int>((x - pixel.x) * FontFace::kFine);
+            }
+        }
+        const Glyph* g = glyph(*fonts[placed.font], *faces[placed.font], placed.index, placed.hinted, shift);
         if (!g->texture) continue;
         Vec2 corners[4];
         const Vec2 size{g->region.w, g->region.h};
-        if (exact) {                                 // on whole pixels
-            Vec2 p = m.apply(placed.pen);
-            p = Vec2{std::floor(p.x + 0.5f), std::floor(p.y + 0.5f)} + g->offset;
+        if (exact) {
+            const Vec2 p = pixel + g->offset;
             corners[0] = p;
             corners[1] = {p.x + size.x, p.y};
             corners[2] = p + size;

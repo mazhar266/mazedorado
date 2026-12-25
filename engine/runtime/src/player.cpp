@@ -10,6 +10,7 @@
 #include <string_view>
 
 #include "maze/core/log.hpp"
+#include "maze/core/path.hpp"
 #include "maze/platform/files.hpp"
 #include "maze/platform/input.hpp"
 #include "maze/runtime/engine.hpp"
@@ -40,10 +41,6 @@ struct Options {
     bool help = false;
     log::Level log_level = log::Level::Info;
 };
-
-std::filesystem::path to_path(const std::string& text) {
-    return std::filesystem::path(std::u8string(text.begin(), text.end()));
-}
 
 Result<Options> parse(const std::vector<std::string>& arguments) {
     Options o;
@@ -95,7 +92,7 @@ Result<Options> parse(const std::vector<std::string>& arguments) {
         } else if (name.empty() || !o.engine.project_dir.empty()) {
             return Error{std::format("unexpected argument \"{}\"", name)};
         } else {
-            o.engine.project_dir = to_path(name);
+            o.engine.project_dir = path_from_utf8(name);
         }
     }
     if (o.help) return o;
@@ -112,7 +109,7 @@ struct ReplayEntry {
 };
 
 Result<std::vector<ReplayEntry>> load_replay(const std::string& file) {
-    Result<std::string> text = read_text(to_path(file));
+    Result<std::string> text = read_text(path_from_utf8(file));
     if (!text) return Error{text.error()};
     Result<Json> parsed = parse_json(text.value(), file);
     if (!parsed) return Error{parsed.error()};
@@ -213,7 +210,7 @@ int run_player(const std::vector<std::string>& arguments) {
         }
         const bool last = options.frames != 0 && frame + 1 >= options.frames;
         if (last && !options.screenshot.empty()) {
-            engine.request_screenshot(to_path(options.screenshot));
+            engine.request_screenshot(path_from_utf8(options.screenshot));
             screenshot_taken = true;
         }
         const bool go_on = engine.frame();

@@ -43,6 +43,16 @@ void register_render_components(ComponentRegistry& components) {
         .field("size", &Text::size, {.help = "Font height.", .min = 0.0})
         .field("pivot", &Text::pivot, pivot)
         .field("wrap_width", &Text::wrap_width, {.help = "Longest line. 0: no wrapping.", .min = 0.0})
+        .enum_field("direction", &Text::direction,
+                    {{"auto", TextDirection::Auto}, {"ltr", TextDirection::Ltr}, {"rtl", TextDirection::Rtl}},
+                    {.help = "Reading direction. auto: from the first letter of each paragraph."})
+        .enum_field("align", &Text::align,
+                    {{"start", TextAlign::Start},
+                     {"left", TextAlign::Left},
+                     {"center", TextAlign::Center},
+                     {"right", TextAlign::Right}},
+                    {.help = "Place of the lines within wrap_width, or within the longest line. start: left, or right "
+                             "for text read from the right."})
         .field("color", &Text::color)
         .field("layer", &Text::layer, layer)
         .field("visible", &Text::visible)

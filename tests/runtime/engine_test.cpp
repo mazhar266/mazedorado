@@ -1,5 +1,7 @@
 #include "maze/runtime/engine.hpp"
 
+#include <SDL3/SDL.h>
+
 #include <chrono>
 #include <thread>
 
@@ -10,6 +12,7 @@
 #include "maze/ecs/components.hpp"
 #include "maze/physics2d/physics_world.hpp"
 #include "maze/platform/input.hpp"
+#include "maze/platform/window.hpp"
 #include "maze/scene/scene_manager.hpp"
 #include "maze/script/script_system.hpp"
 
@@ -326,6 +329,43 @@ TEST_CASE_FIXTURE(Fixture, "quit") {
     Engine& again = start_fixed();
     again.quit();
     CHECK_FALSE(again.frame());
+}
+
+TEST_CASE_FIXTURE(Fixture, "a close event that the hook hides has no effect") {
+    Engine& e = start_fixed();
+    bool hide = true;
+    int seen = 0;
+    e.set_event_hook([&](const SDL_Event& event) {
+        const bool close = event.type == SDL_EVENT_QUIT || event.type == SDL_EVENT_WINDOW_CLOSE_REQUESTED;
+        seen += close;
+        return close && hide;
+    });
+    const auto send = [&](Uint32 type) {
+        SDL_Event event{};
+        event.type = type;
+        if (type == SDL_EVENT_WINDOW_CLOSE_REQUESTED) event.window.windowID = SDL_GetWindowID(e.window().native());
+        REQUIRE(SDL_PushEvent(&event));
+    };
+    for (const Uint32 type : {SDL_EVENT_QUIT, SDL_EVENT_WINDOW_CLOSE_REQUESTED}) {
+        send(type);
+        frames(3);  // each one checks that frame() returns true
+    }
+    CHECK(seen == 2);
+    hide = false;
+    send(SDL_EVENT_WINDOW_CLOSE_REQUESTED);
+    CHECK_FALSE(e.frame());
+}
+
+TEST_CASE_FIXTURE(Fixture, "profiler scopes of a step are not doubled") {
+    start_fixed();
+    frames(2);
+    for (const char* name : {"physics", "audio"}) {
+        int count = 0;
+        for (const ProfileEntry& entry : Profiler::instance().last_frame().entries)
+            count += entry.name == name;
+        CAPTURE(name);
+        CHECK(count == 1);
+    }
 }
 
 TEST_CASE_FIXTURE(Fixture, "a broken project is an error") {

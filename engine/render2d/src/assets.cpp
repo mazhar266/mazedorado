@@ -1,3 +1,6 @@
+#include <algorithm>
+
+#include "font.hpp"
 #include "maze/assets/asset_manager.hpp"
 #include "maze/render2d/animation.hpp"
 #include "maze/render2d/components.hpp"
@@ -23,6 +26,33 @@ Result<TextureFilter> read_filter(const Json& options) {
     return filter;
 }
 
+Result<std::vector<AssetId>> read_fallbacks(const Json& options) {
+    std::vector<AssetId> out;
+    if (!options.is_object()) return out;
+    for (const auto& [key, value] : options.items()) {
+        if (key != "fallbacks") return Error{"unknown font option '" + key + "'"};
+        const Error wrong{"font option \"fallbacks\" must be a list of asset IDs"};
+        if (!value.is_array()) return wrong;
+        for (const Json& id : value) {
+            if (!id.is_string()) return wrong;
+            out.emplace_back(id.get<std::string>());
+        }
+    }
+    return out;
+}
+
+// Fonts keep their fallbacks loaded, so a circle would never be unloaded.
+bool leads_to(const AssetManager& assets, AssetId from, AssetId wanted, std::vector<AssetId>& seen) {
+    if (from == wanted) return true;
+    if (std::find(seen.begin(), seen.end(), from) != seen.end()) return false;
+    seen.push_back(from);
+    const AssetInfo* info = assets.info(from);
+    const auto next = info ? read_fallbacks(info->options) : Result<std::vector<AssetId>>(std::vector<AssetId>{});
+    if (!next) return false;
+    return std::any_of(next.value().begin(), next.value().end(),
+                       [&](const AssetId& id) { return leads_to(assets, id, wanted, seen); });
+}
+
 }  // namespace
 
 void register_render_assets(AssetManager& assets, Renderer2D& renderer) {
@@ -40,10 +70,26 @@ void register_render_assets(AssetManager& assets, Renderer2D& renderer) {
             });
     });
 
-    assets.register_type<Font>("font", [&renderer](const AssetSource& source) -> Result<AssetFinish<Font>> {
-        return AssetFinish<Font>([&renderer, data = source.data]() -> Result<std::shared_ptr<const Font>> {
+    assets.register_type<Font>("font", [&renderer, &assets](const AssetSource& source) -> Result<AssetFinish<Font>> {
+        Result<std::vector<AssetId>> fallbacks = read_fallbacks(source.info.options);
+        if (!fallbacks) return Error{fallbacks.error()};
+        return AssetFinish<Font>([&renderer, &assets, data = source.data, self = source.info.id,
+                                  ids = std::move(fallbacks).value()]() -> Result<std::shared_ptr<const Font>> {
             auto font = renderer.create_font(data);
             if (!font) return Error{font.error()};
+            std::vector<AssetHandle<Font>> handles;
+            for (const AssetId& id : ids) {
+                const AssetInfo* info = assets.info(id);
+                if (!info || info->type != "font") {
+                    return Error{"the fallback font '" + id.str() + "' is not a font of the asset manifest"};
+                }
+                std::vector<AssetId> seen;
+                if (leads_to(assets, id, self, seen)) {
+                    return Error{"the fallback font '" + id.str() + "' leads back to this font"};
+                }
+                handles.emplace_back(assets.preload(id));
+            }
+            if (auto* file = dynamic_cast<FontFile*>(font.value().get())) file->set_fallbacks(std::move(handles));
             return std::shared_ptr<const Font>(std::move(font).value());
         });
     });

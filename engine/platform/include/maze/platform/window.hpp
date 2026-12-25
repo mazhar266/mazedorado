@@ -31,7 +31,7 @@ public:
     Window& operator=(const Window&) = delete;
 
     // Reads all waiting system events, passes them to `input`, and returns false once the user asked to close.
-    // `raw_hook` (may be empty) sees each event first; if it returns true the event is not passed to input.
+    // `raw_hook` (may be empty) sees each event first; if it returns true the event has no effect.
     bool poll_events(Input& input, const std::function<bool(const SDL_Event&)>& raw_hook = {});
 
     Vec2 size() const;           // window coordinates, the same space as mouse events

@@ -19,9 +19,8 @@ struct Assets {
         register_scene_assets(assets);
         register_script_assets(assets);
         assets.register_type<int>("texture", loader);
-        assets.register_type<long>("tilemap", [](const AssetSource&) -> Result<AssetFinish<long>> {
-            return Error{"not used"};
-        });
+        assets.register_type<long>("tilemap",
+                                   [](const AssetSource&) -> Result<AssetFinish<long>> { return Error{"not used"}; });
         dir.write("assets.json", R"({"version": 1, "assets": []})");
         REQUIRE_OK(assets.open_manifest(dir.path(), "assets.json"));
     }
@@ -96,8 +95,8 @@ TEST_CASE("a Tiled map brings its images") {
     a.outside.write("tiles.png", "pixels");
     a.outside.write("sets/rock.png", "rock");
     a.outside.write("sets/rock.tsj", R"({"image": "rock.png"})");
-    const auto map = a.outside.write(
-        "level.tmj", R"({"tilesets": [{"image": "tiles.png"}, {"source": "sets/rock.tsj"}]})");
+    const auto map =
+        a.outside.write("level.tmj", R"({"tilesets": [{"image": "tiles.png"}, {"source": "sets/rock.tsj"}]})");
     REQUIRE_OK(import_asset(a.assets, map));
     CHECK(a.assets.find_by_path("tilemaps/level.tmj"));
     CHECK(a.assets.find_by_path("tilemaps/tiles.png"));
@@ -106,6 +105,31 @@ TEST_CASE("a Tiled map brings its images") {
 
     const auto bad = a.outside.write("bad.tmj", R"({"tilesets": [{"image": "../../far/away.png"}]})");
     CHECK_FALSE(import_asset(a.assets, bad).ok());
+}
+
+TEST_CASE("tilesets that name themselves or each other are read once") {
+    Assets a;
+    a.outside.write("tiles.png", "pixels");
+    a.outside.write("self.tsj", R"({"image": "tiles.png", "tilesets": [{"source": "self.tsj"}]})");
+    a.outside.write("one.tsj", R"({"tilesets": [{"source": "sub/../two.tsj"}]})");
+    a.outside.write("two.tsj", R"({"tilesets": [{"source": "one.tsj"}, {"source": "level.tmj"}]})");
+    const auto map = a.outside.write("level.tmj", R"({"tilesets": [{"source": "self.tsj"}, {"source": "one.tsj"}]})");
+    REQUIRE_OK(import_asset(a.assets, map));
+    CHECK(a.assets.find_by_path("tilemaps/tiles.png"));
+    CHECK(std::filesystem::exists(a.dir.path() / "tilemaps/two.tsj"));
+    // The same for a map that is in the project already.
+    const auto own = a.dir.write("own/level.tmj", R"({"tilesets": [{"source": "level.tmj"}]})");
+    REQUIRE_OK(import_asset(a.assets, own));
+}
+
+TEST_CASE("file addresses and project IDs") {
+    CHECK(file_url(path_from_utf8("/a b/\xC3\xA9#1.lua")) == "file:///a%20b/%C3%A9%231.lua");
+    CHECK(file_url(path_from_utf8("C:/x.lua")) == "file:///C:/x.lua");
+    CHECK(project_slug("My Game") == "my-game");
+    const std::string first = project_slug("\xE0\xA6\x96\xE0\xA7\x87\xE0\xA6\xB2\xE0\xA6\xBE");
+    CHECK(first.starts_with("game-"));
+    CHECK(first != project_slug("\xE0\xA6\xAC\xE0\xA6\xBE\xE0\xA6\x82"));
+    CHECK(AssetId::is_valid_text(first));
 }
 
 TEST_CASE("new scripts are registered") {

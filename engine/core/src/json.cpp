@@ -74,9 +74,44 @@ void write_pretty(const Json& j, std::size_t indent, std::size_t used, std::stri
     out += array ? ']' : '}';
 }
 
+std::string at_position(std::string_view source, std::string_view text, std::size_t position) {
+    const std::string_view before = text.substr(0, position);
+    const auto line = 1 + std::count(before.begin(), before.end(), '\n');
+    const auto line_start = before.rfind('\n');
+    const auto column = position - (line_start == std::string_view::npos ? 0 : line_start + 1) + 1;
+    return std::format("{}:{}:{}", source, line, column);
+}
+
+// Position of the bracket that goes deeper than kMaxJsonDepth, or npos.
+std::size_t find_too_deep(std::string_view text) {
+    int depth = 0;
+    bool in_string = false;
+    for (std::size_t i = 0; i < text.size(); ++i) {
+        const char c = text[i];
+        if (in_string) {
+            if (c == '\\')
+                ++i;
+            else if (c == '"')
+                in_string = false;
+        } else if (c == '"') {
+            in_string = true;
+        } else if (c == '[' || c == '{') {
+            if (++depth > kMaxJsonDepth) return i;
+        } else if (c == ']' || c == '}') {
+            --depth;
+        }
+    }
+    return std::string_view::npos;
+}
+
 }  // namespace
 
 Result<Json> parse_json(std::string_view text, std::string_view source) {
+    // Before parsing: code that copies, compares or writes JSON calls itself for each level.
+    if (const std::size_t position = find_too_deep(text); position != std::string_view::npos) {
+        return Error{std::format("{}: lists and objects are nested more than {} levels deep",
+                                 at_position(source, text, position), kMaxJsonDepth)};
+    }
     try {
         return Json::parse(text);
     } catch (const Json::parse_error& e) {
@@ -88,11 +123,7 @@ Result<Json> parse_json(std::string_view text, std::string_view source) {
                 details.remove_prefix(colon + 2);
         }
         const std::size_t position = std::min(e.byte > 0 ? e.byte - 1 : 0, text.size());
-        const std::string_view before = text.substr(0, position);
-        const auto line = 1 + std::count(before.begin(), before.end(), '\n');
-        const auto line_start = before.rfind('\n');
-        const auto column = position - (line_start == std::string_view::npos ? 0 : line_start + 1) + 1;
-        return Error{std::format("{}:{}:{}: {}", source, line, column, details)};
+        return Error{std::format("{}: {}", at_position(source, text, position), details)};
     } catch (const std::exception& e) { return Error{std::format("{}: {}", source, e.what())}; }
 }
 

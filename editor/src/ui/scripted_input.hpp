@@ -19,13 +19,15 @@ public:
     explicit ScriptedInput(Json steps) : steps_(std::move(steps)) {}
 
     // Once per frame, between the start of the ImGui frame and drawing. An error names the step.
-    Result<void> run_step(EditorSession& session, EditorUi& ui);
+    // On the start screen both pointers are null; only steps that need no project work there.
+    Result<void> run_step(EditorSession* session, EditorUi* ui);
     // Puts the mouse where the script wants it. Before ImGui starts the frame.
     void feed_mouse() const;
     bool finished() const { return next_ >= steps_.size() && wait_ == 0; }
 
 private:
-    Result<void> run(const Json& step, EditorSession& session, EditorUi& ui);
+    Result<void> run(const Json& step, EditorSession* session, EditorUi* ui);
+    Result<void> run_in_project(const Json& step, EditorSession& session, EditorUi& ui);
     Result<void> run_command(const std::string& name, const Json& step, EditorSession& session, EditorUi& ui);
     Result<void> check(const Json& expected, EditorSession& session);
 

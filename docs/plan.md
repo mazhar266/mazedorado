@@ -90,7 +90,7 @@ As of 25 December 2026. "Met" means met on Linux, where the build and all tests 
 
 Left out of 2.0 on purpose, in this order. The documentation names each limit.
 
-1. **Text shaping with HarfBuzz**, and text from right to left. Without it, Bengali, Arabic and similar scripts are not shown correctly.
+1. **Text input** for players, such as typing a name, with input methods for Bengali, Chinese and others. Also colour emoji. Showing text in all scripts is part of 2.0.
 2. **A memory limit for Lua**, and a way to stop slow library calls such as a bad `string.find` pattern.
 3. **More of Tiled**: animated tiles, tileset drawing offset, and the points of polygon objects.
 4. **Camera rotation.**

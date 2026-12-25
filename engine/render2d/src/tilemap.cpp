@@ -63,6 +63,9 @@ bool TilemapData::solid(int column, int row) const {
 
 namespace {
 
+constexpr std::size_t kMostTiles = 4'000'000;    // of a map, and of all its layers together
+constexpr int kMostNestedGroups = 32;
+
 [[noreturn]] void fail(const std::string& message) { throw std::runtime_error(message); }
 
 std::string_view as_text(const Bytes& data) { return {reinterpret_cast<const char*>(data.data()), data.size()}; }
@@ -167,6 +170,8 @@ public:
         }
         map_.width = positive(j, "width", "map");
         map_.height = positive(j, "height", "map");
+        count_tiles();                          // also a map without layers has this many cells
+        tiles_ = 0;
         map_.tile_size = {static_cast<float>(positive(j, "tilewidth", "map")),
                           static_cast<float>(positive(j, "tileheight", "map"))};
         map_.properties = read_properties(j);
@@ -174,7 +179,8 @@ public:
             for (const Json& t : j.at("tilesets"))
                 read_tileset(t);
         }
-        read_layers(j.at("layers"), {{}, 1.0f, true});
+        read_layers(j.at("layers"), {{}, 1.0f, true}, 0);
+        warn_unread();
         return std::move(map_);
     }
 
@@ -184,6 +190,25 @@ private:
         float opacity = 1.0f;
         bool visible = true;
     };
+
+    void count_tiles() {
+        tiles_ += static_cast<std::size_t>(map_.width) * static_cast<std::size_t>(map_.height);
+        if (tiles_ > kMostTiles) {
+            fail(std::format("the map is too large: {} x {} makes more than {} tiles in all layers together",
+                             map_.width, map_.height, kMostTiles));
+        }
+    }
+
+    void unread(const char* feature) {
+        if (std::find(unread_.begin(), unread_.end(), feature) == unread_.end()) unread_.emplace_back(feature);
+    }
+    void warn_unread() const {
+        if (unread_.empty()) return;
+        std::string list;
+        for (const std::string& feature : unread_)
+            list += (list.empty() ? "" : ", ") + feature;
+        log::warn("{}: the map uses features that are not supported and are ignored: {}", source_.info.path, list);
+    }
 
     void read_tileset(const Json& entry) {
         const int first_id = positive(entry, "firstgid", "tileset");
@@ -211,6 +236,9 @@ private:
                        static_cast<float>(positive(j, "tileheight", where))};
         t.margin = get(j, "margin", 0.0f);
         t.spacing = get(j, "spacing", 0.0f);
+        if (const auto it = j.find("tileoffset"); it != j.end() && it->is_object()) {
+            if (get(*it, "x", 0.0f) != 0.0f || get(*it, "y", 0.0f) != 0.0f) unread("tileset drawing offset");
+        }
         const std::string image = join_path(folder, j.at("image").get<std::string>());
         const std::optional<AssetId> texture = source_.find_relative(image);
         if (!texture) {
@@ -220,6 +248,8 @@ private:
         t.solid.assign(static_cast<std::size_t>(t.tile_count), false);
         if (j.contains("tiles")) {
             for (const Json& tile : j.at("tiles")) {
+                if (tile.contains("animation")) unread("animated tiles");
+                if (tile.contains("objectgroup")) unread("collision shapes of tiles");
                 const int id = tile.at("id").get<int>();
                 if (id < 0 || id >= t.tile_count) continue;
                 t.solid[static_cast<std::size_t>(id)] =
@@ -229,7 +259,7 @@ private:
         map_.tilesets.push_back(std::move(t));
     }
 
-    void read_layers(const Json& layers, const Group& group) {
+    void read_layers(const Json& layers, const Group& group, int depth) {
         for (const Json& j : layers) {
             const std::string name = get<std::string>(j, "name", "");
             const std::string type = get<std::string>(j, "type", "");
@@ -239,7 +269,10 @@ private:
             inner.opacity = group.opacity * std::clamp(get(j, "opacity", 1.0f), 0.0f, 1.0f);
             inner.visible = group.visible && get(j, "visible", true);
             if (type == "group") {
-                read_layers(j.at("layers"), inner);
+                if (depth >= kMostNestedGroups) {
+                    fail(std::format("{} is inside more than {} groups", where, kMostNestedGroups));
+                }
+                read_layers(j.at("layers"), inner, depth + 1);
             } else if (type == "tilelayer") {
                 read_tile_layer(j, name, where, inner);
             } else if (type == "objectgroup") {
@@ -264,6 +297,7 @@ private:
             if (!it->is_number_integer()) fail(where + ": the property \"layer\" must be of type int");
             layer.layer = it->get<int>();
         }
+        count_tiles();
         if (!j.contains("data")) fail(where + " has no tile data");
         const std::string help = "; set Map > Map Properties > Tile Layer Format to CSV";
         const std::size_t count = static_cast<std::size_t>(map_.width) * static_cast<std::size_t>(map_.height);
@@ -323,6 +357,7 @@ private:
         layer.name = name;
         for (const Json& o : j.at("objects")) {
             if (o.contains("template")) { fail(where + " has an object made from a template; use Detach in Tiled"); }
+            if (o.contains("polygon") || o.contains("polyline")) unread("points of polygons and polylines");
             MapObject object;
             object.id = get(o, "id", 0);
             object.name = get<std::string>(o, "name", "");
@@ -342,6 +377,8 @@ private:
 
     const AssetSource& source_;
     TilemapData map_;
+    std::size_t tiles_ = 0;
+    std::vector<std::string> unread_;
 };
 
 }  // namespace

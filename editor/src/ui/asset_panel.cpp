@@ -36,8 +36,8 @@ void EditorUi::draw_thumbnail(const AssetInfo& info, float size) {
     const auto color = colors.find(info.type);
     const ImVec2 at = ImGui::GetCursorScreenPos();
     ImDrawList* list = ImGui::GetWindowDrawList();
-    list->AddRectFilled(at, {at.x + size, at.y + size}, color == colors.end() ? IM_COL32(120, 120, 120, 255) : color->second,
-                        3.0f);
+    list->AddRectFilled(at, {at.x + size, at.y + size},
+                        color == colors.end() ? IM_COL32(120, 120, 120, 255) : color->second, 3.0f);
     const char letter[2] = {static_cast<char>(info.type.empty() ? '?' : info.type[0] - 32), 0};
     const ImVec2 extent = ImGui::CalcTextSize(letter);
     list->AddText({at.x + (size - extent.x) / 2.0f, at.y + (size - extent.y) / 2.0f}, IM_COL32_WHITE, letter);
@@ -54,14 +54,10 @@ void EditorUi::open_asset(const AssetInfo& info) {
             return {};
         });
     } else if (info.type == "script" || info.type == "animation" || info.type == "tilemap") {
-        const std::filesystem::path file = session_->engine().assets().root() / path_from_text(info.path);
+        const std::filesystem::path file = session_->engine().assets().root() / path_from_utf8(info.path);
         std::error_code error;
-        std::string url = path_text(std::filesystem::absolute(file, error));
-#ifdef _WIN32
-        std::replace(url.begin(), url.end(), '\\', '/');
-        url.insert(url.begin(), '/');
-#endif
-        if (!SDL_OpenURL(("file://" + url).c_str())) notify("No program could open " + info.path, true);
+        const std::string url = file_url(std::filesystem::absolute(file, error));
+        if (!SDL_OpenURL(url.c_str())) notify("No program could open " + info.path, true);
     } else {
         action([this, id = info.id]() -> Result<void> {
             if (Result<EntityKey> placed = session_->place_asset(id, placing_position()); !placed)
@@ -69,6 +65,33 @@ void EditorUi::open_asset(const AssetInfo& info) {
             return {};
         });
     }
+}
+
+// Fonts that are asked for the letters this font does not have, in the order in which they were chosen.
+void EditorUi::draw_font_fallbacks(const AssetInfo& info, bool editing) {
+    if (!ImGui::BeginMenu("Fallback fonts", editing)) return;
+    const AssetManager& assets = session_->engine().assets();
+    std::vector<AssetId> chosen = font_fallbacks(info);
+    const std::vector<AssetInfo> fonts = assets.entries("font");
+    if (fonts.size() < 2) ImGui::TextDisabled("Import another font first");
+    for (const AssetInfo& font : fonts) {
+        if (font.id == info.id) continue;
+        const auto at = std::find(chosen.begin(), chosen.end(), font.id);
+        const bool is_chosen = at != chosen.end();
+        const std::string place = is_chosen ? std::to_string(at - chosen.begin() + 1) : "";
+        const bool circle = uses_font(assets, font.id, info.id);
+        if (!ImGui::MenuItem(font.id.str().c_str(), place.c_str(), is_chosen, is_chosen || !circle)) continue;
+        if (is_chosen)
+            chosen.erase(at);
+        else
+            chosen.push_back(font.id);
+        Json value = chosen.empty() ? Json() : Json::array();
+        for (const AssetId& id : chosen)
+            value.push_back(id.str());
+        action([this, id = info.id, value] { return session_->set_asset_option(id, "fallbacks", value); });
+        break;
+    }
+    ImGui::EndMenu();
 }
 
 void EditorUi::draw_asset_panel() {
@@ -115,8 +138,10 @@ void EditorUi::draw_asset_panel() {
                 scroll_asset_ = {};
             }
             ImGui::TableNextColumn();
-            if (ImGui::IsRectVisible({icon, icon})) draw_thumbnail(info, icon);
-            else ImGui::Dummy({icon, icon});
+            if (ImGui::IsRectVisible({icon, icon}))
+                draw_thumbnail(info, icon);
+            else
+                ImGui::Dummy({icon, icon});
             ImGui::TableNextColumn();
             ImGui::AlignTextToFramePadding();
             if (ImGui::Selectable(id.c_str(), selected_asset_ == info.id,
@@ -137,8 +162,8 @@ void EditorUi::draw_asset_panel() {
             }
             if (ImGui::BeginPopupContextItem("##menu")) {
                 selected_asset_ = info.id;
-                const bool opens = info.type == "scene" || info.type == "script" || info.type == "animation" ||
-                                   info.type == "tilemap";
+                const bool opens =
+                    info.type == "scene" || info.type == "script" || info.type == "animation" || info.type == "tilemap";
                 if (opens && ImGui::MenuItem("Open", nullptr, false, editing)) open_asset(info);
                 if (info.type != "scene" && info.type != "animation" &&
                     ImGui::MenuItem("Place in the scene", nullptr, false, editing))
@@ -147,12 +172,14 @@ void EditorUi::draw_asset_panel() {
                             return Error{r.error()};
                         return {};
                     });
-                if (info.type == "scene" && ImGui::MenuItem("Make it the start scene", nullptr,
-                                                           session_->engine().project().start_scene == info.id, editing)) {
+                if (info.type == "scene" &&
+                    ImGui::MenuItem("Make it the start scene", nullptr,
+                                    session_->engine().project().start_scene == info.id, editing)) {
                     Project& project = session_->engine().project();
                     project.start_scene = info.id;
                     action([this] { return session_->save_project(session_->engine().project()); });
                 }
+                if (info.type == "font") draw_font_fallbacks(info, editing);
                 if (ImGui::MenuItem("Copy ID")) ImGui::SetClipboardText(id.c_str());
                 ImGui::Separator();
                 if (ImGui::MenuItem("Remove from project...", nullptr, false, editing)) {

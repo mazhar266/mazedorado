@@ -30,6 +30,7 @@ class ScriptedInput;
 
 struct AppOptions {
     std::filesystem::path project;     // empty: start screen
+    std::vector<std::filesystem::path> fonts;  // more fonts for the panels
     AssetId scene;
     std::optional<std::uint64_t> frames;   // stop after this many
     std::filesystem::path screenshot;      // of the last frame
@@ -59,10 +60,12 @@ private:
     bool open_start_screen();
     void close_start_screen();
     void draw_start_screen();
+    void run_script_step();
     bool project_frame();  // false: the program ends
     bool start_frame();
     bool scripted() const { return options_.frames.has_value() || script_ != nullptr; }
     std::filesystem::path settings_dir() const;
+    std::vector<std::filesystem::path> fonts() const;
     void load_recent();
     void remember(const std::filesystem::path& dir);
 

@@ -5,6 +5,7 @@
 
 #include "maze/core/asset_id.hpp"
 #include "maze/core/math.hpp"
+#include "maze/render2d/renderer.hpp"
 
 namespace maze {
 
@@ -55,6 +56,8 @@ struct Text {
     float size = 16.0f;
     Vec2 pivot;                  // 0, 0: the position is the top left corner
     float wrap_width = 0.0f;     // 0: no wrapping
+    TextDirection direction = TextDirection::Auto;
+    TextAlign align = TextAlign::Start;
     Color color;
     int layer = 0;
     bool visible = true;
@@ -85,7 +88,6 @@ struct Tilemap {
 
 class AssetManager;
 class ComponentRegistry;
-class Renderer2D;
 void register_render_components(ComponentRegistry& components);
 // Types "texture" (Texture), "font" (Font), "animation" (AnimationSet) and "tilemap" (TilemapData, which also
 // loads its tileset textures). The renderer must outlive the asset manager.

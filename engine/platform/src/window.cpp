@@ -42,10 +42,10 @@ bool Window::poll_events(Input& input, const std::function<bool(const SDL_Event&
     bool open = true;
     SDL_Event event;
     while (SDL_PollEvent(&event)) {
+        if (raw_hook && raw_hook(event)) continue;
         if (event.type == SDL_EVENT_QUIT) open = false;
         if (event.type == SDL_EVENT_WINDOW_CLOSE_REQUESTED && event.window.windowID == SDL_GetWindowID(impl_->window))
             open = false;
-        if (raw_hook && raw_hook(event)) continue;
         input.handle_event(event);
     }
     return open;

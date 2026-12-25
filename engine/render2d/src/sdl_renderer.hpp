@@ -112,7 +112,7 @@ private:
     std::vector<Vec2> circle_points(Vec2 center, float radius) const;
     float pixels_per_unit() const;
     float line_width() const;        // in the current units
-    const Glyph* glyph(FontFile& font, FontFace& face, std::uint32_t codepoint);
+    const Glyph* glyph(FontFile& font, FontFace& face, std::uint32_t index, bool hinted, int shift);
 
     Window& window_;
     SDL_Renderer* sdl_;

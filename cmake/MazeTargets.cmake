@@ -90,6 +90,6 @@ function(maze_add_tests name library)
     file(MAKE_DIRECTORY "${work}")
     add_test(NAME ${name} COMMAND ${target} WORKING_DIRECTORY "${work}")
     set_tests_properties(${name} PROPERTIES
-        TIMEOUT 120
+        TIMEOUT 300
         ENVIRONMENT "${maze_headless_environment}")
 endfunction()

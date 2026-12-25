@@ -5,9 +5,11 @@
 #include <string>
 #include <vector>
 
+#include "maze/platform/console.hpp"
 #include "ui/app.hpp"
 
 int main(int argc, char** argv) {
+    const maze::Utf8Console console;
     const std::vector<std::string> arguments(argv + 1, argv + argc);
     for (const std::string& argument : arguments) {
         if (argument == "--help" || argument == "-h") {

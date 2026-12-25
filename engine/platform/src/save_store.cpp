@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <format>
 
+#include "maze/core/path.hpp"
 #include "maze/platform/files.hpp"
 
 namespace maze {
@@ -71,8 +72,7 @@ std::vector<std::string> SaveStore::list() const {
     for (; !error && it != std::filesystem::directory_iterator(); it.increment(error)) {
         const std::filesystem::path& path = it->path();
         if (path.extension() != ".json") continue;
-        const std::u8string stem = path.stem().u8string();
-        std::string slot(stem.begin(), stem.end());
+        std::string slot = path_to_utf8(path.stem());
         if (exists(slot)) result.push_back(std::move(slot));
     }
     std::sort(result.begin(), result.end());

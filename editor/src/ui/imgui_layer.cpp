@@ -5,9 +5,15 @@
 #include <imgui_impl_sdl3.h>
 #include <imgui_impl_sdlrenderer3.h>
 
+#include <cstring>
+
+#include "maze/core/log.hpp"
+#include "maze/core/path.hpp"
+#include "maze/platform/files.hpp"
 #include "maze/platform/window.hpp"
 #include "maze/render2d/renderer.hpp"
-#include "model/project_files.hpp"
+#include "ui/fonts/font_files.hpp"
+#include "ui/fonts/noto_fonts.hpp"
 
 namespace maze::editor {
 
@@ -66,16 +72,42 @@ void apply_theme(float scale) {
     ImGui::GetStyle() = style;
 }
 
+// Every font is asked in this order for a letter, and only the letters in use are drawn into the texture.
+void add_fonts(ImFontAtlas& atlas, const std::vector<std::filesystem::path>& files) {
+    atlas.AddFontDefaultVector();
+    ImFontConfig config;
+    config.MergeMode = true;
+    for (const CompressedFont& font : noto_fonts()) {
+        config.ExtraSizeScale = font.line_height;
+        atlas.AddFontFromMemoryCompressedTTF(font.data, font.size, 0.0f, &config);
+    }
+    std::vector<std::filesystem::path> all = files;
+    for (std::filesystem::path& file : system_fonts())
+        all.push_back(std::move(file));
+    for (const std::filesystem::path& file : all) {
+        const Result<Bytes> data = read_bytes(file);
+        if (!data || !usable_font(data.value())) {
+            log::warn("the font {} cannot be used in the panels", path_to_utf8(file));
+            continue;
+        }
+        config.ExtraSizeScale = font_line_height(data.value());
+        void* copy = ImGui::MemAlloc(data.value().size());  // the atlas frees it
+        std::memcpy(copy, data.value().data(), data.value().size());
+        atlas.AddFontFromMemoryTTF(copy, static_cast<int>(data.value().size()), 0.0f, &config);
+    }
+}
+
 }  // namespace
 
-ImGuiLayer::ImGuiLayer(Window& window, Renderer2D& renderer, const std::filesystem::path& layout_file)
-    : window_(&window), renderer_(&renderer), layout_file_(path_text(layout_file)) {
+ImGuiLayer::ImGuiLayer(Window& window, Renderer2D& renderer, const std::filesystem::path& layout_file,
+                       const std::vector<std::filesystem::path>& fonts)
+    : window_(&window), renderer_(&renderer), layout_file_(path_to_utf8(layout_file)) {
     ImGui::CreateContext();
     ImGuiIO& io = ImGui::GetIO();
     io.ConfigFlags |= ImGuiConfigFlags_DockingEnable;
     io.ConfigWindowsMoveFromTitleBarOnly = true;
     io.IniFilename = layout_file_.empty() ? nullptr : layout_file_.c_str();
-    io.Fonts->AddFontDefaultVector();
+    add_fonts(*io.Fonts, fonts);
     ImGui_ImplSDL3_InitForSDLRenderer(window.native(), static_cast<SDL_Renderer*>(renderer.native()));
     ImGui_ImplSDL3_SetGamepadMode(ImGui_ImplSDL3_GamepadMode_Manual);  // gamepads belong to the game
     ImGui_ImplSDLRenderer3_Init(static_cast<SDL_Renderer*>(renderer.native()));

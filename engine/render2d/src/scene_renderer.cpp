@@ -56,7 +56,7 @@ bool make_sprite(AssetManager& assets, const Sprite& s, const Transform& t, Spri
 bool make_text(AssetManager& assets, const Text& s, const Transform& t, TextDraw& out, Vec2& size) {
     if (!s.visible || s.text.empty() || s.font.empty()) return false;
     const AssetHandle<Font> font = assets.load<Font>(s.font);
-    if (!font) return false;
+    if (!font || font_is_loading(*font)) return false;
     out.font = font.get();
     out.text = s.text;
     out.size = s.size;
@@ -66,7 +66,9 @@ bool make_text(AssetManager& assets, const Text& s, const Transform& t, TextDraw
     out.scale = t.scale.xy();
     out.wrap_width = s.wrap_width;
     out.color = s.color;
-    size = measure_font_text(*font, s.text, s.size, s.wrap_width);
+    out.direction = s.direction;
+    out.align = s.align;
+    size = measure_font_text(*font, s.text, s.size, s.wrap_width, s.direction, s.align);
     return true;
 }
 

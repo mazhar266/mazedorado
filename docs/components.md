@@ -64,15 +64,37 @@ Needs a `Sprite` on the same entity.
 
 | Field | Type | Default | Meaning |
 |---|---|---|---|
-| `text` | string | `""` | UTF-8; `\n` starts a new line. See the limit below |
+| `text` | string | `""` | UTF-8; `\n` starts a new line. All scripts, see below |
 | `font` | asset `font` | `""` | |
 | `size` | float | `16` | font height |
 | `pivot` | vec2 | `[0, 0]` | |
 | `wrap_width` | float | `0` | longest line; 0: no wrapping |
+| `direction` | `"auto"`, `"ltr"`, `"rtl"` | `"auto"` | reading direction; auto: from the first letter of each paragraph |
+| `align` | `"start"`, `"left"`, `"center"`, `"right"` | `"start"` | place of the lines, see below |
 | `color` | color | white | |
 | `layer`, `visible`, `space` | | as in Sprite | |
 
-Text is drawn letter by letter, from left to right, without *shaping*. That is enough for scripts such as Latin, Greek and Cyrillic. Bengali, Arabic, Hindi and other scripts whose letters join, change shape or change order, or that run from right to left, are not shown correctly, even with a font that contains them.
+Text can be in any script of Unicode, also mixed: joined letters (Arabic), conjuncts and vowel signs (Bengali, Hindi), right-to-left text (Arabic, Hebrew), and Chinese and Japanese, which wrap between letters. Wrong UTF-8 shows as `�`.
+
+The font must have the letters. One font seldom has them all, so give a font fallbacks in `assets.json`. They are tried in order for each letter:
+
+```json
+{ "id": "fonts/main", "type": "font", "path": "fonts/main.ttf", "options": { "fallbacks": ["fonts/bengali", "fonts/arabic"] } },
+{ "id": "fonts/bengali", "type": "font", "path": "fonts/bengali.ttf" },
+{ "id": "fonts/arabic", "type": "font", "path": "fonts/arabic.ttf" }
+```
+
+A letter that no font has shows as `�`, or as `?` if the main font does not have that sign either. The fallbacks of a fallback are not used, and fonts must not name each other in a circle.
+
+`direction` decides the order of the parts of a mixed line, for example the place of a full stop.
+
+`align` places the lines within `wrap_width`, or within the longest line if that is 0. `start` is the left edge for paragraphs read from left to right, and the right edge for paragraphs read from right to left. `pivot` places the whole block. The block is as wide as its longest line, or as `wrap_width` if that is set and a line does not start at the left edge.
+
+Limits:
+
+- Thai, Lao, Khmer and Burmese are written without spaces between words. Lines wrap only at spaces, or anywhere between letters if a word is longer than the line.
+- Emoji need a font with plain outlines, such as Noto Emoji, and have the text colour. Colour emoji fonts are not supported.
+- There is no vertical text.
 
 ## Camera
 

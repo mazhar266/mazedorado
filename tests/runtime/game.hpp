@@ -8,12 +8,13 @@
 
 #include "../support/temp_dir.hpp"
 #include "maze/core/log.hpp"
+#include "maze/core/path.hpp"
 
 struct Game {
     TempDir dir;
 
     Game() {
-        SDL_setenv_unsafe("MAZE_PREF_DIR", (dir / "pref").string().c_str(), 1);
+        SDL_setenv_unsafe("MAZE_PREF_DIR", maze::path_to_utf8(dir / "pref").c_str(), 1);
         project("");
         dir.write("assets.json", R"({"version": 1, "assets": [
             {"id": "scenes/main", "type": "scene", "path": "main.json"},

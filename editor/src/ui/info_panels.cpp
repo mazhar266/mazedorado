@@ -40,9 +40,12 @@ void EditorUi::draw_log_panel() {
                 shown.push_back(&message);
         for (const log::Message* message : shown) {
             ImVec4 color = ImGui::GetStyleColorVec4(ImGuiCol_Text);
-            if (message->level == log::Level::Error) color = {1.0f, 0.5f, 0.45f, 1.0f};
-            else if (message->level == log::Level::Warn) color = {1.0f, 0.8f, 0.4f, 1.0f};
-            else if (message->level < log::Level::Info) color = ImGui::GetStyleColorVec4(ImGuiCol_TextDisabled);
+            if (message->level == log::Level::Error)
+                color = {1.0f, 0.5f, 0.45f, 1.0f};
+            else if (message->level == log::Level::Warn)
+                color = {1.0f, 0.8f, 0.4f, 1.0f};
+            else if (message->level < log::Level::Info)
+                color = ImGui::GetStyleColorVec4(ImGuiCol_TextDisabled);
             ImGui::PushID(static_cast<int>(message->sequence));
             ImGui::TextDisabled("%8.2f", message->seconds);
             ImGui::SameLine();

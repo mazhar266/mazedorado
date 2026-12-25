@@ -6,6 +6,7 @@
 
 #include "maze/core/asset_id.hpp"
 #include "maze/core/json.hpp"
+#include "maze/core/path.hpp"
 
 using namespace maze;
 
@@ -60,6 +61,41 @@ TEST_CASE("a JSON error names the file, line and column") {
     CHECK(r.error().find("json.exception") == std::string::npos);
     CHECK_FALSE(parse_json("", "empty.json").ok());
     CHECK(parse_json("[1]", "x").value() == Json::array({1}));
+}
+
+TEST_CASE("JSON may not be nested too deeply") {
+    const auto nested = [](int depth, const char* open, const char* close) {
+        std::string text;
+        for (int i = 0; i < depth; ++i)
+            text += open;
+        text += "1";
+        for (int i = 0; i < depth; ++i)
+            text += close;
+        return text;
+    };
+    CHECK(parse_json(nested(kMaxJsonDepth, "[", "]"), "x").ok());
+    CHECK(parse_json(nested(kMaxJsonDepth, "{\"a\":", "}"), "x").ok());
+    CHECK(parse_json(nested(kMaxJsonDepth + 1, "[", "]"), "x.json").error() ==
+          "x.json:1:201: lists and objects are nested more than 200 levels deep");
+    CHECK_FALSE(parse_json(nested(100000, "[", "]"), "x").ok());
+    CHECK_FALSE(parse_json(nested(100000, "{\"a\":", "}"), "x").ok());
+    CHECK_FALSE(parse_json(std::string(100000, '['), "x").ok());
+
+    // Only the depth counts, not the number of lists, and brackets in strings do not.
+    std::string flat = "[[]";
+    for (int i = 0; i < 1000; ++i)
+        flat += ",[]";
+    CHECK(parse_json(flat + "]", "x").ok());
+    CHECK(parse_json("[\"" + std::string(1000, '[') + "\", \"\\\"" + std::string(1000, '{') + "\"]", "x").ok());
+}
+
+TEST_CASE("paths and UTF-8") {
+    const std::string text =
+        "\xE0\xA6\x96\xE0\xA7\x87\xE0\xA6\xB2\xE0\xA6\xBE/\xC3\xA9t\xC3\xA9";  // Bengali and accents
+    const std::filesystem::path path = path_from_utf8(text);
+    CHECK(path == std::filesystem::path(u8"\u0996\u09C7\u09B2\u09BE/\u00E9t\u00E9"));
+    CHECK(path_to_utf8(path_from_utf8("a/b")) == "a/b");
+    CHECK(path_to_utf8(path.filename()) == "\xC3\xA9t\xC3\xA9");
 }
 
 TEST_CASE("math types as JSON") {

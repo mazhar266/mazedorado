@@ -37,7 +37,8 @@ void ViewCamera::frame(const Rect& world) {
 float visible_grid_step(float grid, float zoom, float min_pixels) {
     if (grid <= 0.0f || zoom <= 0.0f) return 0.0f;
     float step = grid;
-    while (step * zoom < min_pixels) step *= 2.0f;
+    while (step * zoom < min_pixels)
+        step *= 2.0f;
     return step;
 }
 
@@ -98,7 +99,8 @@ Entity pick(AssetManager& assets, const Registry& registry, const ViewCamera& ca
     for (const Entity e : registry.view<Transform>().entities()) {
         const DrawKey key = draw_key(registry, e);
         const bool screen = key.drawn && key.space == Space::Screen;
-        if (!pick_bounds(assets, registry, e, marker_size(registry, e, camera)).contains(screen ? panel : world)) continue;
+        if (!pick_bounds(assets, registry, e, marker_size(registry, e, camera)).contains(screen ? panel : world))
+            continue;
         const bool map_only = !key.drawn && registry.has<Tilemap>(e);
         const Order order{!map_only, screen, key.layer, registry.get<Transform>(e).position.z, e.index};
         if (best && order <= best_order) continue;
@@ -119,8 +121,8 @@ std::vector<Entity> pick_rect(AssetManager& assets, const Registry& registry, co
         const Rect& area = in_screen_space(registry, e) ? panel : world;
         const Rect bounds = pick_bounds(assets, registry, e, 1.0f);
         if (!area.overlaps(bounds)) continue;
-        const bool inside = area.contains({bounds.x, bounds.y}) &&
-                            area.contains({bounds.x + bounds.w, bounds.y + bounds.h});
+        const bool inside =
+            area.contains({bounds.x, bounds.y}) && area.contains({bounds.x + bounds.w, bounds.y + bounds.h});
         if (registry.has<Tilemap>(e) && !inside) continue;
         found.push_back(e);
     }
@@ -141,19 +143,19 @@ std::vector<Vec2> collider_outline(const Registry& registry, Entity e) {
             points.push_back(center + rotate({radius, 0.0f}, start + degrees * static_cast<float>(i) / kSteps));
     };
     switch (collider->shape) {
-        case ColliderShape::Box:
-            points = {{-half.x, -half.y}, {half.x, -half.y}, {half.x, half.y}, {-half.x, half.y}};
-            break;
-        case ColliderShape::Circle:
-            arc({}, half.x, 0.0f, 180.0f);
-            arc({}, half.x, 180.0f, 180.0f);
-            break;
-        case ColliderShape::Capsule: {
-            const float radius = std::min(half.x, half.y), straight = half.y - radius;
-            arc({0.0f, straight}, radius, 0.0f, 180.0f);
-            arc({0.0f, -straight}, radius, 180.0f, 180.0f);
-            break;
-        }
+    case ColliderShape::Box:
+        points = {{-half.x, -half.y}, {half.x, -half.y}, {half.x, half.y}, {-half.x, half.y}};
+        break;
+    case ColliderShape::Circle:
+        arc({}, half.x, 0.0f, 180.0f);
+        arc({}, half.x, 180.0f, 180.0f);
+        break;
+    case ColliderShape::Capsule: {
+        const float radius = std::min(half.x, half.y), straight = half.y - radius;
+        arc({0.0f, straight}, radius, 0.0f, 180.0f);
+        arc({0.0f, -straight}, radius, 180.0f, 180.0f);
+        break;
+    }
     }
     for (Vec2& p : points)
         p = rotate(p + collider->offset * scale, transform->rotation.z) + transform->position.xy();
@@ -180,7 +182,8 @@ std::vector<Rect> solid_tiles(AssetManager& assets, const Registry& registry, En
         for (int column = left; column < right; ++column) {
             if (!map->solid(column, row)) continue;
             const int start = column;
-            while (column + 1 < right && map->solid(column + 1, row)) ++column;
+            while (column + 1 < right && map->solid(column + 1, row))
+                ++column;
             runs.push_back({origin.x + static_cast<float>(start) * tile.x, origin.y + static_cast<float>(row) * tile.y,
                             static_cast<float>(column - start + 1) * tile.x, tile.y});
         }

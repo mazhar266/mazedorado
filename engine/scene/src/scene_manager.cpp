@@ -63,7 +63,7 @@ struct SceneManager::Impl {
         handles = std::move(new_handles);
         loaded = true;
         assets.unload_unused();
-        if (result) log::info("scene \"{}\" loaded, {} entities", id.str(), registry.size());
+        if (result) log::debug("scene \"{}\" loaded, {} entities", id.str(), registry.size());
         events.emit(SceneLoaded{id});
         return result;
     }

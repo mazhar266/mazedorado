@@ -12,6 +12,10 @@ endif()
 install(DIRECTORY docs/ DESTINATION docs PATTERN "plan.md" EXCLUDE)
 install(FILES README.md LICENSE DESTINATION .)
 
+if(TARGET maze_editor)
+    # These fonts are part of the editor program.
+    install(FILES editor/src/ui/fonts/OFL.txt DESTINATION licenses RENAME editor-fonts.txt)
+endif()
 foreach(entry IN LISTS maze_licences)
     string(REPLACE "=" ";" entry "${entry}")
     list(GET entry 0 name)

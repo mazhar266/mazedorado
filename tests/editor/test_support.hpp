@@ -14,22 +14,23 @@
 #include "maze/platform/files.hpp"
 #include "maze/scene/scene_manager.hpp"
 #include "maze/script/script_system.hpp"
+#include "model/project_files.hpp"
 #include "model/scene_document.hpp"
 
 namespace maze::editor {
 
 // Fails the test with the message when a Result is an error.
-#define REQUIRE_OK(expression)                                  \
-    do {                                                        \
-        const auto& maze_result = (expression);                 \
-        INFO((maze_result.ok() ? "" : maze_result.error()));    \
-        REQUIRE(maze_result.ok());                              \
+#define REQUIRE_OK(expression)                                                                                         \
+    do {                                                                                                               \
+        const auto& maze_result = (expression);                                                                        \
+        INFO((maze_result.ok() ? "" : maze_result.error()));                                                           \
+        REQUIRE(maze_result.ok());                                                                                     \
     } while (false)
 
 // An empty folder that is removed at the end.
 class TempDir {
 public:
-    explicit TempDir(const std::string& name) : path_(std::filesystem::absolute("tmp-" + name)) {
+    explicit TempDir(const std::string& name) : path_(std::filesystem::absolute(path_from_utf8("tmp-" + name))) {
         std::filesystem::remove_all(path_);
         std::filesystem::create_directories(path_);
     }
@@ -39,8 +40,8 @@ public:
     }
     const std::filesystem::path& path() const { return path_; }
     std::filesystem::path write(const std::string& file, const std::string& text) const {
-        REQUIRE_OK(write_text(path_ / file, text));
-        return path_ / file;
+        REQUIRE_OK(write_text(path_ / path_from_utf8(file), text));
+        return path_ / path_from_utf8(file);
     }
 
 private:
@@ -93,7 +94,8 @@ struct World {
     void check_in_sync() {
         const std::vector<Entity> entities = scenes->registry().entities();
         REQUIRE(entities.size() == document->size());
-        for (std::size_t i = 0; i < entities.size(); ++i) CHECK(document->entity(document->at(i).key) == entities[i]);
+        for (std::size_t i = 0; i < entities.size(); ++i)
+            CHECK(document->entity(document->at(i).key) == entities[i]);
     }
 };
 

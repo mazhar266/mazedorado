@@ -75,7 +75,8 @@ TEST_CASE("duplicate moves the copies and selects them") {
 TEST_CASE("dragging is one undo step and keeps z") {
     World w;
     const EntityKey b = w.key(1);
-    for (float x = 1.0f; x <= 10.0f; ++x) REQUIRE_OK(w.doc().set_positions({{b, {30.0f + x, 40.0f}}}, "drag"));
+    for (float x = 1.0f; x <= 10.0f; ++x)
+        REQUIRE_OK(w.doc().set_positions({{b, {30.0f + x, 40.0f}}}, "drag"));
     CHECK(w.get<Transform>(b).position == Vec3{40.0f, 40.0f, 5.0f});
     w.doc().end_merge();
     REQUIRE_OK(w.doc().set_positions({{b, {100.0f, 100.0f}}}, "drag"));

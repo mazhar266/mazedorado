@@ -13,6 +13,7 @@
 #include "maze/core/event_bus.hpp"
 #include "maze/core/jobs.hpp"
 #include "maze/core/log.hpp"
+#include "maze/core/path.hpp"
 #include "maze/core/profiler.hpp"
 #include "maze/core/time.hpp"
 #include "maze/ecs/component_registry.hpp"
@@ -160,10 +161,7 @@ struct Engine::Impl {
         if (!paused && !state.paused) {
             registry().flush_destroyed();
             run_systems(StepPhase::BeforePhysics, dt);
-            {
-                MAZE_PROFILE_SCOPE("physics");
-                physics->step(dt);
-            }
+            physics->step(dt);
             {
                 MAZE_PROFILE_SCOPE("contacts");
                 scripts->dispatch_contacts(physics->contacts());
@@ -236,8 +234,7 @@ struct Engine::Impl {
     }
 
     void save_screenshot(const std::filesystem::path& file) {
-        const std::u8string name = file.u8string();
-        const std::string path(name.begin(), name.end());
+        const std::string path = path_to_utf8(file);
         Result<Image> image = renderer->read_pixels();
         Result<void> written = image ? write_png(image.value(), path) : Result<void>(Error{image.error()});
         if (written)
@@ -277,7 +274,7 @@ Result<std::unique_ptr<Engine>> Engine::create(const EngineConfig& config, const
     e.one_step_per_frame = config.one_step_per_frame;
     e.timestep = FixedTimestep(p.step_hz);
     e.state.step_seconds = e.timestep.step();
-    log::info("project \"{}\" in {}", p.name, p.dir.string());
+    log::info("project \"{}\" in {}", p.name, path_to_utf8(p.dir));
 
     e.jobs = std::make_unique<JobSystem>(config.worker_threads);
     const Vec2 size = config.window_size.value_or(Vec2{static_cast<float>(p.window.width) * p.window.scale,
@@ -319,8 +316,8 @@ Result<std::unique_ptr<Engine>> Engine::create(const EngineConfig& config, const
         save_dir = dir.value() / "saves";
     } else {
         std::error_code error;
-        save_dir = std::filesystem::temp_directory_path(error) / p.organization / p.id / "saves";
-        log::warn("{}; saved games go to {}", dir.error(), save_dir.string());
+        save_dir = std::filesystem::temp_directory_path(error) / path_from_utf8(p.organization) / p.id / "saves";
+        log::warn("{}; saved games go to {}", dir.error(), path_to_utf8(save_dir));
     }
     e.saves = std::make_unique<SaveStore>(save_dir);
 
@@ -359,10 +356,7 @@ bool Engine::frame() {
         e.assets->update();
     }
     e.run_steps(seconds);
-    if (e.mode == EngineMode::Play) {
-        MAZE_PROFILE_SCOPE("audio");
-        e.audio->update(e.registry());
-    }
+    if (e.mode == EngineMode::Play) e.audio->update(e.registry());
     e.draw();
     ++e.frames;
     // Without vsync, or with a hidden window, do not use a whole processor core for thousands of frames.

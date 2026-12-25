@@ -1,6 +1,7 @@
 // Works like a person with the editor: makes a small level through the same commands as the menus and panels, saves
 // it, opens it again and runs it with maze_player.
-#include <cstdlib>
+#include <SDL3/SDL_error.h>
+#include <SDL3/SDL_process.h>
 
 #include "maze/render2d/components.hpp"
 #include "maze/runtime/engine.hpp"
@@ -38,7 +39,7 @@ Vec2 position_of(EditorSession& session, const std::string& name) {
 
 std::filesystem::path player_program() {
 #ifdef MAZE_PLAYER_PROGRAM
-    return MAZE_PLAYER_PROGRAM;
+    return path_from_utf8(MAZE_PLAYER_PROGRAM);
 #else
     const std::filesystem::path tests = executable_dir();
 #ifdef _WIN32
@@ -53,19 +54,21 @@ std::filesystem::path player_program() {
 #endif
 }
 
-int run_player(const std::string& arguments) {
+// SDL takes UTF-8 on every system, std::system does not.
+int run_player(std::vector<std::string> arguments) {
     const std::filesystem::path program = player_program();
     REQUIRE_MESSAGE(!program.empty(), "maze_player was not built");
-    std::string command = "\"" + path_text(program) + "\" " + arguments;
-#ifdef _WIN32
-    command = "\"" + command + "\"";  // cmd.exe removes the outer quotes
-#endif
-    const int status = std::system(command.c_str());
-#ifdef _WIN32
-    return status;
-#else
-    return status == -1 ? -1 : (status >> 8) & 0xFF;
-#endif
+    arguments.insert(arguments.begin(), path_to_utf8(program));
+    std::vector<const char*> list;
+    for (const std::string& argument : arguments)
+        list.push_back(argument.c_str());
+    list.push_back(nullptr);
+    SDL_Process* process = SDL_CreateProcess(list.data(), false);
+    REQUIRE_MESSAGE(process, SDL_GetError());
+    int code = -1;
+    SDL_WaitProcess(process, true, &code);
+    SDL_DestroyProcess(process);
+    return code;
 }
 
 // A white picture of 8 x 8 pixels.
@@ -109,7 +112,7 @@ TEST_CASE("a small level is made, saved, opened again and played") {
         REQUIRE_OK(doc.set_element({ground.value()}, "Collider", "size", 0, 320.0f));
 
         // A crate from an imported picture, turned into a prefab and placed three times.
-        REQUIRE_OK(write_png(white_square(), path_text(dir.path() / "Crate.png")));
+        REQUIRE_OK(write_png(white_square(), path_to_utf8(dir.path() / "Crate.png")));
         Result<AssetId> texture = session->import_file(dir.path() / "Crate.png");
         REQUIRE_OK(texture);
         Result<EntityKey> crate = session->place_asset(texture.value(), {100.0f, 40.0f});
@@ -134,7 +137,8 @@ TEST_CASE("a small level is made, saved, opened again and played") {
         const Json before = doc.to_json();
         REQUIRE_OK(session->play());
         CHECK_FALSE(doc.rename(ground.value(), "x").ok());
-        for (int i = 0; i < 120; ++i) session->engine().frame();
+        for (int i = 0; i < 120; ++i)
+            session->engine().frame();
         CHECK(session->engine().scripts().error_count() == 0);
         CHECK(position_of(*session, "crate").y == doctest::Approx(140.0f).epsilon(0.02));
         session->set_paused(true);
@@ -173,9 +177,71 @@ TEST_CASE("a small level is made, saved, opened again and played") {
         CHECK_FALSE(session->scene_has_file());
         CHECK_FALSE(session->save().ok());
     }
-    CHECK(run_player("\"" + path_text(game) + "\" --frames 60 --fixed --hidden --strict") == 0);
-    CHECK(run_player("\"" + path_text(game) +
-                     "\" --scene scenes/second-level --frames 60 --fixed --hidden --strict") == 0);
+    CHECK(run_player({path_to_utf8(game), "--frames", "60", "--fixed", "--hidden", "--strict"}) == 0);
+    CHECK(run_player({path_to_utf8(game), "--scene", "scenes/second-level", "--frames", "60", "--fixed", "--hidden",
+                      "--strict"}) == 0);
+}
+
+TEST_CASE("folders and names with Bengali and accented letters") {
+    TempDir dir("unicode-\xE0\xA6\x96\xE0\xA7\x87\xE0\xA6\xB2\xE0\xA6\xBE-\xC3\xA9t\xC3\xA9");  // khela, ete
+    const std::string word = "\xE0\xA6\xAC\xE0\xA6\xBE\xE0\xA6\x82\xE0\xA6\xB2\xE0\xA6\xBE";       // bangla
+    const std::filesystem::path game = dir.path() / path_from_utf8(word + " jeu d'\xC3\xA9t\xC3\xA9");
+    REQUIRE_OK(create_project({game, word, 320, 180}));
+    const std::filesystem::path picture = dir.path() / path_from_utf8(word + ".png");
+    REQUIRE_OK(write_png(white_square(), path_to_utf8(picture)));
+    std::filesystem::create_directories(game / "textures");
+    const std::filesystem::path inside = game / "textures" / path_from_utf8("\xC3\xA9toile.png");
+    std::filesystem::copy_file(picture, inside);
+    Json saved;
+    {
+        auto session = open_session(game);
+        CHECK(session->engine().project().name == word);
+        Result<AssetId> outside_id = session->import_file(picture);
+        REQUIRE_OK(outside_id);
+        Result<AssetId> inside_id = session->import_file(inside);
+        REQUIRE_OK(inside_id);
+        CHECK(session->engine().assets().info(inside_id.value())->path == "textures/\xC3\xA9toile.png");
+        REQUIRE_OK(session->place_asset(outside_id.value(), {50.0f, 50.0f}));
+        Result<EntityKey> star = session->place_asset(inside_id.value(), {80.0f, 50.0f});
+        REQUIRE_OK(star);
+        REQUIRE_OK(session->document().rename(star.value(), word));
+        REQUIRE_OK(session->document().set_tags({star.value()}, {word, "\xD8\xB9\xD8\xB1\xD8\xA8\xD9\x8A"}));
+        REQUIRE_OK(session->save_as_prefab(star.value(), word));
+        REQUIRE_OK(session->save());
+        REQUIRE_OK(session->save_as(word));
+        saved = session->document().to_json();
+    }
+    {
+        auto session = open_session(game);
+        CHECK(session->document().to_json() == saved);
+        CHECK(position_of(*session, word) == Vec2{80.0f, 50.0f});
+        REQUIRE_OK(session->play());
+        session->engine().frame();
+        REQUIRE_OK(session->stop());
+    }
+    CHECK(run_player({path_to_utf8(game), "--frames", "10", "--fixed", "--hidden", "--strict"}) == 0);
+}
+
+TEST_CASE("fallback fonts are chosen in the manifest") {
+    TempDir dir("fallbacks");
+    const std::filesystem::path game = dir.path() / "game";
+    REQUIRE_OK(create_project({game, "Fonts", 320, 180}));
+    dir.write("a.ttf", "a");
+    dir.write("b.ttf", "b");
+    auto session = open_session(game);
+    const AssetId a = session->import_file(dir.path() / "a.ttf").value();
+    const AssetId b = session->import_file(dir.path() / "b.ttf").value();
+    REQUIRE_OK(session->set_asset_option(a, "fallbacks", Json::array({b.str()})));
+    const AssetManager& assets = session->engine().assets();
+    CHECK(font_fallbacks(*assets.info(a)) == std::vector<AssetId>{b});
+    CHECK(uses_font(assets, a, b));
+    CHECK_FALSE(uses_font(assets, b, a));
+    CHECK_FALSE(session->remove_asset(b).ok());
+    const std::string manifest = read_text(game / "assets.json").value();
+    CHECK(manifest.find("fallbacks") != std::string::npos);
+    REQUIRE_OK(session->set_asset_option(a, "fallbacks", Json()));
+    CHECK(read_text(game / "assets.json").value().find("fallbacks") == std::string::npos);
+    REQUIRE_OK(session->remove_asset(b));
 }
 
 TEST_CASE("a broken project gives a message, not a crash") {

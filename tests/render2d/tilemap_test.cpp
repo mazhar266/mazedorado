@@ -1,5 +1,6 @@
 #include "fixture.hpp"
 
+#include "maze/core/log.hpp"
 #include "maze/render2d/scene_renderer.hpp"
 #include "maze/render2d/tilemap.hpp"
 
@@ -324,4 +325,71 @@ TEST_CASE("tilemap: a tileset image of the wrong asset type is an error") {
     project.open();
     const auto handle = project.assets->load_now<TilemapData>(AssetId("maps/level"));
     CHECK(handle.state() == AssetState::Failed);
+}
+
+TEST_CASE("tilemap: maps that are too large or too deep fail with a clear error") {
+    Json map = map_json();
+    map["layers"] = Json::array();
+    map["width"] = map["height"] = 1'000'000;             // no layer, so no tile data that could be missing
+    CHECK(contains(error_of(map), "too large"));
+    map["width"] = 4'000'001, map["height"] = 1;
+    CHECK_FALSE(parse(map.dump()).ok());
+    map["width"] = map["height"] = 2000;                  // just allowed
+    CHECK(parse(map.dump()).ok());
+
+    // Each layer is allowed, all together are not.
+    map["width"] = map["height"] = 1500;
+    const Json layer = {{"type", "tilelayer"}, {"name", "l"}, {"data", std::vector<int>(1500 * 1500, 0)}};
+    map["layers"] = Json::array({layer});
+    CHECK(parse(map.dump()).ok());
+    map["layers"].push_back(layer);
+    CHECK(contains(error_of(map), "too large"));
+
+    const auto nested = [](int depth) {
+        Json layers = Json::array();
+        for (int i = 0; i < depth; ++i)
+            layers = Json::array({{{"type", "group"}, {"name", "g"}, {"layers", layers}}});
+        Json out = map_json();
+        out["layers"] = layers;
+        return out;
+    };
+    CHECK(parse(nested(32).dump()).ok());
+    CHECK(contains(error_of(nested(33)), "groups"));
+    std::string deep = nested(0).dump();
+    const std::string group = R"({"type":"group","name":"g","layers":[)";
+    std::string open, close;
+    for (int i = 0; i < 100'000; ++i)
+        open += group, close += "]}";
+    const std::string empty = R"("layers":[])";
+    deep.replace(deep.find(empty), empty.size(), R"("layers":[)" + open + close + "]");
+    CHECK_FALSE(parse(deep).ok());
+}
+
+TEST_CASE("tilemap: one warning names the features that are not read") {
+    const auto warnings = [](const Json& map) {
+        const auto old = log::recent();
+        const std::uint64_t after = old.empty() ? 0 : old.back().sequence;
+        REQUIRE(parse(map.dump()).ok());
+        std::vector<std::string> out;
+        for (const log::Message& m : log::recent(after)) {
+            if (contains(m.text, "not supported")) out.push_back(m.text);
+        }
+        return out;
+    };
+    Json map = map_json();
+    map["tilesets"][0]["tileoffset"] = {{"x", 0}, {"y", 0}};
+    CHECK(warnings(map).empty());
+    map["tilesets"][0]["tileoffset"]["y"] = 3;
+    for (int id : {2, 3}) {
+        map["tilesets"][0]["tiles"].push_back({{"id", id}, {"animation", {{{"tileid", 0}, {"duration", 100}}}}});
+    }
+    Json& objects = map["layers"][1]["layers"][1]["objects"];
+    objects.push_back({{"id", 20}, {"polygon", {{{"x", 0}, {"y", 0}}}}});
+    objects.push_back({{"id", 21}, {"polyline", {{{"x", 0}, {"y", 0}}}}});
+    const auto found = warnings(map);
+    REQUIRE(found.size() == 1);
+    CHECK(contains(found[0], "maps/level.tmj"));
+    CHECK(contains(found[0], "offset"));
+    CHECK(contains(found[0], "animated"));
+    CHECK(contains(found[0], "polygons"));
 }

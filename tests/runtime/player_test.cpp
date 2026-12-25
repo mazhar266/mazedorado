@@ -9,10 +9,10 @@ using maze::run_player;
 namespace {
 struct Fixture : Game {
     int run(std::vector<std::string> options) const {
-        options.insert(options.begin(), {dir.path().string(), "--hidden", "--log", "warn"});
+        options.insert(options.begin(), {maze::path_to_utf8(dir.path()), "--hidden", "--log", "warn"});
         return run_player(options);
     }
-    std::string path(std::string_view name) const { return (dir / name).string(); }
+    std::string path(std::string_view name) const { return maze::path_to_utf8(dir / name); }
 };
 }  // namespace
 
@@ -83,4 +83,42 @@ TEST_CASE_FIXTURE(Fixture, "input replay") {
 TEST_CASE_FIXTURE(Fixture, "screenshot of the last frame") {
     CHECK(run({"--frames", "10", "--fixed", "--screenshot", path("shot.png")}) == 0);
     CHECK(dir.read("shot.png").starts_with("\x89PNG"));
+}
+
+TEST_CASE_FIXTURE(Fixture, "folders with Bengali and accented letters") {
+    namespace fs = std::filesystem;
+    const std::string name = "\xE0\xA6\x86\xE0\xA6\xAE\xE0\xA6\xBE\xE0\xA6\xB0 "
+                             "\xE0\xA6\x96\xE0\xA7\x87\xE0\xA6\xB2\xE0\xA6\xBE \xC3\xA9t\xC3\xA9";
+    // An asset with such a name, and a folder for the log and saves too.
+    project(R"(, "organization": ")" + name + "\"");
+    script(R"(if maze.input.pressed("fire") then assert(maze.save.write("slot", { 1 })) end)");
+    fs::rename(dir / "main.json", dir.path() / maze::path_from_utf8(name + ".json"));
+    std::string manifest = dir.read("assets.json");
+    manifest.replace(manifest.find("main.json"), 9, name + ".json");
+    dir.write("assets.json", manifest);
+    dir.write("input.json", R"([{"frame": 1, "binding": "key:space", "value": 1}])");
+
+    const fs::path folder = dir.path() / maze::path_from_utf8(name);
+    fs::create_directories(folder);
+    for (const char* file : {"project.json", "assets.json", "other.json", "player.lua", "startup.lua", "input.json"})
+        fs::rename(dir / file, folder / file);
+    fs::rename(dir.path() / maze::path_from_utf8(name + ".json"), folder / maze::path_from_utf8(name + ".json"));
+
+    const std::string project_dir = maze::path_to_utf8(folder);
+    CHECK(run_player({project_dir, "--hidden", "--strict", "--fixed", "--frames", "5", "--input",
+                      project_dir + "/input.json", "--screenshot", project_dir + "/" + name + ".png"}) == 0);
+    CHECK(fs::file_size(folder / maze::path_from_utf8(name + ".png")) > 0);
+    const fs::path data = dir / "pref" / maze::path_from_utf8(name) / "test";
+    CHECK(fs::exists(data / "log.txt"));
+    CHECK(fs::exists(data / "saves" / "slot.json"));
+    CHECK_FALSE(logged("[error]"));
+    CHECK(run_player({project_dir + name}) == 1);
+}
+
+TEST_CASE_FIXTURE(Fixture, "deeply nested files are refused") {
+    const std::string deep = std::string(100000, '[') + std::string(100000, ']');
+    dir.write("main.json",
+              R"({"version": 1, "entities": [{"components": {"Script": {"properties": {"a": )" + deep + "}}}}]}");
+    CHECK(run({"--frames", "1"}) == 1);
+    CHECK(logged("nested more than"));
 }

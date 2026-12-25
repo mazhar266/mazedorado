@@ -93,7 +93,8 @@ Json SceneDocument::full_scene(const State& state) const {
     Json scene = *state.base;
     scene["version"] = kSceneVersion;
     Json entities = Json::array();
-    for (const RecordPtr& record : state.entities) entities.push_back(record->json);
+    for (const RecordPtr& record : state.entities)
+        entities.push_back(record->json);
     scene["entities"] = std::move(entities);
     return scene;
 }
@@ -162,8 +163,10 @@ Result<void> SceneDocument::sync(const State& from, const State& to) {
         Result<Entity> created = scenes_->serializer().create_entity(registry, to.entities[i]->json);
         if (!created) return Error{created.error()};
         if (created.value().index != i) return load_all(to);
-        if (i < common) handles_[i] = created.value();
-        else handles_.push_back(created.value());
+        if (i < common)
+            handles_[i] = created.value();
+        else
+            handles_.push_back(created.value());
     }
     return {};
 }
@@ -263,8 +266,7 @@ Result<EntityKey> SceneDocument::create(Json entity, std::string label) {
     return key;
 }
 
-Result<std::vector<EntityKey>> SceneDocument::paste(const std::vector<Json>& entities, Vec2 offset,
-                                                    std::string label) {
+Result<std::vector<EntityKey>> SceneDocument::paste(const std::vector<Json>& entities, Vec2 offset, std::string label) {
     std::vector<EntityKey> keys;
     if (entities.empty()) return keys;
     State next = state_;
@@ -311,16 +313,20 @@ Result<void> SceneDocument::remove(const std::vector<EntityKey>& keys) {
 
 Result<void> SceneDocument::rename(EntityKey key, const std::string& name) {
     return edit({key}, "Rename", {}, [&](Json& entity) {
-        if (name.empty()) entity.erase("name");
-        else entity["name"] = name;
+        if (name.empty())
+            entity.erase("name");
+        else
+            entity["name"] = name;
     });
 }
 
 Result<void> SceneDocument::set_tags(EntityKey key, const std::vector<std::string>& tags) {
     return edit({key}, "Change tags", {}, [&](Json& entity) {
         // An instance must be able to have no tags although its prefab has some.
-        if (tags.empty() && !entity.contains("prefab")) entity.erase("tags");
-        else entity["tags"] = tags;
+        if (tags.empty() && !entity.contains("prefab"))
+            entity.erase("tags");
+        else
+            entity["tags"] = tags;
     });
 }
 
@@ -350,16 +356,20 @@ Result<void> SceneDocument::add_component(const std::vector<EntityKey>& keys, co
         const auto it = components.find(component);
         if (it != components.end() && !it->is_null()) return;
         const Json* prefab = prefab_document(entity);
-        if (prefab && find_path(*prefab, "components", component)) components.erase(component);
-        else components[component] = Json::object();
+        if (prefab && find_path(*prefab, "components", component))
+            components.erase(component);
+        else
+            components[component] = Json::object();
     });
 }
 
 Result<void> SceneDocument::remove_component(const std::vector<EntityKey>& keys, const std::string& component) {
     return edit(keys, "Remove " + component, {}, [&](Json& entity) {
         const Json* prefab = prefab_document(entity);
-        if (prefab && find_path(*prefab, "components", component)) child(entity, "components")[component] = nullptr;
-        else if (entity.contains("components")) entity["components"].erase(component);
+        if (prefab && find_path(*prefab, "components", component))
+            child(entity, "components")[component] = nullptr;
+        else if (entity.contains("components"))
+            entity["components"].erase(component);
     });
 }
 
@@ -421,14 +431,14 @@ Result<void> SceneDocument::set_positions(const std::vector<std::pair<EntityKey,
         const Transform* transform = scenes_->registry().try_get<Transform>(entity(key));
         if (transform) values.push_back({position.x, position.y, transform->position.z});
     }
-    return edit(keys, "Move", std::move(merge_key), [&](Json& entity) {
-        child(child(entity, "components"), "Transform")["position"] = values[next++];
-    });
+    return edit(keys, "Move", std::move(merge_key),
+                [&](Json& entity) { child(child(entity, "components"), "Transform")["position"] = values[next++]; });
 }
 
 Result<void> SceneDocument::move(const std::vector<EntityKey>& keys, Vec2 delta, std::string merge_key) {
     std::vector<std::pair<EntityKey, Vec2>> positions;
-    for (const EntityKey key : keys) positions.emplace_back(key, position(key) + delta);
+    for (const EntityKey key : keys)
+        positions.emplace_back(key, position(key) + delta);
     return set_positions(positions, std::move(merge_key));
 }
 
@@ -447,8 +457,10 @@ std::vector<std::string> SceneDocument::preload() const {
 Result<void> SceneDocument::set_preload(const std::vector<std::string>& assets) {
     State next = state_;
     Json base = *state_.base;
-    if (assets.empty()) base.erase("preload");
-    else base["preload"] = assets;
+    if (assets.empty())
+        base.erase("preload");
+    else
+        base["preload"] = assets;
     if (base == *state_.base) return {};
     next.base = std::make_shared<Json>(std::move(base));
     if (Result<void> valid = scenes_->serializer().validate(full_scene(next)); !valid) return valid;

@@ -17,6 +17,7 @@
 #include "maze/script/script_system.hpp"
 #include "model/session.hpp"
 #include "ui/editor_ui.hpp"
+#include "ui/fonts/font_files.hpp"
 #include "ui/imgui_layer.hpp"
 #include "ui/scripted_input.hpp"
 
@@ -26,6 +27,7 @@ std::string usage() {
     return "Usage: maze_editor [project folder] [options]\n"
            "  --scene <id>          open this scene instead of the start scene\n"
            "  --size <w>x<h>        window size\n"
+           "  --font <file>         use this font too, for letters that the panels cannot show\n"
            "\n"
            "For tests and screenshots:\n"
            "  --frames <n>          stop after n frames\n"
@@ -48,10 +50,10 @@ Result<AppOptions> parse_options(const std::vector<std::string>& arguments) {
         }
         if (!argument.starts_with("--")) {
             if (!options.project.empty()) return Error{"only one project folder can be given"};
-            options.project = path_from_text(argument);
+            options.project = path_from_utf8(argument);
             continue;
         }
-        const auto known = {"--scene", "--size", "--frames", "--screenshot", "--script"};
+        const auto known = {"--scene", "--size", "--frames", "--screenshot", "--script", "--font"};
         if (std::find(known.begin(), known.end(), argument) == known.end()) return Error{"unknown option " + argument};
         if (i + 1 >= arguments.size()) return Error{argument + " needs a value"};
         const std::string& value = arguments[++i];
@@ -68,14 +70,15 @@ Result<AppOptions> parse_options(const std::vector<std::string>& arguments) {
                 !number(std::string_view(value).substr(x + 1), options.height))
                 return Error{"--size needs a value such as 1280x720"};
         } else if (argument == "--screenshot") {
-            options.screenshot = path_from_text(value);
+            options.screenshot = path_from_utf8(value);
+        } else if (argument == "--font") {
+            options.fonts.push_back(path_from_utf8(value));
         } else {
-            options.script = path_from_text(value);
+            options.script = path_from_utf8(value);
         }
     }
     if (!options.screenshot.empty() && !options.frames && options.script.empty())
         return Error{"--screenshot needs --frames or --script"};
-    if (!options.script.empty() && options.project.empty()) return Error{"--script needs a project folder"};
     return options;
 }
 
@@ -90,6 +93,14 @@ std::filesystem::path App::settings_dir() const {
     if (scripted()) return {};  // tests neither read nor change the user's settings
     Result<std::filesystem::path> dir = preference_dir("mazedorado", "editor");
     return dir ? dir.value() : std::filesystem::path{};
+}
+
+std::vector<std::filesystem::path> App::fonts() const {
+    std::vector<std::filesystem::path> files = options_.fonts;
+    if (const std::filesystem::path settings = settings_dir(); !settings.empty())
+        for (std::filesystem::path& file : fonts_in(settings / "fonts"))
+            files.push_back(std::move(file));
+    return files;
 }
 
 int App::run() {
@@ -146,7 +157,7 @@ bool App::open_project(const std::filesystem::path& dir, AssetId scene) {
     Result<std::unique_ptr<EditorSession>> session = EditorSession::open(config);
     if (!session) {
         error_ = "The project could not be opened.\n" + session.error();
-        log::warn("cannot open {}: {}", path_text(dir), session.error());
+        log::warn("cannot open {}: {}", path_to_utf8(dir), session.error());
         return false;
     }
     error_.clear();
@@ -157,7 +168,7 @@ bool App::open_project(const std::filesystem::path& dir, AssetId scene) {
     SDL_SetWindowResizable(engine.window().native(), true);
     const std::filesystem::path settings = settings_dir();
     imgui_ = std::make_unique<ImGuiLayer>(engine.window(), engine.renderer(),
-                                          settings.empty() ? settings : settings / "layout.ini");
+                                          settings.empty() ? settings : settings / "layout.ini", fonts());
     ui_ = std::make_unique<EditorUi>(*session_);
     engine.set_event_hook([this](const SDL_Event& event) {
         imgui_->handle_event(event);
@@ -177,16 +188,19 @@ void App::close_project() {
     session_.reset();
 }
 
+void App::run_script_step() {
+    if (!script_) return;
+    if (Result<void> done = script_->run_step(session_.get(), ui_.get()); !done) {
+        std::fprintf(stderr, "%s\n", done.error().c_str());
+        exit_code_ = 3;
+    }
+}
+
 bool App::project_frame() {
     imgui_->begin_frame([this] {
         if (script_) script_->feed_mouse();
     });
-    if (script_) {
-        if (Result<void> done = script_->run_step(*session_, *ui_); !done) {
-            std::fprintf(stderr, "%s\n", done.error().c_str());
-            exit_code_ = 3;
-        }
-    }
+    run_script_step();
     ui_->draw();
     imgui_->end_frame();
     if (options_.frames && frame_ == *options_.frames && !options_.screenshot.empty())
@@ -201,10 +215,10 @@ bool App::project_frame() {
 
     const EditorUi::Request request = ui_->take_request();
     switch (request.kind) {
-        case EditorUi::Request::Kind::None: break;
-        case EditorUi::Request::Kind::Quit: return false;
-        case EditorUi::Request::Kind::CloseProject: close_project(); break;
-        case EditorUi::Request::Kind::OpenProject: open_project(request.project, request.scene); break;
+    case EditorUi::Request::Kind::None: break;
+    case EditorUi::Request::Kind::Quit: return false;
+    case EditorUi::Request::Kind::CloseProject: close_project(); break;
+    case EditorUi::Request::Kind::OpenProject: open_project(request.project, request.scene); break;
     }
     return true;
 }
@@ -234,7 +248,7 @@ bool App::open_start_screen() {
     }
     renderer_ = std::move(renderer).value();
     input_ = std::make_unique<Input>();
-    imgui_ = std::make_unique<ImGuiLayer>(*window_, *renderer_, std::filesystem::path{});
+    imgui_ = std::make_unique<ImGuiLayer>(*window_, *renderer_, std::filesystem::path{}, fonts());
     browser_.open(FileBrowser::Mode::Folder, home_dir());
     return true;
 }
@@ -253,14 +267,18 @@ bool App::start_frame() {
             return false;
         }))
         return false;
-    imgui_->begin_frame();
+    imgui_->begin_frame([this] {
+        if (script_) script_->feed_mouse();
+    });
+    run_script_step();
     draw_start_screen();
     imgui_->end_frame();
     renderer_->begin_frame({20, 22, 27, 255});
     imgui_->render();
     if (options_.frames && frame_ == *options_.frames && !options_.screenshot.empty()) {
         Result<Image> image = renderer_->read_pixels();
-        Result<void> written = image ? write_png(image.value(), path_text(options_.screenshot)) : Error{image.error()};
+        Result<void> written =
+            image ? write_png(image.value(), path_to_utf8(options_.screenshot)) : Error{image.error()};
         if (!written) {
             std::fprintf(stderr, "%s\n", written.error().c_str());
             exit_code_ = 1;
@@ -297,7 +315,7 @@ void App::draw_start_screen() {
             if (!recent_.empty()) {
                 ImGui::TextDisabled("Recent");
                 for (const std::string& path : recent_)
-                    if (ImGui::Selectable(path.c_str())) open_next_ = path_from_text(path);
+                    if (ImGui::Selectable(path.c_str())) open_next_ = path_from_utf8(path);
                 ImGui::Spacing();
             }
             ImGui::TextDisabled("Choose the folder that contains project.json");
@@ -321,12 +339,14 @@ void App::draw_start_screen() {
             ImGui::PopItemWidth();
             ImGui::TextDisabled("A new folder is made in:");
             browser_.draw(std::max(unit * 8.0f, ImGui::GetContentRegionAvail().y - unit * 7.0f));
-            new_project_.dir = browser_.folder() / path_from_text(make_slug(new_project_.name));
-            ImGui::TextDisabled("%s", new_project_.name.empty() ? "" : path_text(new_project_.dir).c_str());
+            new_project_.dir = browser_.folder() / path_from_utf8(project_slug(new_project_.name));
+            ImGui::TextDisabled("%s", new_project_.name.empty() ? "" : path_to_utf8(new_project_.dir).c_str());
             ImGui::BeginDisabled(new_project_.name.empty());
             if (ImGui::Button("Create", {unit * 9.0f, 0.0f})) {
-                if (Result<void> created = create_project(new_project_); created) open_next_ = new_project_.dir;
-                else error_ = created.error();
+                if (Result<void> created = create_project(new_project_); created)
+                    open_next_ = new_project_.dir;
+                else
+                    error_ = created.error();
             }
             ImGui::EndDisabled();
             ImGui::EndTabItem();
@@ -347,13 +367,13 @@ void App::load_recent() {
     Result<Json> json = parse_json(text.value(), "recent.json");
     if (!json || !json.value().is_array()) return;
     for (const Json& path : json.value())
-        if (path.is_string() && is_project(path_from_text(path.get<std::string>())))
+        if (path.is_string() && is_project(path_from_utf8(path.get<std::string>())))
             recent_.push_back(path.get<std::string>());
 }
 
 void App::remember(const std::filesystem::path& dir) {
     std::error_code error;
-    const std::string path = path_text(std::filesystem::absolute(dir, error).lexically_normal());
+    const std::string path = path_to_utf8(std::filesystem::absolute(dir, error).lexically_normal());
     std::erase(recent_, path);
     recent_.insert(recent_.begin(), path);
     if (recent_.size() > 8) recent_.resize(8);

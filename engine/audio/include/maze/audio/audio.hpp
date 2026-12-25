@@ -44,7 +44,7 @@ struct PlayOptions {
 
 class AudioSystem {
 public:
-    static std::unique_ptr<AudioSystem> create(const AudioConfig& config);   // logs a warning when there is no device
+    static std::unique_ptr<AudioSystem> create(const AudioConfig& config);  // logs a warning when there is no device
     ~AudioSystem();
     AudioSystem(const AudioSystem&) = delete;
     AudioSystem& operator=(const AudioSystem&) = delete;
@@ -52,22 +52,22 @@ public:
     void register_assets(AssetManager& assets);
 
     VoiceId play(AssetId sound, const PlayOptions& options = {});
-    void stop(VoiceId voice);            // finished or unknown voices are ignored
+    void stop(VoiceId voice);  // finished or unknown voices are ignored
     void set_volume(VoiceId voice, float volume);
     bool playing(VoiceId voice) const;
-    void stop_effects();                 // all voices on the sfx bus; the runtime calls it on a scene switch
+    void stop_effects();  // all voices on the sfx bus; the runtime calls it on a scene switch
 
     // One music track at a time; it continues across scenes. Playing the current track again does nothing.
     void play_music(AssetId sound, float volume = 1.0f, float fade_seconds = 0.0f, bool loop = true);
     void stop_music(float fade_seconds = 0.0f);
-    AssetId music() const;               // empty when none
+    AssetId music() const;  // empty when none
 
     void set_master_volume(float volume);
     void set_bus_volume(AudioBus bus, float volume);
     float master_volume() const;
     float bus_volume(AudioBus bus) const;
 
-    void set_paused(bool paused);        // everything
+    void set_paused(bool paused);  // everything
     // Once per frame: starts AudioSource components it has not seen, stops those whose entity is gone.
     void update(Registry& registry);
 

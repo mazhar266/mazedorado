@@ -49,8 +49,10 @@ void field_label(const char* name, bool changed, const std::string& help) {
     ImGui::TableNextRow();
     ImGui::TableNextColumn();
     ImGui::AlignTextToFramePadding();
-    if (changed) ImGui::TextColored(kOverrideColor, "%s", name);
-    else ImGui::TextUnformatted(name);
+    if (changed)
+        ImGui::TextColored(kOverrideColor, "%s", name);
+    else
+        ImGui::TextUnformatted(name);
     if (!help.empty()) ImGui::SetItemTooltip("%s", help.c_str());
 }
 
@@ -68,8 +70,10 @@ std::optional<std::string> EditorUi::text_input(const char* label, const std::st
     std::string text = id == input_id_ ? input_text_ : value;
     ImGui::SetNextItemWidth(-1.0f);
     const float line = ImGui::GetTextLineHeight();
-    if (multiline) ImGui::InputTextMultiline(label, &text, {-1.0f, line * 4.5f});
-    else ImGui::InputText(label, &text);
+    if (multiline)
+        ImGui::InputTextMultiline(label, &text, {-1.0f, line * 4.5f});
+    else
+        ImGui::InputText(label, &text);
     if (ImGui::IsItemActive()) {
         input_id_ = id;
         input_text_ = text;
@@ -121,10 +125,11 @@ std::optional<AssetId> EditorUi::asset_input(const char* label, AssetId value, c
         // Shows that an asset of another type is not accepted.
         const ImGuiPayload* current = ImGui::GetDragDropPayload();
         if (current && current->IsDataType(kAssetPayload)) {
-            const AssetId id(std::string_view(static_cast<const char*>(current->Data),
-                                              static_cast<std::size_t>(current->DataSize)));
+            const AssetId id(
+                std::string_view(static_cast<const char*>(current->Data), static_cast<std::size_t>(current->DataSize)));
             const AssetInfo* info = assets.info(id);
-            if (info && (type.empty() || info->type == type) && ImGui::AcceptDragDropPayload(kAssetPayload)) result = id;
+            if (info && (type.empty() || info->type == type) && ImGui::AcceptDragDropPayload(kAssetPayload))
+                result = id;
         }
         ImGui::EndDragDropTarget();
     }
@@ -149,7 +154,8 @@ std::optional<Json> EditorUi::json_input(const char* label, const Json& value, c
     if (example.is_number() && value.is_number()) {
         double number = value.get<double>();
         const float speed = std::max(0.01f, static_cast<float>(std::abs(number)) * 0.005f);
-        if (ImGui::DragScalar(label, ImGuiDataType_Double, &number, speed, nullptr, nullptr, "%.6g")) return Json(number);
+        if (ImGui::DragScalar(label, ImGuiDataType_Double, &number, speed, nullptr, nullptr, "%.6g"))
+            return Json(number);
         return std::nullopt;
     }
     if (example.is_string() && value.is_string()) {
@@ -212,8 +218,7 @@ void EditorUi::draw_inspector_panel() {
             ImGui::TableNextColumn();
             ImGui::AlignTextToFramePadding();
             ImGui::TextColored(kOverrideColor, "%s", prefab.str().c_str());
-            if (ImGui::SmallButton("Apply"))
-                action([this, key] { return session_->apply_to_prefab(key); });
+            if (ImGui::SmallButton("Apply")) action([this, key] { return session_->apply_to_prefab(key); });
             ImGui::SetItemTooltip("Store this entity's values in the prefab file");
             ImGui::SameLine();
             if (ImGui::SmallButton("Unlink")) action([this, key] { return session_->unlink_prefab(key); });
@@ -227,8 +232,10 @@ void EditorUi::draw_inspector_panel() {
     // Transform first, the others by name.
     std::stable_partition(all.begin(), all.end(), [](const ComponentInfo* info) { return info->name == "Transform"; });
     for (const ComponentInfo* info : all) {
-        if (info->has(registry, e)) draw_component(key, *info);
-        else missing.push_back(info);
+        if (info->has(registry, e))
+            draw_component(key, *info);
+        else
+            missing.push_back(info);
     }
 
     ImGui::Spacing();
@@ -260,8 +267,10 @@ void EditorUi::draw_component(EntityKey key, const ComponentInfo& info) {
         const void* data = info.const_data(session_->engine().registry(), doc().entity(key));
         for (const FieldInfo& field : info.fields) {
             const Json value = field.get(data);
-            if (info.name == "Script" && field.type == FieldType::Json) draw_script_properties(key, value);
-            else draw_field(key, info, field, value);
+            if (info.name == "Script" && field.type == FieldType::Json)
+                draw_script_properties(key, value);
+            else
+                draw_field(key, info, field, value);
         }
         ImGui::EndTable();
     }
@@ -301,9 +310,9 @@ void EditorUi::draw_field(EntityKey key, const ComponentInfo& info, const FieldI
     // Several numbers side by side; only the one that was changed is stored for all selected entities.
     const auto numbers = [&](int count) {
         static constexpr const char* kFormat[] = {"%.5g", "%.5g", "%.5g", "%.5g"};
-        const float width = (ImGui::GetContentRegionAvail().x - ImGui::GetStyle().ItemInnerSpacing.x *
-                                                                    static_cast<float>(count - 1)) /
-                            static_cast<float>(count);
+        const float width =
+            (ImGui::GetContentRegionAvail().x - ImGui::GetStyle().ItemInnerSpacing.x * static_cast<float>(count - 1)) /
+            static_cast<float>(count);
         for (int i = 0; i < count; ++i) {
             float number = value.at(static_cast<std::size_t>(i)).get<float>();
             ImGui::PushID(i);
@@ -318,69 +327,69 @@ void EditorUi::draw_field(EntityKey key, const ComponentInfo& info, const FieldI
 
     ImGui::SetNextItemWidth(-1.0f);
     switch (field.type) {
-        case FieldType::Bool: {
-            bool on = value.get<bool>();
-            if (ImGui::Checkbox("##value", &on)) store(on);
-            break;
+    case FieldType::Bool: {
+        bool on = value.get<bool>();
+        if (ImGui::Checkbox("##value", &on)) store(on);
+        break;
+    }
+    case FieldType::Int: {
+        int number = value.get<int>();
+        const int low = field.options.min ? static_cast<int>(*field.options.min) : std::numeric_limits<int>::min();
+        const int high = field.options.max ? static_cast<int>(*field.options.max) : std::numeric_limits<int>::max();
+        const bool limited = field.options.min || field.options.max;
+        if (ImGui::DragInt("##value", &number, 0.1f, limited ? low : 0, limited ? high : 0, "%d",
+                           ImGuiSliderFlags_AlwaysClamp))
+            store(limited ? std::clamp(number, low, high) : number);
+        break;
+    }
+    case FieldType::Float: {
+        float number = value.get<float>();
+        const float low = field.options.min ? static_cast<float>(*field.options.min) : -FLT_MAX;
+        const float high = field.options.max ? static_cast<float>(*field.options.max) : FLT_MAX;
+        const float speed = std::clamp(std::abs(number) * 0.01f, 0.01f, 1.0f);
+        if (ImGui::DragFloat("##value", &number, speed, low, high, "%.5g", ImGuiSliderFlags_AlwaysClamp))
+            store(std::clamp(number, low, high));
+        break;
+    }
+    case FieldType::String: {
+        const std::string text = value.get<std::string>();
+        if (const auto next = text_input("##value", text, field.name == "text" || contains(text, "\n"))) store(*next);
+        break;
+    }
+    case FieldType::Vec2: numbers(2); break;
+    case FieldType::Vec3: numbers(3); break;
+    case FieldType::Rect: numbers(4); break;
+    case FieldType::Color: {
+        Color color = value.get<Color>();
+        float rgba[4] = {static_cast<float>(color.r) / 255.0f, static_cast<float>(color.g) / 255.0f,
+                         static_cast<float>(color.b) / 255.0f, static_cast<float>(color.a) / 255.0f};
+        if (ImGui::ColorEdit4("##value", rgba, ImGuiColorEditFlags_AlphaBar | ImGuiColorEditFlags_AlphaPreviewHalf)) {
+            const auto byte = [](float v) {
+                return static_cast<std::uint8_t>(std::lround(std::clamp(v, 0.0f, 1.0f) * 255.0f));
+            };
+            store(Json(Color{byte(rgba[0]), byte(rgba[1]), byte(rgba[2]), byte(rgba[3])}));
         }
-        case FieldType::Int: {
-            int number = value.get<int>();
-            const int low = field.options.min ? static_cast<int>(*field.options.min) : std::numeric_limits<int>::min();
-            const int high = field.options.max ? static_cast<int>(*field.options.max) : std::numeric_limits<int>::max();
-            const bool limited = field.options.min || field.options.max;
-            if (ImGui::DragInt("##value", &number, 0.1f, limited ? low : 0, limited ? high : 0, "%d",
-                               ImGuiSliderFlags_AlwaysClamp))
-                store(limited ? std::clamp(number, low, high) : number);
-            break;
+        break;
+    }
+    case FieldType::Asset:
+        if (const auto id = asset_input("##value", value.get<AssetId>(), field.options.asset_type)) store(id->str());
+        break;
+    case FieldType::Enum: {
+        const std::string current = value.get<std::string>();
+        if (ImGui::BeginCombo("##value", current.c_str())) {
+            for (const std::string& option : field.enum_values)
+                if (ImGui::Selectable(option.c_str(), option == current)) store(option);
+            ImGui::EndCombo();
         }
-        case FieldType::Float: {
-            float number = value.get<float>();
-            const float low = field.options.min ? static_cast<float>(*field.options.min) : -FLT_MAX;
-            const float high = field.options.max ? static_cast<float>(*field.options.max) : FLT_MAX;
-            const float speed = std::clamp(std::abs(number) * 0.01f, 0.01f, 1.0f);
-            if (ImGui::DragFloat("##value", &number, speed, low, high, "%.5g", ImGuiSliderFlags_AlwaysClamp))
-                store(std::clamp(number, low, high));
-            break;
-        }
-        case FieldType::String: {
-            const std::string text = value.get<std::string>();
-            if (const auto next = text_input("##value", text, field.name == "text" || contains(text, "\n"))) store(*next);
-            break;
-        }
-        case FieldType::Vec2: numbers(2); break;
-        case FieldType::Vec3: numbers(3); break;
-        case FieldType::Rect: numbers(4); break;
-        case FieldType::Color: {
-            Color color = value.get<Color>();
-            float rgba[4] = {static_cast<float>(color.r) / 255.0f, static_cast<float>(color.g) / 255.0f,
-                             static_cast<float>(color.b) / 255.0f, static_cast<float>(color.a) / 255.0f};
-            if (ImGui::ColorEdit4("##value", rgba, ImGuiColorEditFlags_AlphaBar | ImGuiColorEditFlags_AlphaPreviewHalf)) {
-                const auto byte = [](float v) {
-                    return static_cast<std::uint8_t>(std::lround(std::clamp(v, 0.0f, 1.0f) * 255.0f));
-                };
-                store(Json(Color{byte(rgba[0]), byte(rgba[1]), byte(rgba[2]), byte(rgba[3])}));
-            }
-            break;
-        }
-        case FieldType::Asset:
-            if (const auto id = asset_input("##value", value.get<AssetId>(), field.options.asset_type)) store(id->str());
-            break;
-        case FieldType::Enum: {
-            const std::string current = value.get<std::string>();
-            if (ImGui::BeginCombo("##value", current.c_str())) {
-                for (const std::string& option : field.enum_values)
-                    if (ImGui::Selectable(option.c_str(), option == current)) store(option);
-                ImGui::EndCombo();
-            }
-            break;
-        }
-        case FieldType::StringList:
-            if (const auto text = text_input("##value", join(value))) store(split(*text));
-            ImGui::SetItemTooltip("Several values with commas between them");
-            break;
-        case FieldType::Json:
-            if (const auto next = json_input("##value", value, Json())) store(*next);
-            break;
+        break;
+    }
+    case FieldType::StringList:
+        if (const auto text = text_input("##value", join(value))) store(split(*text));
+        ImGui::SetItemTooltip("Several values with commas between them");
+        break;
+    case FieldType::Json:
+        if (const auto next = json_input("##value", value, Json())) store(*next);
+        break;
     }
     ImGui::PopID();
 }
@@ -388,7 +397,8 @@ void EditorUi::draw_field(EntityKey key, const ComponentInfo& info, const FieldI
 const Result<Json>& EditorUi::script_defaults(AssetId script) {
     const auto it = script_defaults_.find(script.index());
     if (it != script_defaults_.end()) return it->second;
-    return script_defaults_.emplace(script.index(), session_->engine().scripts().script_properties(script)).first->second;
+    return script_defaults_.emplace(script.index(), session_->engine().scripts().script_properties(script))
+        .first->second;
 }
 
 void EditorUi::draw_script_properties(EntityKey key, const Json& stored) {
@@ -428,12 +438,13 @@ void EditorUi::draw_script_properties(EntityKey key, const Json& stored) {
 
 void EditorUi::draw_scene_settings() {
     ImGui::TextUnformatted(session_->scene_title().c_str());
-    ImGui::TextDisabled("%zu entities", doc().size());
+    ImGui::TextDisabled(doc().size() == 1 ? "%zu entity" : "%zu entities", doc().size());
     ImGui::Spacing();
     ImGui::TextWrapped("Select an entity in the scene or in the list to change it here.");
     ImGui::Spacing();
     if (!section("Preload", false)) return;
-    ImGui::TextWrapped("Assets that only scripts use, such as prefabs they spawn. They are loaded before the scene starts.");
+    ImGui::TextWrapped(
+        "Assets that only scripts use, such as prefabs they spawn. They are loaded before the scene starts.");
     std::vector<std::string> list = doc().preload();
     for (std::size_t i = 0; i < list.size(); ++i) {
         ImGui::PushID(static_cast<int>(i));

@@ -108,8 +108,8 @@ TEST_CASE("the running game gets the keyboard only while the scene view is activ
             self.entity:set_position(x + maze.input.axis("move_x") * self.properties.speed * dt, y)
         end
         return Walker)");
-    const std::string import = "[{\"command\": \"import\", \"file\": " +
-                               Json(path_text(dir.path() / "walker.lua")).dump() + "},";
+    const std::string import =
+        "[{\"command\": \"import\", \"file\": " + Json(path_to_utf8(dir.path() / "walker.lua")).dump() + "},";
     CHECK(run_steps(dir, (import + R"(
         {"command": "place", "asset": "scripts/walker", "position": [100, 100]}, {"wait": 10},
         {"command": "play"}, {"wait": 5},
@@ -121,7 +121,28 @@ TEST_CASE("the running game gets the keyboard only while the scene view is activ
         {"expect": {"positions": {"walker": [160, 100]}}},
         {"command": "stop"}, {"wait": 2},
         {"expect": {"positions": {"walker": [100, 100]}}}
-    ])").c_str()) == 0);
+    ])")
+                             .c_str()) == 0);
+}
+
+TEST_CASE("typing names, tags and text in many scripts") {
+    TempDir dir("ui-unicode");
+    // Input methods send whole words as one event.
+    CHECK(run_steps(dir, R"([
+        {"wait": 10},
+        {"command": "create", "entity": "Text", "position": [96, 96]}, {"wait": 5},
+        {"key": "f2"}, {"wait": 4}, {"key": "ctrl+a"}, {"ime_text": "খেলোয়াড়"}, {"wait": 2},
+        {"ime_text": " Ωмир"}, {"wait": 2}, {"key": "enter"}, {"wait": 3},
+        {"expect": {"selection": ["খেলোয়াড় Ωмир"]}},
+        {"command": "set", "component": "Text", "field": "text", "value": "বাংলা العربية 汉字 かな 한글 Ελληνικά Кириллица"},
+        {"wait": 3}, {"key": "ctrl+z"}, {"wait": 2}, {"key": "ctrl+y"}, {"wait": 2},
+        {"command": "duplicate"}, {"wait": 2},
+        {"expect": {"selection": ["খেলোয়াড় Ωмир 2"]}},
+        {"key": "ctrl+s"}, {"wait": 3}, {"expect": {"dirty": false}},
+        {"command": "open_scene", "scene": "scenes/main"}, {"wait": 5},
+        {"expect": {"dirty": false, "fields": {"খেলোয়াড় Ωмир 2":
+            {"Text": {"text": "বাংলা العربية 汉字 かな 한글 Ελληνικά Кириллица"}}}}}
+    ])") == 0);
 }
 
 TEST_CASE("a failed step gives an exit code") {

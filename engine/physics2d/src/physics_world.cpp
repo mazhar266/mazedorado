@@ -27,6 +27,17 @@ namespace {
 constexpr std::uint64_t kAllLayers = ~std::uint64_t{0};
 constexpr float kSmallest = 0.01f;     // meters; Box2D cannot use thinner shapes
 
+// Box2D stops debug builds when something is more than 100 km away or not a number, and gives nonsense in others.
+// These limits keep far away from that. In meters, kilograms and seconds.
+constexpr float kFarthest = 40'000.0f;        // position of a body, and size of a tilemap
+constexpr float kLargest = 10'000.0f;         // half size and offset of a collider
+constexpr float kFastest = 100'000.0f;        // Box2D itself goes down to 400
+constexpr float kFastestTurn = 1'000'000.0f;  // degrees
+constexpr float kStrongest = 1.0e9f;          // force
+constexpr float kDensest = 1.0e6f;
+constexpr float kQueryEdge = 80'000.0f;       // nothing is further out: rays and boxes are cut here
+constexpr std::size_t kMostTileCorners = 1'000'000;
+
 enum class ShapeRole : std::uint8_t {
     Solid,         // a collider
     Sensor,
@@ -41,6 +52,25 @@ struct ShapeOwner {
 };
 
 bool finite(Vec2 v) { return std::isfinite(v.x) && std::isfinite(v.y); }
+float sane(float v, float low, float high) { return std::isfinite(v) ? std::clamp(v, low, high) : std::max(low, 0.0f); }
+float limit(float v, float most) { return std::clamp(v, -most, most); }
+Vec2 limit(Vec2 v, float most) { return {limit(v.x, most), limit(v.y, most)}; }
+bool within(Vec2 v, float most) { return std::abs(v.x) <= most && std::abs(v.y) <= most; }  // false for NaN
+
+bool good(const Collider& c) {
+    return finite(c.size) && finite(c.offset) && std::isfinite(c.density) && std::isfinite(c.friction) &&
+           std::isfinite(c.restitution);
+}
+// Without values that are not numbers; such a size becomes 0, so there is no shape.
+Collider cleaned(Collider c) {
+    if (!finite(c.size)) c.size = {};
+    if (!finite(c.offset)) c.offset = {};
+    if (!std::isfinite(c.density)) c.density = 1.0f;
+    if (!std::isfinite(c.friction)) c.friction = 0.0f;
+    if (!std::isfinite(c.restitution)) c.restitution = 0.0f;
+    return c;
+}
+float density_of(const Collider& c) { return c.density > 0.0f ? sane(c.density, 1.0e-6f, kDensest) : 0.0f; }
 
 // Collider in meters, with the scale of the entity applied.
 struct Form {
@@ -50,6 +80,7 @@ struct Form {
     b2Vec2 p1{0.0f, 0.0f}, p2{0.0f, 0.0f};        // ends of a capsule
     float radius = 0.0f;
     bool valid = false;
+    bool limited = false;                         // it was too large
 
     float area() const {
         if (!valid) return 0.0f;
@@ -61,9 +92,12 @@ struct Form {
 
 Form make_form(const Collider& c, Vec2 scale, float per_unit) {
     Form f;
-    const Vec2 size{std::abs(c.size.x * scale.x) * per_unit, std::abs(c.size.y * scale.y) * per_unit};
-    f.center = {c.offset.x * scale.x * per_unit, c.offset.y * scale.y * per_unit};
-    if (!finite(size) || !std::isfinite(f.center.x) || !std::isfinite(f.center.y)) return f;
+    const Vec2 full{std::abs(c.size.x * scale.x) * per_unit, std::abs(c.size.y * scale.y) * per_unit};
+    const Vec2 middle{c.offset.x * scale.x * per_unit, c.offset.y * scale.y * per_unit};
+    if (std::isnan(full.x) || std::isnan(full.y) || std::isnan(middle.x) || std::isnan(middle.y)) return f;
+    const Vec2 size = limit(full, 2.0f * kLargest), center = limit(middle, kLargest);
+    f.limited = size != full || center != middle;
+    f.center = {center.x, center.y};
     f.shape = c.shape;
     if (!(size.x > 0.0f) || (c.shape != ColliderShape::Circle && !(size.y > 0.0f))) return f;
     f.valid = true;
@@ -85,7 +119,7 @@ Form make_form(const Collider& c, Vec2 scale, float per_unit) {
 }
 
 float body_mass(const Collider& c, Vec2 scale, float per_unit) {
-    return std::max(c.density, 0.0f) * make_form(c, scale, per_unit).area();
+    return density_of(c) * make_form(c, scale, per_unit).area();
 }
 
 struct BodyRecord {
@@ -103,7 +137,7 @@ struct BodyRecord {
 
     b2Transform before = b2Transform_identity;    // at the start of the step, for fast sensors
     std::vector<Entity> inside;                   // sensors: what is in it, sorted
-    bool reported_bad_value = false;
+    b2Vec2 force{0.0f, 0.0f};                     // for the next step
     std::uint64_t seen = 0;                       // sync that last found the entity
 };
 
@@ -149,14 +183,18 @@ b2BodyType to_box2d(BodyType t) {
 
 struct PhysicsWorld::Impl {
     Impl(Registry& r, AssetManager& a, const PhysicsConfig& c) : registry(r), assets(a), config(c) {
-        if (!(config.units_per_meter > 0.0f)) {
-            log::error("physics: units_per_meter must be more than 0; using 32");
+        if (!(config.units_per_meter >= 0.001f && config.units_per_meter <= 1.0e6f)) {
+            log::error("physics: units_per_meter must be from 0.001 to 1000000; using 32");
             config.units_per_meter = 32.0f;
         }
         config.substeps = std::clamp(config.substeps, 1, 64);
         per_unit = 1.0f / config.units_per_meter;
         b2WorldDef def = b2DefaultWorldDef();
-        def.gravity = meters(config.gravity);
+        if (!finite(config.gravity)) {
+            log::error("physics: the gravity is not a number; using none");
+            config.gravity = {};
+        }
+        def.gravity = limited_meters(config.gravity, kFastest);
         world = b2CreateWorld(&def);
         removed.push_back(registry.on_remove<Collider>([this](Registry&, Entity e) { remove_body(e); }));
         removed.push_back(registry.on_remove<Tilemap>([this](Registry&, Entity e) { remove_map(e); }));
@@ -174,6 +212,16 @@ struct PhysicsWorld::Impl {
 
     b2Vec2 meters(Vec2 v) const { return {v.x * per_unit, v.y * per_unit}; }
     Vec2 units(b2Vec2 v) const { return {v.x * config.units_per_meter, v.y * config.units_per_meter}; }
+
+    b2Vec2 limited_meters(Vec2 v, float most) const {
+        const Vec2 m = limit(v * per_unit, most);
+        return {m.x, m.y};
+    }
+
+    // Once per entity, because a script may do the same thing again in every step.
+    void warn_once(Entity e, std::string_view what) {
+        if (warned.insert(e).second) log::warn("physics: entity {}: {}", e.index, what);
+    }
 
     // --- Layers --------------------------------------------------------------
 
@@ -226,6 +274,7 @@ struct PhysicsWorld::Impl {
     }
 
     void remove_body(Entity e) {
+        warned.erase(e);
         const auto it = bodies.find(e);
         if (it == bodies.end()) return;
         remove_shape(it->second);
@@ -234,6 +283,7 @@ struct PhysicsWorld::Impl {
     }
 
     void remove_map(Entity e) {
+        warned.erase(e);
         const auto it = maps.find(e);
         if (it == maps.end()) return;
         clear_map(it->second);
@@ -253,6 +303,36 @@ struct PhysicsWorld::Impl {
 
     // --- Components to Box2D -------------------------------------------------
 
+    // Box2D works out the inertia about the origin of the body and then moves it to the center of mass. For a small
+    // shape far from the origin nothing exact is left of it, so the wrapper sets the mass of such a body itself.
+    static bool far_out(const Form& f) {
+        const float extent = f.shape == ColliderShape::Box ? std::max(f.half.x, f.half.y) : f.radius;
+        return b2Length(f.center) > 100.0f * extent;
+    }
+    static float shape_density(const BodyRecord& r, const Collider& c) {
+        return far_out(r.form) ? 0.0f : density_of(c);
+    }
+    // Needed after every change that makes Box2D add up the masses again.
+    static void set_far_mass(const BodyRecord& r) {
+        if (B2_IS_NULL(r.shape) || r.rigid.type != BodyType::Dynamic || !far_out(r.form)) return;
+        const float density = density_of(r.collider);
+        const Form& f = r.form;
+        b2MassData data;
+        if (f.shape == ColliderShape::Box) {
+            const b2Polygon box = b2MakeBox(f.half.x, f.half.y);
+            data = b2ComputePolygonMass(&box, density);
+        } else if (f.shape == ColliderShape::Circle) {
+            const b2Circle circle{{0.0f, 0.0f}, f.radius};
+            data = b2ComputeCircleMass(&circle, density);
+        } else {
+            const b2Capsule capsule{b2Sub(f.p1, f.center), b2Sub(f.p2, f.center), f.radius};
+            data = b2ComputeCapsuleMass(&capsule, density);
+        }
+        data.center = f.center;
+        if (r.rigid.fixed_rotation) data.rotationalInertia = 0.0f;
+        b2Body_SetMassData(r.body, data);
+    }
+
     void make_shape(BodyRecord& r) {
         r.form = make_form(r.collider, r.scale, per_unit);
         r.owner.role = r.collider.sensor ? ShapeRole::Sensor : ShapeRole::Solid;
@@ -260,15 +340,16 @@ struct PhysicsWorld::Impl {
             log::warn("physics: the collider of entity {} has no size and is ignored", r.owner.entity.index);
             return;
         }
+        if (r.form.limited) warn_once(r.owner.entity, "the collider is too large; it was limited");
         b2ShapeDef def = b2DefaultShapeDef();
         def.userData = &r.owner;
-        def.density = std::max(r.collider.density, 0.0f);
+        def.density = shape_density(r, r.collider);
         def.material.friction = std::max(r.collider.friction, 0.0f);
         def.material.restitution = std::max(r.collider.restitution, 0.0f);
         def.filter = filter_of(r.collider);
-        def.isSensor = r.collider.sensor;       // sensors are handled in find_inside
+        def.isSensor = r.collider.sensor;  // sensors are handled in find_inside
         def.enableContactEvents = true;
-        def.invokeContactCreation = true;       // a new wall also stops bodies that do not move
+        def.invokeContactCreation = true;  // a new wall also stops bodies that do not move
         def.updateBodyMass = true;
         const Form& f = r.form;
         switch (f.shape) {
@@ -288,6 +369,7 @@ struct PhysicsWorld::Impl {
             break;
         }
         }
+        set_far_mass(r);
         owners[b2StoreShapeId(r.shape)] = r.owner;
         if (!r.collider.sensor) wake_neighbours(r.body);
     }
@@ -312,29 +394,33 @@ struct PhysicsWorld::Impl {
         }
     }
 
-    static bool good(const Transform& t, const RigidBody& b) {
-        return finite(t.position.xy()) && finite(t.scale.xy()) && std::isfinite(t.rotation.z) && finite(b.velocity) &&
-               std::isfinite(b.angular_velocity);
+    // A little more than the limits, because of rounding in the change of units.
+    bool good(const Transform& t, const RigidBody& b) const {
+        return within(t.position.xy() * per_unit, kFarthest * 1.001f) && finite(t.scale.xy()) &&
+               std::isfinite(t.rotation.z) && within(b.velocity * per_unit, kFastest * 1.001f) &&
+               std::abs(b.angular_velocity) <= kFastestTurn;
     }
 
-    // Puts back the last good values, because Box2D cannot work with "not a number".
+    // Puts back the last good values for "not a number" and infinity, and limits what is too large.
     void repair(BodyRecord& r, Transform& t, RigidBody* b) {
-        if (!r.reported_bad_value) {
-            log::error("physics: the position, scale or velocity of entity {} is not a number; it was put back",
-                       r.owner.entity.index);
-            r.reported_bad_value = true;
-        }
-        if (!finite(t.position.xy())) {
-            t.position.x = r.position.x;
-            t.position.y = r.position.y;
-        }
+        warn_once(r.owner.entity, "the position, scale or velocity is too large or not a number; it was limited");
+        const Vec2 position = limit(finite(t.position.xy()) ? t.position.xy() : r.position, farthest());
+        t.position.x = position.x;
+        t.position.y = position.y;
         if (!std::isfinite(t.rotation.z)) t.rotation.z = r.rotation;
         if (!finite(t.scale.xy())) {
             t.scale.x = r.scale.x;
             t.scale.y = r.scale.y;
         }
-        if (b && !finite(b->velocity)) b->velocity = finite(r.rigid.velocity) ? r.rigid.velocity : Vec2{};
-        if (b && !std::isfinite(b->angular_velocity)) b->angular_velocity = 0.0f;
+        if (!b) return;
+        const Vec2 last = finite(r.rigid.velocity) ? r.rigid.velocity : Vec2{};
+        b->velocity = limit(finite(b->velocity) ? b->velocity : last, kFastest * config.units_per_meter);
+        b->angular_velocity = sane(b->angular_velocity, -kFastestTurn, kFastestTurn);
+    }
+    float farthest() const { return kFarthest * config.units_per_meter; }
+
+    static float gravity_scale_of(const RigidBody& b) {
+        return std::isfinite(b.gravity_scale) ? limit(b.gravity_scale, 1.0e4f) : 0.0f;
     }
 
     void apply_settings(BodyRecord& r, const RigidBody& now) {
@@ -343,11 +429,11 @@ struct PhysicsWorld::Impl {
         if (now.fixed_rotation != old.fixed_rotation) b2Body_SetFixedRotation(r.body, now.fixed_rotation);
         if (now.bullet != old.bullet) b2Body_SetBullet(r.body, now.bullet);
         if (now.linear_damping != old.linear_damping)
-            b2Body_SetLinearDamping(r.body, std::max(now.linear_damping, 0.0f));
+            b2Body_SetLinearDamping(r.body, sane(now.linear_damping, 0.0f, 1.0e6f));
         if (now.angular_damping != old.angular_damping)
-            b2Body_SetAngularDamping(r.body, std::max(now.angular_damping, 0.0f));
+            b2Body_SetAngularDamping(r.body, sane(now.angular_damping, 0.0f, 1.0e6f));
         if (now.gravity_scale != old.gravity_scale) {
-            b2Body_SetGravityScale(r.body, now.gravity_scale);
+            b2Body_SetGravityScale(r.body, gravity_scale_of(now));
             if (now.type != BodyType::Static) b2Body_SetAwake(r.body, true);
         }
         if (now.type != BodyType::Static) {
@@ -360,14 +446,22 @@ struct PhysicsWorld::Impl {
                 b2Body_SetAwake(r.body, true);
             }
         }
+        const bool new_mass = now.type != old.type || now.fixed_rotation != old.fixed_rotation;
         r.rigid = now;
+        if (new_mass) set_far_mass(r);
+    }
+
+    Collider usable(Entity e, const Collider& c) {
+        if (maze::good(c)) return c;
+        warn_once(e, "the collider has a value that is not a number");
+        return cleaned(c);
     }
 
     void create_body(Entity e, const Collider& collider, const RigidBody& rigid, Transform& t, RigidBody* component) {
         BodyRecord& r = bodies[e];
         r.owner.entity = e;
         r.seen = sync_count;
-        r.collider = collider;
+        r.collider = usable(e, collider);
         RigidBody start = rigid;
         if (!good(t, rigid)) {
             repair(r, t, component);
@@ -382,12 +476,12 @@ struct PhysicsWorld::Impl {
         def.type = to_box2d(start.type);
         def.position = meters(r.position);
         def.rotation = b2MakeRot(to_radians(std::remainder(r.rotation, 360.0f)));
-        def.linearDamping = std::max(start.linear_damping, 0.0f);
-        def.angularDamping = std::max(start.angular_damping, 0.0f);
-        def.gravityScale = start.gravity_scale;
+        def.linearDamping = sane(start.linear_damping, 0.0f, 1.0e6f);
+        def.angularDamping = sane(start.angular_damping, 0.0f, 1.0e6f);
+        def.gravityScale = gravity_scale_of(start);
         def.fixedRotation = start.fixed_rotation;
         def.isBullet = start.bullet;
-        def.sleepThreshold = 0.01f;             // slow things in a game should not stop by themselves
+        def.sleepThreshold = 0.01f;  // slow things in a game should not stop by themselves
         def.userData = &r;
         r.body = b2CreateBody(world, &def);
         make_shape(r);
@@ -406,6 +500,7 @@ struct PhysicsWorld::Impl {
     }
 
     void update_body(BodyRecord& r, const Collider& collider, Transform& t, RigidBody* component) {
+        if (!maze::good(collider)) return update_body(r, usable(r.owner.entity, collider), t, component);
         RigidBody rigid = rigid_of(component);
         if (!good(t, rigid)) {
             repair(r, t, component);
@@ -420,7 +515,7 @@ struct PhysicsWorld::Impl {
             r.scale = scale;
             if (same_form) {
                 if (collider.density != r.collider.density)
-                    b2Shape_SetDensity(r.shape, std::max(collider.density, 0.0f), true);
+                    b2Shape_SetDensity(r.shape, shape_density(r, collider), true);
                 if (collider.friction != r.collider.friction)
                     b2Shape_SetFriction(r.shape, std::max(collider.friction, 0.0f));
                 if (collider.restitution != r.collider.restitution) {
@@ -431,11 +526,12 @@ struct PhysicsWorld::Impl {
                     b2Shape_SetFilter(r.shape, filter_of(collider));
                 }
                 r.collider = collider;
+                set_far_mass(r);
             } else {
                 r.collider = collider;
                 wake_neighbours(r.body);
                 std::vector<Entity> inside;
-                if (collider.sensor) inside.swap(r.inside);     // a changed size does not end what goes on
+                if (collider.sensor) inside.swap(r.inside);  // a changed size does not end what goes on
                 remove_shape(r);
                 make_shape(r);
                 r.inside.swap(inside);
@@ -466,8 +562,14 @@ struct PhysicsWorld::Impl {
         if (settings.collision && !settings.map.empty()) data = assets.load<TilemapData>(settings.map).share();
         MapRecord& r = maps[e];
         r.seen = sync_count;
-        const Vec2 position = t.position.xy(), scale{std::abs(t.scale.x), std::abs(t.scale.y)};
-        if (!finite(position) || !finite(scale)) return;
+        const Vec2 scale{std::abs(t.scale.x), std::abs(t.scale.y)};
+        if (!finite(t.position.xy()) || !finite(scale)) {
+            warn_once(e, "the position or scale of the tilemap is not a number; its colliders stay where they are");
+            return;
+        }
+        const Vec2 position = limit(t.position.xy(), farthest());
+        if (position != t.position.xy())
+            warn_once(e, "the tilemap is too far away; the place of its colliders was limited");
         const bool rebuild =
             data != r.map || scale != r.scale || settings.collision_layer != r.settings.collision_layer;
         r.settings = settings;
@@ -491,16 +593,27 @@ struct PhysicsWorld::Impl {
 
     void build_map(MapRecord& r) {
         const TilemapData& map = *r.map;
+        const Vec2 cell = map.tile_size * r.scale, whole = map.size() * r.scale * per_unit;
+        if (!within(whole, kFarthest) || cell.x * per_unit < kSmallest || cell.y * per_unit < kSmallest) {
+            warn_once(r.edge.entity, "the tilemap or its tiles are too large or too small; it has no colliders");
+            return;
+        }
         const TileShapes shapes =
             make_tile_shapes(map.width, map.height, [&](int x, int y) { return map.solid(x, y); });
         if (shapes.rectangles.empty()) return;
+        std::size_t corners = shapes.rectangles.size() * 4;
+        for (const std::vector<Vec2>& outline : shapes.outlines)
+            corners += outline.size();
+        if (corners > kMostTileCorners) {
+            warn_once(r.edge.entity, "the solid tiles of the map have too many edges; it has no colliders");
+            return;
+        }
         b2BodyDef body_def = b2DefaultBodyDef();
         body_def.position = meters(r.position);
         r.body = b2CreateBody(world, &body_def);
         Collider collider;
         collider.layer = r.settings.collision_layer;
         const b2Filter filter = filter_of(collider);
-        const Vec2 cell = map.tile_size * r.scale;
 
         b2SurfaceMaterial material = b2DefaultSurfaceMaterial();
         material.friction = collider.friction;
@@ -531,7 +644,7 @@ struct PhysicsWorld::Impl {
         b2ShapeDef def = b2DefaultShapeDef();
         def.userData = &r.inner;
         def.filter = filter;
-        def.isSensor = true;                    // blocks nothing; Box2D's own sensor events stay off
+        def.isSensor = true;  // blocks nothing; Box2D's own sensor events stay off
         for (const Rect& rect : shapes.rectangles) {
             const Vec2 center = rect.center() * cell;
             const b2Polygon box = b2MakeOffsetBox(rect.w * cell.x * 0.5f * per_unit, rect.h * cell.y * 0.5f * per_unit,
@@ -562,10 +675,18 @@ struct PhysicsWorld::Impl {
         for (const Entity e : registry.view<Tilemap, Transform>().entities()) {
             update_map(e, registry.get<Tilemap>(e), registry.get<Transform>(e));
         }
+        std::vector<BodyRecord*> pushed;
         for (const auto& [e, force] : forces) {
             const auto it = bodies.find(e);
             if (it == bodies.end() || it->second.rigid.type != BodyType::Dynamic) continue;
-            b2Body_ApplyForceToCenter(it->second.body, meters(force), true);
+            BodyRecord& r = it->second;
+            if (std::find(pushed.begin(), pushed.end(), &r) == pushed.end()) pushed.push_back(&r);
+            const b2Vec2 more = limited_meters(force, kStrongest);
+            r.force = {limit(r.force.x + more.x, kStrongest), limit(r.force.y + more.y, kStrongest)};
+        }
+        for (BodyRecord* r : pushed) {
+            b2Body_ApplyForceToCenter(r->body, r->force, true);
+            r->force = {0.0f, 0.0f};
         }
         forces.clear();
     }
@@ -573,6 +694,7 @@ struct PhysicsWorld::Impl {
     // --- Results -------------------------------------------------------------
 
     void write_back() {
+        std::vector<BodyRecord*> strayed;
         const b2BodyEvents events = b2World_GetBodyEvents(world);
         for (int i = 0; i < events.moveCount; ++i) {
             const b2BodyMoveEvent& event = events.moveEvents[i];
@@ -581,7 +703,8 @@ struct PhysicsWorld::Impl {
             Transform* t = registry.try_get<Transform>(r->owner.entity);
             RigidBody* b = registry.try_get<RigidBody>(r->owner.entity);
             if (!t || !b) continue;
-            const Vec2 p = units(event.transform.p);
+            const Vec2 where = units(event.transform.p), p = limit(where, farthest());
+            if (p != where) strayed.push_back(r);
             t->position.x = p.x;
             t->position.y = p.y;
             if (!r->rigid.fixed_rotation) {
@@ -596,6 +719,10 @@ struct PhysicsWorld::Impl {
             r->rotation = t->rotation.z;
             r->rigid.velocity = b->velocity;
             r->rigid.angular_velocity = b->angular_velocity;
+        }
+        for (BodyRecord* r : strayed) {
+            warn_once(r->owner.entity, "it moved too far away; it stays at the edge of the world");
+            b2Body_SetTransform(r->body, meters(r->position), b2Body_GetRotation(r->body));
         }
     }
 
@@ -766,8 +893,9 @@ struct PhysicsWorld::Impl {
     void step(float dt) {
         events.clear();
         sync();
-        events.swap(late_ends);                 // sensors that were removed since the last step
+        events.swap(late_ends);  // sensors that were removed since the last step
         if (!(dt > 0.0f) || !std::isfinite(dt)) return;
+        dt = std::min(dt, 1.0f);
         for (auto& [e, r] : bodies) {
             if (r.collider.sensor) r.before = b2Body_GetTransform(r.body);
         }
@@ -791,9 +919,14 @@ struct PhysicsWorld::Impl {
         std::optional<RayHit> hit;
     };
 
+    void warn_bad_query() const {
+        if (!warned_query) log::warn("physics: a raycast or overlap test has a value that is not a number");
+        warned_query = true;
+    }
+
     const ShapeOwner* accept(b2ShapeId shape, const QueryFilter& filter) const {
         const auto* owner = static_cast<const ShapeOwner*>(b2Shape_GetUserData(shape));
-        if (!owner || owner->role == ShapeRole::TileEdge) return nullptr;        // TileInside covers it
+        if (!owner || owner->role == ShapeRole::TileEdge) return nullptr;  // TileInside covers it
         if (owner->role == ShapeRole::Sensor && !filter.sensors) return nullptr;
         if (filter.ignore && owner->entity == filter.ignore) return nullptr;
         if (registry.destroy_queued(owner->entity)) return nullptr;
@@ -832,13 +965,15 @@ struct PhysicsWorld::Impl {
     std::unordered_map<std::string, std::uint64_t> layers;
     bool too_many_layers = false;
 
-    std::unordered_map<std::uint64_t, ShapeOwner> owners;       // of shapes that make contact events
+    std::unordered_map<std::uint64_t, ShapeOwner> owners;  // of shapes that make contact events
     std::vector<std::uint64_t> retired;
     std::unordered_map<Pair, PairState, PairHash> pairs;
     std::vector<Pair> changes;
     std::vector<ContactEvent> late_ends;
     std::vector<ContactEvent> events;
     std::vector<std::pair<Entity, Vec2>> forces;
+    std::unordered_set<Entity> warned;
+    mutable bool warned_query = false;
 };
 
 // --- Public functions ----------------------------------------------------------
@@ -858,14 +993,19 @@ void PhysicsWorld::apply_impulse(Entity e, Vec2 impulse) {
     RigidBody* body = impl_->registry.try_get<RigidBody>(e);
     const Collider* collider = impl_->registry.try_get<Collider>(e);
     const Transform* t = impl_->registry.try_get<Transform>(e);
-    if (!body || !collider || !t || body->type != BodyType::Dynamic || !finite(impulse)) return;
+    if (!body || !collider || !t || body->type != BodyType::Dynamic) return;
+    if (!finite(impulse)) return impl_->warn_once(e, "an impulse that is not a number was ignored");
     // From the components, so that it also works before the first step of a new entity.
     const float mass = body_mass(*collider, t->scale.xy(), impl_->per_unit);
-    if (mass > 0.0f) body->velocity += impulse / mass;
+    if (!(mass > 0.0f) || !finite(body->velocity)) return;  // the next step repairs a bad velocity
+    const Vec2 velocity = body->velocity + impulse / mass;
+    body->velocity = limit(velocity, kFastest * impl_->config.units_per_meter);
+    if (body->velocity != velocity) impl_->warn_once(e, "an impulse was too large; the velocity was limited");
 }
 
 void PhysicsWorld::apply_force(Entity e, Vec2 force) {
-    if (finite(force)) impl_->forces.emplace_back(e, force);
+    if (!finite(force)) return impl_->warn_once(e, "a force that is not a number was ignored");
+    impl_->forces.emplace_back(e, force);
 }
 
 float PhysicsWorld::mass(Entity e) const {
@@ -876,7 +1016,7 @@ float PhysicsWorld::mass(Entity e) const {
 
 void PhysicsWorld::set_gravity(Vec2 gravity) {
     if (!finite(gravity)) return;
-    b2World_SetGravity(impl_->world, impl_->meters(gravity));
+    b2World_SetGravity(impl_->world, impl_->limited_meters(gravity, kFastest));
     if (gravity == impl_->config.gravity) return;
     impl_->config.gravity = gravity;
     std::vector<Entity> order;
@@ -891,17 +1031,46 @@ void PhysicsWorld::set_gravity(Vec2 gravity) {
 Vec2 PhysicsWorld::gravity() const { return impl_->config.gravity; }
 
 std::optional<RayHit> PhysicsWorld::raycast(Vec2 from, Vec2 to, const QueryFilter& filter) const {
-    const Vec2 way = to - from;
-    if (!finite(from) || !finite(way)) return std::nullopt;
-    Impl::QueryContext context{impl_.get(), &filter, {}, impl_->meters(from), length(way), std::nullopt};
+    if (!finite(from) || !finite(to)) {
+        impl_->warn_bad_query();
+        return std::nullopt;
+    }
+    // Only the part inside the world, so that Box2D gets no huge numbers.
+    const double edge = static_cast<double>(kQueryEdge) * static_cast<double>(impl_->config.units_per_meter);
+    const double start[2] = {from.x, from.y}, way[2] = {static_cast<double>(to.x) - static_cast<double>(from.x),
+                                                        static_cast<double>(to.y) - static_cast<double>(from.y)};
+    double enter = 0.0, leave = 1.0;
+    int enter_axis = 0, leave_axis = 0;
+    for (int i = 0; i < 2; ++i) {
+        if (way[i] == 0.0) {
+            if (std::abs(start[i]) > edge) return std::nullopt;
+            continue;
+        }
+        const double side = way[i] > 0.0 ? edge : -edge;
+        const double a = (-side - start[i]) / way[i], b = (side - start[i]) / way[i];
+        if (a > enter) enter = a, enter_axis = i;
+        if (b < leave) leave = b, leave_axis = i;
+    }
+    if (enter > leave) return std::nullopt;  // equal: so long that the difference is lost, but it does cross
+    // On the axis that was cut the place is known exactly; working it out would lose digits for huge rays.
+    const auto at = [&](double t, int axis, double sign) {
+        double p[2] = {start[0] + way[0] * t, start[1] + way[1] * t};
+        p[axis] = way[axis] > 0.0 ? sign * edge : -sign * edge;
+        return Vec2{static_cast<float>(p[0]), static_cast<float>(p[1])};
+    };
+    const Vec2 first = enter > 0.0 ? at(enter, enter_axis, -1.0) : from;
+    const Vec2 last = leave < 1.0 ? at(leave, leave_axis, 1.0) : to;
+    const float skipped = enter > 0.0 ? static_cast<float>(std::hypot(way[0], way[1]) * enter) : 0.0f;
+    const Vec2 inside = last - first;
+    Impl::QueryContext context{impl_.get(), &filter, {}, impl_->meters(first), length(inside), std::nullopt};
     b2World_CastRay(
-        impl_->world, context.origin, impl_->meters(way), impl_->filter_of(filter),
+        impl_->world, context.origin, impl_->meters(inside), impl_->filter_of(filter),
         [](b2ShapeId shape, b2Vec2 point, b2Vec2 normal, float fraction, void* data) {
             auto& c = *static_cast<Impl::QueryContext*>(data);
             const ShapeOwner* owner = c.world->accept(shape, *c.filter);
             if (!owner) return -1.0f;
             const float distance = fraction * c.length;
-                        // Two shapes at the same distance: the lower entity, whatever order Box2D has.
+            // Two shapes at the same distance: the lower entity, whatever order Box2D has.
             if (c.hit && (distance > c.hit->distance ||
                           (distance == c.hit->distance && !before(owner->entity, c.hit->entity)))) {
                 return fraction;
@@ -910,27 +1079,41 @@ std::optional<RayHit> PhysicsWorld::raycast(Vec2 from, Vec2 to, const QueryFilte
             return fraction;
         },
         &context);
+    if (context.hit) context.hit->distance += skipped;
     return context.hit;
 }
 
 std::vector<Entity> PhysicsWorld::overlap_box(Vec2 center, Vec2 size, const QueryFilter& filter) const {
+    if (!finite(center) || !finite(size)) {
+        impl_->warn_bad_query();
+        return {};
+    }
     // Neighbours that only touch the edge do not count.
-    constexpr float kEdge = 0.001f;
-    const b2Vec2 c = impl_->meters(center);
-    b2Vec2 half = impl_->meters({std::abs(size.x) * 0.5f, std::abs(size.y) * 0.5f});
-    half = {std::max(half.x - kEdge, 0.0f), std::max(half.y - kEdge, 0.0f)};
-    if (!finite(center) || !finite(size)) return {};
-    const b2Vec2 points[4] = {{c.x - half.x, c.y - half.y},
-                              {c.x + half.x, c.y - half.y},
-                              {c.x + half.x, c.y + half.y},
-                              {c.x - half.x, c.y + half.y}};
+    constexpr double kEdge = 0.001;
+    b2Vec2 low{}, high{};
+    const auto side = [&](float middle, float full, float& from, float& to) {
+        const double per_unit = static_cast<double>(impl_->per_unit), c = static_cast<double>(middle) * per_unit;
+        const double half = std::max(std::abs(static_cast<double>(full)) * 0.5 * per_unit - kEdge, 0.0);
+        const double edge = static_cast<double>(kQueryEdge);
+        from = static_cast<float>(std::max(c - half, -edge));
+        to = static_cast<float>(std::min(c + half, edge));
+        return from <= to;
+    };
+    if (!side(center.x, size.x, low.x, high.x) || !side(center.y, size.y, low.y, high.y)) return {};
+    const b2Vec2 points[4] = {low, {high.x, low.y}, high, {low.x, high.y}};
     return impl_->overlap(b2MakeProxy(points, 4, 0.0f), filter);
 }
 
 std::vector<Entity> PhysicsWorld::overlap_circle(Vec2 center, float radius, const QueryFilter& filter) const {
-    if (!finite(center) || !std::isfinite(radius)) return {};
-    const b2Vec2 c = impl_->meters(center);
-    return impl_->overlap(b2MakeProxy(&c, 1, std::max(std::abs(radius) * impl_->per_unit - 0.001f, 0.0f)), filter);
+    if (!finite(center) || !std::isfinite(radius)) {
+        impl_->warn_bad_query();
+        return {};
+    }
+    const Vec2 middle = center * impl_->per_unit;
+    if (!within(middle, 1.0e6f)) return {};  // far outside the world
+    const b2Vec2 c{middle.x, middle.y};
+    const float r = std::clamp(std::abs(radius) * impl_->per_unit - 0.001f, 0.0f, 2.0e6f);
+    return impl_->overlap(b2MakeProxy(&c, 1, r), filter);
 }
 
 void PhysicsWorld::debug_draw(Renderer2D& renderer) const {

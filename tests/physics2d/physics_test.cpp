@@ -7,6 +7,7 @@
 #include <memory>
 
 #include "maze/assets/asset_manager.hpp"
+#include "maze/core/log.hpp"
 #include "maze/ecs/component_registry.hpp"
 #include "maze/ecs/components.hpp"
 #include "maze/ecs/registry.hpp"
@@ -787,4 +788,178 @@ TEST_CASE("physics: component names and defaults as documented") {
     collider.erase("friction");
     CHECK(collider == Json::parse(R"({"shape":"box","size":[32,32],"offset":[0,0],"density":1,
         "restitution":0,"sensor":false,"layer":"default","collides_with":[]})"));
+}
+
+TEST_CASE("physics: huge, infinite and invalid values are limited, with one warning for each body") {
+    const float nan = std::numeric_limits<float>::quiet_NaN(), inf = std::numeric_limits<float>::infinity();
+    const float most = std::numeric_limits<float>::max();
+    for (const float bad : {1e7f, -1e7f, 1e30f, -1e30f, most, -most, inf, -inf, nan}) {
+        CAPTURE(bad);
+        for (const BodyType type : {BodyType::Dynamic, BodyType::Kinematic, BodyType::Static}) {
+            for (const bool is_sensor : {false, true}) {
+                for (int what = 0; what < 16; ++what) {
+                    CAPTURE(what);
+                    World w({0.0f, 300.0f});
+                    RigidBody body = dynamic({10.0f, 0.0f});
+                    body.type = type;
+                    body.bullet = true;
+                    Collider c = box(20, 20);
+                    c.sensor = is_sensor;
+                    const Entity other = w.add({25.0f, 0.0f}, box(20, 20), &body);
+                    const auto spoil = [&](Entity e) {
+                        Transform& t = w.registry.get<Transform>(e);
+                        RigidBody& b = w.registry.get<RigidBody>(e);
+                        Collider& k = w.registry.get<Collider>(e);
+                        switch (what) {
+                        case 0: t.position.x = bad; break;
+                        case 1: t.position = {bad, bad, 0.0f}; break;
+                        case 2: t.scale.x = bad; break;
+                        case 3: t.scale = {bad, bad, 1.0f}; break;
+                        case 4: t.rotation.z = bad; break;
+                        case 5: b.velocity = {bad, bad}; break;
+                        case 6: b.angular_velocity = bad; break;
+                        case 7: b.linear_damping = b.angular_damping = bad; break;
+                        case 8: b.gravity_scale = bad; break;
+                        case 9: k.size = {bad, bad}; break;
+                        case 10:
+                            k.size.x = bad;
+                            k.shape = ColliderShape::Capsule;
+                            break;
+                        case 11: k.offset = {bad, bad}; break;
+                        case 12: k.density = bad; break;
+                        case 13: k.friction = k.restitution = bad; break;
+                        case 14: w.physics->apply_force(e, {bad, bad}); break;
+                        case 15: w.physics->apply_impulse(e, {bad, bad}); break;
+                        default: break;
+                        }
+                    };
+                    const auto log_before = log::recent();
+                    const std::uint64_t after = log_before.empty() ? 0 : log_before.back().sequence;
+                    const Entity late = w.add({0.0f, 0.0f}, c, &body), early = w.add({0.0f, 60.0f}, c, &body);
+                    spoil(early);  // before it has a body
+                    w.steps(2);
+                    for (int i = 0; i < 3; ++i) {
+                        spoil(late);
+                        w.steps(1);
+                    }
+                    w.steps(3);
+                    for (const Entity e : {late, early, other}) {
+                        CHECK(std::isfinite(w.at(e).x));
+                        CHECK(std::isfinite(w.at(e).y));
+                        CHECK(std::isfinite(w.velocity(e).x));
+                        CHECK(std::isfinite(w.velocity(e).y));
+                        CHECK(std::isfinite(w.registry.get<Transform>(e).rotation.z));
+                    }
+                    int warnings = 0;
+                    for (const log::Message& m : log::recent(after)) {
+                        warnings += m.text.find("entity " + std::to_string(late.index) + ":") != std::string::npos;
+                    }
+                    CHECK(warnings <= 1);
+                    if (what == 0) CHECK(warnings == 1);
+                }
+            }
+        }
+    }
+}
+
+TEST_CASE("physics: queries with huge values") {
+    World w;
+    const Entity e = w.add({100.0f, 0.0f}, box(20, 20));
+    w.steps(1);
+    const float nan = std::numeric_limits<float>::quiet_NaN(), inf = std::numeric_limits<float>::infinity();
+    const float most = std::numeric_limits<float>::max();
+    for (const float far : {1e7f, 1e30f, most}) {
+        CAPTURE(far);
+        const auto right = w.physics->raycast({0.0f, 0.0f}, {far, 0.0f});
+        REQUIRE(right);
+        CHECK(right->entity == e);
+        CHECK(right->point.x == near(90.0f, 1.0f));
+        CHECK(right->distance == near(90.0f, 1.0f));
+        CHECK(w.physics->raycast({-far, 0.0f}, {far, 0.0f}).has_value());
+        CHECK_FALSE(w.physics->raycast({0.0f, far}, {far, far}));
+        CHECK_FALSE(w.physics->raycast({0.0f, 0.0f}, {-far, -far}));
+        CHECK(w.physics->overlap_box({0.0f, 0.0f}, {far, far}) == std::vector<Entity>{e});
+        CHECK(w.physics->overlap_box({far, 0.0f}, {10.0f, 10.0f}).empty());
+        CHECK(w.physics->overlap_circle({0.0f, 0.0f}, far) == std::vector<Entity>{e});
+        CHECK(w.physics->overlap_circle({far, far}, 10.0f).empty());
+    }
+    for (const float bad : {nan, inf, -inf}) {
+        CHECK_FALSE(w.physics->raycast({bad, 0.0f}, {1.0f, 1.0f}));
+        CHECK_FALSE(w.physics->raycast({0.0f, 0.0f}, {1.0f, bad}));
+        CHECK(w.physics->overlap_box({0.0f, bad}, {1.0f, 1.0f}).empty());
+        CHECK(w.physics->overlap_box({0.0f, 0.0f}, {bad, 1.0f}).empty());
+        CHECK(w.physics->overlap_circle({bad, 0.0f}, 1.0f).empty());
+        w.physics->set_gravity({bad, 0.0f});
+        CHECK(w.physics->gravity() == Vec2{});
+    }
+    w.physics->set_gravity({0.0f, most});
+    const RigidBody body = dynamic();
+    const Entity falling = w.add({0.0f, 0.0f}, box(20, 20), &body);
+    w.steps(10);
+    CHECK(std::isfinite(w.at(falling).y));
+    w.physics->step(most);
+    CHECK(std::isfinite(w.at(falling).y));
+}
+
+TEST_CASE("physics: a body that flies on for ever stops at the edge of the world") {
+    World w;
+    RigidBody body = kinematic({1e6f, 0.0f});
+    const Entity e = w.add({0.0f, 0.0f}, box(20, 20), &body);
+    for (int i = 0; i < 300; ++i) {
+        w.registry.get<RigidBody>(e).velocity = {1e6f, 0.0f};
+        w.physics->step(1.0f);  // Box2D allows 400 meters per second
+    }
+    CHECK(w.at(e).x == near(40'000.0f * 32.0f, 1.0f));
+    w.registry.get<RigidBody>(e).velocity = {-320.0f, 0.0f};
+    w.steps(60);
+    CHECK(w.at(e).x < 40'000.0f * 32.0f - 200.0f);  // and can come back
+}
+
+TEST_CASE("physics: tilemaps at bad places and with bad scales") {
+    const float nan = std::numeric_limits<float>::quiet_NaN(), inf = std::numeric_limits<float>::infinity();
+    for (const float bad : {1e7f, 1e30f, inf, nan, 0.0f, 1e-30f, -1e30f}) {
+        CAPTURE(bad);
+        World w;
+        w.open_map("##\n.#\n");
+        const Entity moved = w.add_map(), scaled = w.add_map(), fresh = w.add_map({bad, bad});
+        w.steps(1);
+        w.registry.get<Transform>(moved).position.x = bad;
+        w.registry.get<Transform>(scaled).scale = {bad, bad, 1.0f};
+        w.steps(2);
+        w.registry.get<Transform>(moved).position = {0.0f, 0.0f, 0.0f};
+        w.registry.get<Transform>(scaled).scale = {0.0f, 0.0f, 0.0f};
+        w.registry.destroy(fresh);
+        w.steps(1);
+        CHECK(w.physics->overlap_circle({16.0f, 16.0f}, 4.0f) == std::vector<Entity>{moved});
+    }
+}
+
+TEST_CASE("physics: a small collider far from its entity has the right mass") {
+    World w;
+    RigidBody body = dynamic();
+    for (const ColliderShape shape : {ColliderShape::Box, ColliderShape::Circle, ColliderShape::Capsule}) {
+        Collider c = box(4, 8);
+        c.shape = shape;
+        const Entity plain = w.add({0.0f, 0.0f}, c, &body);
+        c.offset = {5000.0f, -3000.0f};
+        const Entity distant = w.add({0.0f, 500.0f}, c, &body);
+        w.steps(1);
+        CHECK(w.physics->mass(distant) == doctest::Approx(w.physics->mass(plain)));
+        w.registry.get<RigidBody>(distant).fixed_rotation = true;
+        w.registry.get<Collider>(distant).density = w.registry.get<Collider>(plain).density = 2.0f;
+        w.steps(1);
+        CHECK(w.physics->mass(distant) == doctest::Approx(w.physics->mass(plain)));
+        w.registry.get<RigidBody>(distant).type = BodyType::Kinematic;
+        w.steps(1);
+        w.registry.get<RigidBody>(distant).type = BodyType::Dynamic;
+        w.registry.get<RigidBody>(distant).fixed_rotation = false;
+        w.steps(1);
+        CHECK(w.physics->mass(distant) == doctest::Approx(w.physics->mass(plain)));
+        w.physics->apply_impulse(distant, {0.1f, 0.0f});
+        w.steps(60);
+        CHECK(w.at(distant).x > 1.0f);
+        CHECK(w.at(distant).y == near(500.0f, 0.5f));
+        w.registry.destroy(plain);
+        w.registry.destroy(distant);
+    }
 }

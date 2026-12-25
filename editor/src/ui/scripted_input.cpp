@@ -50,8 +50,7 @@ EntityKey find_entity(SceneDocument& document, const std::string& name) {
     return kNoEntity;
 }
 
-template <class T>
-Result<void> drop(const Result<T>& result) {
+template <class T> Result<void> drop(const Result<T>& result) {
     if (!result) return Error{result.error()};
     return {};
 }
@@ -61,17 +60,15 @@ Result<void> drop(const Result<T>& result) {
 Result<ScriptedInput> ScriptedInput::load(const std::filesystem::path& file) {
     Result<std::string> text = read_text(file);
     if (!text) return Error{text.error()};
-    Result<Json> json = parse_json(text.value(), path_text(file));
+    Result<Json> json = parse_json(text.value(), path_to_utf8(file));
     if (!json) return Error{json.error()};
-    if (!json.value().is_array()) return Error{path_text(file) + " must contain a list of steps"};
+    if (!json.value().is_array()) return Error{path_to_utf8(file) + " must contain a list of steps"};
     return ScriptedInput(std::move(json).value());
 }
 
-void ScriptedInput::feed_mouse() const {
-    ImGui::GetIO().AddMousePosEvent(mouse_.x, mouse_.y);
-}
+void ScriptedInput::feed_mouse() const { ImGui::GetIO().AddMousePosEvent(mouse_.x, mouse_.y); }
 
-Result<void> ScriptedInput::run_step(EditorSession& session, EditorUi& ui) {
+Result<void> ScriptedInput::run_step(EditorSession* session, EditorUi* ui) {
     if (wait_ > 0) {
         --wait_;
         return {};
@@ -87,7 +84,7 @@ Result<void> ScriptedInput::run_step(EditorSession& session, EditorUi& ui) {
     return {};
 }
 
-Result<void> ScriptedInput::run(const Json& step, EditorSession& session, EditorUi& ui) {
+Result<void> ScriptedInput::run(const Json& step, EditorSession* session, EditorUi* ui) {
     ImGuiIO& io = ImGui::GetIO();
     if (!step.is_object() || step.empty()) return Error{"a step must be an object"};
     if (step.contains("wait")) {
@@ -96,10 +93,6 @@ Result<void> ScriptedInput::run(const Json& step, EditorSession& session, Editor
     }
     if (step.contains("mouse")) {
         mouse_ = step.at("mouse").get<Vec2>();
-        return {};
-    }
-    if (step.contains("mouse_world")) {
-        mouse_ = ui.panel_to_window(ui.camera().to_panel(step.at("mouse_world").get<Vec2>()));
         return {};
     }
     if (step.contains("wheel")) {
@@ -128,6 +121,19 @@ Result<void> ScriptedInput::run(const Json& step, EditorSession& session, Editor
         part_ = down ? 1 : 0;
         return {};
     }
+    if (step.contains("text")) {
+        io.AddInputCharactersUTF8(step.at("text").get<std::string>().c_str());
+        return {};
+    }
+    if (!session) return Error{"this step needs an open project"};
+    return run_in_project(step, *session, *ui);
+}
+
+Result<void> ScriptedInput::run_in_project(const Json& step, EditorSession& session, EditorUi& ui) {
+    if (step.contains("mouse_world")) {
+        mouse_ = ui.panel_to_window(ui.camera().to_panel(step.at("mouse_world").get<Vec2>()));
+        return {};
+    }
     if (step.contains("game_key")) {
         // A real system event, which reaches the running game too.
         SDL_Event event{};
@@ -141,6 +147,15 @@ Result<void> ScriptedInput::run(const Json& step, EditorSession& session, Editor
         SDL_PushEvent(&event);
         return {};
     }
+    if (step.contains("ime_text")) {
+        // What the system sends for a finished word of an input method.
+        SDL_Event event{};
+        event.type = SDL_EVENT_TEXT_INPUT;
+        event.text.windowID = SDL_GetWindowID(session.engine().window().native());
+        event.text.text = step.at("ime_text").get_ref<const std::string&>().c_str();  // steps_ keeps it
+        SDL_PushEvent(&event);
+        return {};
+    }
     if (step.contains("close_window")) {
         SDL_Event event{};
         event.type = SDL_EVENT_WINDOW_CLOSE_REQUESTED;
@@ -148,12 +163,8 @@ Result<void> ScriptedInput::run(const Json& step, EditorSession& session, Editor
         SDL_PushEvent(&event);
         return {};
     }
-    if (step.contains("text")) {
-        io.AddInputCharactersUTF8(step.at("text").get<std::string>().c_str());
-        return {};
-    }
     if (step.contains("screenshot")) {
-        session.engine().request_screenshot(path_from_text(step.at("screenshot").get<std::string>()));
+        session.engine().request_screenshot(path_from_utf8(step.at("screenshot").get<std::string>()));
         return {};
     }
     if (step.contains("expect")) return check(step.at("expect"), session);
@@ -181,7 +192,7 @@ Result<void> ScriptedInput::run_command(const std::string& name, const Json& ste
     if (name == "open_scene") return session.open_scene(asset("scene"));
     if (name == "delete") return document.remove(document.selection());
     if (name == "duplicate") return document.duplicate(document.selection(), step.value("offset", Vec2{16.0f, 16.0f}));
-    if (name == "import") return drop(session.import_file(path_from_text(text("file"))));
+    if (name == "import") return drop(session.import_file(path_from_utf8(text("file"))));
     if (name == "new_script") return drop(session.create_script(text("name")));
     if (name == "save_prefab") return drop(session.save_as_prefab(document.primary(), text("name")));
     if (name == "place") return drop(session.place_asset(asset("asset"), step.at("position").get<Vec2>()));
@@ -192,7 +203,8 @@ Result<void> ScriptedInput::run_command(const std::string& name, const Json& ste
         return Error{"unknown kind of entity"};
     }
     if (name == "add_component") return document.add_component(document.selection(), text("component"));
-    if (name == "set") return document.set_field(document.selection(), text("component"), text("field"), step.at("value"));
+    if (name == "set")
+        return document.set_field(document.selection(), text("component"), text("field"), step.at("value"));
     if (name == "select") {
         const EntityKey key = find_entity(document, text("name"));
         if (key == kNoEntity) return Error{"there is no such entity"};
@@ -217,14 +229,20 @@ Result<void> ScriptedInput::check(const Json& expected, EditorSession& session) 
     };
     for (const auto& [what, wanted] : expected.items()) {
         Result<void> same;
-        if (what == "entities") same = compare(what, session.engine().registry().size(), wanted);
-        else if (what == "playing") same = compare(what, session.playing(), wanted);
-        else if (what == "paused") same = compare(what, session.paused(), wanted);
-        else if (what == "dirty") same = compare(what, document.dirty(), wanted);
-        else if (what == "scene") same = compare(what, session.scene_title(), wanted);
+        if (what == "entities")
+            same = compare(what, session.engine().registry().size(), wanted);
+        else if (what == "playing")
+            same = compare(what, session.playing(), wanted);
+        else if (what == "paused")
+            same = compare(what, session.paused(), wanted);
+        else if (what == "dirty")
+            same = compare(what, document.dirty(), wanted);
+        else if (what == "scene")
+            same = compare(what, session.scene_title(), wanted);
         else if (what == "selection") {
             Json names = Json::array();
-            for (const EntityKey key : document.selection()) names.push_back(document.name(key));
+            for (const EntityKey key : document.selection())
+                names.push_back(document.name(key));
             same = compare(what, names, wanted);
         } else if (what == "positions") {
             // {"name": [x, y]}, also in play mode; within one unit

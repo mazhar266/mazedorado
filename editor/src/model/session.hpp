@@ -20,6 +20,11 @@ struct EntityTemplate {
 };
 const std::vector<EntityTemplate>& entity_templates();
 
+// The option "fallbacks" of a font.
+std::vector<AssetId> font_fallbacks(const AssetInfo& font);
+// True if `other` is a fallback of `font`, or of one of its fallbacks. Fonts may not use each other in a circle.
+bool uses_font(const AssetManager& assets, AssetId font, AssetId other);
+
 class EditorSession {
 public:
     struct Config {
@@ -71,7 +76,10 @@ public:
     // Assets.
     Result<AssetId> import_file(const std::filesystem::path& file);
     Result<AssetId> create_script(std::string_view name);
-    Result<void> remove_asset(AssetId asset);  // from the manifest; the file stays
+    Result<void> remove_asset(AssetId asset);
+    // Changes one of the "options" in the manifest; null removes it. The asset is loaded again.
+    Result<void> set_asset_option(AssetId asset, const std::string& name,
+                                  const Json& value);  // from the manifest; the file stays
     bool scene_uses(AssetId asset) const;
 
     // Writes project.json. Open the project again to use the new settings.

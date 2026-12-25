@@ -71,12 +71,12 @@ void EditorUi::draw_entity_panel() {
             if (key == renaming_) {
                 if (rename_focus_) ImGui::SetKeyboardFocusHere();
                 ImGui::SetNextItemWidth(-1.0f);
-                const bool enter = ImGui::InputText("##rename", &rename_text_,
-                                                    ImGuiInputTextFlags_EnterReturnsTrue | ImGuiInputTextFlags_AutoSelectAll);
+                const bool enter =
+                    ImGui::InputText("##rename", &rename_text_,
+                                     ImGuiInputTextFlags_EnterReturnsTrue | ImGuiInputTextFlags_AutoSelectAll);
                 const bool cancelled = ImGui::IsKeyPressed(ImGuiKey_Escape);
                 if (enter || (!rename_focus_ && ImGui::IsItemDeactivated())) {
-                    if (!cancelled)
-                        edit([this, key, wanted = rename_text_] { return doc().rename(key, wanted); });
+                    if (!cancelled) edit([this, key, wanted = rename_text_] { return doc().rename(key, wanted); });
                     renaming_ = kNoEntity;
                 }
                 rename_focus_ = false;
@@ -91,9 +91,12 @@ void EditorUi::draw_entity_panel() {
             if (instance) ImGui::PushStyleColor(ImGuiCol_Text, {0.55f, 0.75f, 1.0f, 1.0f});
             if (ImGui::Selectable(text.c_str(), doc().selected(key), ImGuiSelectableFlags_AllowDoubleClick)) {
                 const ImGuiIO& io = ImGui::GetIO();
-                if (io.KeyCtrl) doc().toggle(key);
-                else if (io.KeyShift) doc().select_range(key);
-                else doc().select(key);
+                if (io.KeyCtrl)
+                    doc().toggle(key);
+                else if (io.KeyShift)
+                    doc().select_range(key);
+                else
+                    doc().select(key);
                 if (ImGui::IsMouseDoubleClicked(ImGuiMouseButton_Left)) focus_selection();
             }
             if (instance) {

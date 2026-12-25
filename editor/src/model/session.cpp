@@ -44,6 +44,28 @@ const std::vector<EntityTemplate>& entity_templates() {
     return templates;
 }
 
+std::vector<AssetId> font_fallbacks(const AssetInfo& font) {
+    std::vector<AssetId> fallbacks;
+    const auto it = font.options.find("fallbacks");
+    if (it == font.options.end() || !it->is_array()) return fallbacks;
+    for (const Json& id : *it)
+        if (id.is_string() && AssetId::is_valid_text(id.get<std::string>())) fallbacks.push_back(id.get<AssetId>());
+    return fallbacks;
+}
+
+bool uses_font(const AssetManager& assets, AssetId font, AssetId other) {
+    std::vector<AssetId> found{font};
+    for (std::size_t i = 0; i < found.size(); ++i) {
+        const AssetInfo* info = assets.info(found[i]);
+        if (!info) continue;
+        for (const AssetId& next : font_fallbacks(*info)) {
+            if (next == other) return true;
+            if (std::find(found.begin(), found.end(), next) == found.end()) found.push_back(next);
+        }
+    }
+    return false;
+}
+
 EditorSession::~EditorSession() {
     reloaded_.reset();
     document_.reset();
@@ -51,7 +73,7 @@ EditorSession::~EditorSession() {
 
 Result<std::unique_ptr<EditorSession>> EditorSession::open(const Config& config) {
     if (!is_project(config.project_dir))
-        return Error{path_text(config.project_dir) + " is not a Mazedorado project: it has no project.json"};
+        return Error{path_to_utf8(config.project_dir) + " is not a Mazedorado project: it has no project.json"};
     EngineConfig engine_config;
     engine_config.project_dir = config.project_dir;
     engine_config.mode = EngineMode::Edit;
@@ -112,7 +134,7 @@ Result<void> EditorSession::open_scene(AssetId scene) {
     const AssetInfo* info = engine_->assets().info(scene);
     if (!info || info->type != "scene") return Error{"there is no scene \"" + scene.str() + "\""};
     // Read the file, not the loaded asset: it can be older than the last save.
-    Result<std::string> text = read_text(engine_->assets().root() / path_from_text(info->path));
+    Result<std::string> text = read_text(engine_->assets().root() / path_from_utf8(info->path));
     if (!text) return Error{text.error()};
     Result<Json> json = parse_json(text.value(), info->path);
     if (!json) return Error{json.error()};
@@ -128,7 +150,7 @@ Result<void> EditorSession::save() {
     if (!scene_has_file()) return Error{"the scene has no name yet: use Save as"};
     const AssetInfo* info = engine_->assets().info(document_->id());
     if (!info) return Error{"the scene is not in the asset list any more: use Save as"};
-    if (Result<void> written = write_scene(engine_->assets().root() / path_from_text(info->path)); !written)
+    if (Result<void> written = write_scene(engine_->assets().root() / path_from_utf8(info->path)); !written)
         return written;
     document_->mark_saved(document_->id());
     log::info("saved scene {}", document_->id().str());
@@ -138,8 +160,8 @@ Result<void> EditorSession::save() {
 Result<void> EditorSession::save_as(std::string_view name) {
     if (Result<void> ok = need_edit_mode(); !ok) return ok;
     if (name.empty()) return Error{"give the scene a name"};
-    Result<AssetId> id = create_text_asset(engine_->assets(), "scene", name, ".json",
-                                           document_->to_json().dump(2) + "\n");
+    Result<AssetId> id =
+        create_text_asset(engine_->assets(), "scene", name, ".json", document_->to_json().dump(2) + "\n");
     if (!id) return Error{id.error()};
     document_->mark_saved(id.value());
     log::info("saved scene {}", id.value().str());
@@ -200,12 +222,18 @@ Result<EntityKey> EditorSession::place_asset(AssetId asset, Vec2 position) {
     const std::string& type = info->type;
     if (type == "prefab")
         return document_->create({{"prefab", text}, {"components", std::move(components)}}, "Place " + name);
-    if (type == "texture") components["Sprite"] = {{"texture", text}};
-    else if (type == "tilemap") components["Tilemap"] = {{"map", text}};
-    else if (type == "sound") components["AudioSource"] = {{"sound", text}};
-    else if (type == "script") components["Script"] = {{"script", text}};
-    else if (type == "font") components["Text"] = {{"text", "Text"}, {"font", text}};
-    else return Error{"an asset of the type " + type + " cannot be placed in a scene"};
+    if (type == "texture")
+        components["Sprite"] = {{"texture", text}};
+    else if (type == "tilemap")
+        components["Tilemap"] = {{"map", text}};
+    else if (type == "sound")
+        components["AudioSource"] = {{"sound", text}};
+    else if (type == "script")
+        components["Script"] = {{"script", text}};
+    else if (type == "font")
+        components["Text"] = {{"text", "Text"}, {"font", text}};
+    else
+        return Error{"an asset of the type " + type + " cannot be placed in a scene"};
     return document_->create({{"name", name}, {"components", std::move(components)}}, "Place " + name);
 }
 
@@ -247,8 +275,8 @@ Result<AssetId> EditorSession::save_as_prefab(EntityKey entity, std::string_view
     Result<AssetId> id = create_text_asset(engine_->assets(), "prefab", name, ".json", prefab.dump(2) + "\n");
     if (!id) return id;
     const Transform* transform = registry.try_get<Transform>(e);
-    if (Result<void> done = document_->replace(entity, instance_of(id.value(), document_->name(entity), transform),
-                                               "Save as prefab");
+    if (Result<void> done =
+            document_->replace(entity, instance_of(id.value(), document_->name(entity), transform), "Save as prefab");
         !done)
         return Error{done.error()};
     return id;
@@ -268,13 +296,14 @@ Result<void> EditorSession::apply_to_prefab(EntityKey instance) {
     const std::string name = document_->name(instance);
     const AssetHandle<PrefabAsset> old = engine_->assets().load_now<PrefabAsset>(id);
     if (old) {
-        if (old->document.contains("name")) prefab["name"] = old->document["name"];
-        else prefab.erase("name");
+        if (old->document.contains("name"))
+            prefab["name"] = old->document["name"];
+        else
+            prefab.erase("name");
         const Json& components = old->document.value("components", Json::object());
         if (components.contains("Transform")) prefab["components"]["Transform"] = components["Transform"];
     }
-    if (Result<void> written =
-            write_text(engine_->assets().root() / path_from_text(info->path), prefab.dump(2) + "\n");
+    if (Result<void> written = write_text(engine_->assets().root() / path_from_utf8(info->path), prefab.dump(2) + "\n");
         !written)
         return written;
     engine_->assets().reload(id);
@@ -307,7 +336,7 @@ void EditorSession::show_animation_frames(bool show) {
 
 Result<AssetId> EditorSession::import_file(const std::filesystem::path& file) {
     Result<AssetId> id = import_asset(engine_->assets(), file);
-    if (id) log::info("imported {} as {}", path_text(file.filename()), id.value().str());
+    if (id) log::info("imported {} as {}", path_to_utf8(file.filename()), id.value().str());
     return id;
 }
 
@@ -326,8 +355,32 @@ Result<void> EditorSession::remove_asset(AssetId asset) {
     if (asset == document_->id()) return Error{"this scene is open"};
     if (asset == engine_->project().start_scene) return Error{"this is the project's start scene"};
     if (scene_uses(asset)) return Error{"the open scene uses " + asset.str()};
+    for (const AssetInfo& info : engine_->assets().entries("font"))
+        if (uses_font(engine_->assets(), info.id, asset)) return Error{info.id.str() + " uses it as a fallback font"};
     if (Result<void> removed = engine_->assets().remove_entry(asset); !removed) return removed;
     return engine_->assets().save_manifest();
+}
+
+Result<void> EditorSession::set_asset_option(AssetId asset, const std::string& name, const Json& value) {
+    if (Result<void> ok = need_edit_mode(); !ok) return ok;
+    AssetManager& assets = engine_->assets();
+    const AssetInfo* found = assets.info(asset);
+    if (!found) return Error{"there is no asset " + asset.str()};
+    const AssetInfo before = *found;
+    AssetInfo after = before;
+    if (!after.options.is_object()) after.options = Json::object();
+    if (value.is_null())
+        after.options.erase(name);
+    else
+        after.options[name] = value;
+    const auto replace = [&](const AssetInfo& info) -> Result<void> {
+        if (Result<void> removed = assets.remove_entry(asset); !removed) return removed;
+        return assets.add_entry(info);
+    };
+    Result<void> done = replace(after);
+    if (done) done = assets.save_manifest();
+    if (!done) (void)replace(before);
+    return done;
 }
 
 Result<void> EditorSession::save_project(const Project& project) {

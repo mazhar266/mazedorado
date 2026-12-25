@@ -86,28 +86,24 @@ void EditorUi::toggle_play() {
 
 bool EditorUi::handle_event(const SDL_Event& event) {
     switch (event.type) {
-        case SDL_EVENT_QUIT:
-        case SDL_EVENT_WINDOW_CLOSE_REQUESTED:
-            request_quit();
-            return true;
-        case SDL_EVENT_DROP_FILE:
-            if (event.drop.data)
-                action([this, file = path_from_text(event.drop.data)]() -> Result<void> {
-                    Result<AssetId> id = session_->import_file(file);
-                    if (!id) return Error{id.error()};
-                    selected_asset_ = scroll_asset_ = id.value();
-                    notify("Imported " + id.value().str());
-                    return {};
-                });
-            return true;
+    case SDL_EVENT_QUIT:
+    case SDL_EVENT_WINDOW_CLOSE_REQUESTED: request_quit(); return true;
+    case SDL_EVENT_DROP_FILE:
+        if (event.drop.data)
+            action([this, file = path_from_utf8(event.drop.data)]() -> Result<void> {
+                Result<AssetId> id = session_->import_file(file);
+                if (!id) return Error{id.error()};
+                selected_asset_ = scroll_asset_ = id.value();
+                notify("Imported " + id.value().str());
+                return {};
+            });
+        return true;
         // Releases always arrive, so that nothing stays pressed.
-        case SDL_EVENT_KEY_DOWN:
-        case SDL_EVENT_MOUSE_BUTTON_DOWN:
-        case SDL_EVENT_MOUSE_WHEEL:
-        case SDL_EVENT_TEXT_INPUT:
-            return !game_has_input_;
-        default:
-            return false;
+    case SDL_EVENT_KEY_DOWN:
+    case SDL_EVENT_MOUSE_BUTTON_DOWN:
+    case SDL_EVENT_MOUSE_WHEEL:
+    case SDL_EVENT_TEXT_INPUT: return !game_has_input_;
+    default: return false;
     }
 }
 
@@ -130,8 +126,10 @@ void EditorUi::draw() {
     draw_toasts();
 
     // Changes queued by a change run in the next frame.
-    for (const auto& change : std::exchange(edits_, {})) check(change());
-    for (const auto& command : std::exchange(actions_, {})) check(command());
+    for (const auto& change : std::exchange(edits_, {}))
+        check(change());
+    for (const auto& command : std::exchange(actions_, {}))
+        check(command());
     if (!ImGui::IsAnyItemActive() && drag_ != Drag::Move) doc().end_merge();
     session_->show_animation_frames(true);  // for the picture; App switches it off after the frame
 
@@ -155,7 +153,10 @@ void EditorUi::draw_menu_bar() {
             });
         if (ImGui::MenuItem("Open scene...", "Ctrl+O", false, editing)) open_dialog(Dialog::OpenScene);
         if (ImGui::MenuItem("Save scene", "Ctrl+S", false, editing))
-            action([this]() -> Result<void> { save(); return {}; });
+            action([this]() -> Result<void> {
+                save();
+                return {};
+            });
         if (ImGui::MenuItem("Save scene as...", "Ctrl+Shift+S", false, editing)) open_dialog(Dialog::SaveSceneAs);
         ImGui::Separator();
         if (ImGui::MenuItem("New project...", nullptr, false, editing)) open_dialog(Dialog::NewProject);
@@ -189,7 +190,8 @@ void EditorUi::draw_menu_bar() {
         ImGui::Separator();
         if (ImGui::MenuItem("Select all", "Ctrl+A", false, editing)) {
             std::vector<EntityKey> all;
-            for (std::size_t i = 0; i < doc().size(); ++i) all.push_back(doc().at(i).key);
+            for (std::size_t i = 0; i < doc().size(); ++i)
+                all.push_back(doc().at(i).key);
             doc().set_selection(std::move(all));
         }
         ImGui::EndMenu();
@@ -241,7 +243,10 @@ void EditorUi::handle_shortcuts() {
     // Saving also works while a text field is active: its text is stored first.
     if (pressed(ImGuiMod_Ctrl | ImGuiKey_S)) {
         ImGui::ClearActiveID();
-        action([this]() -> Result<void> { save(); return {}; });
+        action([this]() -> Result<void> {
+            save();
+            return {};
+        });
     }
     if (pressed(ImGuiMod_Ctrl | ImGuiMod_Shift | ImGuiKey_S)) {
         ImGui::ClearActiveID();
@@ -266,13 +271,13 @@ void EditorUi::handle_shortcuts() {
         session_->copy_selection();
         action([this] { return doc().remove(doc().selection()); });
     }
-    if (pressed(ImGuiMod_Ctrl | ImGuiKey_V))
-        action([this] { return session_->paste({grid_.size, grid_.size}); });
+    if (pressed(ImGuiMod_Ctrl | ImGuiKey_V)) action([this] { return session_->paste({grid_.size, grid_.size}); });
     if (pressed(ImGuiMod_Ctrl | ImGuiKey_D))
         action([this] { return doc().duplicate(doc().selection(), {grid_.size, grid_.size}); });
     if (pressed(ImGuiMod_Ctrl | ImGuiKey_A)) {
         std::vector<EntityKey> all;
-        for (std::size_t i = 0; i < doc().size(); ++i) all.push_back(doc().at(i).key);
+        for (std::size_t i = 0; i < doc().size(); ++i)
+            all.push_back(doc().at(i).key);
         doc().set_selection(std::move(all));
     }
     if (pressed(ImGuiKey_Delete) || pressed(ImGuiKey_Backspace))
@@ -335,13 +340,13 @@ void EditorUi::draw_toasts() {
         const Toast& toast = toasts_[i];
         ImGui::SetNextWindowPos({viewport->WorkPos.x + viewport->WorkSize.x * 0.5f, y}, ImGuiCond_Always, {0.5f, 1.0f});
         ImGui::SetNextWindowSizeConstraints({0.0f, 0.0f}, {viewport->WorkSize.x * 0.6f, FLT_MAX});
-        ImGui::PushStyleColor(ImGuiCol_WindowBg, toast.error ? ImVec4(0.45f, 0.16f, 0.15f, 0.97f)
-                                                             : ImVec4(0.16f, 0.32f, 0.22f, 0.97f));
+        ImGui::PushStyleColor(ImGuiCol_WindowBg,
+                              toast.error ? ImVec4(0.45f, 0.16f, 0.15f, 0.97f) : ImVec4(0.16f, 0.32f, 0.22f, 0.97f));
         ImGui::PushStyleVar(ImGuiStyleVar_WindowRounding, 5.0f);
         ImGui::Begin(("##toast" + std::to_string(i)).c_str(), nullptr,
                      ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoDocking |
-                         ImGuiWindowFlags_NoFocusOnAppearing | ImGuiWindowFlags_NoNav | ImGuiWindowFlags_NoSavedSettings |
-                         ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoInputs);
+                         ImGuiWindowFlags_NoFocusOnAppearing | ImGuiWindowFlags_NoNav |
+                         ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoInputs);
         ImGui::BringWindowToDisplayFront(ImGui::GetCurrentWindow());
         ImGui::PushTextWrapPos(viewport->WorkSize.x * 0.55f);
         ImGui::TextUnformatted(toast.text.c_str());

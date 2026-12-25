@@ -12,24 +12,16 @@ namespace maze::editor {
 namespace {
 
 const char* dialog_title(int dialog) {
-    static constexpr const char* kTitles[] = {"",
-                                              "Open project",
-                                              "New project",
-                                              "Open scene",
-                                              "Save scene as",
-                                              "Import files",
-                                              "New script",
-                                              "Save as prefab",
-                                              "Unsaved changes",
-                                              "Remove asset",
-                                              "Project settings",
-                                              "Keyboard and mouse"};
+    static constexpr const char* kTitles[] = {
+        "",           "Open project",   "New project",     "Open scene",   "Save scene as",    "Import files",
+        "New script", "Save as prefab", "Unsaved changes", "Remove asset", "Project settings", "Keyboard and mouse"};
     return kTitles[dialog];
 }
 
 std::string join(const std::vector<std::string>& list) {
     std::string text;
-    for (const std::string& item : list) text += (text.empty() ? "" : ", ") + item;
+    for (const std::string& item : list)
+        text += (text.empty() ? "" : ", ") + item;
     return text;
 }
 
@@ -60,16 +52,16 @@ void EditorUi::open_dialog(Dialog dialog) {
     std::error_code error;
     const std::filesystem::path beside = std::filesystem::absolute(project, error).lexically_normal().parent_path();
     switch (dialog) {
-        case Dialog::OpenProject: browser_.open(FileBrowser::Mode::Folder, beside); break;
-        case Dialog::NewProject:
-            browser_.open(FileBrowser::Mode::Folder, beside);
-            new_project_ = {};
-            break;
-        case Dialog::Import: browser_.open(FileBrowser::Mode::Files, home_dir()); break;
-        case Dialog::SaveSceneAs: dialog_text_ = session_->scene_has_file() ? "" : "level"; break;
-        case Dialog::NewScript: dialog_text_ = "script"; break;
-        case Dialog::SavePrefab: dialog_text_ = doc().name(dialog_entity_); break;
-        default: break;
+    case Dialog::OpenProject: browser_.open(FileBrowser::Mode::Folder, beside); break;
+    case Dialog::NewProject:
+        browser_.open(FileBrowser::Mode::Folder, beside);
+        new_project_ = {};
+        break;
+    case Dialog::Import: browser_.open(FileBrowser::Mode::Files, home_dir()); break;
+    case Dialog::SaveSceneAs: dialog_text_ = session_->scene_has_file() ? "" : "level"; break;
+    case Dialog::NewScript: dialog_text_ = "script"; break;
+    case Dialog::SavePrefab: dialog_text_ = doc().name(dialog_entity_); break;
+    default: break;
     }
 }
 
@@ -84,7 +76,7 @@ void EditorUi::close_dialog() {
     ImGui::CloseCurrentPopup();
 }
 
-bool EditorUi::dialog_buttons(const char* accept, bool enabled) {
+bool EditorUi::dialog_buttons(const char* accept, bool enabled, bool enter_accepts) {
     if (!dialog_error_.empty()) {
         ImGui::PushStyleColor(ImGuiCol_Text, {1.0f, 0.55f, 0.5f, 1.0f});
         ImGui::TextWrapped("%s", dialog_error_.c_str());
@@ -95,12 +87,14 @@ bool EditorUi::dialog_buttons(const char* accept, bool enabled) {
     const ImVec2 size{ImGui::GetFontSize() * 8.0f, 0.0f};
     ImGui::PushStyleColor(ImGuiCol_Button, ImGui::GetStyleColorVec4(ImGuiCol_ButtonActive));
     const bool keys = ImGui::IsWindowFocused(ImGuiFocusedFlags_ChildWindows | ImGuiFocusedFlags_NoPopupHierarchy);
-    const bool enter = keys && enabled && !browser_.used_enter() && ImGui::IsKeyPressed(ImGuiKey_Enter, false);
+    const bool enter =
+        enter_accepts && keys && enabled && !browser_.used_enter() && ImGui::IsKeyPressed(ImGuiKey_Enter, false);
     const bool accepted = ImGui::Button(accept, size) || enter;
     ImGui::PopStyleColor();
     ImGui::EndDisabled();
     ImGui::SameLine();
-    if (ImGui::Button("Cancel", size) || (keys && !escape_used_ && ImGui::IsKeyPressed(ImGuiKey_Escape, false))) close_dialog();
+    if (ImGui::Button("Cancel", size) || (keys && !escape_used_ && ImGui::IsKeyPressed(ImGuiKey_Escape, false)))
+        close_dialog();
     return accepted;
 }
 
@@ -124,8 +118,10 @@ void EditorUi::draw_dialogs() {
     };
     // Closes on success and shows the error in the dialog otherwise.
     const auto finish = [&](const Result<void>& result) {
-        if (result) close_dialog();
-        else dialog_error_ = result.error();
+        if (result)
+            close_dialog();
+        else
+            dialog_error_ = result.error();
         return result.ok();
     };
     const auto dropped = [](const auto& result) -> Result<void> {
@@ -134,178 +130,182 @@ void EditorUi::draw_dialogs() {
     };
 
     switch (dialog_) {
-        case Dialog::None: break;
-        case Dialog::OpenProject: {
-            ImGui::TextUnformatted("Open the folder that contains project.json.");
-            ImGui::Dummy({width, 0.0f});
-            browser_.draw(unit * 18.0f);
-            const bool ready = is_project(browser_.folder());
-            if (dialog_buttons("Open", ready) || (browser_.activated() && ready)) {
-                const std::filesystem::path folder = browser_.folder();
-                close_dialog();
-                action([this, folder]() -> Result<void> {
-                    if_saved([this, folder] { request_ = {Request::Kind::OpenProject, folder, {}}; });
-                    return {};
-                });
-            }
-            break;
+    case Dialog::None: break;
+    case Dialog::OpenProject: {
+        ImGui::TextUnformatted("Open the folder that contains project.json.");
+        ImGui::Dummy({width, 0.0f});
+        browser_.draw(unit * 18.0f);
+        const bool ready = is_project(browser_.folder());
+        if (dialog_buttons("Open", ready) || (browser_.activated() && ready)) {
+            const std::filesystem::path folder = browser_.folder();
+            close_dialog();
+            action([this, folder]() -> Result<void> {
+                if_saved([this, folder] { request_ = {Request::Kind::OpenProject, folder, {}}; });
+                return {};
+            });
         }
-        case Dialog::NewProject: {
-            ImGui::InputText("Name", &new_project_.name);
-            int size[2] = {new_project_.width, new_project_.height};
-            if (ImGui::InputInt2("Screen size", size)) {
-                new_project_.width = size[0];
-                new_project_.height = size[1];
-            }
-            ImGui::TextUnformatted("A new folder is made in:");
-            ImGui::Dummy({width, 0.0f});
-            browser_.draw(unit * 13.0f);
-            new_project_.dir = browser_.folder() / path_from_text(make_slug(new_project_.name));
-            ImGui::TextDisabled("%s", new_project_.name.empty() ? "" : path_text(new_project_.dir).c_str());
-            if (dialog_buttons("Create", !new_project_.name.empty()) && finish(create_project(new_project_)))
-                action([this]() -> Result<void> {
-                    if_saved([this] { request_ = {Request::Kind::OpenProject, new_project_.dir, {}}; });
-                    return {};
-                });
-            break;
+        break;
+    }
+    case Dialog::NewProject: {
+        ImGui::InputText("Name", &new_project_.name);
+        int size[2] = {new_project_.width, new_project_.height};
+        if (ImGui::InputInt2("Screen size", size)) {
+            new_project_.width = size[0];
+            new_project_.height = size[1];
         }
-        case Dialog::OpenScene: {
-            bool twice = false;
-            if (ImGui::BeginChild("##scenes", {width * 0.8f, unit * 14.0f}, ImGuiChildFlags_Borders)) {
-                for (const AssetInfo& info : session_->engine().assets().entries("scene")) {
-                    if (ImGui::Selectable(info.id.str().c_str(), info.id == dialog_asset_,
-                                          ImGuiSelectableFlags_AllowDoubleClick | ImGuiSelectableFlags_NoAutoClosePopups)) {
-                        dialog_asset_ = info.id;
-                        twice = ImGui::IsMouseDoubleClicked(ImGuiMouseButton_Left);
-                    }
+        ImGui::TextUnformatted("A new folder is made in:");
+        ImGui::Dummy({width, 0.0f});
+        browser_.draw(unit * 13.0f);
+        new_project_.dir = browser_.folder() / path_from_utf8(project_slug(new_project_.name));
+        ImGui::TextDisabled("%s", new_project_.name.empty() ? "" : path_to_utf8(new_project_.dir).c_str());
+        if (dialog_buttons("Create", !new_project_.name.empty(), false) && finish(create_project(new_project_)))
+            action([this]() -> Result<void> {
+                if_saved([this] { request_ = {Request::Kind::OpenProject, new_project_.dir, {}}; });
+                return {};
+            });
+        break;
+    }
+    case Dialog::OpenScene: {
+        bool twice = false;
+        if (ImGui::BeginChild("##scenes", {width * 0.8f, unit * 14.0f}, ImGuiChildFlags_Borders)) {
+            for (const AssetInfo& info : session_->engine().assets().entries("scene")) {
+                if (ImGui::Selectable(info.id.str().c_str(), info.id == dialog_asset_,
+                                      ImGuiSelectableFlags_AllowDoubleClick | ImGuiSelectableFlags_NoAutoClosePopups)) {
+                    dialog_asset_ = info.id;
+                    twice = ImGui::IsMouseDoubleClicked(ImGuiMouseButton_Left);
                 }
             }
-            ImGui::EndChild();
-            const AssetInfo* info = session_->engine().assets().info(dialog_asset_);
-            const bool ready = info && info->type == "scene";
-            if (dialog_buttons("Open", ready) || twice) {
-                const AssetInfo chosen = *info;
-                close_dialog();
-                open_asset(chosen);
-            }
-            break;
         }
-        case Dialog::SaveSceneAs:
-            name_input("Name");
-            if (dialog_text_.empty()) ImGui::TextDisabled("Type a name for the new scene.");
-            else ImGui::TextDisabled("Saved as scenes/%s", make_slug(dialog_text_).c_str());
-            if (dialog_buttons("Save", !dialog_text_.empty())) {
-                const std::function<void()> then = after_save_as_;
-                if (finish(session_->save_as(dialog_text_))) {
-                    notify("Saved " + session_->scene_title());
-                    if (then) then();
-                }
-            }
-            break;
-        case Dialog::Import: {
-            ImGui::TextUnformatted("The files are copied into the project. Hold Ctrl to select several.");
-            ImGui::Dummy({width, 0.0f});
-            browser_.draw(unit * 18.0f);
-            if (dialog_buttons("Import", !browser_.selected().empty()) || browser_.activated()) {
-                std::string problems;
-                std::size_t count = 0;
-                for (const std::filesystem::path& file : browser_.selected()) {
-                    Result<AssetId> id = session_->import_file(file);
-                    if (id) {
-                        selected_asset_ = scroll_asset_ = id.value();
-                        ++count;
-                    } else {
-                        problems += (problems.empty() ? "" : "\n") + id.error();
-                    }
-                }
-                if (count > 0) notify("Imported " + std::to_string(count) + (count == 1 ? " file" : " files"));
-                if (problems.empty()) close_dialog();
-                else dialog_error_ = problems;
-            }
-            break;
+        ImGui::EndChild();
+        const AssetInfo* info = session_->engine().assets().info(dialog_asset_);
+        const bool ready = info && info->type == "scene";
+        if (dialog_buttons("Open", ready) || twice) {
+            const AssetInfo chosen = *info;
+            close_dialog();
+            open_asset(chosen);
         }
-        case Dialog::NewScript:
-            name_input("Name");
-            ImGui::TextDisabled("Written to scripts/%s.lua", make_slug(dialog_text_).c_str());
-            if (dialog_buttons("Create", !dialog_text_.empty())) {
-                Result<AssetId> id = session_->create_script(dialog_text_);
-                if (finish(dropped(id))) {
+        break;
+    }
+    case Dialog::SaveSceneAs:
+        name_input("Name");
+        if (dialog_text_.empty())
+            ImGui::TextDisabled("Type a name for the new scene.");
+        else
+            ImGui::TextDisabled("Saved as scenes/%s", make_slug(dialog_text_).c_str());
+        if (dialog_buttons("Save", !dialog_text_.empty())) {
+            const std::function<void()> then = after_save_as_;
+            if (finish(session_->save_as(dialog_text_))) {
+                notify("Saved " + session_->scene_title());
+                if (then) then();
+            }
+        }
+        break;
+    case Dialog::Import: {
+        ImGui::TextUnformatted("The files are copied into the project. Hold Ctrl to select several.");
+        ImGui::Dummy({width, 0.0f});
+        browser_.draw(unit * 18.0f);
+        if (dialog_buttons("Import", !browser_.selected().empty()) || browser_.activated()) {
+            std::string problems;
+            std::size_t count = 0;
+            for (const std::filesystem::path& file : browser_.selected()) {
+                Result<AssetId> id = session_->import_file(file);
+                if (id) {
                     selected_asset_ = scroll_asset_ = id.value();
-                    notify("Created " + id.value().str() + ". Double click it to edit it.");
+                    ++count;
+                } else {
+                    problems += (problems.empty() ? "" : "\n") + id.error();
                 }
             }
-            break;
-        case Dialog::SavePrefab:
-            ImGui::TextWrapped("The entity becomes an instance of the new prefab.");
-            name_input("Name");
-            if (dialog_buttons("Save", !dialog_text_.empty())) {
-                Result<AssetId> id = session_->save_as_prefab(dialog_entity_, dialog_text_);
-                if (finish(dropped(id))) {
-                    selected_asset_ = scroll_asset_ = id.value();
-                    notify("Saved " + id.value().str());
-                }
-            }
-            break;
-        case Dialog::Unsaved: {
-            ImGui::Text("Save the changes to %s?", session_->scene_title().c_str());
-            ImGui::Spacing();
-            const ImVec2 size{unit * 8.0f, 0.0f};
-            const std::function<void()> next = after_unsaved_;
-            if (ImGui::Button("Save", size) || ImGui::IsKeyPressed(ImGuiKey_Enter, false)) {
+            if (count > 0) notify("Imported " + std::to_string(count) + (count == 1 ? " file" : " files"));
+            if (problems.empty())
                 close_dialog();
-                save(next);
-            }
-            ImGui::SameLine();
-            if (ImGui::Button("Do not save", size)) {
-                close_dialog();
-                next();
-            }
-            ImGui::SameLine();
-            if (ImGui::Button("Cancel", size) || ImGui::IsKeyPressed(ImGuiKey_Escape, false)) close_dialog();
-            break;
+            else
+                dialog_error_ = problems;
         }
-        case Dialog::RemoveAsset:
-            ImGui::PushTextWrapPos(width);
-            ImGui::TextWrapped("Remove %s from the project? The file stays on the disk. Other scenes, prefabs and scripts "
-                               "that use it will report an error.",
-                               dialog_asset_.str().c_str());
-            ImGui::PopTextWrapPos();
-            if (dialog_buttons("Remove")) finish(session_->remove_asset(dialog_asset_));
-            break;
-        case Dialog::ProjectSettings: draw_project_settings(); break;
-        case Dialog::Shortcuts: {
-            static constexpr const char* kKeys[][2] = {
-                {"Click, Ctrl+click", "select, add to the selection"},
-                {"Drag an entity", "move it; hold Alt to switch snapping"},
-                {"Drag on empty space, Shift+drag", "select everything in a rectangle"},
-                {"Right or middle button, drag", "move the view"},
-                {"Mouse wheel", "zoom"},
-                {"Right click", "menu"},
-                {"Arrow keys", "move the selection by one grid step; with Shift by 1"},
-                {"F", "look at the selection"},
-                {"G", "show or hide the grid"},
-                {"F2", "rename"},
-                {"Del", "delete"},
-                {"Ctrl+D, Ctrl+C, Ctrl+X, Ctrl+V", "duplicate, copy, cut, paste"},
-                {"Ctrl+Z, Ctrl+Y", "undo, redo"},
-                {"Ctrl+N, Ctrl+O, Ctrl+S, Ctrl+Shift+S", "new, open, save, save as"},
-                {"F5, F6, F10", "play or stop, pause, one step"},
-            };
-            if (ImGui::BeginTable("##keys", 2)) {
-                ImGui::TableSetupColumn("", ImGuiTableColumnFlags_WidthFixed, unit * 22.0f);
-                ImGui::TableSetupColumn("", ImGuiTableColumnFlags_WidthFixed, unit * 32.0f);
-                for (const auto& row : kKeys) {
-                    ImGui::TableNextRow();
-                    ImGui::TableNextColumn();
-                    ImGui::TextUnformatted(row[0]);
-                    ImGui::TableNextColumn();
-                    ImGui::TextDisabled("%s", row[1]);
-                }
-                ImGui::EndTable();
+        break;
+    }
+    case Dialog::NewScript:
+        name_input("Name");
+        ImGui::TextDisabled("Written to scripts/%s.lua", make_slug(dialog_text_).c_str());
+        if (dialog_buttons("Create", !dialog_text_.empty())) {
+            Result<AssetId> id = session_->create_script(dialog_text_);
+            if (finish(dropped(id))) {
+                selected_asset_ = scroll_asset_ = id.value();
+                notify("Created " + id.value().str() + ". Double click it to edit it.");
             }
-            if (ImGui::Button("Close") || ImGui::IsKeyPressed(ImGuiKey_Escape, false)) close_dialog();
-            break;
         }
+        break;
+    case Dialog::SavePrefab:
+        ImGui::TextWrapped("The entity becomes an instance of the new prefab.");
+        name_input("Name");
+        if (dialog_buttons("Save", !dialog_text_.empty())) {
+            Result<AssetId> id = session_->save_as_prefab(dialog_entity_, dialog_text_);
+            if (finish(dropped(id))) {
+                selected_asset_ = scroll_asset_ = id.value();
+                notify("Saved " + id.value().str());
+            }
+        }
+        break;
+    case Dialog::Unsaved: {
+        ImGui::Text("Save the changes to %s?", session_->scene_title().c_str());
+        ImGui::Spacing();
+        const ImVec2 size{unit * 8.0f, 0.0f};
+        const std::function<void()> next = after_unsaved_;
+        if (ImGui::Button("Save", size) || ImGui::IsKeyPressed(ImGuiKey_Enter, false)) {
+            close_dialog();
+            save(next);
+        }
+        ImGui::SameLine();
+        if (ImGui::Button("Do not save", size)) {
+            close_dialog();
+            next();
+        }
+        ImGui::SameLine();
+        if (ImGui::Button("Cancel", size) || ImGui::IsKeyPressed(ImGuiKey_Escape, false)) close_dialog();
+        break;
+    }
+    case Dialog::RemoveAsset:
+        ImGui::PushTextWrapPos(width);
+        ImGui::TextWrapped("Remove %s from the project? The file stays on the disk. Other scenes, prefabs and scripts "
+                           "that use it will report an error.",
+                           dialog_asset_.str().c_str());
+        ImGui::PopTextWrapPos();
+        if (dialog_buttons("Remove")) finish(session_->remove_asset(dialog_asset_));
+        break;
+    case Dialog::ProjectSettings: draw_project_settings(); break;
+    case Dialog::Shortcuts: {
+        static constexpr const char* kKeys[][2] = {
+            {"Click, Ctrl+click", "select, add to the selection"},
+            {"Drag an entity", "move it; hold Alt to switch snapping"},
+            {"Drag on empty space, Shift+drag", "select everything in a rectangle"},
+            {"Right or middle button, drag", "move the view"},
+            {"Mouse wheel", "zoom"},
+            {"Right click", "menu"},
+            {"Arrow keys", "move the selection by one grid step; with Shift by 1"},
+            {"F", "look at the selection"},
+            {"G", "show or hide the grid"},
+            {"F2", "rename"},
+            {"Del", "delete"},
+            {"Ctrl+D, Ctrl+C, Ctrl+X, Ctrl+V", "duplicate, copy, cut, paste"},
+            {"Ctrl+Z, Ctrl+Y", "undo, redo"},
+            {"Ctrl+N, Ctrl+O, Ctrl+S, Ctrl+Shift+S", "new, open, save, save as"},
+            {"F5, F6, F10", "play or stop, pause, one step"},
+        };
+        if (ImGui::BeginTable("##keys", 2)) {
+            ImGui::TableSetupColumn("", ImGuiTableColumnFlags_WidthFixed, unit * 22.0f);
+            ImGui::TableSetupColumn("", ImGuiTableColumnFlags_WidthFixed, unit * 32.0f);
+            for (const auto& row : kKeys) {
+                ImGui::TableNextRow();
+                ImGui::TableNextColumn();
+                ImGui::TextUnformatted(row[0]);
+                ImGui::TableNextColumn();
+                ImGui::TextDisabled("%s", row[1]);
+            }
+            ImGui::EndTable();
+        }
+        if (ImGui::Button("Close") || ImGui::IsKeyPressed(ImGuiKey_Escape, false)) close_dialog();
+        break;
+    }
     }
     ImGui::EndPopup();
 }
@@ -344,13 +344,16 @@ void EditorUi::draw_project_settings() {
         float color[3] = {static_cast<float>(p.clear_color.r) / 255.0f, static_cast<float>(p.clear_color.g) / 255.0f,
                           static_cast<float>(p.clear_color.b) / 255.0f};
         if (ImGui::ColorEdit3("Background", color)) {
-            const auto byte = [](float v) { return static_cast<std::uint8_t>(std::clamp(v, 0.0f, 1.0f) * 255.0f + 0.5f); };
+            const auto byte = [](float v) {
+                return static_cast<std::uint8_t>(std::clamp(v, 0.0f, 1.0f) * 255.0f + 0.5f);
+            };
             p.clear_color = {byte(color[0]), byte(color[1]), byte(color[2]), 255};
         }
     }
     if (section("Physics and sound", true)) {
         float gravity[2] = {p.physics.gravity.x, p.physics.gravity.y};
-        if (ImGui::DragFloat2("Gravity", gravity, 5.0f, 0.0f, 0.0f, "%.5g")) p.physics.gravity = {gravity[0], gravity[1]};
+        if (ImGui::DragFloat2("Gravity", gravity, 5.0f, 0.0f, 0.0f, "%.5g"))
+            p.physics.gravity = {gravity[0], gravity[1]};
         ImGui::SetItemTooltip("World units per second squared. For a platformer, try 0 and 900.");
         ImGui::SliderFloat("Volume", &p.audio.master_volume, 0.0f, 1.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
     }
@@ -422,7 +425,7 @@ void EditorUi::draw_project_settings() {
     ImGui::PopItemWidth();
     ImGui::Spacing();
     ImGui::TextDisabled("The project is opened again to use the new settings.");
-    if (dialog_buttons("Save")) {
+    if (dialog_buttons("Save", true, false)) {
         const Result<InputMap> input = InputMap::from_json(p.input.to_json());
         if (!input) {
             dialog_error_ = input.error();
@@ -434,9 +437,7 @@ void EditorUi::draw_project_settings() {
         }
         close_dialog();
         action([this]() -> Result<void> {
-            if_saved([this] {
-                request_ = {Request::Kind::OpenProject, session_->engine().project().dir, doc().id()};
-            });
+            if_saved([this] { request_ = {Request::Kind::OpenProject, session_->engine().project().dir, doc().id()}; });
             return {};
         });
     }

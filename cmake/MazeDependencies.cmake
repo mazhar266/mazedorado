@@ -244,6 +244,8 @@ if(MAZE_BUILD_EDITOR)
     add_library(maze::imgui ALIAS maze_imgui)
     target_include_directories(maze_imgui SYSTEM PUBLIC
         "${imgui_SOURCE_DIR}" "${imgui_SOURCE_DIR}/backends" "${imgui_SOURCE_DIR}/misc/cpp")
+    # Characters above U+FFFF: emoji and rare Chinese characters.
+    target_compile_definitions(maze_imgui PUBLIC IMGUI_USE_WCHAR32)
     target_link_libraries(maze_imgui PUBLIC SDL3::SDL3)
 endif()
 

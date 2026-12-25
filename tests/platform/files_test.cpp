@@ -9,6 +9,7 @@
 #include <SDL3/SDL_stdinc.h>
 
 #include "../support/temp_dir.hpp"
+#include "maze/core/path.hpp"
 #include "maze/platform/files.hpp"
 #include "maze/platform/save_store.hpp"
 
@@ -87,7 +88,7 @@ TEST_CASE("join_inside with a relative root") {
 TEST_CASE("folders of the program") {
     CHECK(fs::is_directory(executable_dir()));
     TempDir dir;
-    const std::string pref = dir.path().string();
+    const std::string pref = path_to_utf8(dir.path());
     SDL_setenv_unsafe("MAZE_PREF_DIR", pref.c_str(), 1);
     const Result<fs::path> result = preference_dir("org", "my-game");
     REQUIRE(result.ok());

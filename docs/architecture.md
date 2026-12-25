@@ -15,7 +15,7 @@ Each module is a folder in `engine/`, one CMake target `maze_<module>` with the 
 | `ecs` | registry, component registry, Transform, Name, Tags | core | - |
 | `assets` | manifest, loading, handles, hot reload | core, platform | - |
 | `scene` | scene and prefab format, scene switching | core, ecs, assets | - |
-| `render2d` | renderer interface, sprites, animation, camera, text, tilemaps | core, platform, ecs, assets | SDL3, SDL3_image, SDL3_ttf |
+| `render2d` | renderer interface, sprites, animation, camera, text, tilemaps; `text.hpp` splits text into visible characters | core, platform, ecs, assets | SDL3, SDL3_image, SDL3_ttf, HarfBuzz, SheenBidi, libunibreak |
 | `physics2d` | Box2D wrapper | core, ecs, assets, render2d (tilemap data, debug drawing) | Box2D |
 | `audio` | sounds and music | core, ecs, assets | SDL3, SDL3_mixer |
 | `script` | Lua API and script components | all above | Lua, sol2 |
@@ -147,7 +147,7 @@ An ID is a stable name with the characters `a-z 0-9 _ - . /`. Scenes, prefabs an
 | Type | File | Options |
 |---|---|---|
 | `texture` | PNG, JPG, BMP | `filter`: `"nearest"` (default) or `"linear"` |
-| `font` | TTF, OTF | |
+| `font` | TTF, OTF | `fallbacks`: asset IDs of fonts for letters that this one does not have |
 | `sound` | WAV, OGG, MP3, FLAC | `stream`: `false` (default); `true` for music |
 | `animation` | animation JSON, below | |
 | `tilemap` | Tiled `.tmj` | |
@@ -237,7 +237,7 @@ One entity: the same form as in a scene, plus `version`, and without `prefab`.
 How an instance's values combine with the prefab:
 
 - `name` and `tags` replace the prefab's when given.
-- Each component field that is given replaces the prefab's field as a whole. Arrays are not merged.
+- Each component field that is given replaces the prefab's field as a whole. Arrays are not merged. One exception: a `position` with only x and y keeps the prefab's z.
 - `Script.properties` is the exception: it is merged key by key.
 - A component set to `null` is removed.
 - Saving a scene writes only the differences from the prefab, so later changes to a prefab reach its instances.
@@ -282,9 +282,9 @@ maze_player <project folder> [options]
   --no-hot-reload
 ```
 
-Exit codes: 0 normal end, 1 the project could not be started, 2 wrong command line, 3 script errors with `--strict`.
+Exit codes: 0 normal end, 1 the project could not be started, 2 wrong command line, 3 script errors with `--strict`. An input file that cannot be read counts as a wrong command line.
 
-An input file drives a game without a person, for tests:
+An input file drives a game without a person, for tests. Frames count from 0:
 
 ```json
 [

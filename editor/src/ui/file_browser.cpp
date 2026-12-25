@@ -15,7 +15,7 @@ namespace maze::editor {
 
 fs::path home_dir() {
     const char* home = SDL_GetUserFolder(SDL_FOLDER_HOME);
-    if (home) return path_from_text(home);
+    if (home) return path_from_utf8(home);
     std::error_code error;
     return fs::current_path(error);
 }
@@ -31,7 +31,7 @@ void FileBrowser::go(const fs::path& folder) {
     std::error_code error;
     fs::path target = fs::absolute(folder, error).lexically_normal();
     if (!target.has_filename() && target != target.root_path()) target = target.parent_path();  // no '/' at the end
-    folder_text_ = path_text(target);
+    folder_text_ = path_to_utf8(target);
     selected_.clear();
     std::vector<Entry> entries;
     fs::directory_iterator it(target, fs::directory_options::skip_permission_denied, error);
@@ -45,7 +45,7 @@ void FileBrowser::go(const fs::path& folder) {
         if (error) break;
         Entry entry;
         entry.path = it->path();
-        entry.name = path_text(entry.path.filename());
+        entry.name = path_to_utf8(entry.path.filename());
         if (entry.name.empty() || entry.name[0] == '.') continue;
         std::error_code ignored;
         entry.folder = it->is_directory(ignored);
@@ -54,9 +54,8 @@ void FileBrowser::go(const fs::path& folder) {
         entry.usable = !entry.folder && asset_type_for(entry.path).has_value();
         entries.push_back(std::move(entry));
     }
-    std::sort(entries.begin(), entries.end(), [](const Entry& a, const Entry& b) {
-        return a.folder != b.folder ? a.folder : a.name < b.name;
-    });
+    std::sort(entries.begin(), entries.end(),
+              [](const Entry& a, const Entry& b) { return a.folder != b.folder ? a.folder : a.name < b.name; });
     entries_ = std::move(entries);
 }
 
@@ -70,7 +69,7 @@ void FileBrowser::draw(float height) {
     ImGui::SameLine();
     ImGui::SetNextItemWidth(-1.0f);
     if (ImGui::InputText("##folder", &folder_text_, ImGuiInputTextFlags_EnterReturnsTrue)) {
-        next = path_from_text(folder_text_);
+        next = path_from_utf8(folder_text_);
         used_enter_ = true;
     }
     if (!error_.empty()) ImGui::TextColored({1.0f, 0.6f, 0.5f, 1.0f}, "%s", error_.c_str());
@@ -90,8 +89,10 @@ void FileBrowser::draw(float height) {
                     }
                 } else {
                     if (!ImGui::GetIO().KeyCtrl) selected_.clear();
-                    if (selected && ImGui::GetIO().KeyCtrl) std::erase(selected_, entry.path);
-                    else selected_.push_back(entry.path);
+                    if (selected && ImGui::GetIO().KeyCtrl)
+                        std::erase(selected_, entry.path);
+                    else
+                        selected_.push_back(entry.path);
                     activated_ = twice;
                 }
             }

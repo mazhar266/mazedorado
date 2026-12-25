@@ -39,7 +39,8 @@ public:
     virtual const Texture& texture() const = 0;
 };
 
-// Font file, any size. Glyphs are cached by the renderer per size.
+// Font file, any size. Glyphs are cached by the renderer per size. The asset option "fallbacks" names more fonts
+// for characters that this one does not have.
 class Font {
 public:
     virtual ~Font() = default;
@@ -69,6 +70,12 @@ struct SpriteDraw {
     Color color;                           // multiplied with the texture
 };
 
+// Reading direction of a paragraph. It decides the order of mixed text and the edge at which lines start.
+enum class TextDirection { Auto, Ltr, Rtl };   // Auto: from the first letter that has a direction
+// Place of the lines within wrap_width, or within the longest line if that is 0. Start: the left edge for
+// paragraphs read from the left, the right edge for the others.
+enum class TextAlign { Start, Left, Center, Right };
+
 struct TextDraw {
     const Font* font = nullptr;
     std::string_view text;                 // UTF-8, '\n' starts a new line
@@ -79,6 +86,8 @@ struct TextDraw {
     Vec2 scale{1.0f, 1.0f};
     float wrap_width = 0.0f;               // 0: no wrapping
     Color color;
+    TextDirection direction = TextDirection::Auto;
+    TextAlign align = TextAlign::Start;
 };
 
 struct RenderStats {

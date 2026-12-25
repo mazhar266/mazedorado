@@ -78,9 +78,8 @@ public:
     Result<void> set_field(const std::vector<EntityKey>& keys, const std::string& component, const std::string& field,
                            const Json& value, std::string merge_key = {});
     // Sets one number of a list value such as a position or colour, and keeps the others.
-    Result<void> set_element(const std::vector<EntityKey>& keys, const std::string& component,
-                             const std::string& field, std::size_t element, const Json& value,
-                             std::string merge_key = {});
+    Result<void> set_element(const std::vector<EntityKey>& keys, const std::string& component, const std::string& field,
+                             std::size_t element, const Json& value, std::string merge_key = {});
     // Removes the stored value: back to the prefab's value, or to the default.
     Result<void> reset_field(const std::vector<EntityKey>& keys, const std::string& component,
                              const std::string& field);

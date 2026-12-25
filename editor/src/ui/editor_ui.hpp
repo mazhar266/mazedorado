@@ -13,8 +13,8 @@
 #include "maze/core/log.hpp"
 #include "maze/ecs/component_registry.hpp"
 #include "maze/render2d/renderer.hpp"
-#include "model/project_files.hpp"
 #include "maze/runtime/project.hpp"
+#include "model/project_files.hpp"
 #include "model/scene_view.hpp"
 #include "model/session.hpp"
 #include "ui/file_browser.hpp"
@@ -52,8 +52,18 @@ public:
 
 private:
     enum class Dialog {
-        None, OpenProject, NewProject, OpenScene, SaveSceneAs, Import, NewScript, SavePrefab, Unsaved, RemoveAsset,
-        ProjectSettings, Shortcuts
+        None,
+        OpenProject,
+        NewProject,
+        OpenScene,
+        SaveSceneAs,
+        Import,
+        NewScript,
+        SavePrefab,
+        Unsaved,
+        RemoveAsset,
+        ProjectSettings,
+        Shortcuts
     };
     struct Toast {
         std::string text;
@@ -113,6 +123,7 @@ private:
     void draw_asset_panel();
     void open_asset(const AssetInfo& info);
     void draw_thumbnail(const AssetInfo& info, float size);
+    void draw_font_fallbacks(const AssetInfo& info, bool editing);
 
     // info_panels.cpp
     void draw_log_panel();
@@ -122,7 +133,8 @@ private:
     void open_dialog(Dialog dialog);
     void draw_dialogs();
     void draw_project_settings();
-    bool dialog_buttons(const char* accept, bool enabled = true);  // Enter and Escape work too
+    // Enter and Escape work too. enter_accepts: false in dialogs with number fields, where Enter only ends the typing.
+    bool dialog_buttons(const char* accept, bool enabled = true, bool enter_accepts = true);
     void close_dialog();
 
     EditorSession* session_;
@@ -133,8 +145,8 @@ private:
     bool reset_layout_ = false;
     std::string focus_panel_;
     bool escape_used_ = false;
-    std::vector<std::shared_ptr<const Texture>> used_textures_;         // drawn in this frame
-    std::map<std::uint32_t, AssetHandle<Texture>> thumbnails_;          // stay loaded
+    std::vector<std::shared_ptr<const Texture>> used_textures_;  // drawn in this frame
+    std::map<std::uint32_t, AssetHandle<Texture>> thumbnails_;  // stay loaded
 
     // Scene view
     ViewCamera camera_;
