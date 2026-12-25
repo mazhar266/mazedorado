@@ -1,0 +1,35 @@
+{
+  "version": 1,
+  "frame_size": [
+    32,
+    32
+  ],
+  "columns": 5,
+  "clips": {
+    "idle": {
+      "frames": [
+        0
+      ],
+      "fps": 2
+    },
+    "run": {
+      "frames": [
+        1,
+        2
+      ],
+      "fps": 8
+    },
+    "bite": {
+      "frames": [
+        3
+      ],
+      "fps": 2
+    },
+    "dead": {
+      "frames": [
+        4
+      ],
+      "fps": 2
+    }
+  }
+}

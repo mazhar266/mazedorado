@@ -1,0 +1,286 @@
+{
+  "version": 1,
+  "entities": [
+    {
+      "name": "camera",
+      "components": {
+        "Transform": {
+          "position": [
+            216,
+            120
+          ]
+        },
+        "Camera": {}
+      }
+    },
+    {
+      "components": {
+        "Transform": {
+          "position": [
+            0,
+            0
+          ]
+        },
+        "Script": {
+          "script": "scripts/city"
+        }
+      }
+    },
+    {
+      "components": {
+        "Transform": {
+          "position": [
+            0,
+            0
+          ]
+        },
+        "Tilemap": {
+          "map": "maps/street",
+          "collision": false
+        }
+      }
+    },
+    {
+      "components": {
+        "Transform": {
+          "position": [
+            0,
+            0
+          ]
+        },
+        "Shape": {
+          "size": [
+            432,
+            240
+          ],
+          "pivot": [
+            0,
+            0
+          ],
+          "color": [
+            8,
+            10,
+            24,
+            130
+          ],
+          "layer": 8
+        }
+      }
+    },
+    {
+      "name": "rex",
+      "components": {
+        "Transform": {
+          "position": [
+            118,
+            158
+          ]
+        },
+        "Sprite": {
+          "texture": "textures/rex",
+          "layer": 10
+        },
+        "SpriteAnimation": {
+          "animation": "animations/rex",
+          "clip": "idle"
+        }
+      }
+    },
+    {
+      "components": {
+        "Transform": {
+          "position": [
+            330,
+            166
+          ]
+        },
+        "Sprite": {
+          "texture": "textures/hero",
+          "layer": 10,
+          "flip_x": true
+        },
+        "SpriteAnimation": {
+          "animation": "animations/hero",
+          "clip": "idle"
+        }
+      }
+    },
+    {
+      "components": {
+        "Transform": {
+          "position": [
+            218,
+            42
+          ]
+        },
+        "Text": {
+          "text": "FOSSIL STREET",
+          "font": "fonts/press-start",
+          "size": 24,
+          "pivot": [
+            0.5,
+            0.5
+          ],
+          "align": "center",
+          "color": [
+            120,
+            20,
+            40
+          ],
+          "layer": 20,
+          "space": "screen"
+        }
+      }
+    },
+    {
+      "components": {
+        "Transform": {
+          "position": [
+            216,
+            40
+          ]
+        },
+        "Text": {
+          "text": "FOSSIL STREET",
+          "font": "fonts/press-start",
+          "size": 24,
+          "pivot": [
+            0.5,
+            0.5
+          ],
+          "align": "center",
+          "color": [
+            255,
+            214,
+            90
+          ],
+          "layer": 20,
+          "space": "screen"
+        }
+      }
+    },
+    {
+      "components": {
+        "Transform": {
+          "position": [
+            216,
+            64
+          ]
+        },
+        "Text": {
+          "text": "They sell dinosaurs. Ruby sends them back.",
+          "font": "fonts/silkscreen",
+          "size": 8,
+          "pivot": [
+            0.5,
+            0.5
+          ],
+          "align": "center",
+          "color": [
+            200,
+            215,
+            235
+          ],
+          "layer": 20,
+          "space": "screen"
+        }
+      }
+    },
+    {
+      "name": "best",
+      "components": {
+        "Transform": {
+          "position": [
+            216,
+            82
+          ]
+        },
+        "Text": {
+          "text": "",
+          "font": "fonts/press-start",
+          "size": 8,
+          "pivot": [
+            0.5,
+            0.5
+          ],
+          "align": "center",
+          "color": [
+            255,
+            255,
+            255
+          ],
+          "layer": 20,
+          "space": "screen"
+        }
+      }
+    },
+    {
+      "name": "press",
+      "components": {
+        "Transform": {
+          "position": [
+            330,
+            118
+          ]
+        },
+        "Text": {
+          "text": "PRESS ENTER",
+          "font": "fonts/press-start",
+          "size": 8,
+          "pivot": [
+            0.5,
+            0.5
+          ],
+          "align": "center",
+          "color": [
+            120,
+            230,
+            140
+          ],
+          "layer": 20,
+          "space": "screen"
+        }
+      }
+    },
+    {
+      "components": {
+        "Transform": {
+          "position": [
+            216,
+            228
+          ]
+        },
+        "Text": {
+          "text": "Arrows / WASD: walk   J: hit   K: jump   L: throw",
+          "font": "fonts/silkscreen",
+          "size": 8,
+          "pivot": [
+            0.5,
+            0.5
+          ],
+          "align": "center",
+          "color": [
+            200,
+            215,
+            235
+          ],
+          "layer": 20,
+          "space": "screen"
+        }
+      }
+    },
+    {
+      "components": {
+        "Transform": {
+          "position": [
+            0,
+            0
+          ]
+        },
+        "Script": {
+          "script": "scripts/title"
+        }
+      }
+    }
+  ]
+}

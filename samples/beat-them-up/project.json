@@ -1,0 +1,83 @@
+{
+  "version": 1,
+  "name": "Fossil Street",
+  "id": "fossil-street",
+  "organization": "mazedorado",
+  "window": {
+    "width": 432,
+    "height": 240,
+    "scale": 3,
+    "resizable": true
+  },
+  "clear_color": [
+    8,
+    10,
+    18
+  ],
+  "start_scene": "scenes/title",
+  "physics": {
+    "gravity": [
+      0,
+      0
+    ]
+  },
+  "input": {
+    "actions": {
+      "attack": [
+        "key:j",
+        "key:x",
+        "pad:west"
+      ],
+      "jump": [
+        "key:k",
+        "key:space",
+        "pad:south"
+      ],
+      "throw": [
+        "key:l",
+        "key:c",
+        "pad:east"
+      ],
+      "start": [
+        "key:return",
+        "pad:start"
+      ],
+      "menu": [
+        "key:escape",
+        "pad:back"
+      ]
+    },
+    "axes": {
+      "move_x": {
+        "negative": [
+          "key:left",
+          "key:a",
+          "pad:dpad_left"
+        ],
+        "positive": [
+          "key:right",
+          "key:d",
+          "pad:dpad_right"
+        ],
+        "analog": [
+          "pad:left_x"
+        ]
+      },
+      "move_y": {
+        "negative": [
+          "key:up",
+          "key:w",
+          "pad:dpad_up"
+        ],
+        "positive": [
+          "key:down",
+          "key:s",
+          "pad:dpad_down"
+        ],
+        "analog": [
+          "pad:left_y"
+        ]
+      }
+    }
+  }
+}

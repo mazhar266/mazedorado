@@ -1,0 +1,668 @@
+{
+  "version": 1,
+  "entities": [
+    {
+      "name": "hud",
+      "components": {
+        "Transform": {
+          "position": [
+            0,
+            0
+          ]
+        },
+        "Script": {
+          "script": "scripts/hud"
+        }
+      }
+    },
+    {
+      "name": "stage",
+      "components": {
+        "Transform": {
+          "position": [
+            0,
+            0
+          ]
+        },
+        "Script": {
+          "script": "scripts/stage"
+        }
+      }
+    },
+    {
+      "name": "camera",
+      "components": {
+        "Transform": {
+          "position": [
+            216,
+            120
+          ]
+        },
+        "Camera": {
+          "follow": "hero",
+          "smoothing": 0.12,
+          "bounds": [
+            0,
+            0,
+            560,
+            240
+          ]
+        }
+      }
+    },
+    {
+      "components": {
+        "Transform": {
+          "position": [
+            0,
+            0
+          ]
+        },
+        "Script": {
+          "script": "scripts/city"
+        }
+      }
+    },
+    {
+      "components": {
+        "Transform": {
+          "position": [
+            0,
+            0
+          ]
+        },
+        "Tilemap": {
+          "map": "maps/street",
+          "collision": false
+        }
+      }
+    },
+    {
+      "name": "hero",
+      "prefab": "prefabs/hero",
+      "components": {
+        "Transform": {
+          "position": [
+            90,
+            170
+          ]
+        }
+      }
+    },
+    {
+      "prefab": "prefabs/barrel",
+      "components": {
+        "Transform": {
+          "position": [
+            330,
+            118
+          ]
+        },
+        "Script": {
+          "properties": {
+            "drop": "food"
+          }
+        }
+      }
+    },
+    {
+      "prefab": "prefabs/barrel",
+      "components": {
+        "Transform": {
+          "position": [
+            620,
+            122
+          ]
+        },
+        "Script": {
+          "properties": {
+            "drop": ""
+          }
+        }
+      }
+    },
+    {
+      "prefab": "prefabs/barrel",
+      "components": {
+        "Transform": {
+          "position": [
+            700,
+            212
+          ]
+        },
+        "Script": {
+          "properties": {
+            "drop": "eggs"
+          }
+        }
+      }
+    },
+    {
+      "prefab": "prefabs/barrel",
+      "components": {
+        "Transform": {
+          "position": [
+            960,
+            120
+          ]
+        },
+        "Script": {
+          "properties": {
+            "drop": "food"
+          }
+        }
+      }
+    },
+    {
+      "prefab": "prefabs/barrel",
+      "components": {
+        "Transform": {
+          "position": [
+            1180,
+            120
+          ]
+        },
+        "Script": {
+          "properties": {
+            "drop": "eggs"
+          }
+        }
+      }
+    },
+    {
+      "prefab": "prefabs/barrel",
+      "components": {
+        "Transform": {
+          "position": [
+            1440,
+            214
+          ]
+        },
+        "Script": {
+          "properties": {
+            "drop": "food"
+          }
+        }
+      }
+    },
+    {
+      "prefab": "prefabs/barrel",
+      "components": {
+        "Transform": {
+          "position": [
+            1640,
+            122
+          ]
+        },
+        "Script": {
+          "properties": {
+            "drop": ""
+          }
+        }
+      }
+    },
+    {
+      "prefab": "prefabs/barrel",
+      "components": {
+        "Transform": {
+          "position": [
+            1700,
+            116
+          ]
+        },
+        "Script": {
+          "properties": {
+            "drop": "food"
+          }
+        }
+      }
+    },
+    {
+      "prefab": "prefabs/barrel",
+      "components": {
+        "Transform": {
+          "position": [
+            1930,
+            212
+          ]
+        },
+        "Script": {
+          "properties": {
+            "drop": "eggs"
+          }
+        }
+      }
+    },
+    {
+      "prefab": "prefabs/barrel",
+      "components": {
+        "Transform": {
+          "position": [
+            2060,
+            118
+          ]
+        },
+        "Script": {
+          "properties": {
+            "drop": "food"
+          }
+        }
+      }
+    },
+    {
+      "prefab": "prefabs/barrel",
+      "components": {
+        "Transform": {
+          "position": [
+            2350,
+            220
+          ]
+        },
+        "Script": {
+          "properties": {
+            "drop": "food"
+          }
+        }
+      }
+    },
+    {
+      "components": {
+        "Transform": {
+          "position": [
+            250,
+            113,
+            113
+          ]
+        },
+        "Sprite": {
+          "texture": "textures/hydrant",
+          "layer": 5,
+          "pivot": [
+            0.5,
+            1
+          ]
+        }
+      }
+    },
+    {
+      "components": {
+        "Transform": {
+          "position": [
+            1235,
+            113,
+            113
+          ]
+        },
+        "Sprite": {
+          "texture": "textures/hydrant",
+          "layer": 5,
+          "pivot": [
+            0.5,
+            1
+          ]
+        }
+      }
+    },
+    {
+      "components": {
+        "Transform": {
+          "position": [
+            2130,
+            113,
+            113
+          ]
+        },
+        "Sprite": {
+          "texture": "textures/hydrant",
+          "layer": 5,
+          "pivot": [
+            0.5,
+            1
+          ]
+        }
+      }
+    },
+    {
+      "components": {
+        "Transform": {
+          "position": [
+            585,
+            16
+          ]
+        },
+        "Sprite": {
+          "texture": "textures/neon",
+          "layer": 1,
+          "pivot": [
+            0,
+            0
+          ]
+        },
+        "SpriteAnimation": {
+          "animation": "animations/neon",
+          "clip": "idle"
+        }
+      }
+    },
+    {
+      "components": {
+        "Transform": {
+          "position": [
+            1500,
+            16
+          ]
+        },
+        "Sprite": {
+          "texture": "textures/neon",
+          "layer": 1,
+          "pivot": [
+            0,
+            0
+          ]
+        },
+        "SpriteAnimation": {
+          "animation": "animations/neon",
+          "clip": "idle"
+        }
+      }
+    },
+    {
+      "components": {
+        "Transform": {
+          "position": [
+            2210,
+            16
+          ]
+        },
+        "Sprite": {
+          "texture": "textures/neon",
+          "layer": 1,
+          "pivot": [
+            0,
+            0
+          ]
+        },
+        "SpriteAnimation": {
+          "animation": "animations/neon",
+          "clip": "idle"
+        }
+      }
+    },
+    {
+      "components": {
+        "Transform": {
+          "position": [
+            140,
+            96
+          ]
+        },
+        "Sprite": {
+          "texture": "textures/foreground",
+          "layer": 10,
+          "pivot": [
+            0,
+            0
+          ],
+          "region": [
+            0,
+            0,
+            64,
+            144
+          ]
+        }
+      }
+    },
+    {
+      "components": {
+        "Transform": {
+          "position": [
+            510,
+            96
+          ]
+        },
+        "Sprite": {
+          "texture": "textures/foreground",
+          "layer": 10,
+          "pivot": [
+            0,
+            0
+          ],
+          "region": [
+            0,
+            0,
+            64,
+            144
+          ]
+        }
+      }
+    },
+    {
+      "components": {
+        "Transform": {
+          "position": [
+            880,
+            96
+          ]
+        },
+        "Sprite": {
+          "texture": "textures/foreground",
+          "layer": 10,
+          "pivot": [
+            0,
+            0
+          ],
+          "region": [
+            0,
+            0,
+            64,
+            144
+          ]
+        }
+      }
+    },
+    {
+      "components": {
+        "Transform": {
+          "position": [
+            1250,
+            96
+          ]
+        },
+        "Sprite": {
+          "texture": "textures/foreground",
+          "layer": 10,
+          "pivot": [
+            0,
+            0
+          ],
+          "region": [
+            0,
+            0,
+            64,
+            144
+          ]
+        }
+      }
+    },
+    {
+      "components": {
+        "Transform": {
+          "position": [
+            1620,
+            96
+          ]
+        },
+        "Sprite": {
+          "texture": "textures/foreground",
+          "layer": 10,
+          "pivot": [
+            0,
+            0
+          ],
+          "region": [
+            0,
+            0,
+            64,
+            144
+          ]
+        }
+      }
+    },
+    {
+      "components": {
+        "Transform": {
+          "position": [
+            1990,
+            96
+          ]
+        },
+        "Sprite": {
+          "texture": "textures/foreground",
+          "layer": 10,
+          "pivot": [
+            0,
+            0
+          ],
+          "region": [
+            0,
+            0,
+            64,
+            144
+          ]
+        }
+      }
+    },
+    {
+      "components": {
+        "Transform": {
+          "position": [
+            2360,
+            96
+          ]
+        },
+        "Sprite": {
+          "texture": "textures/foreground",
+          "layer": 10,
+          "pivot": [
+            0,
+            0
+          ],
+          "region": [
+            0,
+            0,
+            64,
+            144
+          ]
+        }
+      }
+    },
+    {
+      "components": {
+        "Transform": {
+          "position": [
+            520,
+            180
+          ]
+        },
+        "Sprite": {
+          "texture": "textures/foreground",
+          "layer": 10,
+          "pivot": [
+            0,
+            0
+          ],
+          "region": [
+            90,
+            70,
+            70,
+            74
+          ]
+        }
+      }
+    },
+    {
+      "components": {
+        "Transform": {
+          "position": [
+            1130,
+            180
+          ]
+        },
+        "Sprite": {
+          "texture": "textures/foreground",
+          "layer": 10,
+          "pivot": [
+            0,
+            0
+          ],
+          "region": [
+            90,
+            70,
+            70,
+            74
+          ]
+        }
+      }
+    },
+    {
+      "components": {
+        "Transform": {
+          "position": [
+            1820,
+            180
+          ]
+        },
+        "Sprite": {
+          "texture": "textures/foreground",
+          "layer": 10,
+          "pivot": [
+            0,
+            0
+          ],
+          "region": [
+            90,
+            70,
+            70,
+            74
+          ]
+        }
+      }
+    },
+    {
+      "components": {
+        "Transform": {
+          "position": [
+            810,
+            212
+          ]
+        },
+        "Sprite": {
+          "texture": "textures/car",
+          "layer": 10,
+          "pivot": [
+            0,
+            0
+          ]
+        }
+      }
+    },
+    {
+      "components": {
+        "Transform": {
+          "position": [
+            1560,
+            212
+          ]
+        },
+        "Sprite": {
+          "texture": "textures/car",
+          "layer": 10,
+          "pivot": [
+            0,
+            0
+          ]
+        }
+      }
+    }
+  ]
+}

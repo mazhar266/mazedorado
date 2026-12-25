@@ -1,0 +1,13 @@
+{
+  "version": 1,
+  "components": {
+    "Transform": {},
+    "Sprite": {
+      "texture": "textures/eggs-fried",
+      "layer": 5
+    },
+    "Script": {
+      "script": "scripts/pickup"
+    }
+  }
+}

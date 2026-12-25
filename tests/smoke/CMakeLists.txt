@@ -4,7 +4,7 @@ function(maze_add_run_test name label expect program)
     add_test(NAME ${name} COMMAND "${CMAKE_COMMAND}"
         "-DDATA_DIR=${CMAKE_CURRENT_BINARY_DIR}/data/${name}" "-DEXPECT=${expect}"
         -P "${CMAKE_CURRENT_SOURCE_DIR}/run.cmake" -- "$<TARGET_FILE:${program}>" ${ARGN})
-    set_tests_properties(${name} PROPERTIES LABELS ${label} TIMEOUT 300)
+    set_tests_properties(${name} PROPERTIES LABELS ${label} TIMEOUT 600)
 endfunction()
 
 set(player_options --fixed --hidden --strict --no-hot-reload)

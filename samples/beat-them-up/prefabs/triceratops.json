@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "tags": [
+    "fighter"
+  ],
+  "components": {
+    "Transform": {},
+    "Sprite": {
+      "texture": "textures/triceratops",
+      "layer": 5
+    },
+    "SpriteAnimation": {
+      "animation": "animations/triceratops",
+      "clip": "idle"
+    },
+    "Script": {
+      "script": "scripts/triceratops"
+    }
+  }
+}

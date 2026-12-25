@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "tags": [
+    "fighter"
+  ],
+  "components": {
+    "Transform": {},
+    "Sprite": {
+      "texture": "textures/raptor-blue",
+      "layer": 5
+    },
+    "SpriteAnimation": {
+      "animation": "animations/raptor",
+      "clip": "idle"
+    },
+    "Script": {
+      "script": "scripts/raptor",
+      "properties": {
+        "title": "BLUE RAPTOR",
+        "hp": 36,
+        "speed": 105,
+        "damage": 11,
+        "score": 250
+      }
+    }
+  }
+}

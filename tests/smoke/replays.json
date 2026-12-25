@@ -6,5 +6,7 @@
   { "game": "shooter", "name": "gameover", "frames": 1400, "expect": ["game over"] },
   { "game": "platformer", "name": "win", "frames": 2300, "expect": ["game won"] },
   { "game": "rpg", "name": "quest", "frames": 4600, "scene": "scenes/village", "expect": ["game loaded", "quest done"] },
-  { "game": "rpg", "name": "faint", "frames": 900, "scene": "scenes/cave", "expect": ["player fainted"] }
+  { "game": "rpg", "name": "faint", "frames": 900, "scene": "scenes/cave", "expect": ["player fainted"] },
+  { "game": "beat-them-up", "name": "win", "frames": 10374, "expect": ["stage clear"] },
+  { "game": "beat-them-up", "name": "continue", "frames": 4182, "expect": ["hero defeated", "continued"] }
 ]
