@@ -1,0 +1,12 @@
+{
+  "version": 1,
+  "name": "slime",
+  "components": {
+    "Transform": {},
+    "Sprite": { "texture": "textures/slime", "layer": 5 },
+    "SpriteAnimation": { "animation": "animations/slime", "clip": "rest" },
+    "RigidBody": { "fixed_rotation": true },
+    "Collider": { "shape": "circle", "size": [12, 12], "offset": [0, 2], "friction": 0, "layer": "slime" },
+    "Script": { "script": "scripts/slime" }
+  }
+}

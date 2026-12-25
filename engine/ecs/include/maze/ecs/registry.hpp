@@ -7,11 +7,9 @@
 //
 // Function bodies: core puts them in registry.inl, included at the end of this file. Private parts are core's.
 #include <cstddef>
+#include <cstdint>
 #include <functional>
 #include <memory>
-#include <typeindex>
-#include <typeinfo>
-#include <unordered_map>
 #include <vector>
 
 #include "maze/core/event_bus.hpp"
@@ -22,13 +20,11 @@ namespace maze {
 class Registry;
 
 // All entities that have every one of Ts. Cheap to make; do not store it.
-template <class... Ts>
-class View {
+template <class... Ts> class View {
 public:
     // Calls fn(Entity, Ts&...) or fn(Ts&...) in unspecified order. While it runs, fn may change components,
     // but must not add or remove components of the types Ts or destroy entities that have them.
-    template <class F>
-    void each(F&& fn) const;
+    template <class F> void each(F&& fn) const;
 
     // A copy of the matching entities sorted by index. Use it when the loop body creates or destroys things;
     // check Registry::valid and has for each one.
@@ -60,12 +56,12 @@ public:
     void flush_destroyed();                // called by the runtime at fixed points of a step
     void clear();                          // destroys everything; old handles stay invalid
 
-    template <class T> T& add(Entity e, T value = {});     // replaces an existing component without calling on_remove
-    template <class T> void remove(Entity e);              // ignored when missing
-    template <class T> bool has(Entity e) const;           // false when e is not valid
-    template <class T> T& get(Entity e);                   // must exist (asserted)
+    template <class T> T& add(Entity e, T value = {});  // replaces an existing component without calling on_remove
+    template <class T> void remove(Entity e);  // ignored when missing
+    template <class T> bool has(Entity e) const;  // false when e is not valid
+    template <class T> T& get(Entity e);  // must exist (asserted)
     template <class T> const T& get(Entity e) const;
-    template <class T> T* try_get(Entity e);               // nullptr when missing or e is not valid
+    template <class T> T* try_get(Entity e);  // nullptr when missing or e is not valid
     template <class T> const T* try_get(Entity e) const;
 
     template <class... Ts> View<Ts...> view();
@@ -73,16 +69,27 @@ public:
 
     // Runs just before a T is removed, by remove, destroy or clear; the entity and its other components are
     // still there. Handlers must not create, destroy, add or remove.
-    template <class T>
-    [[nodiscard]] Subscription on_remove(std::function<void(Registry&, Entity)> handler);
+    template <class T> [[nodiscard]] Subscription on_remove(std::function<void(Registry&, Entity)> handler);
 
 private:
+    template <class... Ts> friend class View;
+
     struct PoolBase;
     template <class T> struct Pool;
 
-    std::unordered_map<std::type_index, std::unique_ptr<PoolBase>> pools_;
-    std::vector<std::uint32_t> generations_;
+    // The pool of T, or nullptr when no T was ever added and nothing listens to its removal.
+    template <class T> Pool<T>* find_pool() const;
+    template <class T> Pool<T>& ensure_pool();
+
+    std::vector<std::unique_ptr<PoolBase>> pools_;  // by component type index
+    std::vector<std::uint32_t> generations_;  // by entity index; raised when an entity is destroyed
+    std::vector<bool> alive_;
+    std::vector<bool> queued_;
+    std::vector<std::uint32_t> free_;  // min-heap, so the lowest index is reused first
     std::vector<Entity> destroy_queue_;
+    std::size_t size_ = 0;
 };
 
 }  // namespace maze
+
+#include "maze/ecs/registry.inl"

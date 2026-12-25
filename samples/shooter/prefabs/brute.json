@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "name": "brute",
+  "tags": ["enemy"],
+  "components": {
+    "Transform": {},
+    "Sprite": { "texture": "textures/brute", "layer": 4 },
+    "RigidBody": { "gravity_scale": 0, "fixed_rotation": true },
+    "Collider": {
+      "shape": "circle",
+      "size": [34, 34],
+      "friction": 0,
+      "layer": "enemy",
+      "collides_with": ["enemy", "player", "player_shot", "wall"]
+    },
+    "Script": {
+      "script": "scripts/enemy",
+      "properties": { "health": 14, "speed": 42, "points": 100, "color": [228, 59, 68], "weight": 4 }
+    }
+  }
+}

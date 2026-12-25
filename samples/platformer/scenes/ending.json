@@ -1,0 +1,65 @@
+{
+  "version": 1,
+  "entities": [
+    {
+      "name": "sky",
+      "components": {
+        "Transform": { "position": [-24, 0] },
+        "Sprite": { "texture": "textures/sky", "pivot": [0, 0], "layer": -11 }
+      }
+    },
+    {
+      "name": "hills",
+      "components": {
+        "Transform": { "position": [-24, 0] },
+        "Sprite": { "texture": "textures/hills", "pivot": [0, 0], "layer": -10 }
+      }
+    },
+    {
+      "name": "title",
+      "components": {
+        "Transform": { "position": [240, 70] },
+        "Text": {
+          "text": "YOU MADE IT!",
+          "font": "fonts/press-start",
+          "size": 24,
+          "pivot": [0.5, 0.5],
+          "color": [38, 43, 68],
+          "layer": 20,
+          "space": "screen"
+        }
+      }
+    },
+    {
+      "name": "result",
+      "components": {
+        "Transform": { "position": [240, 140] },
+        "Text": {
+          "text": "",
+          "font": "fonts/silkscreen",
+          "size": 16,
+          "pivot": [0.5, 0.5],
+          "color": [38, 43, 68],
+          "layer": 20,
+          "space": "screen"
+        }
+      }
+    },
+    {
+      "name": "start",
+      "components": {
+        "Transform": { "position": [240, 215] },
+        "Text": {
+          "text": "PRESS ENTER",
+          "font": "fonts/press-start",
+          "size": 8,
+          "pivot": [0.5, 0.5],
+          "color": [255, 255, 255],
+          "layer": 20,
+          "space": "screen"
+        }
+      }
+    },
+    { "name": "menu", "components": { "Script": { "script": "scripts/ending" } } }
+  ]
+}

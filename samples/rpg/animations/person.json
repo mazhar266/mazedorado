@@ -1,0 +1,16 @@
+{
+  "version": 1,
+  "frame_size": [16, 20],
+  "columns": 3,
+  "clips": {
+    "stand_down": { "frames": [0] },
+    "walk_down": { "frames": [1, 0, 2, 0], "fps": 9 },
+    "stand_up": { "frames": [3] },
+    "walk_up": { "frames": [4, 3, 5, 3], "fps": 9 },
+    "stand_right": { "frames": [6] },
+    "walk_right": { "frames": [7, 6, 8, 6], "fps": 9 },
+    "stand_left": { "frames": [9] },
+    "walk_left": { "frames": [10, 9, 11, 9], "fps": 9 },
+    "idle": { "frames": [0, 0, 0, 1], "fps": 2 }
+  }
+}

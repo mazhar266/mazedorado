@@ -34,14 +34,16 @@ enum class EngineMode {
 };
 
 struct EngineConfig {
-    std::filesystem::path project_dir;
+    std::filesystem::path project_dir = {};
     EngineMode mode = EngineMode::Play;
     bool hot_reload = true;
     bool hidden_window = false;
-    bool one_step_per_frame = false;                 // ignore real time: every frame is one step. For tests
-    AssetId start_scene;                             // replaces the project's start scene when set
-    std::optional<std::string> window_title;         // editor
-    std::optional<Vec2> window_size;                 // editor; does not change the virtual resolution
+    // Ignore real time: every frame is one step, and a step waits for all loading, so runs are repeatable. For tests.
+    bool one_step_per_frame = false;
+    unsigned worker_threads = 0;  // 0: as many as fit the machine
+    AssetId start_scene = {};  // replaces the project's start scene when set
+    std::optional<std::string> window_title = {};  // editor
+    std::optional<Vec2> window_size = {};  // editor; does not change the virtual resolution
 };
 
 // Where a system added by a C++ program runs in a step.
@@ -57,8 +59,8 @@ public:
     Engine(const Engine&) = delete;
     Engine& operator=(const Engine&) = delete;
 
-    bool frame();                // one whole frame. Returns false when the program should end
-    void run();                  // frame() until it returns false
+    bool frame();  // one whole frame. Returns false when the program should end
+    void run();  // frame() until it returns false
     void quit();
     std::uint64_t frame_count() const;
 
@@ -70,13 +72,13 @@ public:
     Result<void> play();
     Result<void> stop();
     void set_paused(bool paused);
-    void step_once();            // while paused: run one step in the next frame
+    void step_once();  // while paused: run one step in the next frame
 
     // Editor hooks.
-    void set_event_hook(std::function<bool(const SDL_Event&)> hook);    // return true to hide it from the game
-    void set_overlay(std::function<void()> overlay);                    // draws after the scene, before present
-    void set_scene_target(RenderTarget* target);                        // nullptr: the window
-    void set_view_override(std::optional<CameraView> view);             // instead of the scene's camera
+    void set_event_hook(std::function<bool(const SDL_Event&)> hook);  // return true to hide it from the game
+    void set_overlay(std::function<void()> overlay);  // draws after the scene, before present
+    void set_scene_target(RenderTarget* target);  // nullptr: the window
+    void set_view_override(std::optional<CameraView> view);  // instead of the scene's camera
 
     // Saves the picture of the next frame as PNG.
     void request_screenshot(std::filesystem::path file);
@@ -90,7 +92,7 @@ public:
     AssetManager& assets();
     ComponentRegistry& components();
     SceneManager& scenes();
-    Registry& registry();        // same as scenes().registry()
+    Registry& registry();  // same as scenes().registry()
     PhysicsWorld& physics();
     AudioSystem& audio();
     ScriptSystem& scripts();

@@ -16,8 +16,7 @@ inline constexpr Entity kNullEntity{};
 
 }  // namespace maze
 
-template <>
-struct std::hash<maze::Entity> {
+template <> struct std::hash<maze::Entity> {
     std::size_t operator()(const maze::Entity& e) const noexcept {
         return std::hash<std::uint64_t>{}((std::uint64_t{e.generation} << 32) | e.index);
     }

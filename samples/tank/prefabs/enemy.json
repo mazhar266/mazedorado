@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "tags": ["enemy"],
+  "components": {
+    "Transform": {},
+    "Sprite": { "layer": 1 },
+    "Collider": { "layer": "enemy", "collides_with": ["player_shot", "obstacle"] },
+    "Script": { "script": "scripts/enemy" }
+  }
+}

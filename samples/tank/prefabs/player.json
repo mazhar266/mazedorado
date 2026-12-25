@@ -1,0 +1,13 @@
+{
+  "version": 1,
+  "name": "player",
+  "tags": ["player"],
+  "components": {
+    "Transform": {},
+    "Sprite": {},
+    "SpriteAnimation": { "clip": "up" },
+    "RigidBody": { "gravity_scale": 0, "fixed_rotation": true },
+    "Collider": { "size": [32, 25], "offset": [0, 1.5], "layer": "player", "collides_with": ["enemy_shot", "base"] },
+    "Script": { "script": "scripts/player" }
+  }
+}

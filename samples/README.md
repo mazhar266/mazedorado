@@ -1,0 +1,49 @@
+# Samples
+
+Four small games. Each is a folder of data and Lua scripts and runs with the same `maze_player`:
+
+```
+maze_player samples/platformer
+```
+
+| Folder | Game | Shows |
+|---|---|---|
+| [`tank`](tank) | The tank game of Mazedorado 1, rebuilt. Fly to the landing base of level 1, then drive to the one of level 2 | Prefabs with changed values, shared script module, timers, health bars, day and night map |
+| [`shooter`](shooter) | *Arena*: survive as many waves as you can | Mouse and twin stick aiming, waves, pickups, screen shake, high score, pause |
+| [`platformer`](platformer) | *Coin Runner*: two levels with moving platforms, slimes and spikes | Tiled maps, jump with coyote time and jump buffer, checkpoints, scrolling background |
+| [`rpg`](rpg) | *The Sun Stone*: a short quest in two maps | Dialogue with choices, bag, quest, doors, save and load |
+
+## Controls
+
+All games also work with a gamepad.
+
+| Game | Keyboard and mouse |
+|---|---|
+| Tank | Arrow keys: turn and move (it keeps moving). Space: shoot. F1: show colliders. Enter: continue. Escape: quit |
+| Arena | WASD: move. Mouse and left button, or arrow keys: aim and shoot. Enter: pause. Escape: title |
+| Coin Runner | Arrow keys or A, D: run. Space, W or up: jump, hold for a higher jump. P: pause. Escape: title |
+| The Sun Stone | Arrow keys or WASD: walk. Space or Enter: talk and choose. X: swing the sword. I: bag. Escape: menu with save and load |
+
+## The tank game and version 1
+
+The positions, pictures, speeds, damage and shooting intervals come from the level files of version 1. What is different:
+
+- There is a title, a goal and an end. In version 1 you could fly around until you were shot down.
+- The landing base in the middle of level 2 repairs the tank.
+- Version 1 had a rule that enemies turn around at obstacles, but no level used it. Now sand bags are obstacles, and each level has a truck on patrol.
+- The soldiers of level 2 can be hit. They had health in version 1, but shots went through them.
+- Health bars and colliders use the size of the picture, also for planes that are turned.
+- The debug window that added enemies is gone; use the editor.
+
+## Tests
+
+Each `tests` folder has input replays that play the game without a person:
+
+```
+maze_player samples/rpg --fixed --hidden --strict --input samples/rpg/tests/quest.json --frames 6000
+```
+
+## Origin of the files
+
+- Pictures, helicopter sound and maps in `tank`: version 1 of this repository. The other pictures, sounds and maps were made for these samples and have the licence of this repository.
+- Fonts: *Press Start 2P*, *Silkscreen* and *VT323*, SIL Open Font License 1.1. The licence is next to each font file.

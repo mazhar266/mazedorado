@@ -35,6 +35,7 @@ struct PreviousTransform {
 class ComponentRegistry;
 void register_ecs_components(ComponentRegistry& components);   // Transform
 
+// Both leave out entities that wait for destruction.
 Entity find_by_name(const Registry& registry, std::string_view name);   // lowest index, or kNullEntity
 std::vector<Entity> find_by_tag(const Registry& registry, std::string_view tag);
 bool has_tag(const Registry& registry, Entity e, std::string_view tag);

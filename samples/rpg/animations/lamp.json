@@ -1,0 +1,1 @@
+{ "version": 1, "frame_size": [24, 32], "columns": 2, "clips": { "off": { "frames": [0] }, "on": { "frames": [1] } } }

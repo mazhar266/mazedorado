@@ -1,0 +1,134 @@
+#include <doctest/doctest.h>
+
+#include <algorithm>
+#include <atomic>
+#include <functional>
+#include <numeric>
+#include <stdexcept>
+#include <thread>
+#include <vector>
+
+#include "maze/core/jobs.hpp"
+#include "maze/core/log.hpp"
+
+using namespace maze;
+
+TEST_CASE("jobs run and can be waited for") {
+    JobSystem jobs;
+    CHECK(jobs.thread_count() >= 1);
+    int value = 0;
+    const JobHandle job = jobs.submit([&] { value = 42; });
+    jobs.wait(job);
+    CHECK(job.done());
+    CHECK(value == 42);
+    CHECK(JobHandle().done());
+    jobs.wait({});
+}
+
+TEST_CASE("many small jobs from many threads") {
+    JobSystem jobs(4);
+    std::atomic<int> count{0};
+    std::vector<std::thread> threads;
+    for (int t = 0; t < 4; ++t) {
+        threads.emplace_back([&] {
+            std::vector<JobHandle> handles;
+            for (int i = 0; i < 2500; ++i)
+                handles.push_back(jobs.submit([&] { ++count; }));
+            for (const JobHandle& h : handles)
+                jobs.wait(h);
+        });
+    }
+    for (std::thread& t : threads)
+        t.join();
+    CHECK(count == 10000);
+}
+
+TEST_CASE("nested waiting does not deadlock, even with one worker") {
+    JobSystem jobs(1);
+    std::function<int(int)> fibonacci = [&](int n) {
+        if (n < 2) return n;
+        int a = 0;
+        const JobHandle job = jobs.submit([&] { a = fibonacci(n - 1); });
+        const int b = fibonacci(n - 2);
+        jobs.wait(job);
+        return a + b;
+    };
+    int result = 0;
+    jobs.wait(jobs.submit([&] { result = fibonacci(12); }));
+    CHECK(result == 144);
+}
+
+TEST_CASE("parallel_for covers every index once") {
+    JobSystem jobs(3);
+    for (std::size_t count : {0u, 1u, 7u, 1000u, 100003u}) {
+        for (std::size_t grain : {0u, 1u, 64u, 200000u}) {
+            if (count > 1000 && grain < 64) continue;
+            std::vector<int> hits(count, 0);
+            jobs.parallel_for(count, grain, [&](std::size_t begin, std::size_t end) {
+                for (std::size_t i = begin; i < end; ++i)
+                    ++hits[i];
+            });
+            CHECK(std::accumulate(hits.begin(), hits.end(), std::size_t{0}) == count);
+            CHECK(std::all_of(hits.begin(), hits.end(), [](int h) { return h == 1; }));
+        }
+    }
+}
+
+TEST_CASE("nested parallel_for") {
+    JobSystem jobs(2);
+    std::atomic<int> count{0};
+    jobs.parallel_for(20, 1, [&](std::size_t, std::size_t) {
+        jobs.parallel_for(50, 5, [&](std::size_t begin, std::size_t end) { count += static_cast<int>(end - begin); });
+    });
+    CHECK(count == 1000);
+}
+
+TEST_CASE("a job that throws is logged and counts as done") {
+    REQUIRE(log::configure({.console = false}).ok());
+    const auto old = log::recent();
+    JobSystem jobs(1);
+    const JobHandle job = jobs.submit([] { throw std::runtime_error("broken job"); });
+    jobs.wait(job);
+    CHECK(job.done());
+    const auto messages = log::recent(old.empty() ? 0 : old.back().sequence);
+    REQUIRE(messages.size() == 1);
+    CHECK(messages[0].level == log::Level::Error);
+    CHECK(messages[0].text.find("broken job") != std::string::npos);
+    int after = 0;
+    jobs.wait(jobs.submit([&] { after = 1; }));
+    CHECK(after == 1);
+    REQUIRE(log::configure({}).ok());
+}
+
+TEST_CASE("the destructor finishes all jobs, also those made by jobs") {
+    std::atomic<int> count{0};
+    {
+        JobSystem jobs(2);
+        for (int i = 0; i < 100; ++i)
+            jobs.submit([&] {
+                ++count;
+                jobs.submit([&] { ++count; });
+            });
+    }
+    CHECK(count == 200);
+}
+
+TEST_CASE("main thread tasks run in pump_main") {
+    JobSystem jobs(2);
+    const std::thread::id main = std::this_thread::get_id();
+    int runs = 0;
+    bool on_main = true;
+    jobs.parallel_for(10, 1, [&](std::size_t, std::size_t) {
+        jobs.run_on_main([&] {
+            ++runs;
+            on_main = on_main && std::this_thread::get_id() == main;
+            if (runs == 1) jobs.run_on_main([&] { runs += 100; });  // belongs to the next pump
+        });
+    });
+    CHECK(runs == 0);
+    jobs.pump_main();
+    CHECK(runs == 10);
+    CHECK(on_main);
+    jobs.pump_main();
+    CHECK(runs == 110);
+}

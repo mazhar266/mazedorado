@@ -1,0 +1,32 @@
+{
+  "version": 1,
+  "name": "The Sun Stone",
+  "id": "sun-stone",
+  "organization": "mazedorado",
+  "window": { "width": 480, "height": 270, "scale": 3, "resizable": true },
+  "clear_color": [24, 18, 34],
+  "start_scene": "scenes/title",
+  "physics": { "gravity": [0, 0] },
+  "input": {
+    "actions": {
+      "up": ["key:up", "key:w", "pad:dpad_up"],
+      "down": ["key:down", "key:s", "pad:dpad_down"],
+      "interact": ["key:space", "key:return", "key:e", "pad:south"],
+      "attack": ["key:x", "pad:west"],
+      "bag": ["key:i", "pad:north"],
+      "menu": ["key:escape", "pad:start"]
+    },
+    "axes": {
+      "move_x": {
+        "negative": ["key:left", "key:a", "pad:dpad_left"],
+        "positive": ["key:right", "key:d", "pad:dpad_right"],
+        "analog": ["pad:left_x"]
+      },
+      "move_y": {
+        "negative": ["key:up", "key:w", "pad:dpad_up"],
+        "positive": ["key:down", "key:s", "pad:dpad_down"],
+        "analog": ["pad:left_y"]
+      }
+    }
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "version": 1,
+  "tags": ["enemy"],
+  "components": {
+    "Transform": {},
+    "Sprite": { "layer": 5 },
+    "SpriteAnimation": {},
+    "RigidBody": { "gravity_scale": 0, "fixed_rotation": true },
+    "Collider": { "layer": "enemy", "collides_with": ["player_shot"] },
+    "Script": { "script": "scripts/plane" }
+  }
+}

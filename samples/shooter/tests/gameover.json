@@ -1,0 +1,12 @@
+[
+  {"frame": 24, "binding": "key:return", "value": 1},
+  {"frame": 25, "binding": "key:return", "value": 0},
+  {"frame": 199, "binding": "key:return", "value": 1},
+  {"frame": 200, "binding": "key:return", "value": 0},
+  {"frame": 259, "binding": "key:return", "value": 1},
+  {"frame": 260, "binding": "key:return", "value": 0},
+  {"frame": 1088, "binding": "key:return", "value": 1},
+  {"frame": 1089, "binding": "key:d", "value": 1},
+  {"frame": 1089, "binding": "key:left", "value": 1},
+  {"frame": 1089, "binding": "key:return", "value": 0}
+]

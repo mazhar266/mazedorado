@@ -3,6 +3,7 @@
 // from_json throws nlohmann exceptions; code that reads files catches them and returns a Result.
 #include <nlohmann/json.hpp>
 
+#include <string>
 #include <string_view>
 
 #include "maze/core/math.hpp"
@@ -14,6 +15,11 @@ using Json = nlohmann::json;
 
 // Never throws. `source` is the file name used in the error, which includes line and column.
 Result<Json> parse_json(std::string_view text, std::string_view source);
+
+// For files that people read: two spaces of indentation, short lists and objects on one line, ends with a newline.
+std::string format_json(const Json& j);
+// The double with the fewest digits that is the same float again. Writes 0.1f as 0.1, not 0.10000000149011612.
+double shortest_double(float value);
 
 void to_json(Json& j, const Vec2& v);   // [x, y]
 void from_json(const Json& j, Vec2& v);

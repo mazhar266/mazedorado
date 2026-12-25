@@ -1,0 +1,6 @@
+{
+  "version": 1,
+  "frame_size": [64, 64],
+  "columns": 8,
+  "clips": { "scan": { "frames": [0, 1, 2, 3, 4, 5, 6, 7], "fps": 7 } }
+}

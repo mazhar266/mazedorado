@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "name": "npc",
+  "components": {
+    "Transform": {},
+    "Sprite": { "pivot": [0.5, 0.6], "layer": 5 },
+    "SpriteAnimation": { "animation": "animations/person", "clip": "idle" },
+    "Collider": { "size": [13, 10], "offset": [0, 3], "friction": 0, "layer": "npc" },
+    "Script": { "script": "scripts/npc" }
+  }
+}

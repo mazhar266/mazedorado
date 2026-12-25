@@ -1,0 +1,13 @@
+{
+  "version": 1,
+  "name": "player",
+  "tags": ["player"],
+  "components": {
+    "Transform": {},
+    "Sprite": { "texture": "textures/hero", "pivot": [0.5, 0.6], "layer": 5 },
+    "SpriteAnimation": { "animation": "animations/person", "clip": "stand_down" },
+    "RigidBody": { "fixed_rotation": true },
+    "Collider": { "shape": "circle", "size": [11, 11], "offset": [0, 2], "friction": 0, "layer": "player" },
+    "Script": { "script": "scripts/player" }
+  }
+}

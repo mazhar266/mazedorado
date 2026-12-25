@@ -41,13 +41,12 @@ struct AssetSlot {
 };
 
 // Keeps an asset loaded. Do not keep the pointer from get() across frames: a reload replaces the object.
-template <class T>
-class AssetHandle {
+template <class T> class AssetHandle {
 public:
     AssetHandle() = default;
     explicit AssetHandle(std::shared_ptr<const AssetSlot> slot) : slot_(std::move(slot)) {}
 
-    const T* get() const { return slot_ ? static_cast<const T*>(slot_->data.get()) : nullptr; }   // nullptr until ready
+    const T* get() const { return slot_ ? static_cast<const T*>(slot_->data.get()) : nullptr; }  // nullptr until ready
     const T* operator->() const { return get(); }
     const T& operator*() const { return *get(); }
     explicit operator bool() const { return get() != nullptr; }
@@ -65,7 +64,7 @@ private:
 struct AssetSource {
     AssetInfo info;
     std::filesystem::path full_path;
-    Bytes data;                                                       // the whole file
+    Bytes data;  // the whole file
     // ID of the asset whose path is `file`, relative to this asset's folder. For files that name other files.
     std::function<std::optional<AssetId>(std::string_view file)> find_relative;
     // Reads another file relative to this asset's folder and watches it for hot reload.
@@ -85,13 +84,12 @@ struct AssetReloaded {
 class AssetManager {
 public:
     AssetManager(JobSystem& jobs, EventBus& events);
-    ~AssetManager();                                                  // waits for its running jobs
+    ~AssetManager();  // waits for its running jobs
     AssetManager(const AssetManager&) = delete;
     AssetManager& operator=(const AssetManager&) = delete;
 
     // One C++ type per manifest type. Register before loading.
-    template <class T>
-    void register_type(std::string type, AssetLoader<T> loader) {
+    template <class T> void register_type(std::string type, AssetLoader<T> loader) {
         register_raw(std::move(type), typeid(T),
                      [l = std::move(loader)](const AssetSource& source) -> Result<RawFinish> {
                          Result<AssetFinish<T>> r = l(source);
@@ -107,10 +105,10 @@ public:
     // Manifest. Paths may not leave root; IDs must be unique; types must be registered.
     Result<void> open_manifest(const std::filesystem::path& root, std::string_view manifest_path);
     Result<void> save_manifest() const;
-    Result<void> add_entry(AssetInfo info);                           // for the editor; not saved until save_manifest
+    Result<void> add_entry(AssetInfo info);  // for the editor; not saved until save_manifest
     Result<void> remove_entry(AssetId id);
     const AssetInfo* info(AssetId id) const;
-    std::vector<AssetInfo> entries(std::string_view type = {}) const; // sorted by ID
+    std::vector<AssetInfo> entries(std::string_view type = {}) const;  // sorted by ID
     std::optional<AssetId> find_by_path(std::string_view path) const;
     const std::filesystem::path& root() const;
 
@@ -122,14 +120,14 @@ public:
     // By the type in the manifest; keep the result to keep the asset loaded.
     std::shared_ptr<const AssetSlot> preload(AssetId id);
 
-    void update();                         // once per frame: finishes loaded assets
-    std::size_t pending() const;           // assets still loading
-    void wait_all();                       // blocks until pending() is 0
-    void unload_unused();                  // drops assets that no handle refers to
+    void update();  // once per frame: finishes loaded assets
+    std::size_t pending() const;  // assets still loading
+    void wait_all();  // blocks until pending() is 0
+    void unload_unused();  // drops assets that no handle refers to
 
     // Checks file times, at most twice per second, and reloads what changed.
     void set_hot_reload(bool enabled);
-    void reload(AssetId id);               // reload now if it is loaded
+    void reload(AssetId id);  // reload now if it is loaded
 
 private:
     using RawFinish = std::function<Result<std::shared_ptr<const void>>()>;

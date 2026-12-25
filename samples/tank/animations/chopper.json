@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "frame_size": [32, 32],
+  "columns": 2,
+  "clips": {
+    "up": { "frames": [0, 1], "fps": 10 },
+    "right": { "frames": [2, 3], "fps": 10 },
+    "down": { "frames": [4, 5], "fps": 10 },
+    "left": { "frames": [6, 7], "fps": 10 }
+  }
+}

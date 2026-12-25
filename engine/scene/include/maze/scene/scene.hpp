@@ -14,8 +14,12 @@ namespace maze {
 
 inline constexpr int kSceneVersion = 1;
 
-struct SceneAsset { Json document; };      // manifest type "scene"
-struct PrefabAsset { Json document; };     // manifest type "prefab"
+struct SceneAsset {
+    Json document;
+};      // manifest type "scene"
+struct PrefabAsset {
+    Json document;
+};     // manifest type "prefab"
 void register_scene_assets(AssetManager& assets);
 
 // On entities made from a prefab. Written as "prefab" of the entity.

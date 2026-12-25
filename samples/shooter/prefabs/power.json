@@ -1,0 +1,16 @@
+{
+  "version": 1,
+  "components": {
+    "Transform": {},
+    "Sprite": { "texture": "textures/power", "layer": 3 },
+    "Collider": {
+      "shape": "circle",
+      "size": [20, 20],
+      "friction": 0,
+      "layer": "pickup",
+      "collides_with": ["player"],
+      "sensor": true
+    },
+    "Script": { "script": "scripts/pickup", "properties": { "effect": "power_up" } }
+  }
+}

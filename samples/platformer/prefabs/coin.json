@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "name": "coin",
+  "components": {
+    "Transform": {},
+    "Sprite": { "texture": "textures/coin", "layer": 3 },
+    "SpriteAnimation": { "animation": "animations/coin", "clip": "spin" },
+    "Collider": { "size": [12, 12], "sensor": true, "layer": "pickup", "collides_with": ["player"] },
+    "Script": { "script": "scripts/touch", "properties": { "kind": "coin" } }
+  }
+}

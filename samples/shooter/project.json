@@ -1,0 +1,24 @@
+{
+  "version": 1,
+  "name": "Arena",
+  "id": "arena-shooter",
+  "organization": "mazedorado",
+  "window": { "width": 640, "height": 360, "scale": 2, "resizable": true },
+  "clear_color": [24, 20, 37],
+  "start_scene": "scenes/title",
+  "physics": { "gravity": [0, 0] },
+  "audio": { "sfx_volume": 0.8 },
+  "input": {
+    "actions": {
+      "fire": ["mouse:left", "key:space", "pad:right_trigger"],
+      "start": ["key:return", "pad:start"],
+      "quit": ["key:escape", "pad:back"]
+    },
+    "axes": {
+      "move_x": { "negative": ["key:a"], "positive": ["key:d"], "analog": ["pad:left_x"] },
+      "move_y": { "negative": ["key:w"], "positive": ["key:s"], "analog": ["pad:left_y"] },
+      "aim_x": { "negative": ["key:left"], "positive": ["key:right"], "analog": ["pad:right_x"] },
+      "aim_y": { "negative": ["key:up"], "positive": ["key:down"], "analog": ["pad:right_y"] }
+    }
+  }
+}

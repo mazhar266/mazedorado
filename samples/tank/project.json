@@ -1,0 +1,22 @@
+{
+  "version": 1,
+  "name": "Tank Game",
+  "id": "tank-game",
+  "organization": "mazedorado",
+  "window": { "width": 640, "height": 360, "scale": 2, "resizable": true },
+  "clear_color": [21, 21, 21],
+  "start_scene": "scenes/title",
+  "physics": { "gravity": [0, 0] },
+  "input": {
+    "actions": {
+      "up": ["key:up", "key:w", "pad:dpad_up"],
+      "right": ["key:right", "key:d", "pad:dpad_right"],
+      "down": ["key:down", "key:s", "pad:dpad_down"],
+      "left": ["key:left", "key:a", "pad:dpad_left"],
+      "fire": ["key:space", "pad:south"],
+      "start": ["key:return", "pad:start"],
+      "colliders": ["key:f1"],
+      "quit": ["key:escape"]
+    }
+  }
+}

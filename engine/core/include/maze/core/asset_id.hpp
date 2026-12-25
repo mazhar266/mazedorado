@@ -32,9 +32,6 @@ void from_json(const Json& j, AssetId& id);   // throws if the text is not a val
 
 }  // namespace maze
 
-template <>
-struct std::hash<maze::AssetId> {
-    std::size_t operator()(const maze::AssetId& id) const noexcept {
-        return std::hash<std::uint32_t>{}(id.index());
-    }
+template <> struct std::hash<maze::AssetId> {
+    std::size_t operator()(const maze::AssetId& id) const noexcept { return std::hash<std::uint32_t>{}(id.index()); }
 };

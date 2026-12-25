@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "tags": ["obstacle"],
+  "components": {
+    "Transform": {},
+    "Sprite": {},
+    "Collider": { "size": [16, 16], "sensor": true, "layer": "obstacle", "collides_with": ["enemy"] }
+  }
+}

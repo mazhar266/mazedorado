@@ -1,0 +1,4 @@
+{
+  "version": 1,
+  "components": { "Transform": {}, "Shape": { "size": [4, 4], "layer": 7 }, "Script": { "script": "scripts/particle" } }
+}

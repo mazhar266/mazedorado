@@ -1,0 +1,96 @@
+{
+  "version": 1,
+  "entities": [
+    {
+      "components": {
+        "Transform": { "position": [-160, -140] },
+        "Sprite": { "texture": "textures/floor", "pivot": [0, 0], "color": [130, 130, 150] }
+      }
+    },
+    {
+      "name": "title",
+      "components": {
+        "Transform": { "position": [320, 80] },
+        "Text": {
+          "text": "ARENA",
+          "font": "fonts/press-start",
+          "size": 32,
+          "pivot": [0.5, 0.5],
+          "color": [254, 231, 97],
+          "layer": 20,
+          "space": "screen"
+        }
+      }
+    },
+    {
+      "name": "best",
+      "components": {
+        "Transform": { "position": [320, 120] },
+        "Text": {
+          "text": "",
+          "font": "fonts/press-start",
+          "size": 8,
+          "pivot": [0.5, 0.5],
+          "color": [255, 255, 255],
+          "layer": 20,
+          "space": "screen"
+        }
+      }
+    },
+    {
+      "name": "help",
+      "components": {
+        "Transform": { "position": [320, 195] },
+        "Text": {
+          "text": "WASD or left stick: move\nMouse, arrow keys or right stick: aim\nLeft button or right trigger: shoot\nEnter: pause     Escape: quit",
+          "font": "fonts/silkscreen",
+          "size": 16,
+          "pivot": [0.5, 0.5],
+          "color": [192, 203, 220],
+          "layer": 20,
+          "space": "screen"
+        }
+      }
+    },
+    {
+      "name": "start",
+      "components": {
+        "Transform": { "position": [320, 280] },
+        "Text": {
+          "text": "PRESS ENTER",
+          "font": "fonts/press-start",
+          "size": 16,
+          "pivot": [0.5, 0.5],
+          "color": [99, 199, 77],
+          "layer": 20,
+          "space": "screen"
+        }
+      }
+    },
+    {
+      "components": {
+        "Transform": { "position": [90, 300], "scale": [2, 2], "rotation": -35 },
+        "Sprite": { "texture": "textures/player", "layer": 10, "space": "screen" }
+      }
+    },
+    {
+      "components": {
+        "Transform": { "position": [560, 60], "scale": [2, 2], "rotation": 150 },
+        "Sprite": { "texture": "textures/bug", "layer": 10, "space": "screen" }
+      }
+    },
+    {
+      "components": {
+        "Transform": { "position": [590, 130], "scale": [2, 2], "rotation": 170 },
+        "Sprite": { "texture": "textures/spitter", "layer": 10, "space": "screen" }
+      }
+    },
+    {
+      "components": {
+        "Transform": { "position": [90, 70], "scale": [2, 2], "rotation": 40 },
+        "Sprite": { "texture": "textures/brute", "layer": 10, "space": "screen" }
+      }
+    },
+    { "name": "menu", "components": { "Script": { "script": "scripts/title" } } }
+  ]
+}

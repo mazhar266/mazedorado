@@ -16,8 +16,16 @@ struct Vec2 {
     float x = 0.0f;
     float y = 0.0f;
     bool operator==(const Vec2&) const = default;
-    constexpr Vec2& operator+=(Vec2 o) { x += o.x; y += o.y; return *this; }
-    constexpr Vec2& operator-=(Vec2 o) { x -= o.x; y -= o.y; return *this; }
+    constexpr Vec2& operator+=(Vec2 o) {
+        x += o.x;
+        y += o.y;
+        return *this;
+    }
+    constexpr Vec2& operator-=(Vec2 o) {
+        x -= o.x;
+        y -= o.y;
+        return *this;
+    }
 };
 constexpr Vec2 operator+(Vec2 a, Vec2 b) { return {a.x + b.x, a.y + b.y}; }
 constexpr Vec2 operator-(Vec2 a, Vec2 b) { return {a.x - b.x, a.y - b.y}; }
@@ -46,9 +54,7 @@ constexpr Vec3 operator*(Vec3 a, float s) { return {a.x * s, a.y * s, a.z * s}; 
 constexpr Vec3 lerp(Vec3 a, Vec3 b, float t) { return a + (b - a) * t; }
 
 // Interpolates degrees along the shortest way round.
-inline float lerp_angle(float a, float b, float t) {
-    return a + std::remainder(b - a, 360.0f) * t;
-}
+inline float lerp_angle(float a, float b, float t) { return a + std::remainder(b - a, 360.0f) * t; }
 
 // x, y is the corner with the smallest coordinates.
 struct Rect {

@@ -1,0 +1,48 @@
+{
+  "version": 1,
+  "entities": [
+    {
+      "components": {
+        "Transform": { "position": [320, 130] },
+        "Text": {
+          "text": "MISSION COMPLETE",
+          "font": "fonts/press-start",
+          "size": 24,
+          "pivot": [0.5, 0.5],
+          "color": [255, 214, 90],
+          "space": "screen"
+        }
+      }
+    },
+    {
+      "components": {
+        "Transform": { "position": [320, 180] },
+        "Text": {
+          "text": "Both landing bases are ours.",
+          "font": "fonts/press-start",
+          "size": 8,
+          "pivot": [0.5, 0.5],
+          "color": [255, 255, 255],
+          "space": "screen"
+        }
+      }
+    },
+    {
+      "components": {
+        "Transform": { "position": [320, 240] },
+        "Text": {
+          "text": "PRESS ENTER",
+          "font": "fonts/press-start",
+          "size": 16,
+          "pivot": [0.5, 0.5],
+          "color": [120, 255, 120],
+          "space": "screen"
+        }
+      }
+    },
+    {
+      "name": "menu",
+      "components": { "Script": { "script": "scripts/menu", "properties": { "next_scene": "scenes/title" } } }
+    }
+  ]
+}

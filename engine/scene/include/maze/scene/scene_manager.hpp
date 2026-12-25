@@ -10,8 +10,12 @@
 namespace maze {
 
 // EventBus events.
-struct SceneUnloading { AssetId id; };     // all entities still exist
-struct SceneLoaded { AssetId id; };        // all entities exist, no script has started
+struct SceneUnloading {
+    AssetId id;
+};     // all entities still exist
+struct SceneLoaded {
+    AssetId id;
+};        // all entities exist, no script has started
 
 class SceneManager {
 public:

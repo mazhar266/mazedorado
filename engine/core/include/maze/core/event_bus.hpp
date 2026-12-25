@@ -18,10 +18,15 @@ public:
     ~Subscription() { reset(); }
     Subscription(Subscription&& o) noexcept : cancel_(std::exchange(o.cancel_, nullptr)) {}
     Subscription& operator=(Subscription&& o) noexcept {
-        if (this != &o) { reset(); cancel_ = std::exchange(o.cancel_, nullptr); }
+        if (this != &o) {
+            reset();
+            cancel_ = std::exchange(o.cancel_, nullptr);
+        }
         return *this;
     }
-    void reset() { if (auto cancel = std::exchange(cancel_, nullptr)) cancel(); }
+    void reset() {
+        if (auto cancel = std::exchange(cancel_, nullptr)) cancel();
+    }
 
 private:
     std::function<void()> cancel_;
@@ -34,12 +39,10 @@ public:
     EventBus(const EventBus&) = delete;
     EventBus& operator=(const EventBus&) = delete;
 
-    template <class E>
-    [[nodiscard]] Subscription subscribe(std::function<void(const E&)> handler) {
+    template <class E> [[nodiscard]] Subscription subscribe(std::function<void(const E&)> handler) {
         return subscribe_raw(typeid(E), [h = std::move(handler)](const void* e) { h(*static_cast<const E*>(e)); });
     }
-    template <class E>
-    void emit(const E& event) { emit_raw(typeid(E), &event); }
+    template <class E> void emit(const E& event) { emit_raw(typeid(E), &event); }
 
 private:
     Subscription subscribe_raw(std::type_index type, std::function<void(const void*)> handler);

@@ -54,29 +54,53 @@ struct ComponentInfo {
     std::function<void*(Registry&, Entity)> data;             // nullptr when missing
     std::function<const void*(const Registry&, Entity)> const_data;
 
+    // Work on a component outside a registry, so all values can be checked before anything changes.
+    std::function<std::shared_ptr<void>(const void* source)> copy;    // nullptr: a new one with defaults
+    std::function<void(Registry&, Entity, void* component)> move_in;  // adds or replaces, leaves `component` empty
+
     const FieldInfo* find_field(std::string_view field) const;
 };
 
 template <class T> struct FieldTypeOf;     // no definition: the member type is not supported
-template <> struct FieldTypeOf<bool> { static constexpr FieldType value = FieldType::Bool; };
-template <> struct FieldTypeOf<int> { static constexpr FieldType value = FieldType::Int; };
-template <> struct FieldTypeOf<float> { static constexpr FieldType value = FieldType::Float; };
-template <> struct FieldTypeOf<std::string> { static constexpr FieldType value = FieldType::String; };
-template <> struct FieldTypeOf<Vec2> { static constexpr FieldType value = FieldType::Vec2; };
-template <> struct FieldTypeOf<Vec3> { static constexpr FieldType value = FieldType::Vec3; };
-template <> struct FieldTypeOf<Rect> { static constexpr FieldType value = FieldType::Rect; };
-template <> struct FieldTypeOf<Color> { static constexpr FieldType value = FieldType::Color; };
-template <> struct FieldTypeOf<AssetId> { static constexpr FieldType value = FieldType::Asset; };
-template <> struct FieldTypeOf<std::vector<std::string>> { static constexpr FieldType value = FieldType::StringList; };
-template <> struct FieldTypeOf<Json> { static constexpr FieldType value = FieldType::Json; };
+template <> struct FieldTypeOf<bool> {
+    static constexpr FieldType value = FieldType::Bool;
+};
+template <> struct FieldTypeOf<int> {
+    static constexpr FieldType value = FieldType::Int;
+};
+template <> struct FieldTypeOf<float> {
+    static constexpr FieldType value = FieldType::Float;
+};
+template <> struct FieldTypeOf<std::string> {
+    static constexpr FieldType value = FieldType::String;
+};
+template <> struct FieldTypeOf<Vec2> {
+    static constexpr FieldType value = FieldType::Vec2;
+};
+template <> struct FieldTypeOf<Vec3> {
+    static constexpr FieldType value = FieldType::Vec3;
+};
+template <> struct FieldTypeOf<Rect> {
+    static constexpr FieldType value = FieldType::Rect;
+};
+template <> struct FieldTypeOf<Color> {
+    static constexpr FieldType value = FieldType::Color;
+};
+template <> struct FieldTypeOf<AssetId> {
+    static constexpr FieldType value = FieldType::Asset;
+};
+template <> struct FieldTypeOf<std::vector<std::string>> {
+    static constexpr FieldType value = FieldType::StringList;
+};
+template <> struct FieldTypeOf<Json> {
+    static constexpr FieldType value = FieldType::Json;
+};
 
-template <class T>
-class ComponentBuilder {
+template <class T> class ComponentBuilder {
 public:
     explicit ComponentBuilder(ComponentInfo& info) : info_(&info) {}
 
-    template <class M>
-    ComponentBuilder& field(std::string name, M T::*member, FieldOptions options = {});
+    template <class M> ComponentBuilder& field(std::string name, M T::*member, FieldOptions options = {});
     // E must be an enum class.
     template <class E>
     ComponentBuilder& enum_field(std::string name, E T::*member,
@@ -94,7 +118,8 @@ public:
     ComponentRegistry(const ComponentRegistry&) = delete;
     ComponentRegistry& operator=(const ComponentRegistry&) = delete;
 
-    // T needs a default constructor; its values are the defaults. A name can be registered once.
+    // T needs a default constructor and must be copyable; its default values are the defaults.
+    // A name can be registered once; a second one is ignored with an error in the log.
     template <class T> ComponentBuilder<T> add(std::string name);
 
     const ComponentInfo* find(std::string_view name) const;
@@ -107,7 +132,12 @@ public:
     Result<void> apply(Registry& registry, Entity e, const ComponentInfo& info, const Json& fields) const;
 
 private:
-    std::vector<std::unique_ptr<ComponentInfo>> infos_;
+    ComponentInfo& insert(std::string name);
+
+    std::vector<std::unique_ptr<ComponentInfo>> infos_;     // sorted by name
+    std::vector<std::unique_ptr<ComponentInfo>> rejected_;  // registered twice; keeps their builders valid
 };
 
 }  // namespace maze
+
+#include "maze/ecs/component_registry.inl"

@@ -1,0 +1,435 @@
+#include "maze/runtime/engine.hpp"
+
+#include <SDL3/SDL.h>
+
+#include <algorithm>
+#include <cmath>
+#include <format>
+#include <utility>
+#include <vector>
+
+#include "maze/assets/asset_manager.hpp"
+#include "maze/audio/audio.hpp"
+#include "maze/core/event_bus.hpp"
+#include "maze/core/jobs.hpp"
+#include "maze/core/log.hpp"
+#include "maze/core/profiler.hpp"
+#include "maze/core/time.hpp"
+#include "maze/ecs/component_registry.hpp"
+#include "maze/ecs/components.hpp"
+#include "maze/physics2d/physics_world.hpp"
+#include "maze/platform/files.hpp"
+#include "maze/platform/input.hpp"
+#include "maze/platform/save_store.hpp"
+#include "maze/platform/window.hpp"
+#include "maze/render2d/animation.hpp"
+#include "maze/render2d/components.hpp"
+#include "maze/render2d/scene_renderer.hpp"
+#include "maze/scene/scene_manager.hpp"
+#include "maze/script/script_system.hpp"
+
+namespace maze {
+namespace {
+
+struct System {
+    StepPhase phase;
+    std::string name;
+    std::function<void(Registry&, float)> run;
+};
+
+struct SceneCopy {
+    Json document;
+    AssetId id;
+    bool show_colliders = false;
+};
+
+}  // namespace
+
+struct Engine::Impl {
+    Project project;
+    EngineMode mode = EngineMode::Edit;
+    bool one_step_per_frame = false;
+
+    // Destroyed from the last to the first: what uses a service goes before the service.
+    EventBus events;
+    std::unique_ptr<JobSystem> jobs;
+    std::unique_ptr<Window> window;
+    std::unique_ptr<Input> input;
+    std::unique_ptr<Renderer2D> renderer;
+    std::unique_ptr<AudioSystem> audio;
+    std::unique_ptr<AssetManager> assets;
+    ComponentRegistry components;
+    std::unique_ptr<SaveStore> saves;
+    RuntimeState state;
+    std::unique_ptr<SceneManager> scenes;
+    std::unique_ptr<PhysicsWorld> physics;
+    std::unique_ptr<ScriptSystem> scripts;
+    Subscription on_unloading;
+    Subscription on_loaded;
+
+    std::vector<std::unique_ptr<System>> systems;  // pointers: the profiler keeps the names during a frame
+    FixedTimestep timestep;
+    Clock clock;
+    bool first_frame = true;
+    bool quit = false;
+    bool step_requested = false;
+    std::uint64_t frames = 0;
+    std::optional<SceneCopy> copy;  // what stop() brings back
+
+    double fps_seconds = 0.0;
+    int fps_frames = 0;
+
+    std::function<bool(const SDL_Event&)> event_hook;
+    std::function<void()> overlay;
+    RenderTarget* scene_target = nullptr;
+    std::optional<CameraView> view_override;
+    std::filesystem::path screenshot;
+
+    Registry& registry() { return scenes->registry(); }
+
+    void scene_loaded() {
+        state.time = 0.0;
+        state.paused = false;
+        timestep.reset();
+        // The camera starts at its target instead of sliding there. In edit mode nothing in the scene may move.
+        if (mode == EngineMode::Play) update_cameras(registry(), renderer->virtual_size(), 1e6f);
+        state.view = active_camera_view(registry(), renderer->virtual_size(), 1.0f);
+    }
+
+    // Puts everything that scripts can change outside the scene back to the project's values.
+    void reset_game() {
+        registry().clear();
+        audio->stop_effects();
+        audio->stop_music();
+        audio->set_master_volume(project.audio.master_volume);
+        audio->set_bus_volume(AudioBus::Sfx, project.audio.sfx_volume);
+        audio->set_bus_volume(AudioBus::Music, project.audio.music_volume);
+        physics->set_gravity(project.physics.gravity);
+        scripts->reset();
+        input->clear();
+        state.paused = false;
+        state.time = 0.0;
+        step_requested = false;
+    }
+
+    Result<void> run_startup() {
+        if (project.startup_script.empty()) return {};
+        return scripts->run_startup(project.startup_script);
+    }
+
+    void run_systems(StepPhase phase, float dt) {
+        for (std::size_t i = 0; i < systems.size(); ++i) {
+            if (systems[i]->phase != phase) continue;
+            MAZE_PROFILE_SCOPE(systems[i]->name.c_str());
+            systems[i]->run(registry(), dt);
+        }
+    }
+
+    // How long loading takes must not change the game when every frame is one step: a replay of the input would
+    // give another result each time. So everything that was requested is waited for.
+    void update_scene() {
+        if (!one_step_per_frame) {
+            scenes->update();
+            return;
+        }
+        assets->wait_all();
+        // A request loads the scene file first and then what the scene needs. It ends when loading fails.
+        while (scenes->loading() && !scenes->update())
+            assets->wait_all();
+    }
+
+    // The order is documented in docs/architecture.md.
+    void step() {
+        MAZE_PROFILE_SCOPE("step");
+        const float dt = static_cast<float>(timestep.step());
+        update_scene();
+        input->begin_step();
+        if (mode != EngineMode::Play) return;
+
+        // A script that starts or ends the pause does so from the next step on, but no contact may get lost:
+        // physics does not run once the pause began.
+        const bool paused = state.paused;
+        if (!paused) {
+            store_previous_transforms(registry());
+            run_systems(StepPhase::BeforeScripts, dt);
+        }
+        {
+            MAZE_PROFILE_SCOPE("scripts");
+            scripts->update(dt);
+        }
+        if (!paused && !state.paused) {
+            registry().flush_destroyed();
+            run_systems(StepPhase::BeforePhysics, dt);
+            {
+                MAZE_PROFILE_SCOPE("physics");
+                physics->step(dt);
+            }
+            {
+                MAZE_PROFILE_SCOPE("contacts");
+                scripts->dispatch_contacts(physics->contacts());
+            }
+            run_systems(StepPhase::AfterPhysics, dt);
+            MAZE_PROFILE_SCOPE("animations");
+            const std::vector<AnimationFinished> finished = update_animations(registry(), *assets, dt);
+            scripts->dispatch_animations(finished);
+        }
+        {
+            MAZE_PROFILE_SCOPE("late scripts");
+            scripts->late_update(dt);
+        }
+        if (!paused) {
+            update_cameras(registry(), renderer->virtual_size(), dt);
+            state.time += timestep.step();
+        }
+        registry().flush_destroyed();
+        state.view = active_camera_view(registry(), renderer->virtual_size(), 1.0f);
+    }
+
+    void run_steps(double seconds) {
+        int steps = one_step_per_frame ? 1 : timestep.advance(seconds);
+        if (std::exchange(step_requested, false) && state.paused) {
+            state.paused = false;
+            step();
+            state.paused = true;
+            steps = std::max(steps, 1) - 1;
+        }
+        for (int i = 0; i < steps; ++i)
+            step();
+    }
+
+    void update_mouse_mapping() {
+        if (scene_target) return;  // the editor sets its own
+        const Rect screen = renderer->screen_rect_in_window();
+        if (screen.empty()) return;
+        const Vec2 size = renderer->virtual_size();
+        input->set_mouse_mapping({screen.x, screen.y}, {size.x / screen.w, size.y / screen.h});
+    }
+
+    void draw() {
+        MAZE_PROFILE_SCOPE("draw");
+        renderer->begin_frame(project.clear_color);
+        Vec2 viewport = renderer->virtual_size();
+        if (scene_target) {
+            renderer->set_target(scene_target);
+            renderer->clear(project.clear_color);
+            const Texture& texture = scene_target->texture();
+            viewport = {static_cast<float>(texture.width()), static_cast<float>(texture.height())};
+        }
+        // While nothing moves, show the last step itself.
+        const bool moving = mode == EngineMode::Play && !state.paused && !one_step_per_frame;
+        const float alpha = moving ? timestep.alpha() : 1.0f;
+        const CameraView view = view_override ? *view_override : active_camera_view(registry(), viewport, alpha);
+        render_scene(*renderer, *assets, registry(), view, alpha);
+        if (state.show_colliders) {
+            renderer->set_view(view);
+            physics->debug_draw(*renderer);
+        }
+        if (scene_target) renderer->set_target(nullptr);
+        if (overlay) {
+            MAZE_PROFILE_SCOPE("overlay");
+            renderer->begin_overlay();
+            overlay();
+        }
+        if (!screenshot.empty()) save_screenshot(std::exchange(screenshot, {}));
+        MAZE_PROFILE_SCOPE("present");
+        renderer->present();
+    }
+
+    void save_screenshot(const std::filesystem::path& file) {
+        const std::u8string name = file.u8string();
+        const std::string path(name.begin(), name.end());
+        Result<Image> image = renderer->read_pixels();
+        Result<void> written = image ? write_png(image.value(), path) : Result<void>(Error{image.error()});
+        if (written)
+            log::info("screenshot saved as {}", path);
+        else
+            log::error("screenshot failed: {}", written.error());
+    }
+
+    void measure_fps(double seconds) {
+        fps_seconds += seconds;
+        ++fps_frames;
+        if (fps_seconds < 0.25) return;
+        state.fps = fps_frames / fps_seconds;
+        fps_seconds = 0.0;
+        fps_frames = 0;
+    }
+};
+
+Engine::Engine() : impl_(std::make_unique<Impl>()) {}
+
+Engine::~Engine() {
+    if (!impl_->jobs) return;
+    // Nothing may react to the end of the program as if it were a scene switch.
+    impl_->on_unloading.reset();
+    impl_->on_loaded.reset();
+}
+
+Result<std::unique_ptr<Engine>> Engine::create(const EngineConfig& config, const std::function<void(Engine&)>& setup) {
+    Result<Project> project = Project::load(config.project_dir);
+    if (!project) return Error{project.error()};
+
+    std::unique_ptr<Engine> engine(new Engine);
+    Impl& e = *engine->impl_;
+    e.project = std::move(project).value();
+    if (!config.start_scene.empty()) e.project.start_scene = config.start_scene;
+    const Project& p = e.project;
+    e.one_step_per_frame = config.one_step_per_frame;
+    e.timestep = FixedTimestep(p.step_hz);
+    e.state.step_seconds = e.timestep.step();
+    log::info("project \"{}\" in {}", p.name, p.dir.string());
+
+    e.jobs = std::make_unique<JobSystem>(config.worker_threads);
+    const Vec2 size = config.window_size.value_or(Vec2{static_cast<float>(p.window.width) * p.window.scale,
+                                                       static_cast<float>(p.window.height) * p.window.scale});
+    WindowConfig window_config;
+    window_config.title = config.window_title.value_or(p.name);
+    window_config.width = std::max(1, static_cast<int>(std::lround(size.x)));
+    window_config.height = std::max(1, static_cast<int>(std::lround(size.y)));
+    window_config.resizable = p.window.resizable;
+    window_config.fullscreen = p.window.fullscreen && !config.hidden_window;
+    window_config.hidden = config.hidden_window;
+    Result<std::unique_ptr<Window>> window = Window::create(window_config);
+    if (!window) return Error{window.error()};
+    e.window = std::move(window).value();
+
+    e.input = std::make_unique<Input>();
+    if (Result<void> r = e.input->set_map(p.input); !r) return Error{r.error()};
+
+    RendererConfig renderer_config{p.window.width, p.window.height, p.window.vsync && !config.one_step_per_frame};
+    Result<std::unique_ptr<Renderer2D>> renderer = create_renderer(*e.window, renderer_config);
+    if (!renderer) return Error{renderer.error()};
+    e.renderer = std::move(renderer).value();
+
+    e.audio = AudioSystem::create(p.audio);
+    e.assets = std::make_unique<AssetManager>(*e.jobs, e.events);
+    register_render_assets(*e.assets, *e.renderer);
+    e.audio->register_assets(*e.assets);
+    register_script_assets(*e.assets);
+    register_scene_assets(*e.assets);
+
+    register_ecs_components(e.components);
+    register_render_components(e.components);
+    register_physics_components(e.components);
+    register_audio_components(e.components);
+    register_script_components(e.components);
+
+    std::filesystem::path save_dir;
+    if (Result<std::filesystem::path> dir = preference_dir(p.organization, p.id); dir) {
+        save_dir = dir.value() / "saves";
+    } else {
+        std::error_code error;
+        save_dir = std::filesystem::temp_directory_path(error) / p.organization / p.id / "saves";
+        log::warn("{}; saved games go to {}", dir.error(), save_dir.string());
+    }
+    e.saves = std::make_unique<SaveStore>(save_dir);
+
+    e.scenes = std::make_unique<SceneManager>(*e.assets, e.components, e.events);
+    e.on_unloading = e.events.subscribe<SceneUnloading>([&e](const SceneUnloading&) { e.audio->stop_effects(); });
+    e.physics = std::make_unique<PhysicsWorld>(e.registry(), *e.assets, p.physics);
+    e.scripts = std::make_unique<ScriptSystem>(ScriptServices{*e.scenes, e.components, *e.assets, *e.input, *e.physics,
+                                                              *e.audio, *e.saves, *e.renderer, e.events, e.state});
+    e.on_loaded = e.events.subscribe<SceneLoaded>([&e](const SceneLoaded&) { e.scene_loaded(); });
+
+    if (setup) setup(*engine);
+
+    if (Result<void> r = e.assets->open_manifest(p.dir, p.asset_manifest); !r) return Error{r.error()};
+    e.assets->set_hot_reload(config.hot_reload);
+    e.mode = config.mode;
+    if (e.mode == EngineMode::Play) {
+        if (Result<void> r = e.run_startup(); !r) return Error{r.error()};
+    }
+    if (Result<void> r = e.scenes->load_now(p.start_scene); !r) return Error{r.error()};
+    return engine;
+}
+
+bool Engine::frame() {
+    Impl& e = *impl_;
+    Profiler& profiler = Profiler::instance();
+    profiler.begin_frame();
+    // Loading before the first frame does not count as game time.
+    const double seconds = std::exchange(e.first_frame, false) ? (e.clock.restart(), 0.0) : e.clock.restart();
+    e.measure_fps(seconds);
+
+    e.update_mouse_mapping();
+    if (!e.window->poll_events(*e.input, e.event_hook)) e.quit = true;
+    {
+        MAZE_PROFILE_SCOPE("assets");
+        e.jobs->pump_main();
+        e.assets->update();
+    }
+    e.run_steps(seconds);
+    if (e.mode == EngineMode::Play) {
+        MAZE_PROFILE_SCOPE("audio");
+        e.audio->update(e.registry());
+    }
+    e.draw();
+    ++e.frames;
+    // Without vsync, or with a hidden window, do not use a whole processor core for thousands of frames.
+    if (!e.one_step_per_frame && e.clock.elapsed() < 0.001) SDL_Delay(1);
+    profiler.end_frame();
+    return !e.quit && !e.state.quit;
+}
+
+void Engine::run() {
+    while (frame()) {}
+}
+
+void Engine::quit() { impl_->quit = true; }
+std::uint64_t Engine::frame_count() const { return impl_->frames; }
+
+void Engine::add_system(StepPhase phase, std::string name, std::function<void(Registry&, float dt)> system) {
+    impl_->systems.push_back(std::make_unique<System>(System{phase, std::move(name), std::move(system)}));
+}
+
+EngineMode Engine::mode() const { return impl_->mode; }
+
+Result<void> Engine::play() {
+    Impl& e = *impl_;
+    if (e.mode == EngineMode::Play) return {};
+    e.copy = SceneCopy{e.scenes->save_document(), e.scenes->current(), e.state.show_colliders};
+    e.reset_game();
+    e.mode = EngineMode::Play;
+    Result<void> started = e.run_startup();
+    if (started) started = e.scenes->load_document(e.copy->document, e.copy->id);
+    if (started) return {};
+    if (Result<void> r = stop(); !r) log::error("{}", r.error());
+    return started;
+}
+
+Result<void> Engine::stop() {
+    Impl& e = *impl_;
+    if (e.mode == EngineMode::Edit) return {};
+    if (!e.copy) return Error{"the game was not started with play()"};
+    const SceneCopy copy = *std::exchange(e.copy, std::nullopt);
+    e.mode = EngineMode::Edit;
+    e.reset_game();
+    e.state.show_colliders = copy.show_colliders;
+    return e.scenes->load_document(copy.document, copy.id);
+}
+
+void Engine::set_paused(bool paused) { impl_->state.paused = paused; }
+void Engine::step_once() { impl_->step_requested = true; }
+
+void Engine::set_event_hook(std::function<bool(const SDL_Event&)> hook) { impl_->event_hook = std::move(hook); }
+void Engine::set_overlay(std::function<void()> overlay) { impl_->overlay = std::move(overlay); }
+void Engine::set_scene_target(RenderTarget* target) { impl_->scene_target = target; }
+void Engine::set_view_override(std::optional<CameraView> view) { impl_->view_override = view; }
+void Engine::request_screenshot(std::filesystem::path file) { impl_->screenshot = std::move(file); }
+
+Project& Engine::project() { return impl_->project; }
+Window& Engine::window() { return *impl_->window; }
+Input& Engine::input() { return *impl_->input; }
+Renderer2D& Engine::renderer() { return *impl_->renderer; }
+JobSystem& Engine::jobs() { return *impl_->jobs; }
+EventBus& Engine::events() { return impl_->events; }
+AssetManager& Engine::assets() { return *impl_->assets; }
+ComponentRegistry& Engine::components() { return impl_->components; }
+SceneManager& Engine::scenes() { return *impl_->scenes; }
+Registry& Engine::registry() { return impl_->scenes->registry(); }
+PhysicsWorld& Engine::physics() { return *impl_->physics; }
+AudioSystem& Engine::audio() { return *impl_->audio; }
+ScriptSystem& Engine::scripts() { return *impl_->scripts; }
+RuntimeState& Engine::state() { return impl_->state; }
+
+}  // namespace maze

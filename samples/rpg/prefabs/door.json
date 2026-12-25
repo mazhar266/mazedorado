@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "name": "door",
+  "components": {
+    "Transform": {},
+    "Collider": { "sensor": true, "layer": "door", "collides_with": ["player"] },
+    "Script": { "script": "scripts/door" }
+  }
+}
