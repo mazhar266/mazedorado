@@ -121,26 +121,27 @@ Result<void> Host::reload_text(AssetId script, const std::string& text) {
     std::vector<Entity> reloaded;
     std::string error;
 
-    if (auto it = modules.find(script); it != modules.end() && it->second.loaded) {
+    if (const auto it = modules.find(script); it != modules.end() && it->second.loaded) {
+        // Running the file can add modules. That makes iterators of the map invalid, but not references.
+        const Module& module = it->second;
         const Context context{script, {}, "loading the script"};
         try {
             push_chunk(L, script, text);
         } catch (const Failure& e) { return Error{report(context, e.what(), {})}; }
         if (!protected_call(0, 1, context, &error)) return Error{error};
         const int value = lua_gettop(L);
-        lua_rawgeti(L, LUA_REGISTRYINDEX, it->second.value);
+        lua_rawgeti(L, LUA_REGISTRYINDEX, module.value);
         if (lua_istable(L, value) && lua_istable(L, value + 1)) {
             replace_contents(L, value, value + 1);
         } else if (!lua_isnil(L, value)) {
             lua_pushvalue(L, value);
-            lua_rawseti(L, LUA_REGISTRYINDEX, it->second.value);
+            lua_rawseti(L, LUA_REGISTRYINDEX, module.value);
         }
         lua_settop(L, value - 1);
     }
 
-    const auto found = classes_.find(script);
-    if (found != classes_.end() && found->second.loaded) {
-        ScriptClass& script_class = found->second;
+    if (const auto it = classes_.find(script); it != classes_.end() && it->second.loaded) {
+        const ScriptClass& script_class = it->second;   // stays valid, as above
         if (!run_class_file(script, text, error)) return Error{error};
         const int table = lua_gettop(L);
         lua_rawgeti(L, LUA_REGISTRYINDEX, script_class.metatable);
@@ -154,14 +155,14 @@ Result<void> Host::reload_text(AssetId script, const std::string& text) {
         lua_rawget(L, table);
         const int defaults = lua_gettop(L);
 
-        for (auto it = instances_.begin(); it != instances_.end();) {
-            Instance& instance = it->second;
+        for (auto entry = instances_.begin(); entry != instances_.end();) {
+            Instance& instance = entry->second;
             if (instance.script != script) {
-                ++it;
+                ++entry;
                 continue;
             }
             if (instance.self == LUA_NOREF) {   // could not be made with the old file: try again
-                it = instances_.erase(it);
+                entry = instances_.erase(entry);
                 continue;
             }
             lua_rawgeti(L, LUA_REGISTRYINDEX, instance.self);
@@ -189,7 +190,7 @@ Result<void> Host::reload_text(AssetId script, const std::string& text) {
                                 lua_pushvalue(L, -2);
                         } catch (const Failure& e) {
                             lua_settop(L, defaults);
-                            report({script, it->first, "reloading"}, script.str() + ": " + e.what(), {});
+                            report({script, entry->first, "reloading"}, script.str() + ": " + e.what(), {});
                             break;
                         }
                         lua_rawset(L, properties);
@@ -199,8 +200,8 @@ Result<void> Host::reload_text(AssetId script, const std::string& text) {
             }
             lua_settop(L, defaults);
             instance.failed = false;
-            if (instance.started) reloaded.push_back(it->first);
-            ++it;
+            if (instance.started) reloaded.push_back(entry->first);
+            ++entry;
         }
         lua_pushvalue(L, table);
         lua_rawseti(L, LUA_REGISTRYINDEX, script_class.table);

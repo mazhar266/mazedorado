@@ -138,13 +138,18 @@ public:
     void push_chunk(lua_State* L, AssetId script, std::string_view text);
     AssetHandle<ScriptSource> load_source(AssetId script);   // throws Failure
 
-    // Loading files is not the script's fault, so it does not count towards the time limit.
+    // Loading files is not the script's fault, so it does not count towards the time limit. Loading may report
+    // changed scripts; they wait, because the caller can be in the middle of using the old version.
     template <class F> auto uncounted(F&& load) {
         struct Extend {
             Host& host;
             std::chrono::steady_clock::time_point start = std::chrono::steady_clock::now();
-            ~Extend() { host.deadline_ += std::chrono::steady_clock::now() - start; }
+            ~Extend() {
+                host.deadline_ += std::chrono::steady_clock::now() - start;
+                --host.loading_;
+            }
         } extend{*this};
+        ++loading_;
         return load();
     }
 
@@ -209,6 +214,7 @@ private:
     bool step_paused_ = false;
 
     int depth_ = 0;   // nested protected calls
+    int loading_ = 0;   // nested `uncounted` calls
     bool timed_out_ = false;
     std::chrono::steady_clock::time_point deadline_;
     std::string trace_;            // call stack of the last error
@@ -245,6 +251,7 @@ public:
     void function(int i, const char* argument) const;
     Entity entity(int i, const char* argument) const;        // valid
     Entity any_entity(int i, const char* argument) const;    // may be destroyed
+    std::int64_t whole_number(int i, const char* argument) const;   // also 3.0
     AssetId asset(int i, const char* argument, std::string_view type) const;
 
     // `self` of a method.

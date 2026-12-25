@@ -10,32 +10,10 @@ namespace {
 
 constexpr int kMaxDepth = 100;
 
-bool valid_utf8(std::string_view s) {
-    const auto byte = [&](std::size_t i) { return static_cast<unsigned char>(s[i]); };
-    for (std::size_t i = 0; i < s.size();) {
-        const unsigned char first = byte(i);
-        const int extra = first < 0x80         ? 0
-                          : (first >> 5) == 6  ? 1
-                          : (first >> 4) == 14 ? 2
-                          : (first >> 3) == 30 ? 3
-                                               : -1;
-        if (extra < 0 || i + static_cast<std::size_t>(extra) >= s.size()) return false;
-        unsigned code = extra == 0 ? first : first & (0x3Fu >> extra);
-        for (int k = 1; k <= extra; ++k) {
-            if ((byte(i + static_cast<std::size_t>(k)) & 0xC0) != 0x80) return false;
-            code = (code << 6) | (byte(i + static_cast<std::size_t>(k)) & 0x3Fu);
-        }
-        constexpr unsigned kSmallest[] = {0, 0x80, 0x800, 0x10000};
-        if (code < kSmallest[extra] || code > 0x10FFFF || (code >= 0xD800 && code <= 0xDFFF)) return false;
-        i += static_cast<std::size_t>(extra) + 1;
-    }
-    return true;
-}
-
 std::string text_at(lua_State* L, int index, const std::string& path) {
     std::size_t size = 0;
     const char* data = lua_tolstring(L, index, &size);
-    if (!valid_utf8({data, size})) throw Failure(path + " is not valid UTF-8 text");
+    if (!is_valid_utf8({data, size})) throw Failure(path + " is not valid UTF-8 text");
     return {data, size};
 }
 
@@ -127,7 +105,49 @@ bool is_list(FieldType type) {
     }
 }
 
+// Length of the valid character at `i`, or 0.
+std::size_t character_length(std::string_view s, std::size_t i) {
+    const auto byte = [&](std::size_t at) { return static_cast<unsigned char>(s[at]); };
+    const unsigned char first = byte(i);
+    if (first < 0x80) return 1;
+    const std::size_t extra = (first >> 5) == 6 ? 1 : (first >> 4) == 14 ? 2 : (first >> 3) == 30 ? 3 : 0;
+    if (extra == 0 || i + extra >= s.size()) return 0;
+    unsigned code = first & (0x3Fu >> extra);
+    for (std::size_t k = 1; k <= extra; ++k) {
+        if ((byte(i + k) & 0xC0) != 0x80) return 0;
+        code = (code << 6) | (byte(i + k) & 0x3Fu);
+    }
+    constexpr unsigned kSmallest[] = {0, 0x80, 0x800, 0x10000};
+    if (code < kSmallest[extra] || code > 0x10FFFF || (code >= 0xD800 && code <= 0xDFFF)) return 0;
+    return extra + 1;
+}
+
 }  // namespace
+
+bool is_valid_utf8(std::string_view text) {
+    for (std::size_t i = 0; i < text.size();) {
+        const std::size_t length = character_length(text, i);
+        if (length == 0) return false;
+        i += length;
+    }
+    return true;
+}
+
+std::string to_valid_utf8(std::string_view text) {
+    std::string result;
+    result.reserve(text.size());
+    for (std::size_t i = 0; i < text.size();) {
+        const std::size_t length = character_length(text, i);
+        if (length == 0) {
+            result += "\xEF\xBF\xBD";
+            ++i;
+        } else {
+            result += text.substr(i, length);
+            i += length;
+        }
+    }
+    return result;
+}
 
 Json to_json(Host& host, lua_State* L, int index, const std::string& path) {
     return Converter{host, L, false, {}}.value(index, path);

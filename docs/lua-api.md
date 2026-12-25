@@ -2,7 +2,7 @@
 
 Scripts are Lua 5.4. All engine functions are in the global table `maze`. Positions, sizes and velocities are passed and returned as separate numbers, not as tables. Units and component fields are in [components.md](components.md).
 
-`name?` marks an argument that may be left out. A wrong argument raises an error that names the function and the argument. That includes an asset ID that is not in the manifest or has another type, and numbers that are infinite or not a number.
+`name?` marks an argument that may be left out. A wrong argument raises an error that names the function and the argument. That includes an asset ID that is not in the manifest or has another type, numbers that are infinite or not a number, and text that is not valid UTF-8.
 
 ## Script files
 
@@ -230,6 +230,43 @@ Names that Windows reserves for devices (`CON`, `PRN`, `AUX`, `NUL`, `COM1` to `
 
 Data may contain numbers, strings, booleans and tables. A table is either a list with the keys 1 to n or has only string keys; anything else, a table that contains itself, and more than 100 tables inside each other raise an error. Strings must be UTF-8. An empty table is read back as an empty table. Entities cannot be saved: save their positions and values.
 
+## maze.text
+
+Text is UTF-8 everywhere: names, tags, `Text` fields, save data and the log can hold any language. Only asset IDs and save slot names are limited to simple letters.
+
+Lua's own functions `#`, `string.sub`, `string.upper`, `string.lower` and `string.reverse` work on bytes. A letter such as `ä`, `ক` or an emoji has several bytes, and `string.sub` can cut it in half; the engine refuses such text. Joining with `..`, comparing with `==`, and `string.find(text, part, 1, true)` are safe for any text.
+
+These functions count whole visible characters: a letter together with its accents and vowel signs, a conjunct such as `ক্ষ`, or a joined emoji.
+
+| Function | Returns | Notes |
+|---|---|---|
+| `length(text)` | number | |
+| `sub(text, first, last?)` | string | from character `first` to `last`, both included. As in `string.sub`, 1 is the first and -1 the last character; without `last`, up to the end |
+
+A dialogue that appears letter by letter:
+
+```lua
+local Dialogue = { properties = { text = "আমি বাংলায় গান গাই", per_second = 20 } }
+
+function Dialogue:on_start()
+    self.length = maze.text.length(self.properties.text)
+    self.time = 0
+end
+
+function Dialogue:on_update(dt)
+    self.time = self.time + dt
+    local shown = math.min(math.floor(self.time * self.properties.per_second), self.length)
+    if shown ~= self.shown then
+        self.shown = shown
+        self.entity:set("Text", { text = maze.text.sub(self.properties.text, 1, shown) })
+    end
+end
+
+return Dialogue
+```
+
+`utf8.len`, `utf8.codes` and `utf8.char` work on single code points, which can be parts of a visible character.
+
 ## maze.time, maze.math, maze.log, maze.debug
 
 | Function | Returns | Notes |
@@ -244,7 +281,7 @@ Data may contain numbers, strings, booleans and tables. A table is either a list
 | `maze.math.normalize(x, y)` | x, y | 0, 0 stays 0, 0 |
 | `maze.math.angle(x, y)` | degrees | direction of the vector: 0 is right, 90 is down |
 | `maze.math.direction(degrees)` | x, y | the opposite, length 1 |
-| `maze.log.debug(...)`, `info(...)`, `warn(...)`, `error(...)` | | arguments are joined with spaces. `print` is the same as `info` |
+| `maze.log.debug(...)`, `info(...)`, `warn(...)`, `error(...)` | | arguments are joined with spaces; bytes that are not UTF-8 are shown as `�`. `print` is the same as `info` |
 | `maze.debug.show_colliders(show)` | | |
 | `maze.debug.colliders_shown()` | bool | |
 

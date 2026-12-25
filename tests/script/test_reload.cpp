@@ -172,3 +172,61 @@ TEST_CASE("script_properties") {
     CHECK_FALSE(w.scripts->script_properties(AssetId("scripts/s")).ok());
     CHECK_FALSE(w.scripts->script_properties(AssetId("scripts/none")).ok());
 }
+
+TEST_CASE("a reloaded file requires many new modules") {
+    World w;
+    constexpr int kCount = 500;
+    std::string requires_all = "local sum = 0\n";
+    for (int i = 0; i < kCount; ++i) {
+        const std::string id = "many/m" + std::to_string(i);
+        w.script(id, "return { value = 1 }");
+        requires_all += "sum = sum + require('" + id + "').value\n";
+    }
+    w.script("lib/m", "return { sum = 0 }");
+    w.script("lib/value", "return 0");
+    w.actor("a", "return { sum = 0 }");
+    w.step();
+    w.lua("M = require('lib/m') assert(M.sum == 0 and require('lib/value') == 0)");
+
+    SUBCASE("a module that returns a table") {
+        w.write("lib/m.lua", requires_all + "return { sum = sum }");
+        CHECK(w.scripts->reload(AssetId("lib/m")).ok());
+        w.lua("assert(M.sum == 500 and require('lib/m') == M)");
+    }
+    SUBCASE("a module that returns a number") {
+        w.write("lib/value.lua", requires_all + "return sum");
+        CHECK(w.scripts->reload(AssetId("lib/value")).ok());
+        w.lua("assert(require('lib/value') == 500)");
+    }
+    SUBCASE("the script of an entity") {
+        w.write("scripts/a.lua", requires_all + "return { sum = sum }");
+        CHECK(w.scripts->reload(AssetId("scripts/a")).ok());
+        w.lua("assert(maze.find('a'):script().sum == 500)");
+    }
+    CHECK_EQ(w.last_error(), "");
+}
+
+TEST_CASE("a script is used for the first time while its file is loaded again") {
+    World w;
+    w.script("scripts/a", "return { properties = { v = 1 } }");
+    const auto keep = w.assets.load_now<ScriptSource>(AssetId("scripts/a"));
+    w.write("scripts/a.lua", "return { properties = { v = 2 } }");
+    w.assets.reload(AssetId("scripts/a"));
+    const auto properties = w.scripts->script_properties(AssetId("scripts/a"));
+    CHECK(properties.ok());
+    w.assets.wait_all();
+    w.step(2);
+    CHECK_EQ(w.scripts->script_properties(AssetId("scripts/a")).value(), Json{{"v", 2}});
+}
+
+TEST_CASE("a script file with a name outside ASCII") {
+    World w;
+    w.asset("scripts/a", "script", "skripte/\xc3\xa4\xe6\x97\xa5.lua", "return { v = 1 }");
+    const Entity e = w.registry.create();
+    w.registry.add<Name>(e, {"a"});
+    w.registry.add<Script>(e, {AssetId("scripts/a"), Json::object()});
+    w.step();
+    w.write("skripte/\xc3\xa4\xe6\x97\xa5.lua", "return { v = 2 }");
+    CHECK(w.scripts->reload(AssetId("scripts/a")).ok());
+    w.lua("assert(maze.find('a'):script().v == 2)");
+}

@@ -1,6 +1,7 @@
 #pragma once
 // Conversion between Lua values and JSON.
 #include <string>
+#include <string_view>
 
 #include "host.hpp"
 
@@ -9,6 +10,10 @@ struct ComponentInfo;
 }
 
 namespace maze::script {
+
+bool is_valid_utf8(std::string_view text);
+// A copy with U+FFFD in the place of invalid bytes.
+std::string to_valid_utf8(std::string_view text);
 
 // Tables with the keys 1 to n become arrays, tables with string keys objects. Anything else throws Failure with
 // a message that starts with `path`, such as "data.player".

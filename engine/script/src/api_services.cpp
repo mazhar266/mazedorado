@@ -1,4 +1,4 @@
-// maze.input, audio, timer, events, save, time, math, log, debug, and `require`.
+// maze.input, audio, timer, events, save, text, time, math, log, debug, and `require`.
 #include <algorithm>
 #include <cmath>
 #include <numbers>
@@ -8,6 +8,7 @@
 #include "maze/core/log.hpp"
 #include "maze/platform/input.hpp"
 #include "maze/platform/save_store.hpp"
+#include "maze/render2d/text.hpp"
 
 namespace maze::script {
 namespace {
@@ -188,6 +189,26 @@ int list(Args& a) {
     return 1;
 }
 
+// --- maze.text ---
+
+int text_length(Args& a) { return a.push(static_cast<std::int64_t>(grapheme_ends(a.text(1, "text")).size())); }
+
+int text_sub(Args& a) {
+    const std::string_view text = a.text(1, "text");
+    std::int64_t first = a.whole_number(2, "first");
+    std::int64_t last = a.absent(3) ? -1 : a.whole_number(3, "last");
+    const std::vector<std::size_t> ends = grapheme_ends(text);
+    // The rules of string.sub: counted from 1, negative numbers count from the end.
+    const auto count = static_cast<std::int64_t>(ends.size());
+    if (first < 0) first = std::max<std::int64_t>(first < -count ? 1 : count + first + 1, 1);
+    first = std::max<std::int64_t>(first, 1);
+    if (last < 0) last = last < -count ? 0 : count + last + 1;
+    last = std::min(last, count);
+    if (first > last) return a.push(std::string_view());
+    const std::size_t begin = first == 1 ? 0 : ends[static_cast<std::size_t>(first - 2)];
+    return a.push(text.substr(begin, ends[static_cast<std::size_t>(last - 1)] - begin));
+}
+
 // --- maze.time and maze.math ---
 
 int now(Args& a) { return a.push(a.host.services.state.time); }
@@ -274,7 +295,7 @@ int write_log(lua_State* L) {
     std::size_t size = 0;
     const char* text = lua_tolstring(L, -1, &size);
     const auto level = static_cast<log::Level>(lua_tointeger(L, lua_upvalueindex(1)));
-    if (log::enabled(level)) log::write(level, {text, size});
+    if (log::enabled(level)) log::write(level, to_valid_utf8({text, size}));
     return 0;
 }
 
@@ -369,6 +390,10 @@ constexpr Binding kSave[] = {
     {"maze.save.write", write},   {"maze.save.read", read}, {"maze.save.exists", exists},
     {"maze.save.delete", remove}, {"maze.save.list", list},
 };
+constexpr Binding kText[] = {
+    {"maze.text.length", text_length},
+    {"maze.text.sub", text_sub},
+};
 constexpr Binding kTime[] = {
     {"maze.time.now", now},
     {"maze.time.step", step},
@@ -396,6 +421,7 @@ void add_service_api(sol::state& lua, sol::table& maze) {
     add("timer", kTimer);
     add("events", kEvents);
     add("save", kSave);
+    add("text", kText);
     add("time", kTime);
     add("math", kMath);
     add("debug", kDebug);

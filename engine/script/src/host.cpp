@@ -51,7 +51,7 @@ Host::Host(ScriptServices s, ScriptConfig c) : services(s), config(c) {
     on_asset_reloaded_ = services.events.subscribe<AssetReloaded>([this](const AssetReloaded& event) {
         if (event.type != "script") return;
         pending_reloads_.push_back(event.id);
-        if (depth_ == 0) run_pending_reloads();
+        if (depth_ == 0 && loading_ == 0) run_pending_reloads();
     });
     on_scene_unloading_ =
         services.events.subscribe<SceneUnloading>([this](const SceneUnloading&) { end_scene_callbacks(); });
@@ -150,6 +150,9 @@ int Host::message_handler(lua_State* L) {
 }
 
 std::string Host::report(const Context& context, std::string message, std::string trace) {
+    // Text of the editor, the log and JSON must be UTF-8, whatever a script used as its error.
+    message = to_valid_utf8(message);
+    trace = to_valid_utf8(trace);
     trim_trace(trace);
     std::string text = message;
     const std::string entity = context.entity ? label(context.entity) : std::string();

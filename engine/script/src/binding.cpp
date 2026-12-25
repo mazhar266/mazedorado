@@ -3,7 +3,7 @@
 #include <cstring>
 #include <limits>
 
-#include "host.hpp"
+#include "convert.hpp"
 
 namespace maze::script {
 namespace {
@@ -112,12 +112,20 @@ std::string_view Args::text(int i, const char* argument) const {
     if (lua_type(L, i) != LUA_TSTRING) bad(i, argument, "a string");
     std::size_t size = 0;
     const char* data = lua_tolstring(L, i, &size);
+    if (!is_valid_utf8({data, size})) fail("argument " + std::string(argument) + " is not valid UTF-8 text");
     return {data, size};
 }
 
 std::int64_t Args::integer(int i, const char* argument, const char* expected) const {
     if (lua_isinteger(L, i) == 0) bad(i, argument, expected);
     return lua_tointeger(L, i);
+}
+
+std::int64_t Args::whole_number(int i, const char* argument) const {
+    int exact = 0;
+    const lua_Integer value = lua_type(L, i) == LUA_TNUMBER ? lua_tointegerx(L, i, &exact) : 0;
+    if (exact == 0) bad(i, argument, "a whole number");
+    return value;
 }
 
 void Args::table(int i, const char* argument) const {
@@ -245,6 +253,7 @@ std::string Options::text(const char* key) const {
     std::size_t size = 0;
     const char* data = lua_tolstring(args_.L, -1, &size);
     std::string result(data, size);
+    if (!is_valid_utf8(result)) args_.fail(std::string(argument_) + "." + key + " is not valid UTF-8 text");
     lua_pop(args_.L, 1);
     return result;
 }
@@ -266,7 +275,12 @@ std::vector<std::string> Options::text_list(const char* key) const {
             if (lua_rawgeti(L, list, static_cast<lua_Integer>(i)) != LUA_TSTRING) {
                 args_.fail(std::string(argument_) + "." + key + " must be a list of strings");
             }
-            result.emplace_back(lua_tostring(L, -1));
+            std::size_t size = 0;
+            const char* data = lua_tolstring(L, -1, &size);
+            result.emplace_back(data, size);
+            if (!is_valid_utf8(result.back())) {
+                args_.fail(std::string(argument_) + "." + key + " contains text that is not valid UTF-8");
+            }
             lua_pop(L, 1);
         }
     }

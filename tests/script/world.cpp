@@ -1,6 +1,7 @@
 #include "world.hpp"
 
 #include "maze/core/log.hpp"
+#include "maze/core/path.hpp"
 #include "maze/platform/files.hpp"
 #include "maze/render2d/scene_renderer.hpp"
 
@@ -50,7 +51,7 @@ World::~World() {
 }
 
 void World::write(const std::string& file, const std::string& text) const {
-    REQUIRE(write_text(dir / file, text).ok());
+    REQUIRE(write_text(dir / path_from_utf8(file), text).ok());
 }
 
 void World::asset(const std::string& id, const std::string& type, const std::string& file, const std::string& text) {

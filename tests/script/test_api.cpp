@@ -4,6 +4,7 @@
 #include <cstring>
 
 #include "maze/core/log.hpp"
+#include "maze/core/path.hpp"
 #include "maze/platform/files.hpp"
 
 using namespace maze;
@@ -380,7 +381,8 @@ TEST_CASE("maze.camera") {
 TEST_CASE("maze.tilemap") {
     World w;
     w.asset("textures/tiles", "texture", "tiles.png", "");
-    REQUIRE(write_png({32, 16, std::vector<std::uint8_t>(32 * 16 * 4, 255)}, (w.dir / "tiles.png").string()).ok());
+    const Image white{32, 16, std::vector<std::uint8_t>(32 * 16 * 4, 255)};
+    REQUIRE(write_png(white, path_to_utf8(w.dir / "tiles.png")).ok());
     w.asset("maps/m", "tilemap", "m.tmj", R"({
         "type": "map", "version": "1.10", "orientation": "orthogonal", "infinite": false, "width": 3, "height": 2,
         "tilewidth": 16, "tileheight": 16,
