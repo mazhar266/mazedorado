@@ -204,7 +204,9 @@ TEST_CASE("audio: many short frames without a device") {
         const VoiceId voice = s.audio->play(kShort, options);
         for (int i = 0; i < 2000; ++i) {
             s.audio->update(s.registry);
-            std::this_thread::sleep_for(std::chrono::microseconds(i % 40));
+            // Not sleep_for: Windows makes it at least a millisecond, which is neither short nor over in time.
+            const auto next = std::chrono::steady_clock::now() + std::chrono::microseconds(i % 40);
+            while (std::chrono::steady_clock::now() < next) {}
         }
         if (pitch != 1.0f) CHECK(s.audio->playing(voice) == (pitch < 1.0f));
         s.audio->stop(voice);
@@ -227,7 +229,7 @@ TEST_CASE("audio: at most max_voices, the oldest effect gives way") {
     const VoiceId e = s.audio->play(kLong, loop), f = s.audio->play(kLong, music);
     CHECK_FALSE(s.audio->playing(c));
     CHECK_FALSE(s.audio->playing(d));
-    CHECK(s.audio->play(kLong) == 0);              // only loops and music are left
+    CHECK(s.audio->play(kLong) == 0);  // only loops and music are left
     s.audio->stop_effects();
     CHECK_FALSE(s.audio->playing(a));
     CHECK_FALSE(s.audio->playing(e));
@@ -255,7 +257,7 @@ TEST_CASE("audio: sources follow their entity") {
     CHECK(s.audio->play(kLong, loop) == 0);
     s.registry.destroy(e);
     s.audio->update(s.registry);
-    CHECK(s.audio->play(kLong, loop) != 0);        // its voice is free again
+    CHECK(s.audio->play(kLong, loop) != 0);  // its voice is free again
 
     s.audio->stop_effects();
     const Entity quiet = s.registry.create();
@@ -298,7 +300,7 @@ TEST_CASE("audio: destruction in any order, while sounds play") {
         s.audio->play(kLong);
         s.audio->play_music(kLong);
         s.keep.clear();
-        s.assets.reset();                          // the sounds that play stay alive
+        s.assets.reset();  // the sounds that play stay alive
         std::this_thread::sleep_for(std::chrono::milliseconds(30));
     }
     {

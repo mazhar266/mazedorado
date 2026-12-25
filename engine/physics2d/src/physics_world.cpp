@@ -695,9 +695,9 @@ struct PhysicsWorld::Impl {
 
     void write_back() {
         std::vector<BodyRecord*> strayed;
-        const b2BodyEvents events = b2World_GetBodyEvents(world);
-        for (int i = 0; i < events.moveCount; ++i) {
-            const b2BodyMoveEvent& event = events.moveEvents[i];
+        const b2BodyEvents moves = b2World_GetBodyEvents(world);
+        for (int i = 0; i < moves.moveCount; ++i) {
+            const b2BodyMoveEvent& event = moves.moveEvents[i];
             auto* r = static_cast<BodyRecord*>(event.userData);
             if (!r) continue;
             Transform* t = registry.try_get<Transform>(r->owner.entity);

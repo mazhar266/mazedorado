@@ -94,15 +94,15 @@ TEST_CASE_FIXTURE(Fixture, "systems run in their phase, and own components work 
     dir.write(
         "main.json",
         R"({"version": 1, "entities": [{"name": "player", "components": {"Transform": {}, "Counter": {"value": 5}}}]})");
-    Engine& e = start({.one_step_per_frame = true}, [&](Engine& engine) {
-        engine.components().add<Counter>("Counter").field("value", &Counter::value);
-        engine.add_system(StepPhase::AfterPhysics, "after", [&](Registry&, float) { order.push_back("after"); });
-        engine.add_system(StepPhase::BeforeScripts, "scripts", [&](Registry& r, float dt) {
+    Engine& e = start({.one_step_per_frame = true}, [&](Engine& made) {
+        made.components().add<Counter>("Counter").field("value", &Counter::value);
+        made.add_system(StepPhase::AfterPhysics, "after", [&](Registry&, float) { order.push_back("after"); });
+        made.add_system(StepPhase::BeforeScripts, "scripts", [&](Registry& r, float dt) {
             order.push_back("scripts");
             CHECK(dt == doctest::Approx(1.0 / 60.0));
             r.view<Counter>().each([](Counter& c) { ++c.value; });
         });
-        engine.add_system(StepPhase::BeforePhysics, "physics", [&](Registry&, float) { order.push_back("physics"); });
+        made.add_system(StepPhase::BeforePhysics, "physics", [&](Registry&, float) { order.push_back("physics"); });
     });
     frames(3);
     CHECK(e.registry().get<Counter>(find_by_name(e.registry(), "player")).value == 8);
