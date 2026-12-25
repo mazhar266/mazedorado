@@ -1,0 +1,25 @@
+#pragma once
+// Draws all entities that have 2D render components.
+#include "maze/ecs/entity.hpp"
+#include "maze/render2d/components.hpp"
+#include "maze/render2d/renderer.hpp"
+
+namespace maze {
+
+class Registry;
+
+// Moves cameras with `follow` set. Once per step, after physics.
+void update_cameras(Registry& registry, Vec2 viewport, float dt);
+
+// View of the active camera. Without a camera, world and screen coordinates are the same.
+CameraView active_camera_view(const Registry& registry, Vec2 viewport, float alpha);
+
+// Sorts, skips what is outside the view, and draws to the current target. alpha is FixedTimestep::alpha().
+// Assets that are not loaded yet are skipped.
+void render_scene(Renderer2D& renderer, AssetManager& assets, const Registry& registry, const CameraView& view,
+                  float alpha);
+
+// Upright world bounds of what the entity draws, tilemap included; empty when nothing. For picking in the editor.
+Rect entity_bounds(AssetManager& assets, const Registry& registry, Entity e);
+
+}  // namespace maze

@@ -4,8 +4,8 @@ Last updated: 25 December 2026. This is a proposal; change anything that does no
 
 | Version | What it is | State |
 |---|---|---|
-| Mazedorado 1 | 2D engine in C++17, SDL2 and Lua | This repository |
-| Mazedorado 2 | General purpose **2D** engine, in a new repository | Planned |
+| Mazedorado 1 | 2D engine in C++17, SDL2 and Lua | Done, branch `main` |
+| Mazedorado 2 | General purpose **2D** engine | In progress, branch `v2` |
 | Mazedorado 3 | **3D** engine, built on the core of version 2 | Later |
 
 "General purpose" here means that one engine can make a shooter, a platformer, an RPG or a puzzle game **without changing C++ code**.
@@ -49,6 +49,7 @@ engine/
   audio/      sounds and music
   script/     Lua bindings
   scene/      scene format, loading, saving
+  runtime/    engine loop, project file, the maze_player program
 editor/       Dear ImGui based editor
 samples/      one folder per sample game
 tests/
@@ -59,7 +60,7 @@ docs/
 
 | # | Milestone | Main work | Done when |
 |---|---|---|---|
-| M0 | Foundation | New repository, CMake, CI, tests, formatting, SDL3 window | A blank window builds and runs on all three systems |
+| M0 | Foundation | CMake, CI, tests, formatting, SDL3 window | A blank window builds and runs on all three systems |
 | M1 | Core | Game loop, logging, input actions, asset handles, job system, profiler | A sprite moves with keyboard and gamepad at the same speed on any machine |
 | M2 | ECS and scenes | Component storage, component registry, scene load and save | A scene saved to a file loads back the same |
 | M3 | 2D features | Batched sprites, off-screen culling, animation, camera, Tiled maps, Box2D, audio, UI text | A platformer level is playable |
@@ -149,15 +150,12 @@ Particles (on the GPU), animation blending and inverse kinematics, navigation me
 | Decision | Choice | State |
 |---|---|---|
 | Version 2 scope | 2D only | Decided |
-| Where version 2 lives | A new repository, `mazedorado2` | Decided |
+| Where version 2 lives | Branch `v2` of this repository | Decided |
 | ECS | Write your own again | Decided |
 | 3D physics | Jolt | Decided |
 | 3D rendering | Own renderer on NRI | Proposed |
-| Lua version and binding | Lua 5.4 with sol2 at first; check sol2 support before 5.5 | Proposed |
-| 2D renderer | `SDL_Renderer` behind the interface | Proposed |
+| Lua version and binding | Lua 5.4 with sol2 at first; check sol2 support before 5.5 | Decided |
+| 2D renderer | `SDL_Renderer` behind the interface | Decided |
 | Networking | Not planned; say if version 3 needs multiplayer | Open |
 
-## Next steps
-
-1. Create the empty `mazedorado2` repository.
-2. Do M0: CMake, CI, tests and a blank SDL3 window.
+The design of version 2 is described in [architecture.md](architecture.md).
