@@ -73,11 +73,11 @@ M6 is the real test of "general purpose". If a sample needs a C++ change that on
 
 ### Status
 
-As of 25 December 2026. "Met" means met on Linux, where the build and all tests pass. **Nothing has been built or run on Windows or macOS yet**: the CI workflow covers both, but it has never run.
+As of 25 December 2026. CI builds the engine and passes all tests on Linux, Windows and macOS. Its machines have no screen, sound or gamepad: **nobody has played the games or used the editor by hand on Windows or macOS yet**.
 
 | # | Status | Evidence | Missing |
 |---|---|---|---|
-| M0 | Partly met | Builds and runs on Linux | A green CI run on Windows and macOS |
+| M0 | Met | A green CI run on Linux, Windows and macOS | |
 | M1 | Partly met | Tests for input, a simulated gamepad and movement at different frame rates | A try with a real gamepad and on a second machine |
 | M2 | Met | `tests/scene`: load, save and load give the same file | |
 | M3 | Met | A recorded replay finishes both platformer levels | |
