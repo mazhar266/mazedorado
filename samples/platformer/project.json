@@ -1,0 +1,25 @@
+{
+  "version": 1,
+  "name": "Coin Runner",
+  "id": "coin-runner",
+  "organization": "mazedorado",
+  "window": { "width": 480, "height": 270, "scale": 3, "resizable": true },
+  "clear_color": [90, 180, 240],
+  "start_scene": "scenes/title",
+  "physics": { "gravity": [0, 900] },
+  "input": {
+    "actions": {
+      "jump": ["key:space", "key:w", "key:up", "pad:south"],
+      "start": ["key:return", "pad:start"],
+      "pause": ["key:p", "key:return", "pad:start"],
+      "quit": ["key:escape", "pad:back"]
+    },
+    "axes": {
+      "move_x": {
+        "negative": ["key:left", "key:a", "pad:dpad_left"],
+        "positive": ["key:right", "key:d", "pad:dpad_right"],
+        "analog": ["pad:left_x"]
+      }
+    }
+  }
+}

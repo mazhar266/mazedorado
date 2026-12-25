@@ -1,0 +1,17 @@
+{
+  "version": 1,
+  "components": {
+    "Transform": {},
+    "Shape": {
+      "size": [
+        4,
+        4
+      ],
+      "layer": 6,
+      "visible": false
+    },
+    "Script": {
+      "script": "scripts/spark"
+    }
+  }
+}

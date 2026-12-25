@@ -1,0 +1,35 @@
+# The module table in docs/architecture.md says which module may use which.
+maze_add_module(core PUBLIC maze::json)
+maze_add_module(platform PUBLIC maze::core PRIVATE SDL3::SDL3)
+maze_add_module(ecs PUBLIC maze::core)
+maze_add_module(assets PUBLIC maze::core maze::platform)
+maze_add_module(scene PUBLIC maze::core maze::ecs maze::assets)
+maze_add_module(render2d
+    PUBLIC maze::core maze::platform maze::ecs maze::assets
+    PRIVATE SDL3::SDL3 SDL3_image::SDL3_image SDL3_ttf::SDL3_ttf
+            maze::harfbuzz maze::sheenbidi maze::unibreak)
+maze_add_module(physics2d
+    PUBLIC maze::core maze::ecs maze::assets maze::render2d
+    PRIVATE box2d::box2d)
+maze_add_module(audio
+    PUBLIC maze::core maze::ecs maze::assets
+    PRIVATE SDL3::SDL3 SDL3_mixer::SDL3_mixer)
+maze_add_module(script
+    PUBLIC maze::core maze::platform maze::ecs maze::assets maze::scene
+           maze::render2d maze::physics2d maze::audio
+    PRIVATE maze::sol2)
+
+# The runtime owns the game loop and puts all modules together. The player and the
+# editor are thin programs on top of it.
+maze_add_module(runtime
+    PUBLIC maze::core maze::platform maze::ecs maze::assets maze::scene
+           maze::render2d maze::physics2d maze::audio maze::script
+    PRIVATE SDL3::SDL3)
+
+maze_glob(player_sources "${CMAKE_CURRENT_SOURCE_DIR}/runtime/player")
+maze_has_sources(has_player ${player_sources})
+if(has_player)
+    add_executable(maze_player ${player_sources})
+    target_link_libraries(maze_player PRIVATE maze::runtime SDL3::SDL3 maze_compile_options)
+    set_target_properties(maze_player PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${PROJECT_BINARY_DIR}/bin")
+endif()

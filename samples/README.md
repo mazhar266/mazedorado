@@ -1,0 +1,67 @@
+# Samples
+
+Five small games. Each is a folder of data and Lua scripts and runs with the same `maze_player`:
+
+```
+maze_player samples/platformer
+```
+
+| Folder | Game | Shows |
+|---|---|---|
+| [`tank`](tank) | The tank game of Mazedorado 1, rebuilt. Fly to the landing base of level 1, then drive to the one of level 2 | Prefabs with changed values, shared script module, timers, health bars, day and night map |
+| [`shooter`](shooter) | *Arena*: survive as many waves as you can | Mouse and twin stick aiming, waves, pickups, screen shake, high score, pause |
+| [`platformer`](platformer) | *Coin Runner*: two levels with moving platforms, slimes and spikes | Tiled maps, jump with coyote time and jump buffer, checkpoints, scrolling background |
+| [`rpg`](rpg) | *The Sun Stone*: a short quest in two maps | Dialogue with choices, bag, quest, doors, save and load |
+| [`beat-them-up`](beat-them-up) | *Fossil Street*: one level against a gang that sells dinosaurs. The dinosaurs bite everybody | Close combat with height and depth, chained blows, enemies that take turns, fights that lock the camera, a boss |
+
+## Controls
+
+All games also work with a gamepad.
+
+| Game | Keyboard and mouse |
+|---|---|
+| Tank | Arrow keys: turn and move (it keeps moving). Space: shoot. F1: show colliders. Enter: continue. Escape: quit |
+| Arena | WASD: move. Mouse and left button, or arrow keys: aim and shoot. Enter: pause. Escape: title |
+| Coin Runner | Arrow keys or A, D: run. Space, W or up: jump, hold for a higher jump. P: pause. Escape: title |
+| The Sun Stone | Arrow keys or WASD: walk. Space or Enter: talk and choose. X: swing the sword. I: bag. Escape: menu with save and load |
+| Fossil Street | Arrow keys or WASD: walk. J or X: hit; four hits in a row knock down. K or Space: jump, and J in the air: kick. L or C: throw the enemy in front of you at the others. Enter: pause. Escape: pause, then title |
+
+## The tank game and version 1
+
+The positions, pictures, speeds, damage and shooting intervals come from the level files of version 1. What is different:
+
+- There is a title, a goal and an end. In version 1 you could fly around until you were shot down.
+- The landing base in the middle of level 2 repairs the tank.
+- Version 1 had a rule that enemies turn around at obstacles, but no level used it. Now sand bags are obstacles, and each level has a truck on patrol.
+- The soldiers of level 2 can be hit. They had health in version 1, but shots went through them.
+- Health bars and colliders use the size of the picture, also for planes that are turned.
+- The debug window that added enemies is gone; use the editor.
+
+## Tests
+
+Input replays play the games without a person. `smoke.json` in each game plays the first 900 frames, starting at the title. The `tests` folders have longer ones:
+
+| Replay | Frames | Start scene | What happens | Look for in the log |
+|---|---|---|---|---|
+| `tank/tests/level1.json` | 1900 | title | flies to the landing base | `landed in scenes/level1` |
+| `tank/tests/level2.json` | 6500 | `scenes/level2` | drives to the last base, back to the title | `landed in scenes/level2` |
+| `tank/tests/gameover.json` | 900 | title | is shot down, tries again | `player destroyed` |
+| `shooter/tests/waves.json` | 1600 | title | clears two waves | `wave 2 cleared` |
+| `shooter/tests/gameover.json` | 1400 | title | pauses, is defeated, plays again | `game over` |
+| `platformer/tests/win.json` | 2300 | title | finishes both levels | `game won` |
+| `rpg/tests/quest.json` | 4600 | `scenes/village` | saves, loads, finishes the quest | `quest done` |
+| `rpg/tests/faint.json` | 900 | `scenes/cave` | is hurt, drinks a potion, faints | `player fainted` |
+| `beat-them-up/tests/win.json` | 10374 | title | wins all five fights | `stage clear` |
+| `beat-them-up/tests/continue.json` | 4182 | title | is defeated and goes on | `continued` |
+
+```
+maze_player samples/rpg --scene scenes/village --fixed --hidden --strict --input samples/rpg/tests/quest.json --frames 4600
+```
+
+A replay depends on the exact positions in the game. After a change to a level or to speeds, the replay may have to be recorded again.
+
+## Origin of the files
+
+- Pictures, helicopter sound and maps in `tank`: version 1 of this repository. The pictures, sounds and maps of `shooter`, `platformer` and `rpg` were made for these samples and have the licence of this repository.
+- Pictures and sounds in `beat-them-up`: public domain (CC0) from OpenGameArt.org, listed in [CREDITS.md](beat-them-up/CREDITS.md).
+- Fonts: *Press Start 2P*, *Silkscreen* and *VT323*, SIL Open Font License 1.1. The licence is next to each font file.

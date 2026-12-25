@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "name": "spikes",
+  "components": {
+    "Transform": {},
+    "Collider": { "size": [16, 8], "sensor": true, "layer": "pickup", "collides_with": ["player"] },
+    "Script": { "script": "scripts/touch", "properties": { "kind": "spikes" } }
+  }
+}

@@ -1,0 +1,1 @@
+{ "version": 1, "frame_size": [12, 12], "columns": 4, "clips": { "spin": { "frames": [0, 1, 2, 3], "fps": 8 } } }

@@ -1,0 +1,15 @@
+{
+  "type": "tileset",
+  "version": "1.10",
+  "tiledversion": "1.11.0",
+  "name": "street",
+  "image": "../images/street.png",
+  "imagewidth": 544,
+  "imageheight": 384,
+  "tilewidth": 16,
+  "tileheight": 16,
+  "columns": 34,
+  "tilecount": 816,
+  "margin": 0,
+  "spacing": 0
+}

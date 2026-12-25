@@ -1,0 +1,6 @@
+{
+  "version": 1,
+  "frame_size": [16, 16],
+  "columns": 2,
+  "clips": { "rest": { "frames": [0] }, "hop": { "frames": [1] } }
+}

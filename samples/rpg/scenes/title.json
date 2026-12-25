@@ -1,0 +1,74 @@
+{
+  "version": 1,
+  "entities": [
+    {
+      "name": "map",
+      "components": { "Transform": { "position": [-120, -90] }, "Tilemap": { "map": "maps/village", "layer": -20 } }
+    },
+    {
+      "components": {
+        "Transform": { "position": [240, 135] },
+        "Shape": { "size": [480, 270], "color": [20, 16, 40, 170], "layer": 0, "space": "screen" }
+      }
+    },
+    {
+      "name": "title",
+      "components": {
+        "Transform": { "position": [240, 60] },
+        "Text": {
+          "text": "THE SUN STONE",
+          "font": "fonts/press-start",
+          "size": 24,
+          "pivot": [0.5, 0.5],
+          "color": [254, 231, 97],
+          "layer": 20,
+          "space": "screen"
+        }
+      }
+    },
+    {
+      "name": "options",
+      "components": {
+        "Transform": { "position": [200, 105] },
+        "Text": {
+          "text": "",
+          "font": "fonts/vt323",
+          "size": 16,
+          "pivot": [0, 0],
+          "color": [255, 255, 255],
+          "layer": 20,
+          "space": "screen"
+        }
+      }
+    },
+    {
+      "name": "help",
+      "components": {
+        "Transform": { "position": [240, 215] },
+        "Text": {
+          "text": "Arrow keys or WASD: walk     Space or Enter: talk, choose\nX: swing the sword     I: bag     Escape: menu, save and load",
+          "font": "fonts/vt323",
+          "size": 16,
+          "pivot": [0.5, 0.5],
+          "color": [192, 203, 220],
+          "layer": 20,
+          "space": "screen"
+        }
+      }
+    },
+    {
+      "components": {
+        "Transform": { "position": [100, 130], "scale": [3, 3] },
+        "Sprite": { "texture": "textures/hero", "space": "screen", "layer": 20 },
+        "SpriteAnimation": { "animation": "animations/person", "clip": "walk_right" }
+      }
+    },
+    {
+      "components": {
+        "Transform": { "position": [380, 132], "scale": [3, 3] },
+        "Sprite": { "texture": "textures/sunstone", "space": "screen", "layer": 20 }
+      }
+    },
+    { "name": "menu", "components": { "Script": { "script": "scripts/title" } } }
+  ]
+}

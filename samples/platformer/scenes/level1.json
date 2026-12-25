@@ -1,0 +1,127 @@
+{
+  "version": 1,
+  "preload": [
+    "prefabs/checkpoint",
+    "prefabs/coin",
+    "prefabs/goal",
+    "prefabs/platform",
+    "prefabs/slime",
+    "prefabs/spikes",
+    "prefabs/squashed",
+    "sounds/checkpoint",
+    "sounds/coin",
+    "sounds/die",
+    "sounds/goal",
+    "sounds/hurt",
+    "sounds/jump",
+    "sounds/land",
+    "sounds/squash"
+  ],
+  "entities": [
+    {
+      "name": "sky",
+      "components": {
+        "Transform": { "position": [-24, 0] },
+        "Sprite": { "texture": "textures/sky", "pivot": [0, 0], "layer": -11 },
+        "Script": { "script": "scripts/parallax", "properties": { "factor": 0.1 } }
+      }
+    },
+    {
+      "name": "hills",
+      "components": {
+        "Transform": { "position": [-24, 0] },
+        "Sprite": { "texture": "textures/hills", "pivot": [0, 0], "layer": -10 },
+        "Script": { "script": "scripts/parallax", "properties": { "factor": 0.35 } }
+      }
+    },
+    {
+      "name": "map",
+      "components": { "Transform": {}, "Tilemap": { "map": "maps/level1", "collision_layer": "ground" } }
+    },
+    { "prefab": "prefabs/player", "components": { "Transform": { "position": [40, 240] } } },
+    {
+      "name": "camera",
+      "components": { "Transform": { "position": [240, 185] }, "Camera": { "follow": "player", "smoothing": 0.1 } }
+    },
+    {
+      "name": "level",
+      "components": {
+        "Script": { "script": "scripts/level", "properties": { "title": "LEVEL 1", "next_scene": "scenes/level2" } }
+      }
+    },
+    {
+      "name": "heart1",
+      "components": {
+        "Transform": { "position": [13, 14] },
+        "Sprite": { "texture": "textures/heart", "layer": 20, "space": "screen" }
+      }
+    },
+    {
+      "name": "heart2",
+      "components": {
+        "Transform": { "position": [26, 14] },
+        "Sprite": { "texture": "textures/heart", "layer": 20, "space": "screen" }
+      }
+    },
+    {
+      "name": "heart3",
+      "components": {
+        "Transform": { "position": [39, 14] },
+        "Sprite": { "texture": "textures/heart", "layer": 20, "space": "screen" }
+      }
+    },
+    {
+      "name": "coin-icon",
+      "components": {
+        "Transform": { "position": [420, 14] },
+        "Sprite": { "texture": "textures/coin", "region": [0, 0, 12, 12], "layer": 20, "space": "screen" }
+      }
+    },
+    {
+      "name": "coins",
+      "components": {
+        "Transform": { "position": [432, 10] },
+        "Text": {
+          "text": "",
+          "font": "fonts/press-start",
+          "size": 8,
+          "pivot": [0, 0],
+          "color": [255, 255, 255],
+          "layer": 20,
+          "space": "screen"
+        }
+      }
+    },
+    {
+      "name": "title",
+      "components": {
+        "Transform": { "position": [240, 90] },
+        "Text": {
+          "text": "",
+          "font": "fonts/press-start",
+          "size": 16,
+          "pivot": [0.5, 0.5],
+          "color": [254, 231, 97],
+          "layer": 20,
+          "space": "screen"
+        }
+      }
+    },
+    {
+      "name": "paused",
+      "components": {
+        "Transform": { "position": [240, 130] },
+        "Text": {
+          "text": "PAUSED",
+          "font": "fonts/press-start",
+          "size": 16,
+          "pivot": [0.5, 0.5],
+          "color": [255, 255, 255],
+          "layer": 20,
+          "visible": false,
+          "space": "screen"
+        }
+      }
+    }
+  ]
+}

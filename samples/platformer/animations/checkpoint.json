@@ -1,0 +1,6 @@
+{
+  "version": 1,
+  "frame_size": [16, 32],
+  "columns": 3,
+  "clips": { "off": { "frames": [0], "fps": 8 }, "on": { "frames": [1, 2], "fps": 4 } }
+}

@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "name": "hero",
+  "tags": [
+    "fighter"
+  ],
+  "components": {
+    "Transform": {},
+    "Sprite": {
+      "texture": "textures/hero",
+      "layer": 5
+    },
+    "SpriteAnimation": {
+      "animation": "animations/hero",
+      "clip": "idle"
+    },
+    "Script": {
+      "script": "scripts/hero"
+    }
+  }
+}

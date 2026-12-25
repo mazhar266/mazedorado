@@ -1,0 +1,1 @@
+{ "version": 1, "frame_size": [32, 24], "columns": 2, "clips": { "fly": { "frames": [0, 1], "fps": 10 } } }

@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "name": "checkpoint",
+  "components": {
+    "Transform": {},
+    "Sprite": { "texture": "textures/checkpoint", "layer": 2 },
+    "SpriteAnimation": { "animation": "animations/checkpoint", "clip": "off" },
+    "Collider": { "size": [10, 30], "sensor": true, "layer": "pickup", "collides_with": ["player"] },
+    "Script": { "script": "scripts/touch", "properties": { "kind": "checkpoint" } }
+  }
+}

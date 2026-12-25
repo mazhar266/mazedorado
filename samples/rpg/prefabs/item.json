@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "name": "item",
+  "components": {
+    "Transform": {},
+    "Sprite": { "layer": 4 },
+    "Collider": { "size": [12, 12], "sensor": true, "layer": "item", "collides_with": ["player"] },
+    "Script": { "script": "scripts/item" }
+  }
+}

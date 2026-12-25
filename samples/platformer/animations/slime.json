@@ -1,0 +1,6 @@
+{
+  "version": 1,
+  "frame_size": [16, 16],
+  "columns": 5,
+  "clips": { "walk": { "frames": [0, 1], "fps": 4 }, "squashed": { "frames": [2, 3, 4, 4], "fps": 10, "loop": false } }
+}

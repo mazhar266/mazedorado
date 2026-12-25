@@ -1,0 +1,55 @@
+{
+  "version": 1,
+  "preload": [
+    "prefabs/door",
+    "prefabs/item",
+    "prefabs/lamp",
+    "prefabs/npc",
+    "prefabs/player",
+    "prefabs/slash",
+    "prefabs/slime",
+    "textures/bram",
+    "textures/heart",
+    "textures/mira",
+    "textures/mushroom",
+    "textures/pip",
+    "textures/potion",
+    "textures/sunstone",
+    "fonts/vt323",
+    "scripts/dialogs",
+    "scripts/items",
+    "sounds/door",
+    "sounds/heal",
+    "sounds/hit",
+    "sounds/hurt",
+    "sounds/item",
+    "sounds/quest",
+    "sounds/select",
+    "sounds/squash",
+    "sounds/swing"
+  ],
+  "entities": [
+    { "name": "map", "components": { "Transform": {}, "Tilemap": { "map": "maps/village" } } },
+    { "name": "camera", "components": { "Transform": {}, "Camera": { "follow": "player" } } },
+    { "name": "ui", "components": { "Script": { "script": "scripts/ui" } } },
+    {
+      "name": "world",
+      "components": { "Script": { "script": "scripts/world", "properties": { "title": "The village of Lumen" } } }
+    },
+    {
+      "name": "help",
+      "components": {
+        "Transform": { "position": [472, 8] },
+        "Text": {
+          "text": "I: bag   Esc: menu",
+          "font": "fonts/vt323",
+          "size": 16,
+          "pivot": [1, 0],
+          "color": [255, 255, 255],
+          "layer": 20,
+          "space": "screen"
+        }
+      }
+    }
+  ]
+}

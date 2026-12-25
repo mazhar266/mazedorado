@@ -1,0 +1,22 @@
+{
+  "version": 1,
+  "frame_size": [
+    32,
+    48
+  ],
+  "columns": 2,
+  "clips": {
+    "idle": {
+      "frames": [
+        0
+      ],
+      "fps": 2
+    },
+    "broken": {
+      "frames": [
+        1
+      ],
+      "fps": 2
+    }
+  }
+}

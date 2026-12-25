@@ -1,0 +1,12 @@
+{
+  "version": 1,
+  "frame_size": [16, 16],
+  "columns": 3,
+  "clips": {
+    "idle": { "frames": [0, 1], "fps": 2 },
+    "run": { "frames": [2, 3, 4, 5], "fps": 12 },
+    "jump": { "frames": [6], "fps": 8 },
+    "fall": { "frames": [7], "fps": 8 },
+    "hurt": { "frames": [8], "fps": 8 }
+  }
+}

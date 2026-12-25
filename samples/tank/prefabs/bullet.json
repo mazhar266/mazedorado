@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "name": "bullet",
+  "components": {
+    "Transform": {},
+    "Sprite": { "texture": "textures/bullet", "layer": 4 },
+    "RigidBody": { "gravity_scale": 0, "bullet": true, "fixed_rotation": true },
+    "Collider": { "size": [4, 4], "sensor": true, "layer": "enemy_shot", "collides_with": ["player"] },
+    "Script": { "script": "scripts/bullet" }
+  }
+}

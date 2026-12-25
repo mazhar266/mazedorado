@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "name": "lamp",
+  "components": {
+    "Transform": {},
+    "Sprite": { "texture": "textures/lamp", "pivot": [0.5, 0.6], "layer": 5 },
+    "SpriteAnimation": { "animation": "animations/lamp", "clip": "off" },
+    "Collider": { "size": [6, 6], "offset": [0, 9], "friction": 0 },
+    "Script": { "script": "scripts/lamp" }
+  }
+}

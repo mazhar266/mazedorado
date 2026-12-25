@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "components": {
+    "Transform": {},
+    "Sprite": { "texture": "textures/landing-base", "layer": 1 },
+    "Collider": { "size": [12, 12], "sensor": true, "layer": "base", "collides_with": ["player"] },
+    "Script": { "script": "scripts/landing-base" }
+  }
+}

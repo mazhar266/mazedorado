@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "tags": [
+    "fighter"
+  ],
+  "components": {
+    "Transform": {},
+    "Sprite": {
+      "texture": "textures/rex",
+      "layer": 5
+    },
+    "SpriteAnimation": {
+      "animation": "animations/rex",
+      "clip": "idle"
+    },
+    "Script": {
+      "script": "scripts/rex"
+    }
+  }
+}

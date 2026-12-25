@@ -1,0 +1,52 @@
+name: CI
+
+on:
+  push:
+    branches: ["**"]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  format:
+    name: Formatting
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v6
+      - name: Check with clang-format 18
+        run: |
+          clang-format-18 --version || (sudo apt-get update && sudo apt-get install -y clang-format-18)
+          cmake -P cmake/Format.cmake
+
+  build:
+    name: ${{ matrix.name }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: Linux GCC, os: ubuntu-24.04, preset: debug, flags: "-DMAZE_WARNINGS_AS_ERRORS=ON" }
+          - { name: Linux Clang, os: ubuntu-24.04, preset: release, flags: "-DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++" }
+          - { name: Windows MSVC, os: windows-2022, preset: release, flags: "-DCMAKE_C_COMPILER=cl -DCMAKE_CXX_COMPILER=cl" }
+          - { name: macOS, os: macos-15, preset: release, flags: "" }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v6
+      - uses: ./.github/actions/setup
+        with:
+          cache-key: ${{ matrix.name }}
+      - name: Configure
+        run: cmake --preset ${{ matrix.preset }} ${{ matrix.flags }}
+      - name: Build
+        run: cmake --build --preset ${{ matrix.preset }}
+      - name: Test
+        run: ctest --preset ${{ matrix.preset }} --parallel 3
+      - name: Compiler cache statistics
+        if: always()
+        run: ccache --show-stats

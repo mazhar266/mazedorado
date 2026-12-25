@@ -1,0 +1,28 @@
+{
+  "version": 1,
+  "name": "spitter",
+  "tags": ["enemy"],
+  "components": {
+    "Transform": {},
+    "Sprite": { "texture": "textures/spitter", "layer": 4 },
+    "RigidBody": { "gravity_scale": 0, "fixed_rotation": true },
+    "Collider": {
+      "shape": "circle",
+      "size": [20, 20],
+      "friction": 0,
+      "layer": "enemy",
+      "collides_with": ["enemy", "player", "player_shot", "wall"]
+    },
+    "Script": {
+      "script": "scripts/enemy",
+      "properties": {
+        "health": 3,
+        "speed": 55,
+        "points": 25,
+        "color": [181, 80, 136],
+        "shoot_interval": 2.2,
+        "keep_distance": 150
+      }
+    }
+  }
+}

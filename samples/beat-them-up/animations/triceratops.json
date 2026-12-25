@@ -1,0 +1,38 @@
+{
+  "version": 1,
+  "frame_size": [
+    96,
+    64
+  ],
+  "columns": 4,
+  "clips": {
+    "idle": {
+      "frames": [
+        0
+      ],
+      "fps": 2
+    },
+    "walk": {
+      "frames": [
+        1,
+        0,
+        2,
+        0
+      ],
+      "fps": 7
+    },
+    "run": {
+      "frames": [
+        1,
+        2
+      ],
+      "fps": 12
+    },
+    "dead": {
+      "frames": [
+        3
+      ],
+      "fps": 2
+    }
+  }
+}

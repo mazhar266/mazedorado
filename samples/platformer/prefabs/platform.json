@@ -1,0 +1,12 @@
+{
+  "version": 1,
+  "name": "platform",
+  "tags": ["platform"],
+  "components": {
+    "Transform": {},
+    "Sprite": { "texture": "textures/platform", "layer": 3 },
+    "RigidBody": { "type": "kinematic" },
+    "Collider": { "size": [48, 10], "friction": 0, "layer": "platform" },
+    "Script": { "script": "scripts/platform" }
+  }
+}

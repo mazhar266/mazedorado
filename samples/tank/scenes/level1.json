@@ -1,0 +1,939 @@
+{
+  "version": 1,
+  "preload": [
+    "maps/jungle-day",
+    "maps/jungle-night",
+    "prefabs/bullet",
+    "sounds/explosion",
+    "sounds/hit",
+    "sounds/land",
+    "sounds/shot"
+  ],
+  "entities": [
+    {
+      "name": "map",
+      "components": { "Transform": { "scale": [2, 2] }, "Tilemap": { "map": "maps/jungle-day", "layer": 0 } }
+    },
+    {
+      "name": "camera",
+      "components": { "Transform": { "position": [320, 240] }, "Camera": { "follow": "player", "bounds": [0, 0, 1600, 1280] } }
+    },
+    {
+      "name": "level",
+      "components": {
+        "Script": {
+          "script": "scripts/level",
+          "properties": {
+            "title": "LEVEL 1: JUNGLE",
+            "day_map": "maps/jungle-day",
+            "night_map": "maps/jungle-night",
+            "next_scene": "scenes/level2"
+          }
+        }
+      }
+    },
+    {
+      "prefab": "prefabs/player",
+      "components": {
+        "Transform": { "position": [258, 126] },
+        "Sprite": { "texture": "textures/chopper-green-spritesheet", "layer": 4 },
+        "SpriteAnimation": { "animation": "animations/chopper", "clip": "up" },
+        "Script": { "properties": { "speed": 50 } },
+        "AudioSource": { "sound": "sounds/helicopter", "volume": 0.35, "loop": true }
+      }
+    },
+    {
+      "components": { "Transform": { "position": [256, 129] }, "Sprite": { "texture": "textures/takeoff-base", "layer": 1 } }
+    },
+    { "prefab": "prefabs/landing-base", "components": { "Transform": { "position": [1412, 509] } } },
+    {
+      "components": {
+        "Transform": { "position": [1412, 485] },
+        "Text": { "text": "LAND HERE", "font": "fonts/silkscreen", "size": 8, "pivot": [0.5, 0.5], "layer": 7 }
+      }
+    },
+    {
+      "components": {
+        "Transform": { "position": [42, 42] },
+        "Sprite": { "texture": "textures/radar-spritesheet", "layer": 10, "space": "screen" },
+        "SpriteAnimation": { "animation": "animations/radar", "clip": "scan" }
+      }
+    },
+    {
+      "components": {
+        "Transform": { "position": [950.5, 160.5], "rotation": 270 },
+        "Sprite": { "texture": "textures/runway", "layer": 1 }
+      }
+    },
+    {
+      "components": { "Transform": { "position": [480.5, 480.5] }, "Sprite": { "texture": "textures/runway", "layer": 1 } }
+    },
+    {
+      "prefab": "prefabs/enemy",
+      "components": {
+        "Transform": { "position": [216, 513] },
+        "Sprite": { "texture": "textures/tank-tiger-right", "layer": 2 },
+        "Collider": { "size": [25, 18], "offset": [-3.5, 0] },
+        "Script": {
+          "properties": {
+            "shot_velocity": [95, 0],
+            "random_speed": [10, 200],
+            "shot_interval": 1,
+            "shot_lifetime": 2,
+            "shot_damage": 20
+          }
+        }
+      }
+    },
+    {
+      "prefab": "prefabs/enemy",
+      "components": {
+        "Transform": { "position": [801, 186] },
+        "Sprite": { "texture": "textures/tank-panther-up", "layer": 1 },
+        "Collider": { "size": [17, 18], "offset": [-0.5, 3] },
+        "Script": { "properties": { "shot_velocity": [0, -50], "shot_interval": 2, "shot_lifetime": 4, "shot_damage": 10 } }
+      }
+    },
+    {
+      "prefab": "prefabs/enemy",
+      "components": {
+        "Transform": { "position": [801, 266] },
+        "Sprite": { "texture": "textures/tank-tiger-down", "layer": 1 },
+        "Collider": { "size": [20, 18], "offset": [-1, 0] },
+        "Script": { "properties": { "shot_velocity": [0, 20], "shot_interval": 3, "shot_lifetime": 3, "shot_damage": 10 } }
+      }
+    },
+    {
+      "prefab": "prefabs/enemy",
+      "components": {
+        "Transform": { "position": [801, 366] },
+        "Sprite": { "texture": "textures/tank-panther-left", "layer": 1 },
+        "Collider": { "size": [25, 18], "offset": [1.5, 0] },
+        "Script": { "properties": { "shot_velocity": [-50, 0], "shot_interval": 3, "shot_lifetime": 3, "shot_damage": 10 } }
+      }
+    },
+    {
+      "prefab": "prefabs/enemy",
+      "components": {
+        "Transform": { "position": [586, 536] },
+        "Sprite": { "texture": "textures/tank-panther-right", "layer": 1 },
+        "Collider": { "size": [25, 18], "offset": [1.5, 0] },
+        "Script": { "properties": { "shot_velocity": [60, 0], "shot_interval": 4, "shot_lifetime": 4, "shot_damage": 10 } }
+      }
+    },
+    {
+      "prefab": "prefabs/enemy",
+      "components": {
+        "Transform": { "position": [586, 616] },
+        "Sprite": { "texture": "textures/tank-panther-left", "layer": 1 },
+        "Collider": { "size": [25, 18], "offset": [1.5, 0] },
+        "Script": { "properties": { "shot_velocity": [-60, 0], "shot_interval": 4, "shot_lifetime": 4, "shot_damage": 10 } }
+      }
+    },
+    {
+      "prefab": "prefabs/enemy",
+      "components": {
+        "Transform": { "position": [1066, 186] },
+        "Sprite": { "texture": "textures/tank-panther-right", "layer": 1 },
+        "Collider": { "size": [25, 18], "offset": [1.5, 0] },
+        "Script": { "properties": { "shot_velocity": [60, 0], "shot_interval": 4, "shot_lifetime": 4, "shot_damage": 10 } }
+      }
+    },
+    {
+      "prefab": "prefabs/enemy",
+      "components": {
+        "Transform": { "position": [1186, 132] },
+        "Sprite": { "texture": "textures/tank-panther-down", "layer": 1 },
+        "Collider": { "size": [17, 18], "offset": [0.5, -1] },
+        "Script": { "properties": { "shot_velocity": [0, 40], "shot_interval": 2, "shot_lifetime": 2, "shot_damage": 10 } }
+      }
+    },
+    {
+      "prefab": "prefabs/enemy",
+      "components": {
+        "Transform": { "position": [1396, 132] },
+        "Sprite": { "texture": "textures/tank-panther-down", "layer": 1 },
+        "Collider": { "size": [17, 18], "offset": [0.5, -1] },
+        "Script": { "properties": { "shot_velocity": [0, 40], "shot_interval": 2, "shot_lifetime": 2, "shot_damage": 10 } }
+      }
+    },
+    {
+      "components": {
+        "Transform": { "position": [1281, 256] },
+        "Sprite": { "texture": "textures/tank-panther-killed", "layer": 1 }
+      }
+    },
+    {
+      "prefab": "prefabs/enemy",
+      "components": {
+        "Transform": { "position": [1281, 306] },
+        "Sprite": { "texture": "textures/tank-panther-left", "layer": 1 },
+        "Collider": { "size": [20, 17], "offset": [1, -0.5] },
+        "Script": { "properties": { "shot_velocity": [-40, 0], "shot_interval": 2, "shot_lifetime": 2, "shot_damage": 10 } }
+      }
+    },
+    {
+      "prefab": "prefabs/enemy",
+      "components": {
+        "Transform": { "position": [656, 816] },
+        "Sprite": { "texture": "textures/tank-tiger-down", "layer": 1 },
+        "Collider": { "size": [18, 20], "offset": [0, 1] },
+        "Script": { "properties": { "shot_velocity": [0, 100], "shot_interval": 5, "shot_lifetime": 5, "shot_damage": 10 } }
+      }
+    },
+    {
+      "prefab": "prefabs/enemy",
+      "components": {
+        "Transform": { "position": [806, 761] },
+        "Sprite": { "texture": "textures/tank-tiger-left", "layer": 1 },
+        "Collider": { "size": [25, 18], "offset": [3.5, 0] },
+        "Script": {
+          "properties": { "shot_velocity": [-60, 0], "shot_interval": 1, "shot_lifetime": 10, "shot_damage": 10 }
+        }
+      }
+    },
+    {
+      "prefab": "prefabs/enemy",
+      "components": {
+        "Transform": { "position": [996, 806] },
+        "Sprite": { "texture": "textures/tank-tiger-right", "layer": 1 },
+        "Collider": { "size": [25, 18], "offset": [-3.5, 0] },
+        "Script": { "properties": { "shot_velocity": [60, 0], "shot_interval": 1, "shot_lifetime": 2, "shot_damage": 10 } }
+      }
+    },
+    {
+      "prefab": "prefabs/enemy",
+      "components": {
+        "Transform": { "position": [1086, 886] },
+        "Sprite": { "texture": "textures/tank-panther-down", "layer": 1 },
+        "Collider": { "size": [17, 20], "offset": [0.5, -2] },
+        "Script": { "properties": { "shot_velocity": [0, 100], "shot_interval": 2, "shot_lifetime": 4, "shot_damage": 10 } }
+      }
+    },
+    {
+      "prefab": "prefabs/enemy",
+      "components": {
+        "Transform": { "position": [1206, 806] },
+        "Sprite": { "texture": "textures/tank-panther-up", "layer": 1 },
+        "Collider": { "size": [17, 20], "offset": [-0.5, 2] },
+        "Script": {
+          "properties": { "shot_velocity": [0, -200], "shot_interval": 1, "shot_lifetime": 2, "shot_damage": 10 }
+        }
+      }
+    },
+    {
+      "prefab": "prefabs/enemy",
+      "components": {
+        "Transform": { "position": [1226, 806] },
+        "Sprite": { "texture": "textures/tank-panther-up", "layer": 1 },
+        "Collider": { "size": [17, 20], "offset": [-0.5, 2] },
+        "Script": {
+          "properties": { "shot_velocity": [0, -200], "shot_interval": 1, "shot_lifetime": 2, "shot_damage": 10 }
+        }
+      }
+    },
+    {
+      "prefab": "prefabs/enemy",
+      "components": {
+        "Transform": { "position": [1246, 806] },
+        "Sprite": { "texture": "textures/tank-panther-up", "layer": 1 },
+        "Collider": { "size": [17, 20], "offset": [-0.5, 2] },
+        "Script": {
+          "properties": { "shot_velocity": [0, -200], "shot_interval": 1, "shot_lifetime": 2, "shot_damage": 10 }
+        }
+      }
+    },
+    {
+      "prefab": "prefabs/enemy",
+      "components": {
+        "Transform": { "position": [1266, 806] },
+        "Sprite": { "texture": "textures/tank-panther-up", "layer": 1 },
+        "Collider": { "size": [17, 20], "offset": [-0.5, 2] },
+        "Script": {
+          "properties": { "shot_velocity": [0, -200], "shot_interval": 1, "shot_lifetime": 2, "shot_damage": 10 }
+        }
+      }
+    },
+    {
+      "prefab": "prefabs/enemy",
+      "components": {
+        "Transform": { "position": [1016, 461] },
+        "Sprite": { "texture": "textures/tank-panther-up", "layer": 1 },
+        "Collider": { "size": [17, 20], "offset": [-0.5, 2] },
+        "Script": {
+          "properties": { "shot_velocity": [0, -200], "shot_interval": 1, "shot_lifetime": 2, "shot_damage": 10 }
+        }
+      }
+    },
+    {
+      "prefab": "prefabs/enemy",
+      "components": {
+        "Transform": { "position": [1442, 776] },
+        "Sprite": { "texture": "textures/tank-panther-right", "layer": 1 },
+        "Collider": { "size": [22, 18] },
+        "Script": { "properties": { "shot_velocity": [200, 0], "shot_interval": 1, "shot_lifetime": 2, "shot_damage": 10 } }
+      }
+    },
+    {
+      "prefab": "prefabs/enemy",
+      "components": {
+        "Transform": { "position": [1439, 851] },
+        "Sprite": { "texture": "textures/tank-tiger-left", "layer": 1 },
+        "Collider": { "size": [25, 18], "offset": [3.5, 0] },
+        "Script": {
+          "properties": { "shot_velocity": [-200, 0], "shot_interval": 2, "shot_lifetime": 1, "shot_damage": 10 }
+        }
+      }
+    },
+    {
+      "prefab": "prefabs/enemy",
+      "components": {
+        "Transform": { "position": [1466, 316] },
+        "Sprite": { "texture": "textures/tank-tiger-down", "layer": 1 },
+        "Collider": { "size": [19, 20], "offset": [-0.5, 1] },
+        "Script": { "properties": { "shot_velocity": [0, 300], "shot_interval": 1, "shot_lifetime": 1, "shot_damage": 10 } }
+      }
+    },
+    {
+      "prefab": "prefabs/enemy",
+      "components": {
+        "Transform": { "position": [211, 996] },
+        "Sprite": { "texture": "textures/tank-tiger-up", "layer": 1 },
+        "Collider": { "size": [18, 25], "offset": [0, 3.5] },
+        "Script": {
+          "properties": { "shot_velocity": [0, -100], "shot_interval": 1, "shot_lifetime": 2, "shot_damage": 10 }
+        }
+      }
+    },
+    {
+      "prefab": "prefabs/enemy",
+      "components": {
+        "Transform": { "position": [126, 1141] },
+        "Sprite": { "texture": "textures/tank-panther-down", "layer": 1 },
+        "Collider": { "size": [17, 20], "offset": [0.5, -2] },
+        "Script": { "properties": { "shot_velocity": [0, 300], "shot_interval": 1, "shot_lifetime": 1, "shot_damage": 10 } }
+      }
+    },
+    {
+      "components": {
+        "Transform": { "position": [1411, 556] },
+        "Sprite": { "texture": "textures/tank-panther-killed", "layer": 1 }
+      }
+    },
+    {
+      "prefab": "prefabs/enemy",
+      "components": {
+        "Transform": { "position": [129, 596] },
+        "Sprite": { "texture": "textures/truck-ford-down", "layer": 1 },
+        "Collider": { "size": [12, 25], "offset": [0, -1.5] }
+      }
+    },
+    {
+      "prefab": "prefabs/enemy",
+      "components": {
+        "Transform": { "position": [196, 1061] },
+        "Sprite": { "texture": "textures/truck-ford-down", "layer": 1 },
+        "Collider": { "size": [12, 25], "offset": [0, -1.5] }
+      }
+    },
+    {
+      "prefab": "prefabs/enemy",
+      "components": {
+        "Transform": { "position": [211, 1071] },
+        "Sprite": { "texture": "textures/truck-ford-down", "layer": 1 },
+        "Collider": { "size": [12, 25], "offset": [0, -1.5] }
+      }
+    },
+    {
+      "prefab": "prefabs/enemy",
+      "components": {
+        "Transform": { "position": [226, 1081] },
+        "Sprite": { "texture": "textures/truck-ford-down", "layer": 1 },
+        "Collider": { "size": [12, 25], "offset": [0, -1.5] }
+      }
+    },
+    {
+      "prefab": "prefabs/enemy",
+      "components": {
+        "Transform": { "position": [561, 676] },
+        "Sprite": { "texture": "textures/truck-ford-down", "layer": 1 },
+        "Collider": { "size": [12, 25], "offset": [0, -1.5] }
+      }
+    },
+    {
+      "prefab": "prefabs/enemy",
+      "components": {
+        "Transform": { "position": [576, 686] },
+        "Sprite": { "texture": "textures/truck-ford-down", "layer": 1 },
+        "Collider": { "size": [12, 25], "offset": [0, -1.5] }
+      }
+    },
+    {
+      "prefab": "prefabs/enemy",
+      "components": {
+        "Transform": { "position": [1376, 896] },
+        "Sprite": { "texture": "textures/truck-ford-up", "layer": 1 },
+        "Collider": { "size": [12, 20], "offset": [0, 2] }
+      }
+    },
+    {
+      "prefab": "prefabs/enemy",
+      "components": {
+        "Transform": { "position": [1396, 896] },
+        "Sprite": { "texture": "textures/truck-ford-up", "layer": 1 },
+        "Collider": { "size": [12, 20], "offset": [0, 2] }
+      }
+    },
+    {
+      "prefab": "prefabs/enemy",
+      "components": {
+        "Transform": { "position": [1416, 896] },
+        "Sprite": { "texture": "textures/truck-ford-up", "layer": 1 },
+        "Collider": { "size": [12, 20], "offset": [0, 2] }
+      }
+    },
+    {
+      "prefab": "prefabs/enemy",
+      "components": {
+        "Transform": { "position": [1521, 796] },
+        "Sprite": { "texture": "textures/truck-ford-left", "layer": 1 },
+        "Collider": { "size": [25, 16], "offset": [-0.5, 2] }
+      }
+    },
+    {
+      "prefab": "prefabs/enemy",
+      "components": {
+        "Transform": { "position": [1531, 806] },
+        "Sprite": { "texture": "textures/truck-ford-left", "layer": 2 },
+        "Collider": { "size": [25, 16], "offset": [-0.5, 2] }
+      }
+    },
+    {
+      "prefab": "prefabs/enemy",
+      "components": {
+        "Transform": { "position": [511, 396] },
+        "Sprite": { "texture": "textures/sam-tank-left-spritesheet", "layer": 2 },
+        "SpriteAnimation": { "animation": "animations/sam-tank", "clip": "scan" },
+        "Collider": { "size": [17, 15], "offset": [0.5, -0.5] },
+        "Script": {
+          "properties": { "shot_velocity": [-50, -50], "shot_interval": 2, "shot_lifetime": 3, "shot_damage": 5 }
+        }
+      }
+    },
+    {
+      "prefab": "prefabs/enemy",
+      "components": {
+        "Transform": { "position": [511, 426] },
+        "Sprite": { "texture": "textures/sam-tank-left-spritesheet", "layer": 2 },
+        "SpriteAnimation": { "animation": "animations/sam-tank", "clip": "scan" },
+        "Collider": { "size": [17, 15], "offset": [0.5, -0.5] },
+        "Script": {
+          "properties": { "shot_velocity": [-50, -50], "shot_interval": 2, "shot_lifetime": 3, "shot_damage": 5 }
+        }
+      }
+    },
+    {
+      "prefab": "prefabs/enemy",
+      "components": {
+        "Transform": { "position": [1306, 131] },
+        "Sprite": { "texture": "textures/sam-tank-left-spritesheet", "layer": 2 },
+        "SpriteAnimation": { "animation": "animations/sam-tank", "clip": "scan" },
+        "Collider": { "size": [17, 15], "offset": [0.5, -0.5] },
+        "Script": {
+          "properties": { "shot_velocity": [-100, -75], "shot_interval": 2, "shot_lifetime": 2, "shot_damage": 5 }
+        }
+      }
+    },
+    {
+      "prefab": "prefabs/enemy",
+      "components": {
+        "Transform": { "position": [951, 573] },
+        "Sprite": { "texture": "textures/sam-tank-left-spritesheet", "layer": 2 },
+        "SpriteAnimation": { "animation": "animations/sam-tank", "clip": "scan" },
+        "Collider": { "size": [17, 15], "offset": [0.5, -0.5] },
+        "Script": {
+          "properties": { "shot_velocity": [-100, -60], "shot_interval": 2, "shot_lifetime": 2, "shot_damage": 5 }
+        }
+      }
+    },
+    {
+      "prefab": "prefabs/enemy",
+      "components": {
+        "Transform": { "position": [130, 716] },
+        "Sprite": { "texture": "textures/sam-truck-right", "layer": 2 },
+        "Collider": { "size": [17, 15], "offset": [0.5, -0.5] },
+        "Script": { "properties": { "shot_velocity": [50, -50], "shot_interval": 1, "shot_lifetime": 2, "shot_damage": 5 } }
+      }
+    },
+    {
+      "prefab": "prefabs/enemy",
+      "components": {
+        "Transform": { "position": [130, 736] },
+        "Sprite": { "texture": "textures/sam-truck-right", "layer": 2 },
+        "Collider": { "size": [17, 15], "offset": [0.5, -0.5] },
+        "Script": { "properties": { "shot_velocity": [50, -50], "shot_interval": 1, "shot_lifetime": 2, "shot_damage": 5 } }
+      }
+    },
+    {
+      "prefab": "prefabs/enemy",
+      "components": {
+        "Transform": { "position": [132, 515] },
+        "Sprite": { "texture": "textures/sam-truck-right", "layer": 2 },
+        "Collider": { "size": [17, 15], "offset": [0.5, -0.5] },
+        "Script": { "properties": { "shot_velocity": [50, -70], "shot_interval": 1, "shot_lifetime": 2, "shot_damage": 5 } }
+      }
+    },
+    {
+      "prefab": "prefabs/enemy",
+      "components": {
+        "Transform": { "position": [1470, 231] },
+        "Sprite": { "texture": "textures/sam-truck-right", "layer": 2 },
+        "Collider": { "size": [17, 15], "offset": [0.5, -0.5] },
+        "Script": { "properties": { "shot_velocity": [50, -70], "shot_interval": 1, "shot_lifetime": 2, "shot_damage": 5 } }
+      }
+    },
+    {
+      "prefab": "prefabs/enemy",
+      "components": {
+        "Transform": { "position": [1470, 247] },
+        "Sprite": { "texture": "textures/sam-truck-right", "layer": 2 },
+        "Collider": { "size": [17, 15], "offset": [0.5, -0.5] },
+        "Script": { "properties": { "shot_velocity": [50, -70], "shot_interval": 1, "shot_lifetime": 2, "shot_damage": 5 } }
+      }
+    },
+    {
+      "prefab": "prefabs/enemy",
+      "components": {
+        "Transform": { "position": [1470, 263] },
+        "Sprite": { "texture": "textures/sam-truck-right", "layer": 2 },
+        "Collider": { "size": [17, 15], "offset": [0.5, -0.5] },
+        "Script": { "properties": { "shot_velocity": [50, -70], "shot_interval": 1, "shot_lifetime": 2, "shot_damage": 5 } }
+      }
+    },
+    {
+      "components": { "Transform": { "position": [131, 649] }, "Sprite": { "texture": "textures/tree-5", "layer": 1 } }
+    },
+    {
+      "components": { "Transform": { "position": [133, 666] }, "Sprite": { "texture": "textures/tree-5", "layer": 1 } }
+    },
+    {
+      "components": { "Transform": { "position": [334, 506] }, "Sprite": { "texture": "textures/tree-6", "layer": 1 } }
+    },
+    {
+      "components": { "Transform": { "position": [684, 542] }, "Sprite": { "texture": "textures/tree-14", "layer": 1 } }
+    },
+    {
+      "components": { "Transform": { "position": [1026.5, 748] }, "Sprite": { "texture": "textures/tree-17", "layer": 1 } }
+    },
+    {
+      "components": { "Transform": { "position": [1042.5, 748] }, "Sprite": { "texture": "textures/tree-17", "layer": 1 } }
+    },
+    {
+      "components": { "Transform": { "position": [1036.5, 755] }, "Sprite": { "texture": "textures/tree-18", "layer": 2 } }
+    },
+    {
+      "components": { "Transform": { "position": [1405.5, 456] }, "Sprite": { "texture": "textures/tree-10", "layer": 1 } }
+    },
+    {
+      "components": { "Transform": { "position": [1415.5, 461] }, "Sprite": { "texture": "textures/tree-10", "layer": 2 } }
+    },
+    {
+      "components": { "Transform": { "position": [1381, 306] }, "Sprite": { "texture": "textures/tree-14", "layer": 2 } }
+    },
+    {
+      "prefab": "prefabs/obstacle",
+      "components": {
+        "Transform": { "position": [677, 557] },
+        "Sprite": { "texture": "textures/obstacles-7", "layer": 2 },
+        "Collider": { "size": [16, 16] }
+      }
+    },
+    {
+      "prefab": "prefabs/obstacle",
+      "components": {
+        "Transform": { "position": [693, 557] },
+        "Sprite": { "texture": "textures/obstacles-7", "layer": 2 },
+        "Collider": { "size": [16, 16] }
+      }
+    },
+    {
+      "prefab": "prefabs/obstacle",
+      "components": {
+        "Transform": { "position": [323, 513] },
+        "Sprite": { "texture": "textures/obstacles-7", "layer": 3 },
+        "Collider": { "size": [16, 16] }
+      }
+    },
+    {
+      "prefab": "prefabs/obstacle",
+      "components": {
+        "Transform": { "position": [338, 515] },
+        "Sprite": { "texture": "textures/obstacles-7", "layer": 2 },
+        "Collider": { "size": [16, 16] }
+      }
+    },
+    {
+      "prefab": "prefabs/obstacle",
+      "components": {
+        "Transform": { "position": [446, 398] },
+        "Sprite": { "texture": "textures/obstacles-7", "layer": 1 },
+        "Collider": { "size": [16, 16] }
+      }
+    },
+    {
+      "prefab": "prefabs/obstacle",
+      "components": {
+        "Transform": { "position": [457, 416] },
+        "Sprite": { "texture": "textures/obstacles-7", "layer": 2 },
+        "Collider": { "size": [16, 16] }
+      }
+    },
+    {
+      "prefab": "prefabs/obstacle",
+      "components": {
+        "Transform": { "position": [439, 424] },
+        "Sprite": { "texture": "textures/obstacles-7", "layer": 2 },
+        "Collider": { "size": [16, 16] }
+      }
+    },
+    {
+      "prefab": "prefabs/obstacle",
+      "components": {
+        "Transform": { "position": [948, 703] },
+        "Sprite": { "texture": "textures/obstacles-7", "layer": 2 },
+        "Collider": { "size": [16, 16] }
+      }
+    },
+    {
+      "prefab": "prefabs/obstacle",
+      "components": {
+        "Transform": { "position": [963, 713] },
+        "Sprite": { "texture": "textures/obstacles-7", "layer": 2 },
+        "Collider": { "size": [16, 16] }
+      }
+    },
+    {
+      "prefab": "prefabs/obstacle",
+      "components": {
+        "Transform": { "position": [1093, 515] },
+        "Sprite": { "texture": "textures/obstacles-7", "layer": 2 },
+        "Collider": { "size": [16, 16] }
+      }
+    },
+    {
+      "prefab": "prefabs/obstacle",
+      "components": {
+        "Transform": { "position": [1083, 535] },
+        "Sprite": { "texture": "textures/obstacles-7", "layer": 2 },
+        "Collider": { "size": [16, 16] }
+      }
+    },
+    {
+      "prefab": "prefabs/obstacle",
+      "components": {
+        "Transform": { "position": [1083, 555] },
+        "Sprite": { "texture": "textures/obstacles-7", "layer": 2 },
+        "Collider": { "size": [16, 16] }
+      }
+    },
+    {
+      "prefab": "prefabs/obstacle",
+      "components": {
+        "Transform": { "position": [1093, 575] },
+        "Sprite": { "texture": "textures/obstacles-7", "layer": 2 },
+        "Collider": { "size": [16, 16] }
+      }
+    },
+    {
+      "prefab": "prefabs/obstacle",
+      "components": {
+        "Transform": { "position": [1371, 465] },
+        "Sprite": { "texture": "textures/obstacles-2", "layer": 1 },
+        "Collider": { "size": [32, 32] }
+      }
+    },
+    {
+      "prefab": "prefabs/obstacle",
+      "components": {
+        "Transform": { "position": [1446, 462] },
+        "Sprite": { "texture": "textures/obstacles-2", "layer": 1 },
+        "Collider": { "size": [32, 32] }
+      }
+    },
+    {
+      "prefab": "prefabs/obstacle",
+      "components": {
+        "Transform": { "position": [1443, 203] },
+        "Sprite": { "texture": "textures/obstacles-7", "layer": 2 },
+        "Collider": { "size": [16, 16] }
+      }
+    },
+    {
+      "prefab": "prefabs/obstacle",
+      "components": {
+        "Transform": { "position": [1433, 223] },
+        "Sprite": { "texture": "textures/obstacles-7", "layer": 2 },
+        "Collider": { "size": [16, 16] }
+      }
+    },
+    {
+      "prefab": "prefabs/obstacle",
+      "components": {
+        "Transform": { "position": [1433, 243] },
+        "Sprite": { "texture": "textures/obstacles-7", "layer": 2 },
+        "Collider": { "size": [16, 16] }
+      }
+    },
+    {
+      "prefab": "prefabs/obstacle",
+      "components": {
+        "Transform": { "position": [1433, 263] },
+        "Sprite": { "texture": "textures/obstacles-7", "layer": 2 },
+        "Collider": { "size": [16, 16] }
+      }
+    },
+    {
+      "prefab": "prefabs/obstacle",
+      "components": {
+        "Transform": { "position": [1443, 283] },
+        "Sprite": { "texture": "textures/obstacles-7", "layer": 2 },
+        "Collider": { "size": [16, 16] }
+      }
+    },
+    {
+      "prefab": "prefabs/obstacle",
+      "components": {
+        "Transform": { "position": [1368, 318] },
+        "Sprite": { "texture": "textures/obstacles-7", "layer": 1 },
+        "Collider": { "size": [16, 16] }
+      }
+    },
+    {
+      "prefab": "prefabs/obstacle",
+      "components": {
+        "Transform": { "position": [1388, 320] },
+        "Sprite": { "texture": "textures/obstacles-7", "layer": 1 },
+        "Collider": { "size": [16, 16] }
+      }
+    },
+    {
+      "prefab": "prefabs/obstacle",
+      "components": {
+        "Transform": { "position": [1346, 228] },
+        "Sprite": { "texture": "textures/obstacles-1", "layer": 1 },
+        "Collider": { "size": [31, 31] }
+      }
+    },
+    {
+      "prefab": "prefabs/obstacle",
+      "components": {
+        "Transform": { "position": [1376, 248] },
+        "Sprite": { "texture": "textures/obstacles-1", "layer": 1 },
+        "Collider": { "size": [31, 31] }
+      }
+    },
+    {
+      "components": { "Transform": { "position": [646, 421] }, "Sprite": { "texture": "textures/army-walk-left", "layer": 1 } }
+    },
+    {
+      "components": { "Transform": { "position": [513, 466] }, "Sprite": { "texture": "textures/army-walk-right", "layer": 1 } }
+    },
+    {
+      "components": { "Transform": { "position": [588, 576] }, "Sprite": { "texture": "textures/army-gun-left", "layer": 1 } }
+    },
+    {
+      "components": { "Transform": { "position": [130, 996] }, "Sprite": { "texture": "textures/army-walk-up", "layer": 1 } }
+    },
+    {
+      "components": { "Transform": { "position": [130, 1046] }, "Sprite": { "texture": "textures/army-walk-down", "layer": 1 } }
+    },
+    {
+      "components": { "Transform": { "position": [899, 506] }, "Sprite": { "texture": "textures/army-walk-left", "layer": 1 } }
+    },
+    {
+      "components": { "Transform": { "position": [129, 867] }, "Sprite": { "texture": "textures/army-gun-right", "layer": 1 } }
+    },
+    {
+      "components": { "Transform": { "position": [766, 646] }, "Sprite": { "texture": "textures/army-walk-left", "layer": 1 } }
+    },
+    {
+      "components": { "Transform": { "position": [816, 646] }, "Sprite": { "texture": "textures/army-walk-right", "layer": 1 } }
+    },
+    {
+      "components": { "Transform": { "position": [872, 131] }, "Sprite": { "texture": "textures/army-gun-down", "layer": 1 } }
+    },
+    {
+      "components": { "Transform": { "position": [916, 131] }, "Sprite": { "texture": "textures/army-gun-up", "layer": 1 } }
+    },
+    {
+      "components": { "Transform": { "position": [1133, 546] }, "Sprite": { "texture": "textures/army-walk-right", "layer": 1 } }
+    },
+    {
+      "components": { "Transform": { "position": [771, 456] }, "Sprite": { "texture": "textures/army-gun-down", "layer": 1 } }
+    },
+    {
+      "components": { "Transform": { "position": [826, 456] }, "Sprite": { "texture": "textures/army-gun-down", "layer": 1 } }
+    },
+    {
+      "components": { "Transform": { "position": [1406, 706] }, "Sprite": { "texture": "textures/army-walk-killed", "layer": 1 } }
+    },
+    {
+      "components": { "Transform": { "position": [1441, 706] }, "Sprite": { "texture": "textures/army-walk-killed", "layer": 1 } }
+    },
+    {
+      "components": { "Transform": { "position": [1481, 706] }, "Sprite": { "texture": "textures/army-walk-killed", "layer": 1 } }
+    },
+    {
+      "components": {
+        "Transform": { "position": [88.4, 570.4], "scale": [0.8, 0.8] },
+        "Sprite": { "texture": "textures/boat", "layer": 1 }
+      }
+    },
+    {
+      "components": {
+        "Transform": { "position": [88.4, 840.4], "scale": [0.8, 0.8] },
+        "Sprite": { "texture": "textures/boat", "layer": 1 }
+      }
+    },
+    {
+      "components": {
+        "Transform": { "position": [353.4, 473.4], "rotation": 270, "scale": [0.8, 0.8] },
+        "Sprite": { "texture": "textures/boat", "layer": 1 }
+      }
+    },
+    {
+      "components": {
+        "Transform": { "position": [1518.4, 510.4], "scale": [0.8, 0.8] },
+        "Sprite": { "texture": "textures/boat", "layer": 1 }
+      }
+    },
+    {
+      "components": { "Transform": { "position": [699.5, 245.5] }, "Sprite": { "texture": "textures/carrier", "layer": 1 } }
+    },
+    {
+      "components": { "Transform": { "position": [329.5, 1070.5] }, "Sprite": { "texture": "textures/carrier", "layer": 1 } }
+    },
+    {
+      "prefab": "prefabs/plane",
+      "components": {
+        "Transform": { "position": [704, 181] },
+        "Sprite": { "texture": "textures/f22-spritesheet", "layer": 4 },
+        "SpriteAnimation": { "animation": "animations/jet", "clip": "fly" },
+        "Collider": { "size": [20, 25], "offset": [-1, 1.5] }
+      }
+    },
+    {
+      "prefab": "prefabs/plane",
+      "components": {
+        "Transform": { "position": [701, 316], "rotation": -10 },
+        "Sprite": { "texture": "textures/su27-spritesheet", "layer": 5 },
+        "SpriteAnimation": { "animation": "animations/jet", "clip": "fly" },
+        "RigidBody": { "velocity": [-5.5, -35] },
+        "Collider": { "size": [25, 30], "offset": [1.5, -1] }
+      }
+    },
+    {
+      "prefab": "prefabs/plane",
+      "components": {
+        "Transform": { "position": [480, 536] },
+        "Sprite": { "texture": "textures/bomber-spritesheet", "layer": 5 },
+        "SpriteAnimation": { "animation": "animations/bomber", "clip": "fly" },
+        "Collider": { "size": [32, 32] }
+      }
+    },
+    {
+      "prefab": "prefabs/plane",
+      "components": {
+        "Transform": { "position": [1016, 159], "rotation": -90 },
+        "Sprite": { "texture": "textures/fw190-spritesheet", "layer": 6 },
+        "SpriteAnimation": { "animation": "animations/fw190", "clip": "fly" },
+        "RigidBody": { "velocity": [-50, 0] },
+        "Collider": { "size": [32, 30], "offset": [0, -1] }
+      }
+    },
+    {
+      "components": {
+        "Transform": { "position": [932.8, 191.8], "scale": [0.8, 0.8] },
+        "Sprite": { "texture": "textures/upf7-spritesheet", "layer": 5 },
+        "SpriteAnimation": { "animation": "animations/jet", "clip": "fly" }
+      }
+    },
+    {
+      "components": {
+        "Transform": { "position": [962.8, 191.8], "scale": [0.8, 0.8] },
+        "Sprite": { "texture": "textures/upf7-spritesheet", "layer": 5 },
+        "SpriteAnimation": { "animation": "animations/jet", "clip": "fly" }
+      }
+    },
+    {
+      "components": {
+        "Transform": { "position": [992.8, 191.8], "scale": [0.8, 0.8] },
+        "Sprite": { "texture": "textures/upf7-spritesheet", "layer": 5 },
+        "SpriteAnimation": { "animation": "animations/jet", "clip": "fly" }
+      }
+    },
+    {
+      "prefab": "prefabs/plane",
+      "components": {
+        "Transform": { "position": [333, 1001] },
+        "Sprite": { "texture": "textures/su27-spritesheet", "layer": 5 },
+        "SpriteAnimation": { "animation": "animations/jet", "clip": "fly" },
+        "RigidBody": { "velocity": [0, -50] },
+        "Collider": { "size": [32, 32] },
+        "Script": {
+          "properties": {
+            "shot_interval": 1,
+            "shot_lifetime": 5,
+            "shot_damage": 10,
+            "path": "patrol",
+            "shot_velocity": [0, -200]
+          }
+        }
+      }
+    },
+    {
+      "prefab": "prefabs/plane",
+      "components": {
+        "Transform": { "position": [26, 26], "rotation": 90 },
+        "Sprite": { "texture": "textures/f22-spritesheet", "layer": 5 },
+        "SpriteAnimation": { "animation": "animations/jet", "clip": "fly" },
+        "Collider": { "size": [32, 32] },
+        "Script": {
+          "properties": {
+            "shot_velocity": [200, 0],
+            "shot_interval": 1,
+            "shot_lifetime": 1,
+            "shot_damage": 10,
+            "path": "wave"
+          }
+        }
+      }
+    },
+    {
+      "prefab": "prefabs/enemy",
+      "components": {
+        "Transform": { "position": [1200, 555] },
+        "Sprite": { "texture": "textures/truck-ford-right" },
+        "RigidBody": { "velocity": [40, 0] },
+        "Collider": { "size": [25, 16], "offset": [0, 2] },
+        "Script": { "properties": {} }
+      }
+    },
+    {
+      "prefab": "prefabs/obstacle",
+      "components": {
+        "Transform": { "position": [1330, 547] },
+        "Sprite": { "texture": "textures/obstacles-7", "layer": 2 },
+        "Collider": { "size": [16, 16] }
+      }
+    },
+    {
+      "prefab": "prefabs/obstacle",
+      "components": {
+        "Transform": { "position": [1330, 563] },
+        "Sprite": { "texture": "textures/obstacles-7", "layer": 2 },
+        "Collider": { "size": [16, 16] }
+      }
+    }
+  ]
+}

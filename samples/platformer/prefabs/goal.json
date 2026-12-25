@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "name": "goal",
+  "components": {
+    "Transform": {},
+    "Sprite": { "texture": "textures/goal", "layer": 2 },
+    "SpriteAnimation": { "animation": "animations/goal", "clip": "glow" },
+    "Collider": { "size": [10, 30], "sensor": true, "layer": "pickup", "collides_with": ["player"] },
+    "Script": { "script": "scripts/touch", "properties": { "kind": "goal" } }
+  }
+}

@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "tags": [
+    "fighter"
+  ],
+  "components": {
+    "Transform": {},
+    "Sprite": {
+      "texture": "textures/barrel",
+      "layer": 5
+    },
+    "SpriteAnimation": {
+      "animation": "animations/barrel",
+      "clip": "idle"
+    },
+    "Script": {
+      "script": "scripts/barrel"
+    }
+  }
+}

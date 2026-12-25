@@ -1,0 +1,72 @@
+name: Set up the build
+description: Installs what the build needs and restores the caches
+
+inputs:
+  cache-key:
+    description: Name of the build, so that different builds do not share a cache
+    required: true
+
+runs:
+  using: composite
+  steps:
+    # SDL loads these libraries at runtime, but needs their headers to build.
+    - name: Install Linux packages
+      if: runner.os == 'Linux'
+      shell: bash
+      run: |
+        sudo apt-get update
+        sudo apt-get install -y ninja-build ccache pkg-config \
+          libx11-dev libxext-dev libxrandr-dev libxcursor-dev libxfixes-dev libxi-dev libxss-dev libxtst-dev \
+          libwayland-dev wayland-protocols libdecor-0-dev libxkbcommon-dev libdrm-dev libgbm-dev \
+          libgl1-mesa-dev libgles2-mesa-dev libegl1-mesa-dev \
+          libasound2-dev libpulse-dev libpipewire-0.3-dev libdbus-1-dev libudev-dev
+
+    - name: Install macOS packages
+      if: runner.os == 'macOS'
+      shell: bash
+      run: |
+        for tool in ninja ccache; do
+          command -v "$tool" || brew install "$tool"
+        done
+
+    - name: Install Windows packages
+      if: runner.os == 'Windows'
+      shell: pwsh
+      run: |
+        foreach ($tool in "ninja", "ccache") {
+          if (-not (Get-Command $tool -ErrorAction SilentlyContinue)) { choco install $tool -y --no-progress }
+        }
+
+    # Ninja needs the environment of a Visual Studio command prompt.
+    - name: Set up Visual C++
+      if: runner.os == 'Windows'
+      shell: pwsh
+      run: |
+        $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
+        $vs = & $vswhere -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
+        if (-not $vs) { throw "Visual C++ was not found" }
+        $lines = cmd /s /c "`"$vs\VC\Auxiliary\Build\vcvars64.bat`" >nul && set"
+        foreach ($line in $lines) {
+          $name, $value = $line -split "=", 2
+          if ($name -and $value -and [Environment]::GetEnvironmentVariable($name) -ne $value) {
+            "$name=$value" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          }
+        }
+
+    - name: Configure the compiler cache
+      shell: bash
+      run: |
+        {
+          echo "CCACHE_DIR=${{ runner.temp }}/ccache"
+          echo "CCACHE_BASEDIR=${{ github.workspace }}"
+          echo "CCACHE_MAXSIZE=500M"
+          echo "CMAKE_C_COMPILER_LAUNCHER=ccache"
+          echo "CMAKE_CXX_COMPILER_LAUNCHER=ccache"
+        } >> "$GITHUB_ENV"
+
+    - name: Restore the compiler cache
+      uses: actions/cache@v5
+      with:
+        path: ${{ runner.temp }}/ccache
+        key: ccache-${{ inputs.cache-key }}-${{ github.sha }}
+        restore-keys: ccache-${{ inputs.cache-key }}-

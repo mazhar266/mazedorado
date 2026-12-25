@@ -1,0 +1,80 @@
+name: Release
+
+# A tag such as v2.0.0 builds the packages and attaches them to a GitHub release.
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    name: Package ${{ matrix.name }}
+    strategy:
+      matrix:
+        include:
+          # The C++ runtime is linked in, so that the package does not depend on the compiler version.
+          - { name: Linux, os: ubuntu-24.04, flags: "-DCMAKE_EXE_LINKER_FLAGS='-static-libstdc++ -static-libgcc'" }
+          - { name: Windows, os: windows-2022, flags: "-DCMAKE_C_COMPILER=cl -DCMAKE_CXX_COMPILER=cl" }
+          - { name: macOS, os: macos-15, flags: "" }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v6
+      - uses: ./.github/actions/setup
+        with:
+          cache-key: release-${{ matrix.name }}
+      - name: Compare the tag with the project version
+        run: |
+          version=$(sed -nE 's/^ *VERSION ([0-9]+\.[0-9]+\.[0-9]+)$/\1/p' CMakeLists.txt)
+          case "$GITHUB_REF_NAME" in
+            "v$version"|"v$version"-*) ;;
+            *) echo "Tag $GITHUB_REF_NAME does not match project version $version"; exit 1 ;;
+          esac
+      - name: Build and test
+        run: |
+          cmake --preset release ${{ matrix.flags }}
+          cmake --build --preset release
+          ctest --preset release --parallel 3
+      - name: Package
+        run: cpack --config build/release/CPackConfig.cmake -B packages
+      - name: Run every sample from the package
+        env:
+          SDL_VIDEODRIVER: dummy
+          SDL_AUDIODRIVER: dummy
+        run: |
+          mkdir unpacked
+          cmake -E chdir unpacked cmake -E tar xf "$(ls -d "$PWD"/packages/mazedorado-*.*)"
+          cd unpacked/*
+          for project in samples/*/project.json; do
+            ./maze_player "$(dirname "$project")" --frames 60 --fixed --hidden --strict
+          done
+      - uses: actions/upload-artifact@v6
+        with:
+          name: package-${{ matrix.name }}
+          path: packages/mazedorado-*.*
+          if-no-files-found: error
+
+  release:
+    name: Publish
+    needs: package
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v7
+        with:
+          path: packages
+          merge-multiple: true
+      - name: Create the GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          options=()
+          case "$GITHUB_REF_NAME" in *-*) options+=(--prerelease) ;; esac
+          gh release create "$GITHUB_REF_NAME" packages/* \
+            --repo "$GITHUB_REPOSITORY" --title "Mazedorado ${GITHUB_REF_NAME#v}" --generate-notes "${options[@]}"

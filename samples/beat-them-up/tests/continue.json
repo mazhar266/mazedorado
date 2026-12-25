@@ -1,0 +1,8 @@
+[
+  {"frame": 10, "binding": "key:return", "value": 1},
+  {"frame": 11, "binding": "key:return", "value": 0},
+  {"frame": 60, "binding": "key:right", "value": 1},
+  {"frame": 330, "binding": "key:right", "value": 0},
+  {"frame": 3902, "binding": "key:return", "value": 1},
+  {"frame": 3903, "binding": "key:return", "value": 0}
+]

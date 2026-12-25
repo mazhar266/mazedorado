@@ -1,0 +1,101 @@
+{
+  "version": 1,
+  "frame_size": [
+    96,
+    63
+  ],
+  "columns": 10,
+  "clips": {
+    "idle": {
+      "frames": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "fps": 7
+    },
+    "walk": {
+      "frames": [
+        10,
+        11,
+        12,
+        13,
+        14,
+        15,
+        16,
+        17,
+        18,
+        19
+      ],
+      "fps": 14
+    },
+    "jab": {
+      "frames": [
+        20,
+        21,
+        22
+      ],
+      "fps": 16,
+      "loop": false
+    },
+    "punch": {
+      "frames": [
+        30,
+        31,
+        32
+      ],
+      "fps": 13,
+      "loop": false
+    },
+    "kick": {
+      "frames": [
+        40,
+        41,
+        42,
+        43,
+        44
+      ],
+      "fps": 14,
+      "loop": false
+    },
+    "jump": {
+      "frames": [
+        50,
+        51,
+        52,
+        53
+      ],
+      "fps": 7,
+      "loop": false
+    },
+    "jump_kick": {
+      "frames": [
+        60,
+        61,
+        62
+      ],
+      "fps": 12,
+      "loop": false
+    },
+    "dive_kick": {
+      "frames": [
+        70,
+        71,
+        72,
+        73,
+        74
+      ],
+      "fps": 16,
+      "loop": false
+    },
+    "hurt": {
+      "frames": [
+        80,
+        81
+      ],
+      "fps": 8,
+      "loop": false
+    }
+  }
+}

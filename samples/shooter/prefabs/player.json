@@ -1,0 +1,18 @@
+{
+  "version": 1,
+  "name": "player",
+  "tags": ["player"],
+  "components": {
+    "Transform": {},
+    "Sprite": { "texture": "textures/player", "pivot": [0.42, 0.5], "layer": 5 },
+    "RigidBody": { "gravity_scale": 0, "fixed_rotation": true },
+    "Collider": {
+      "shape": "circle",
+      "size": [18, 18],
+      "friction": 0,
+      "layer": "player",
+      "collides_with": ["enemy", "wall", "enemy_shot", "pickup"]
+    },
+    "Script": { "script": "scripts/player" }
+  }
+}

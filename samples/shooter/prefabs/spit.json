@@ -1,0 +1,18 @@
+{
+  "version": 1,
+  "name": "spit",
+  "components": {
+    "Transform": {},
+    "Sprite": { "texture": "textures/spit", "layer": 6 },
+    "RigidBody": { "gravity_scale": 0, "bullet": true, "fixed_rotation": true },
+    "Collider": {
+      "shape": "circle",
+      "size": [8, 8],
+      "friction": 0,
+      "layer": "enemy_shot",
+      "collides_with": ["player", "wall"],
+      "sensor": true
+    },
+    "Script": { "script": "scripts/bullet", "properties": { "lifetime": 4, "color": [246, 117, 122] } }
+  }
+}
