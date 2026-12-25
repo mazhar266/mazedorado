@@ -5,7 +5,7 @@ Last updated: 25 December 2026. This is a proposal; change anything that does no
 | Version | What it is | State |
 |---|---|---|
 | Mazedorado 1 | 2D engine in C++17, SDL2 and Lua | This repository |
-| Mazedorado 2 | General purpose **2D** engine | Planned |
+| Mazedorado 2 | General purpose **2D** engine, in a new repository | Planned |
 | Mazedorado 3 | **3D** engine, built on the core of version 2 | Later |
 
 "General purpose" here means that one engine can make a shooter, a platformer, an RPG or a puzzle game **without changing C++ code**.
@@ -32,7 +32,7 @@ Last updated: 25 December 2026. This is a proposal; change anything that does no
 | Custom map text format, one digit per tile coordinate | Tiled (`.tmj`) maps with layers |
 | Frame rate not limited | Fixed time step for logic, separate rendering |
 | Input handled as raw key presses | Named actions (`jump`, `fire`) mapped to keyboard and gamepad |
-| Component pools use hash maps | Sparse set storage (or adopt EnTT) |
+| Component pools use hash maps | Your own sparse set storage |
 | Log prints every component change and keeps all of it | Log levels and a size limit |
 | No automated tests | Unit tests for the core, a headless smoke test in CI |
 
@@ -40,7 +40,7 @@ Last updated: 25 December 2026. This is a proposal; change anything that does no
 
 ```
 engine/
-  core/       logging, memory, time, events, math
+  core/       logging, memory, time, events, math, jobs, profiling
   platform/   window, input, files (SDL3)
   ecs/        entities, components, systems
   assets/     loading, handles, hot reload
@@ -60,9 +60,9 @@ docs/
 | # | Milestone | Main work | Done when |
 |---|---|---|---|
 | M0 | Foundation | New repository, CMake, CI, tests, formatting, SDL3 window | A blank window builds and runs on all three systems |
-| M1 | Core | Game loop, logging, input actions, asset handles | A sprite moves with keyboard and gamepad at the same speed on any machine |
+| M1 | Core | Game loop, logging, input actions, asset handles, job system, profiler | A sprite moves with keyboard and gamepad at the same speed on any machine |
 | M2 | ECS and scenes | Component storage, component registry, scene load and save | A scene saved to a file loads back the same |
-| M3 | 2D features | Batched sprites, animation, camera, Tiled maps, Box2D, audio, UI text | A platformer level is playable |
+| M3 | 2D features | Batched sprites, off-screen culling, animation, camera, Tiled maps, Box2D, audio, UI text | A platformer level is playable |
 | M4 | Scripting | Full Lua API, script hot reload, clear error messages | The version 1 tank game is rebuilt with no game code in C++ |
 | M5 | Editor | Scene view, entity inspector, asset browser, play and stop | A small level is made without editing files by hand |
 | M6 | Prove it | Three samples: top-down shooter, platformer, small RPG (dialogue, inventory, save) | All three run on the same engine build |
@@ -80,17 +80,63 @@ Start after version 2.0 is released.
 
 **Reuse:** core, platform, ECS, assets, audio, scripting, scene format and editor shell.
 
-**New:** 3D renderer, 3D transforms and scene hierarchy, model import, physics and skeletal animation.
+**New:** 3D renderer, 3D transforms and scene hierarchy, model import, Jolt physics and skeletal animation.
+
+### Rendering approach
+
+Write your own renderer on top of **NRI** (NVIDIA Render Interface, MIT licence). It gives one C++ interface over Vulkan, Direct3D 12 and Metal, including ray tracing and mesh shaders.
+
+SDL_GPU, suggested earlier, is not enough: it has no ray tracing, mesh shaders or bindless resources. SDL3 stays for windows, input and audio.
+
+- **Shaders:** write once in Slang, compile for each graphics API.
+- **Render graph:** every pass declares what it reads and writes; the engine orders passes and manages GPU memory and barriers.
+- **Feature detection:** check the GPU at startup and fall back to a simpler path when a feature is missing.
+- **Metal:** NRI's native backend needs macOS 26 or newer. Check early that ray tracing and mesh shaders work there; NRI's documentation does not confirm it.
+
+### Graphics features
+
+"All new graphics technologies" keeps growing, so this is the list that counts. Add to it as needed.
+
+| Tier | Features | Needed for |
+|---|---|---|
+| 1. Basics | PBR materials, many lights (clustered), cascaded shadows, HDR, bloom, tone mapping, anti-aliasing (TAA), ambient occlusion | Version 3.0 |
+| 2. GPU driven | Bindless resources, compute culling, indirect drawing, mesh shaders and meshlets, async compute | Version 3.0 |
+| 3. Ray tracing | Ray traced shadows, reflections and global illumination, denoising, optional path tracer | Version 3.x |
+| 4. Upscaling | DLSS, FSR, XeSS, frame generation (each vendor SDK has its own licence) | Version 3.x |
+| Watch list | Work graphs, neural rendering, virtualized geometry | Decide later |
+
+### Optimization techniques
+
+| Area | Techniques |
+|---|---|
+| Culling | Frustum, back face, occlusion (Hi-Z), distance, small object, meshlet, light |
+| Geometry | Level of detail, instancing, batching, mesh and vertex cache optimization, impostors |
+| Textures and memory | Mipmaps, BC and ASTC compression, streaming, custom allocators, object pools |
+| CPU | Job system across cores, cache friendly ECS data, spatial structures (BVH, grid) |
+| World | Asynchronous loading, scene streaming, sleeping distant objects |
+| Measuring | CPU and GPU profiler (Tracy), graphics debugger (RenderDoc, PIX, Xcode), frame time budgets |
+
+Measure before optimizing: each technique needs a test scene that shows the gain.
+
+### Other engine systems
+
+Particles (on the GPU), animation blending and inverse kinematics, navigation meshes and AI behaviour, 3D audio, game UI and save data.
+
+### Milestones
 
 | # | Milestone | Done when |
 |---|---|---|
-| N0 | Renderer on SDL_GPU | A textured, rotating mesh with a free camera |
-| N1 | glTF models and materials | An imported model renders with its textures |
-| N2 | Lighting and shadows | A scene with sun, point lights and shadows |
-| N3 | Physics (Jolt or Box3D) and character controller | A player walks around a level |
-| N4 | Skeletal animation | A character blends between idle and run |
-| N5 | Editor in 3D | Objects are placed and moved with gizmos |
-| N6 | Sample game | A small 3D game is finished and packaged |
+| N0 | NRI, shaders and render graph | A textured, rotating mesh with a free camera on all three systems |
+| N1 | glTF models and PBR materials | An imported model renders with its textures |
+| N2 | Lighting, shadows and post processing (tier 1) | A scene with sun, many point lights and shadows |
+| N3 | Jolt physics and character controller | A player walks around a level |
+| N4 | Culling, level of detail and streaming | A large scene stays within its frame time budget |
+| N5 | GPU driven rendering (tier 2) | 100,000 objects drawn with culling done on the GPU |
+| N6 | Skeletal animation and particles | A character blends between idle and run |
+| N7 | Editor in 3D | Objects are placed and moved with gizmos |
+| N8 | Sample game | A small 3D game is finished and packaged (version 3.0) |
+| N9 | Ray tracing (tier 3) | Ray traced effects can be switched on and off in the sample |
+| N10 | Upscaling (tier 4) | The sample runs with an upscaler on supported GPUs |
 
 ### Choices in version 2 that help version 3
 
@@ -98,18 +144,20 @@ Start after version 2.0 is released.
 - Do not assume positions are 2D in the core, scene format or editor inspector.
 - Give assets stable IDs, not file paths, in scene files.
 
-## Open decisions
+## Decisions
 
-| Decision | Suggestion | Why |
+| Decision | Choice | State |
 |---|---|---|
-| Where version 2 lives | A new repository, `mazedorado2` | Version 1 stays small and readable |
-| ECS | Write your own again | Good learning; switch to EnTT if it slows you down |
-| Lua version and binding | Lua 5.4 with sol2 at first | It works today; check sol2 support before moving to 5.5 |
-| 2D renderer | `SDL_Renderer` behind the interface | Simple now; can move to SDL_GPU later |
-| 3D physics | Decide at N3 | Jolt is well established; Box3D was released in 2026 |
+| Version 2 scope | 2D only | Decided |
+| Where version 2 lives | A new repository, `mazedorado2` | Decided |
+| ECS | Write your own again | Decided |
+| 3D physics | Jolt | Decided |
+| 3D rendering | Own renderer on NRI | Proposed |
+| Lua version and binding | Lua 5.4 with sol2 at first; check sol2 support before 5.5 | Proposed |
+| 2D renderer | `SDL_Renderer` behind the interface | Proposed |
+| Networking | Not planned; say if version 3 needs multiplayer | Open |
 
 ## Next steps
 
-1. Confirm that version 2 is 2D only.
-2. Decide the open items needed for M0: repository and ECS.
-3. Create the repository and do M0.
+1. Create the empty `mazedorado2` repository.
+2. Do M0: CMake, CI, tests and a blank SDL3 window.
