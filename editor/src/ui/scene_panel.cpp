@@ -14,6 +14,7 @@
 #include "maze/render2d/scene_renderer.hpp"
 #include "maze/script/script_system.hpp"
 #include "ui/editor_ui.hpp"
+#include "ui/imgui_layer.hpp"
 
 namespace maze::editor {
 
@@ -230,7 +231,7 @@ void EditorUi::draw_edit_view(Vec2 origin, Vec2 size, float pixels) {
             draw_create_menu(menu_position_);
             ImGui::EndMenu();
         }
-        if (ImGui::MenuItem("Paste", "Ctrl+V", false, session_->can_paste()))
+        if (ImGui::MenuItem("Paste", shortcut_label("Ctrl+V").c_str(), false, session_->can_paste()))
             action([this] { return session_->paste({grid_.size, grid_.size}); });
         ImGui::EndPopup();
     }
@@ -497,8 +498,8 @@ void EditorUi::draw_entity_menu(EntityKey key) {
         rename_focus_ = true;
         focus_panel_ = "Entities";
     }
-    if (ImGui::MenuItem("Copy", "Ctrl+C")) session_->copy_selection();
-    if (ImGui::MenuItem("Duplicate", "Ctrl+D"))
+    if (ImGui::MenuItem("Copy", shortcut_label("Ctrl+C").c_str())) session_->copy_selection();
+    if (ImGui::MenuItem("Duplicate", shortcut_label("Ctrl+D").c_str()))
         action([this] { return doc().duplicate(doc().selection(), {grid_.size, grid_.size}); });
     if (ImGui::MenuItem("Delete", "Del")) action([this] { return doc().remove(doc().selection()); });
     ImGui::Separator();

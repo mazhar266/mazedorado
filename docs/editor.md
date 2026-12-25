@@ -63,6 +63,8 @@ Click the picture to give the game the keyboard and mouse. **Pause** (F6) stops 
 
 ## Keyboard and mouse
 
+On a Mac, use Cmd instead of Ctrl.
+
 | Input | Action |
 |---|---|
 | click, Ctrl+click | select, add to the selection |

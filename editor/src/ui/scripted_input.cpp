@@ -29,6 +29,8 @@ std::string lower(std::string text) {
 }
 
 Result<ImGuiKey> find_key(const std::string& name) {
+    // "ctrl" is the key for shortcuts, which is Cmd on a Mac. Dear ImGui expects the key that is really pressed.
+    if (name == "ctrl" && ImGui::GetIO().ConfigMacOSXBehaviors) return ImGuiMod_Super;
     static const std::map<std::string, ImGuiKey> modifiers = {
         {"ctrl", ImGuiMod_Ctrl}, {"shift", ImGuiMod_Shift}, {"alt", ImGuiMod_Alt}};
     if (const auto it = modifiers.find(name); it != modifiers.end()) return it->second;

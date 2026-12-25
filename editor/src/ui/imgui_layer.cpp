@@ -99,6 +99,13 @@ void add_fonts(ImFontAtlas& atlas, const std::vector<std::filesystem::path>& fil
 
 }  // namespace
 
+std::string shortcut_label(std::string text) {
+    if (!ImGui::GetIO().ConfigMacOSXBehaviors) return text;
+    for (std::size_t at = 0; (at = text.find("Ctrl", at)) != std::string::npos; at += 3)
+        text.replace(at, 4, "Cmd");
+    return text;
+}
+
 ImGuiLayer::ImGuiLayer(Window& window, Renderer2D& renderer, const std::filesystem::path& layout_file,
                        const std::vector<std::filesystem::path>& fonts)
     : window_(&window), renderer_(&renderer), layout_file_(path_to_utf8(layout_file)) {

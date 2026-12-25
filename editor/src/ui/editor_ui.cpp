@@ -1,4 +1,5 @@
 #include "ui/editor_ui.hpp"
+#include "ui/imgui_layer.hpp"
 
 #include <SDL3/SDL_events.h>
 #include <imgui.h>
@@ -143,7 +144,7 @@ void EditorUi::draw_menu_bar() {
     if (!ImGui::BeginMainMenuBar()) return;
     const bool editing = !session_->playing();
     if (ImGui::BeginMenu("File")) {
-        if (ImGui::MenuItem("New scene", "Ctrl+N", false, editing))
+        if (ImGui::MenuItem("New scene", shortcut_label("Ctrl+N").c_str(), false, editing))
             action([this]() -> Result<void> {
                 if_saved([this] {
                     check(session_->new_scene());
@@ -151,13 +152,15 @@ void EditorUi::draw_menu_bar() {
                 });
                 return {};
             });
-        if (ImGui::MenuItem("Open scene...", "Ctrl+O", false, editing)) open_dialog(Dialog::OpenScene);
-        if (ImGui::MenuItem("Save scene", "Ctrl+S", false, editing))
+        if (ImGui::MenuItem("Open scene...", shortcut_label("Ctrl+O").c_str(), false, editing))
+            open_dialog(Dialog::OpenScene);
+        if (ImGui::MenuItem("Save scene", shortcut_label("Ctrl+S").c_str(), false, editing))
             action([this]() -> Result<void> {
                 save();
                 return {};
             });
-        if (ImGui::MenuItem("Save scene as...", "Ctrl+Shift+S", false, editing)) open_dialog(Dialog::SaveSceneAs);
+        if (ImGui::MenuItem("Save scene as...", shortcut_label("Ctrl+Shift+S").c_str(), false, editing))
+            open_dialog(Dialog::SaveSceneAs);
         ImGui::Separator();
         if (ImGui::MenuItem("New project...", nullptr, false, editing)) open_dialog(Dialog::NewProject);
         if (ImGui::MenuItem("Open project...", nullptr, false, editing)) open_dialog(Dialog::OpenProject);
@@ -168,27 +171,29 @@ void EditorUi::draw_menu_bar() {
                 return {};
             });
         ImGui::Separator();
-        if (ImGui::MenuItem("Quit", "Ctrl+Q")) request_quit();
+        if (ImGui::MenuItem("Quit", shortcut_label("Ctrl+Q").c_str())) request_quit();
         ImGui::EndMenu();
     }
     if (ImGui::BeginMenu("Edit")) {
         const std::string undo = doc().can_undo() ? "Undo " + doc().undo_label() : "Undo";
         const std::string redo = doc().can_redo() ? "Redo " + doc().redo_label() : "Redo";
         const bool selected = editing && !doc().selection().empty();
-        if (ImGui::MenuItem((undo + "###undo").c_str(), "Ctrl+Z", false, editing && doc().can_undo()))
+        if (ImGui::MenuItem((undo + "###undo").c_str(), shortcut_label("Ctrl+Z").c_str(), false,
+                            editing && doc().can_undo()))
             action([this] { return doc().undo(); });
-        if (ImGui::MenuItem((redo + "###redo").c_str(), "Ctrl+Y", false, editing && doc().can_redo()))
+        if (ImGui::MenuItem((redo + "###redo").c_str(), shortcut_label("Ctrl+Y").c_str(), false,
+                            editing && doc().can_redo()))
             action([this] { return doc().redo(); });
         ImGui::Separator();
-        if (ImGui::MenuItem("Copy", "Ctrl+C", false, selected)) session_->copy_selection();
-        if (ImGui::MenuItem("Paste", "Ctrl+V", false, editing && session_->can_paste()))
+        if (ImGui::MenuItem("Copy", shortcut_label("Ctrl+C").c_str(), false, selected)) session_->copy_selection();
+        if (ImGui::MenuItem("Paste", shortcut_label("Ctrl+V").c_str(), false, editing && session_->can_paste()))
             action([this] { return session_->paste({grid_.size, grid_.size}); });
-        if (ImGui::MenuItem("Duplicate", "Ctrl+D", false, selected))
+        if (ImGui::MenuItem("Duplicate", shortcut_label("Ctrl+D").c_str(), false, selected))
             action([this] { return doc().duplicate(doc().selection(), {grid_.size, grid_.size}); });
         if (ImGui::MenuItem("Delete", "Del", false, selected))
             action([this] { return doc().remove(doc().selection()); });
         ImGui::Separator();
-        if (ImGui::MenuItem("Select all", "Ctrl+A", false, editing)) {
+        if (ImGui::MenuItem("Select all", shortcut_label("Ctrl+A").c_str(), false, editing)) {
             std::vector<EntityKey> all;
             for (std::size_t i = 0; i < doc().size(); ++i)
                 all.push_back(doc().at(i).key);

@@ -6,6 +6,7 @@
 
 #include "maze/assets/asset_manager.hpp"
 #include "ui/editor_ui.hpp"
+#include "ui/imgui_layer.hpp"
 
 namespace maze::editor {
 
@@ -201,7 +202,8 @@ void EditorUi::draw_dialogs() {
         }
         break;
     case Dialog::Import: {
-        ImGui::TextUnformatted("The files are copied into the project. Hold Ctrl to select several.");
+        ImGui::TextUnformatted(
+            shortcut_label("The files are copied into the project. Hold Ctrl to select several.").c_str());
         ImGui::Dummy({width, 0.0f});
         browser_.draw(unit * 18.0f);
         if (dialog_buttons("Import", !browser_.selected().empty()) || browser_.activated()) {
@@ -297,7 +299,7 @@ void EditorUi::draw_dialogs() {
             for (const auto& row : kKeys) {
                 ImGui::TableNextRow();
                 ImGui::TableNextColumn();
-                ImGui::TextUnformatted(row[0]);
+                ImGui::TextUnformatted(shortcut_label(row[0]).c_str());
                 ImGui::TableNextColumn();
                 ImGui::TextDisabled("%s", row[1]);
             }

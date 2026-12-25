@@ -14,6 +14,9 @@ class Window;
 
 namespace maze::editor {
 
+// `text` with the key names of this system: on a Mac, Cmd instead of Ctrl. Dear ImGui swaps the keys themselves.
+std::string shortcut_label(std::string text);
+
 class ImGuiLayer {
 public:
     // `layout_file`: where window positions are stored; empty: nowhere. `fonts`: more fonts, for letters that the
