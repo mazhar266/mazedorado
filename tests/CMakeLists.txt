@@ -9,6 +9,12 @@ foreach(module IN ITEMS core platform ecs assets render2d physics2d audio script
 endforeach()
 if(MAZE_BUILD_EDITOR)
     maze_add_tests(editor maze_editor_lib)
+    if(TARGET maze_test_editor AND TARGET maze_player)
+        # A level saved by the editor is run with the real player.
+        add_dependencies(maze_test_editor maze_player)
+        target_compile_definitions(maze_test_editor PRIVATE
+            MAZE_PLAYER_PROGRAM="$<TARGET_FILE:maze_player>")
+    endif()
 endif()
 
 add_subdirectory(smoke)

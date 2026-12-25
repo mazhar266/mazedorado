@@ -1,0 +1,10 @@
+[
+  { "game": "tank", "name": "level1", "frames": 1900, "expect": ["landed in scenes/level1"] },
+  { "game": "tank", "name": "level2", "frames": 6500, "scene": "scenes/level2", "expect": ["landed in scenes/level2"] },
+  { "game": "tank", "name": "gameover", "frames": 900, "expect": ["player destroyed"] },
+  { "game": "shooter", "name": "waves", "frames": 1600, "expect": ["wave 2 cleared"] },
+  { "game": "shooter", "name": "gameover", "frames": 1400, "expect": ["game over"] },
+  { "game": "platformer", "name": "win", "frames": 2300, "expect": ["game won"] },
+  { "game": "rpg", "name": "quest", "frames": 4600, "scene": "scenes/village", "expect": ["game loaded", "quest done"] },
+  { "game": "rpg", "name": "faint", "frames": 900, "scene": "scenes/cave", "expect": ["player fainted"] }
+]

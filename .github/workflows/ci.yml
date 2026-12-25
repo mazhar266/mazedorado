@@ -45,7 +45,7 @@ jobs:
       - name: Build
         run: cmake --build --preset ${{ matrix.preset }}
       - name: Test
-        run: ctest --preset ${{ matrix.preset }}
+        run: ctest --preset ${{ matrix.preset }} --parallel 3
       - name: Compiler cache statistics
         if: always()
         run: ccache --show-stats

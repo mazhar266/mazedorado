@@ -77,7 +77,9 @@ On Windows, write `build\release\bin\maze_player samples\<name>`. All options of
 ctest --preset release
 ```
 
-This runs one test program per module, and every sample for 300 frames without a display. To run only one group: `ctest --preset release -R physics2d` or `-L smoke`.
+This runs one test program per module, starts every sample in the player and the editor without a display, and plays recorded input through whole levels. Add `-j4` to run four tests at the same time. To run only one group: `-R physics2d` (a module), `-L smoke` or `-L replay`.
+
+The recordings are in `samples/<game>/tests`. [tests/smoke/replays.json](tests/smoke/replays.json) says how many frames each one runs and which text the game must have logged at the end.
 
 Before a commit, format the code with clang-format 18, which CI checks:
 
@@ -95,6 +97,9 @@ The programs are not signed. On macOS, run `xattr -dr com.apple.quarantine <fold
 
 ## Documentation
 
+- [Tutorial](docs/tutorial.md): make a small game, step by step
+- [Engine guide](docs/guide.md): the ideas behind the engine
+- [Editor](docs/editor.md)
 - [Architecture and file formats](docs/architecture.md)
 - [Components](docs/components.md)
 - [Lua API](docs/lua-api.md)

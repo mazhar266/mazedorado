@@ -2,11 +2,11 @@
 
 This guide explains the ideas behind Mazedorado 2 and points to the details. If you have never used the engine, do the [tutorial](tutorial.md) first.
 
-Reference: [Lua API](lua-api.md), [components](components.md), [file formats and architecture](architecture.md).
+Reference: [editor](editor.md), [Lua API](lua-api.md), [components](components.md), [file formats and architecture](architecture.md).
 
 ## A game is a folder
 
-A game consists of data files and Lua scripts. It contains no C++, and it runs with `maze_player <folder>`. The same folder opens in the editor with `maze_editor <folder>`.
+A game consists of data files and Lua scripts. It contains no C++, and it runs with `maze_player <folder>`. The same folder opens in the [editor](editor.md) with `maze_editor <folder>`.
 
 | File | Contents |
 |---|---|
