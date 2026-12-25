@@ -16,8 +16,8 @@ A multiplatform 2D game engine for making 2D RolePlaying games. It's being writt
 
 ```bash
 sudo apt install build-essential
-sudo apt install libsdl2-dev libsdl2-image-dev libsdl2-ttf-dev libsdl-mixer-dev
-sudo apt install liblua5.3-dev
+sudo apt install libsdl2-dev libsdl2-image-dev libsdl2-ttf-dev libsdl2-mixer-dev
+sudo apt install liblua5.4-dev
 ```
 
 ## Environment Setup on Mac

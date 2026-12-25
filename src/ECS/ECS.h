@@ -4,6 +4,8 @@
 #include "../Logger/Logger.h"
 #include <vector>
 #include <bitset>
+#include <memory>
+#include <string>
 #include <set>
 #include <deque>
 #include <unordered_map>
