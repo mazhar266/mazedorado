@@ -102,10 +102,8 @@ void Registry::TagEntity(Entity entity, const std::string& tag) {
 }
 
 bool Registry::EntityHasTag(Entity entity, const std::string& tag) const {
-	if (tagPerEntity.find(entity.GetId()) == tagPerEntity.end()) {
-		return false;
-	}
-	return entityPerTag.find(tag)->second == entity;
+	auto taggedEntity = entityPerTag.find(tag);
+	return taggedEntity != entityPerTag.end() && taggedEntity->second == entity;
 }
 
 Entity Registry::GetEntityByTag(const std::string& tag) const {

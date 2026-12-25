@@ -80,9 +80,9 @@ void LevelLoader::LoadLevel(sol::state& lua, const std::unique_ptr<Registry>& re
         for (int x = 0; x < mapNumCols; x++) {
             char ch;
             mapFile.get(ch);
-            int srcRectY = std::atoi(&ch) * tileSize;
+            int srcRectY = (ch - '0') * tileSize;
             mapFile.get(ch);
-            int srcRectX = std::atoi(&ch) * tileSize;
+            int srcRectX = (ch - '0') * tileSize;
             mapFile.ignore();
 
             Entity tile = registry->CreateEntity();

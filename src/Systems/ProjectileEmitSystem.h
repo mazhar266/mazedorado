@@ -24,6 +24,15 @@ class ProjectileEmitSystem: public System {
             eventBus->SubscribeToEvent<KeyPressedEvent>(this, &ProjectileEmitSystem::OnKeyPressed);
         }
 
+        // Sign of the velocity on each axis, or the fallback when the entity is not moving
+        static glm::vec2 GetDirection(const glm::vec2& velocity, const glm::vec2& fallback) {
+            glm::vec2 direction(
+                (velocity.x > 0) - (velocity.x < 0),
+                (velocity.y > 0) - (velocity.y < 0)
+            );
+            return (direction.x == 0 && direction.y == 0) ? fallback : direction;
+        }
+
         void OnKeyPressed(KeyPressedEvent& event) {
             if (event.symbol == SDLK_SPACE) {
                 for (auto entity: GetSystemEntities()) {
@@ -42,14 +51,9 @@ class ProjectileEmitSystem: public System {
 
                         // If parent entity direction is controlled by the keyboard keys, modify the direction of the projectile accordingly
                         glm::vec2 projectileVelocity = projectileEmitter.projectileVelocity;
-                        int directionX = 0;
-                        int directionY = 0;
-                        if (rigidbody.velocity.x > 0) directionX = +1;
-                        if (rigidbody.velocity.x < 0) directionX = -1;
-                        if (rigidbody.velocity.y > 0) directionY = +1;
-                        if (rigidbody.velocity.y < 0) directionY = -1;
-                        projectileVelocity.x = projectileEmitter.projectileVelocity.x * directionX;
-                        projectileVelocity.y = projectileEmitter.projectileVelocity.y * directionY;
+                        glm::vec2 direction = GetDirection(rigidbody.velocity, projectileEmitter.facingDirection);
+                        projectileVelocity.x = projectileEmitter.projectileVelocity.x * direction.x;
+                        projectileVelocity.y = projectileEmitter.projectileVelocity.y * direction.y;
                     
                         // Create new projectile entity and add it to the world
                         Entity projectile = entity.registry->CreateEntity();
@@ -68,6 +72,12 @@ class ProjectileEmitSystem: public System {
             for (auto entity: GetSystemEntities()) {
                 auto& projectileEmitter = entity.GetComponent<ProjectileEmitterComponent>();
                 const auto transform = entity.GetComponent<TransformComponent>();
+
+                // Remember which way the entity was last moving
+                if (entity.HasComponent<RigidBodyComponent>()) {
+                    const auto rigidbody = entity.GetComponent<RigidBodyComponent>();
+                    projectileEmitter.facingDirection = GetDirection(rigidbody.velocity, projectileEmitter.facingDirection);
+                }
 
                 // If emission frequency is zero, bypass re-emission logic
                 if (projectileEmitter.repeatFrequency == 0) {
