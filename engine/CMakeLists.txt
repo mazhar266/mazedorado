@@ -6,7 +6,8 @@ maze_add_module(assets PUBLIC maze::core maze::platform)
 maze_add_module(scene PUBLIC maze::core maze::ecs maze::assets)
 maze_add_module(render2d
     PUBLIC maze::core maze::platform maze::ecs maze::assets
-    PRIVATE SDL3::SDL3 SDL3_image::SDL3_image SDL3_ttf::SDL3_ttf)
+    PRIVATE SDL3::SDL3 SDL3_image::SDL3_image SDL3_ttf::SDL3_ttf
+            maze::harfbuzz maze::sheenbidi maze::unibreak)
 maze_add_module(physics2d
     PUBLIC maze::core maze::ecs maze::assets maze::render2d
     PRIVATE box2d::box2d)
@@ -29,6 +30,6 @@ maze_glob(player_sources "${CMAKE_CURRENT_SOURCE_DIR}/runtime/player")
 maze_has_sources(has_player ${player_sources})
 if(has_player)
     add_executable(maze_player ${player_sources})
-    target_link_libraries(maze_player PRIVATE maze::runtime maze_compile_options)
+    target_link_libraries(maze_player PRIVATE maze::runtime SDL3::SDL3 maze_compile_options)
     set_target_properties(maze_player PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${PROJECT_BINARY_DIR}/bin")
 endif()

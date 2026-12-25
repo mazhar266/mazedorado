@@ -4,6 +4,7 @@
 #
 # Targets for the rest of the project:
 #   SDL3::SDL3  SDL3_image::SDL3_image  SDL3_ttf::SDL3_ttf  SDL3_mixer::SDL3_mixer
+#   maze::harfbuzz  maze::sheenbidi  maze::unibreak
 #   box2d::box2d  maze::json  maze::sol2  maze::imgui  maze::doctest
 
 include(FetchContent)
@@ -44,6 +45,13 @@ function(maze_add_dependency name)
         set(system SYSTEM) # no warnings from their headers
     endif()
     add_subdirectory("${${name}_SOURCE_DIR}" "${${name}_BINARY_DIR}" EXCLUDE_FROM_ALL ${system})
+endfunction()
+
+# The same optimization for libraries that we build with our own rules.
+function(maze_optimize_dependency target)
+    if(NOT MSVC)
+        target_compile_options(${target} PRIVATE $<$<CONFIG:Debug>:-O2>)
+    endif()
 endfunction()
 
 set(maze_github "https://github.com")
@@ -103,6 +111,61 @@ maze_add_dependency(sdl3_mixer
     SDLMIXER_AIFF=OFF SDLMIXER_VOC=OFF SDLMIXER_AU=OFF SDLMIXER_GME=OFF
     SDLMIXER_MOD=OFF SDLMIXER_MIDI=OFF SDLMIXER_OPUS=OFF SDLMIXER_WAVPACK=OFF)
 
+# --- Unicode text ------------------------------------------------------------
+# render2d shapes text itself with these three, so SDL_ttf does not need HarfBuzz.
+
+set(THREADS_PREFER_PTHREAD_FLAG ON)
+find_package(Threads REQUIRED)
+
+# Shaping. One source file includes the whole library; without extra defines it
+# uses no other library and no system font code. Our fonts come from memory.
+maze_fetch(harfbuzz
+    "${maze_github}/harfbuzz/harfbuzz/releases/download/15.2.0/harfbuzz-15.2.0.tar.xz"
+    e2ec49090744383cdbe7df808c1cedaafba06a97be8dc4211fe546ba585f12cb
+    COPYING)
+add_library(maze_harfbuzz STATIC EXCLUDE_FROM_ALL "${harfbuzz_SOURCE_DIR}/src/harfbuzz.cc")
+add_library(maze::harfbuzz ALIAS maze_harfbuzz)
+target_include_directories(maze_harfbuzz SYSTEM PUBLIC "${harfbuzz_SOURCE_DIR}/src")
+target_compile_definitions(maze_harfbuzz PRIVATE
+    HB_NO_GETENV HB_NO_SETLOCALE HB_NO_MMAP HB_NO_OPEN HB_DISABLE_DEPRECATED)
+if(MSVC)
+    target_compile_options(maze_harfbuzz PRIVATE /bigobj /utf-8)
+    target_compile_definitions(maze_harfbuzz PRIVATE NOMINMAX)
+elseif(MINGW)
+    target_compile_options(maze_harfbuzz PRIVATE -Wa,-mbig-obj)
+endif()
+target_link_libraries(maze_harfbuzz PRIVATE Threads::Threads)
+maze_optimize_dependency(maze_harfbuzz)
+
+# Mixed left-to-right and right-to-left text, and the script of every character.
+maze_fetch(sheenbidi
+    "${maze_github}/Tehreer/SheenBidi/archive/refs/tags/v3.1.0.tar.gz"
+    623545ee563622f60e87a8bdb9c4ae708d979416dcaad10d497ac06c5cd5dac1
+    LICENSE)
+list(APPEND maze_licences "sheenbidi-notice=${sheenbidi_SOURCE_DIR}/NOTICE")
+add_library(maze_sheenbidi STATIC EXCLUDE_FROM_ALL "${sheenbidi_SOURCE_DIR}/Source/SheenBidi.c")
+add_library(maze::sheenbidi ALIAS maze_sheenbidi)
+target_include_directories(maze_sheenbidi
+    SYSTEM PUBLIC "${sheenbidi_SOURCE_DIR}/Headers"
+    PRIVATE "${sheenbidi_SOURCE_DIR}/Source")
+target_compile_definitions(maze_sheenbidi PRIVATE SB_CONFIG_UNITY)
+target_link_libraries(maze_sheenbidi PRIVATE Threads::Threads)
+maze_optimize_dependency(maze_sheenbidi)
+
+# Where a line may break, and which characters belong together.
+maze_fetch(unibreak
+    "${maze_github}/adah1972/libunibreak/releases/download/libunibreak_8_0_1/libunibreak-8.0.1.tar.gz"
+    ac0dcc96c395bc86ff7f86f6b91d8b45bc8c39db775f3f1e73f947a11520737b
+    LICENCE)
+set(unibreak_sources
+    unibreakbase.c unibreakdef.c linebreak.c linebreakdata.c linebreakdef.c
+    eastasianwidthdef.c emojidef.c graphemebreak.c wordbreak.c)
+list(TRANSFORM unibreak_sources PREPEND "${unibreak_SOURCE_DIR}/src/")
+add_library(maze_unibreak STATIC EXCLUDE_FROM_ALL ${unibreak_sources})
+add_library(maze::unibreak ALIAS maze_unibreak)
+target_include_directories(maze_unibreak SYSTEM PUBLIC "${unibreak_SOURCE_DIR}/src")
+maze_optimize_dependency(maze_unibreak)
+
 # --- Physics -----------------------------------------------------------------
 
 maze_fetch(box2d
@@ -136,6 +199,7 @@ if(UNIX)
     target_compile_definitions(maze_lua PRIVATE LUA_USE_POSIX)
     target_link_libraries(maze_lua PUBLIC m)
 endif()
+maze_optimize_dependency(maze_lua)
 # The Git archive has no lua.hpp, which sol2 includes.
 file(CONFIGURE OUTPUT "${PROJECT_BINARY_DIR}/lua-include/lua.hpp" @ONLY CONTENT
 "extern \"C\" {

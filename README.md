@@ -16,7 +16,7 @@ This is version 2. [Version 1](https://github.com/mazhar266/mazedorado/tree/main
 
 ## Build
 
-You need CMake 3.24 or newer, Ninja, Git and a C++20 compiler: GCC 13, Clang 17, Visual Studio 2022 or Xcode 15, or a newer version of these. CMake downloads all libraries during the first configuration (about 60 MB) and links them statically, so there is nothing else to install, except on Linux.
+You need CMake 3.24 or newer, Ninja, Git and a C++20 compiler: GCC 13, Clang 17, Visual Studio 2022 or Xcode 15, or a newer version of these. CMake downloads all libraries during the first configuration (about 85 MB) and links them statically, so there is nothing else to install, except on Linux.
 
 ### Linux
 
