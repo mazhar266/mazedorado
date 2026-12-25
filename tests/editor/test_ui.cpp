@@ -128,5 +128,6 @@ TEST_CASE("a failed step gives an exit code") {
     TempDir dir("ui-fail");
     CHECK(run_steps(dir, R"([{"expect": {"entities": 77}}])") == 3);
     CHECK(run_steps(dir, R"([{"key": "nokey"}])") == 3);
+    CHECK(run_steps(dir, R"([{"command": "delete"}])") == 3);
     CHECK(run_steps(dir, R"({"key": "a"})") == 2);
 }

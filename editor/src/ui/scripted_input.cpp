@@ -166,6 +166,8 @@ Result<void> ScriptedInput::run_command(const std::string& name, const Json& ste
     SceneDocument& document = session.document();
     const auto text = [&](const char* key) { return step.at(key).get<std::string>(); };
     const auto asset = [&](const char* key) { return step.at(key).get<AssetId>(); };
+    for (const char* needs_selection : {"delete", "duplicate", "save_prefab", "add_component", "set"})
+        if (name == needs_selection && document.selection().empty()) return Error{"no entity is selected"};
     if (name == "play") return session.play();
     if (name == "stop") return session.stop();
     if (name == "pause") return session.set_paused(true), Result<void>{};
