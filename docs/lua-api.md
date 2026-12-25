@@ -2,7 +2,7 @@
 
 Scripts are Lua 5.4. All engine functions are in the global table `maze`. Positions, sizes and velocities are passed and returned as separate numbers, not as tables. Units and component fields are in [components.md](components.md).
 
-`name?` marks an argument that may be left out. A wrong argument raises an error that names the function and the argument.
+`name?` marks an argument that may be left out. A wrong argument raises an error that names the function and the argument. That includes an asset ID that is not in the manifest or has another type, and numbers that are infinite or not a number.
 
 ## Script files
 
@@ -45,12 +45,14 @@ return Player
 | `on_start()` | once, before the first `on_update`. For an entity spawned during a step, that is the next step |
 | `on_update(dt)` | every step, before physics. `dt` is always the length of a step |
 | `on_late_update(dt)` | every step, after physics, contacts and animation. For things that follow others, such as health bars |
-| `on_contact_begin(other, contact)` | two colliders touch |
+| `on_contact_begin(other, contact)` | two colliders touch. `other` is always valid here |
 | `on_contact_end(other, contact)` | they part. `other:valid()` is false if it was destroyed |
 | `on_animation_end(clip)` | a clip that does not loop reached its end |
-| `on_destroy()` | inside `entity:destroy()`, while the entity still exists. Not called when the scene changes or the game ends |
+| `on_destroy()` | inside `entity:destroy()`, while the entity still exists: all its functions work. Also called when `on_start` has not run yet. Not called when the scene changes or the game ends |
 | `on_reload()` | after the file was changed and loaded again |
 | `runs_when_paused` | set to `true` to get `on_update` and `on_late_update` while the game is paused |
+
+A contact or animation end that comes before `on_start` is delivered right after it. Of the two scripts in a contact, one is called first. If it destroys its own entity, the other script gets neither `on_contact_begin` nor `on_contact_end` for it. So put what both sides need into one of them, for example `other:call("take_damage", 10)` before `self.entity:destroy()`.
 
 In every function, `self.entity` is the entity and `self.properties` its own copy of the properties. Other fields of `self` are free to use. Functions of the script are found through `self`, as in `self:take_damage(10)`.
 
@@ -97,10 +99,10 @@ Call with a colon: `entity:destroy()`. Handles can be compared with `==` and use
 | `apply_impulse(x, y)` | | changes the velocity at once by impulse / mass |
 | `apply_force(x, y)` | | for this step |
 | `mass()` | number | density times area in square meters; 0 for bodies that are not dynamic. A new body has its mass after its first physics step |
-| `play(clip, restart?)` | | plays a clip of `SpriteAnimation`. If the clip already plays, does nothing unless `restart` is true |
+| `play(clip, restart?)` | | plays a clip of `SpriteAnimation`. If the clip already plays, does nothing unless `restart` is true. A clip that reached its end starts again |
 | `has(component)` | bool | |
 | `get(component, field?)` | table, or value of the field | a copy: changing it does not change the component. `nil` when the entity does not have the component |
-| `set(component, fields)` | | sets the given fields. Error if the component is missing |
+| `set(component, fields)` | | sets the given fields. Error if the component is missing. New `properties` of `Script` also reach the script's `self.properties`; another `script` makes a new instance |
 | `add(component, fields?)` | | adds it, or sets the fields if it exists |
 | `remove(component)` | | |
 | `script()` | table or `nil` | the entity's script instance, the `self` of its functions |
@@ -194,12 +196,12 @@ end
 
 ## maze.timer
 
-Timers count game time: they stop during a pause and end when the scene changes. With `owner`, a timer also ends when that entity is destroyed.
+Timers count game time: they stop during a pause and end when the scene changes. With `owner`, a timer also ends when that entity is destroyed. Timers and event handlers made by the startup script end when the first scene starts.
 
 | Function | Returns | Notes |
 |---|---|---|
 | `after(seconds, fn, owner?)` | timer | calls `fn()` once |
-| `every(seconds, fn, owner?)` | timer | calls `fn()` again and again; return `false` from it to stop |
+| `every(seconds, fn, owner?)` | timer | calls `fn()` again and again, at most once per step; return `false` from it to stop |
 | `cancel(timer)` | | ignored if it has ended |
 
 ## maze.events
@@ -224,7 +226,7 @@ Saved games are JSON files in the user's preference folder for this game. A slot
 | `delete(slot)` | `true`, or `nil` and a message | |
 | `list()` | list of slot names | |
 
-Data may contain numbers, strings, booleans and tables. A table is either a list with the keys 1 to n or has only string keys; anything else, and a table that contains itself, raises an error. An empty table is read back as an empty table. Entities cannot be saved: save their positions and values.
+Data may contain numbers, strings, booleans and tables. A table is either a list with the keys 1 to n or has only string keys; anything else, a table that contains itself, and more than 100 tables inside each other raise an error. Strings must be UTF-8. An empty table is read back as an empty table. Entities cannot be saved: save their positions and values.
 
 ## maze.time, maze.math, maze.log, maze.debug
 
@@ -248,11 +250,11 @@ Data may contain numbers, strings, booleans and tables. A table is either a list
 
 Available: the basic functions, `math`, `string`, `table`, `utf8`, `coroutine`, and `os.time`, `os.date`, `os.clock`, `os.difftime`.
 
-Not available: `io`, `debug`, `package`, the rest of `os`, `load`, `loadfile`, `dofile`, `loadstring` and `collectgarbage`.
+Not available: `io`, `debug`, `package`, the rest of `os`, `load`, `loadfile`, `dofile`, `loadstring`, `collectgarbage`, `string.dump` and the metatable field `__gc`.
 
 `require(id)` loads another script by its asset ID, such as `require("scripts/items")`, runs it once and returns its value. Modules survive scene changes.
 
-A callback that runs for more than 2 seconds is stopped with an error.
+A callback that runs for more than 2 seconds is stopped with an error, which `pcall` does not catch. Everything it calls counts, such as event handlers, but not the time to load files. One call of a library function cannot be interrupted: a slow pattern in `string.find` runs to its end.
 
 ## Errors
 
@@ -263,8 +265,8 @@ scripts/player:12: attempt to index a nil value (local 'target')
   entity "player", on_update
 ```
 
-The script of that entity then stops until its file is changed. The rest of the game goes on. An error in a timer or event handler ends that timer or handler. `maze_player --strict` ends the program instead.
+The script of that entity then stops until its file is changed; if the error was in `on_start`, that runs again then. The rest of the game goes on. An error in a timer or event handler ends that timer or handler. `maze_player --strict` ends the program instead.
 
 ## Hot reload
 
-When a script file changes, the engine runs it again and replaces the functions of all instances. `self` keeps its data, and `on_reload` is called. `properties` that were added get their default value; existing ones keep their current value. If the new file has an error, the old version stays. A module loaded with `require` is replaced in the same way if it returns a table; its data fields are replaced too.
+When a script file changes, the engine runs it again and replaces the functions of all instances. `self` keeps its data, and `on_reload` is called. `properties` that were added get their default value; existing ones keep their current value. If the new file has an error, the old version stays. A module loaded with `require` is replaced in the same way if it returns a table; its data fields are replaced too. The table itself stays the same, so scripts that keep it in a local variable see the new functions. Local variables of a file start again with their first value.

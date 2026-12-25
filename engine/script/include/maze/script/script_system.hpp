@@ -32,7 +32,9 @@ struct Script {
     bool operator==(const Script&) const = default;
 };
 
-struct ScriptSource { std::string text; };   // manifest type "script"
+struct ScriptSource {
+    std::string text;
+};   // manifest type "script"
 
 void register_script_components(ComponentRegistry& components);
 void register_script_assets(AssetManager& assets);
