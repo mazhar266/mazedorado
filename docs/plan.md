@@ -1,12 +1,12 @@
 # Mazedorado Roadmap
 
-Last updated: 25 December 2026. This is a proposal; change anything that does not match your goals.
+Last updated: 26 December 2026. This is a proposal; change anything that does not match your goals.
 
 | Version | What it is | State |
 |---|---|---|
 | Mazedorado 1 | 2D engine in C++17, SDL2 and Lua | Done, branch `v1` |
-| Mazedorado 2 | General purpose **2D** engine | In progress, branch `main` |
-| Mazedorado 3 | **3D** engine, built on the core of version 2 | Later |
+| Mazedorado 2 | General purpose **2D** engine | Works and is tested by hand; not released yet. Branch `main` |
+| Mazedorado 3 | General purpose **2D and 3D** engine. Extends version 2, does not replace it | Later |
 
 "General purpose" here means that one engine can make a shooter, a platformer, an RPG or a puzzle game **without changing C++ code**.
 
@@ -73,7 +73,7 @@ M6 is the real test of "general purpose". If a sample needs a C++ change that on
 
 ### Status
 
-As of 25 December 2026. CI builds the engine and passes all tests on Linux, Windows and macOS. Its machines have no screen, sound or gamepad: **nobody has played the games or used the editor by hand on Windows or macOS yet**.
+As of 26 December 2026. CI builds the engine and passes all tests on Linux, Windows and macOS. Its machines have no screen, sound or gamepad. The author has also tested version 2 by hand, and it works properly. The "Missing" column lists what is not confirmed separately; hand tests on Windows and macOS belong to it too.
 
 | # | Status | Evidence | Missing |
 |---|---|---|---|
@@ -105,9 +105,48 @@ Networking, mobile and console builds, visual scripting and 3D.
 
 Start after version 2.0 is released.
 
-**Reuse:** core, platform, ECS, assets, audio, scripting, scene format and editor shell.
+Version 3 is an **extension** of version 2: the same C++20 code base, ECS and Lua scripting. It is not a rewrite. A game can be 2D, 3D, or 3D with a 2D interface on top.
 
-**New:** 3D renderer, 3D transforms and scene hierarchy, model import, Jolt physics and skeletal animation.
+### Scope
+
+| Part | Plan |
+|---|---|
+| C++20 core, job system, SDL3 platform layer, audio | Keep |
+| Own ECS | Keep and extend |
+| Lua scripting | Keep; add 3D functions. Game rules stay in Lua, never in C++ |
+| `render2d` on `SDL_Renderer`, and Box2D | Keep, so 2D games do not depend on the new renderer |
+| Scenes and prefabs | Extend: hierarchy, 3D components, versioned format with migration |
+| Assets | Extend: models, materials, shaders and GPU resources |
+| Editor | Extend: 3D view, gizmos, inspectors for the new components |
+| 3D renderer, Jolt physics, skeletal animation | New modules beside the 2D ones |
+
+**Optional modules**, after 3.0: vehicle physics, terrain with its editor, and procedural environments. Each is its own CMake target that can be switched off, and no engine module may depend on one.
+
+**Not in version 3:** mobile and console builds, a system for realistic digital humans, and tools for film, virtual production or industrial simulation.
+
+### Compatibility with version 2
+
+- Every version 2 project runs without changes: scenes, prefabs, manifests, `project.json` and Lua scripts.
+- The version 2 samples and their replays stay in CI and pass on every change, from the first milestone to the release.
+- New file formats get a higher `version` number. The loader still reads version 1 files; the loaders of version 2 accept only `"version": 1`, so this is new work. Saving an old file from the editor must not change what it means.
+- 2D and 3D rendering stay separate modules. Moving `render2d` onto the new renderer is a later decision, and only if the 2D replays and pictures stay the same.
+
+### Coordinates and units
+
+2D keeps its rules. 3D gets its own, chosen to match glTF and Jolt so that models and physics need little or no conversion:
+
+| | 2D (as in version 2) | 3D (proposed) |
+|---|---|---|
+| Axes | x right, y **down**; z only for draw order | Right-handed, y **up**; a camera looks along -z |
+| Unit | One pixel at zoom 1 | One metre |
+| Angles in files and Lua | Degrees, positive looks clockwise | Degrees, positive by the right-hand rule |
+| Rotation inside the engine | Angle about z | Quaternion |
+| Gravity | Pixels per second², `units_per_meter` converts | Metres per second² |
+
+- A scene is either 2D or 3D and says so in its file. Files without that field are 2D.
+- `Transform` already has three axes for position, rotation and scale, so both kinds use it. The order in which the three angles are applied must be fixed and written down.
+- Conversion happens in as few places as possible: at model import, and where a 3D position is turned into screen coordinates for 2D interface elements. No other module converts.
+- Physics, scripts, scene files and the editor all use the units of the scene. Tests check each boundary.
 
 ### Rendering approach
 
@@ -118,7 +157,11 @@ SDL_GPU, suggested earlier, is not enough: it has no ray tracing, mesh shaders o
 - **Shaders:** write once in Slang, compile for each graphics API.
 - **Render graph:** every pass declares what it reads and writes; the engine orders passes and manages GPU memory and barriers.
 - **Feature detection:** check the GPU at startup and fall back to a simpler path when a feature is missing.
-- **Metal:** NRI's native backend needs macOS 26 or newer. Check early that ray tracing and mesh shaders work there; NRI's documentation does not confirm it.
+- **Metal:** NRI's native backend needs macOS 26 or newer. NRI also lists Metal through MoltenVK, which may cover older systems. Test both, and check which optional features (mesh shaders, ray tracing) work on each.
+
+NRI stays a **proposal until milestone N1**. That prototype runs on real machines with Vulkan, Direct3D 12 and Metal. If a backend fails, change the choice then, before the full renderer is built on it.
+
+**Open question for N1:** `render2d` and the editor draw with `SDL_Renderer`, which cannot simply draw into a frame made by NRI. The prototype must also show text and an ImGui window on top of the 3D picture. The likely answer is a second implementation of the 2D renderer interface on NRI, used only in 3D scenes.
 
 ### Graphics features
 
@@ -127,7 +170,8 @@ SDL_GPU, suggested earlier, is not enough: it has no ray tracing, mesh shaders o
 | Tier | Features | Needed for |
 |---|---|---|
 | 1. Basics | PBR materials, many lights (clustered), cascaded shadows, HDR, bloom, tone mapping, anti-aliasing (TAA), ambient occlusion | Version 3.0 |
-| 2. GPU driven | Bindless resources, compute culling, indirect drawing, mesh shaders and meshlets, async compute | Version 3.0 |
+| 2a. GPU driven, first steps | Instancing, bindless resources, compute culling, indirect drawing | Version 3.0 |
+| 2b. GPU driven, advanced | Mesh shaders and meshlets, async compute | Version 3.x |
 | 3. Ray tracing | Ray traced shadows, reflections and global illumination, denoising, optional path tracer | Version 3.x |
 | 4. Upscaling | DLSS, FSR, XeSS, frame generation (each vendor SDK has its own licence) | Version 3.x |
 | Watch list | Work graphs, neural rendering, virtualized geometry | Decide later |
@@ -151,19 +195,25 @@ Particles (on the GPU), animation blending and inverse kinematics, navigation me
 
 ### Milestones
 
+N0 to N2 are checkpoints: the work after them starts only when they are met.
+
 | # | Milestone | Done when |
 |---|---|---|
-| N0 | NRI, shaders and render graph | A textured, rotating mesh with a free camera on all three systems |
-| N1 | glTF models and PBR materials | An imported model renders with its textures |
-| N2 | Lighting, shadows and post processing (tier 1) | A scene with sun, many point lights and shadows |
-| N3 | Jolt physics and character controller | A player walks around a level |
-| N4 | Culling, level of detail and streaming | A large scene stays within its frame time budget |
-| N5 | GPU driven rendering (tier 2) | 100,000 objects drawn with culling done on the GPU |
-| N6 | Skeletal animation and particles | A character blends between idle and run |
-| N7 | Editor in 3D | Objects are placed and moved with gizmos |
-| N8 | Sample game | A small 3D game is finished and packaged (version 3.0) |
-| N9 | Ray tracing (tier 3) | Ray traced effects can be switched on and off in the sample |
-| N10 | Upscaling (tier 4) | The sample runs with an upscaler on supported GPUs |
+| N0 | **Compatibility** | All version 2 samples, scripts and scenes run unchanged in the version 3 code, and CI checks it on every change |
+| N1 | **Rendering portability** | A prototype draws a textured, rotating mesh with NRI and Slang shaders on real machines with Vulkan, Direct3D 12 and Metal. Text and an ImGui window are drawn on top. The supported macOS versions and GPU features are written down, and NRI is confirmed or replaced |
+| N2 | **3D architecture** | Coordinates, units and conversions are documented and tested; parent and child transforms work; a 3D scene saves and loads back the same; the formats for models and materials are described |
+| N3 | Render graph and 3D renderer | The mesh of N1 is drawn from a scene file, through the render graph, with a free camera on all three systems |
+| N4 | glTF models and PBR materials | An imported model renders with its textures |
+| N5 | Lighting, shadows and post processing (tier 1) | A scene with sun, many point lights and shadows |
+| N6 | Jolt physics and character controller | A player walks around a level, controlled by Lua |
+| N7 | Culling, level of detail and streaming | A large scene stays within its frame time budget |
+| N8 | GPU driven rendering (tier 2a) | 100,000 objects drawn with culling done on the GPU |
+| N9 | Skeletal animation and particles | A character blends between idle and run |
+| N10 | Editor in 3D | Objects are placed and moved with gizmos; 2D projects still open and save as before |
+| N11 | Sample game | A small 3D game without its own C++ is finished and packaged (version 3.0) |
+| N12 | Advanced GPU driven rendering (tier 2b) | The scene of N8 can use mesh shaders where the GPU has them, with a measured gain |
+| N13 | Ray tracing (tier 3) | Ray traced effects can be switched on and off in the sample |
+| N14 | Upscaling (tier 4) | The sample runs with an upscaler on supported GPUs |
 
 ### Choices in version 2 that help version 3
 
@@ -179,7 +229,11 @@ Particles (on the GPU), animation blending and inverse kinematics, navigation me
 | Where version 2 lives | Branch `main` of this repository; version 1 is on `v1` | Decided |
 | ECS | Write your own again | Decided |
 | 3D physics | Jolt | Decided |
-| 3D rendering | Own renderer on NRI | Proposed |
+| Version 3 approach | Extend version 2; no rewrite and no new ECS | Decided |
+| Version 3 scope | General purpose 2D and 3D game engine, desktop only; no film or industrial tools | Decided |
+| 2D in version 3 | Keep `render2d` and Box2D beside the 3D modules | Decided |
+| 3D coordinates | Right-handed, y up, metres | Proposed, settle in N2 |
+| 3D rendering | Own renderer on NRI, shaders in Slang | Proposed, settle in N1 |
 | Lua version and binding | Lua 5.4 with sol2 at first; check sol2 support before 5.5 | Decided |
 | 2D renderer | `SDL_Renderer` behind the interface | Decided |
 | Networking | Not planned; say if version 3 needs multiplayer | Open |
