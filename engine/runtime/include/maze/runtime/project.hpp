@@ -36,6 +36,8 @@ struct Project {
     // 3D: the project uses the 3D renderer and can have scenes of both kinds. 2D: only 2D scenes, as in version 2.
     Dimension dimension = Dimension::Two;
     Vec3 gravity_3d{0.0f, -9.81f, 0.0f};  // metres per second squared
+    // "graphics", only in 3D projects: an object with the keys that parse_render_settings_3d knows. Checked by load.
+    Json graphics_3d = Json::object();
     AudioConfig audio;
     InputMap input;
 

@@ -1,7 +1,9 @@
 #include "model/project_files.hpp"
 
 #include <algorithm>
+#include <charconv>
 #include <cstdint>
+#include <cstring>
 #include <format>
 #include <map>
 #include <set>
@@ -44,9 +46,10 @@ Result<void> copy_into(const fs::path& from, const fs::path& to) {
 }
 
 // Adds a file that is inside the project.
-Result<AssetId> register_file(AssetManager& assets, const AssetId& id, const std::string& type,
-                              const std::string& path) {
+Result<AssetId> register_file(AssetManager& assets, const AssetId& id, const std::string& type, const std::string& path,
+                              Json options = Json::object()) {
     AssetInfo info;
+    info.options = std::move(options);
     info.id = id;
     info.type = type;
     info.path = path;
@@ -109,6 +112,64 @@ Result<void> import_map_files(AssetManager& assets, const fs::path& source, cons
     return {};
 }
 
+// "my%20model.bin" -> "my model.bin"
+std::string decode_uri(std::string_view uri) {
+    std::string text;
+    for (std::size_t i = 0; i < uri.size(); ++i) {
+        int byte = 0;
+        const char* end = uri.data() + std::min(i + 3, uri.size());
+        if (uri[i] == '%' && i + 2 < uri.size() && std::from_chars(uri.data() + i + 1, end, byte, 16).ptr == end) {
+            text += static_cast<char>(byte);
+            i += 2;
+        } else {
+            text += uri[i];
+        }
+    }
+    return text;
+}
+
+// Files that a glTF model needs next to it: its data and pictures.
+Result<std::vector<std::string>> model_files(const fs::path& model) {
+    const std::string name = path_to_utf8(model.filename());
+    const Result<Bytes> data = read_bytes(model);
+    if (!data) return Error{data.error()};
+    std::string_view text(reinterpret_cast<const char*>(data.value().data()), data.value().size());
+    if (text.starts_with("glTF")) {  // binary: a header of 12 bytes, then the length and type of the JSON part
+        std::uint32_t length = 0;
+        if (text.size() >= 20) std::memcpy(&length, text.data() + 12, sizeof length);
+        if (text.size() < 20 || length > text.size() - 20) return Error{name + " is damaged"};
+        text = text.substr(20, length);
+    }
+    const Result<Json> json = parse_json(text, name);
+    if (!json) return Error{json.error()};
+    if (!json.value().is_object()) return Error{name + " is not a glTF model"};
+    std::vector<std::string> files;
+    for (const char* list : {"buffers", "images"}) {
+        const auto entries = json.value().find(list);
+        if (entries == json.value().end() || !entries->is_array()) continue;
+        for (const Json& entry : *entries) {
+            if (!entry.is_object() || !entry.contains("uri") || !entry["uri"].is_string()) continue;
+            const std::string uri = entry["uri"].get<std::string>();
+            if (!uri.starts_with("data:")) files.push_back(decode_uri(uri));
+        }
+    }
+    return files;
+}
+
+Result<void> copy_model(const fs::path& from, const fs::path& to) {
+    const Result<std::vector<std::string>> files = model_files(from);
+    if (!files) return Error{files.error()};
+    for (const std::string& name : files.value()) {
+        const fs::path relative = path_from_utf8(name).lexically_normal();
+        if (relative.is_absolute() || relative.empty() || *relative.begin() == "..")
+            return Error{path_to_utf8(from.filename()) + " uses \"" + name +
+                         "\", which is not below its folder. Put the model and its files into one folder first."};
+        if (Result<void> copied = copy_into(from.parent_path() / relative, to.parent_path() / relative); !copied)
+            return Error{path_to_utf8(from.filename()) + " needs another file: " + copied.error()};
+    }
+    return copy_into(from, to);
+}
+
 }  // namespace
 
 std::string file_url(const fs::path& path) {
@@ -155,6 +216,24 @@ std::string project_slug(std::string_view name) {
     return std::format("game-{:08x}", hash);
 }
 
+Json start_scene_3d() {
+    const Json empty = Json::object();
+    const auto entity = [](const char* name, Json components) {
+        return Json{{"name", name}, {"components", std::move(components)}};
+    };
+    return {{"version", 2},
+            {"dimension", "3d"},
+            {"entities",
+             Json::array({entity("camera", {{"Transform", {{"position", {0, 3, 8}}, {"rotation", {-15, 0, 0}}}},
+                                            {"Camera3D", empty}}),
+                          entity("sun", {{"Transform", {{"position", {0, 5, 0}}, {"rotation", {-50, 30, 0}}}},
+                                         {"DirectionalLight", empty}}),
+                          entity("ground", {{"Transform", {{"position", {0, -0.5, 0}}, {"scale", {30, 1, 30}}}},
+                                            {"MeshRenderer", {{"shape", "box"}, {"color", {150, 156, 148, 255}}}},
+                                            {"Collider3D", empty}}),
+                          entity("environment", {{"Environment", empty}})})}};
+}
+
 Result<void> create_project(const NewProject& options) {
     if (options.dir.empty()) return Error{"choose a folder for the project"};
     if (options.name.empty()) return Error{"give the project a name"};
@@ -169,12 +248,19 @@ Result<void> create_project(const NewProject& options) {
     project.window.height = options.height;
     project.window.scale = options.width <= 640 ? 2.0f : 1.0f;
     project.clear_color = {38, 42, 51, 255};
+    const bool is_3d = options.dimension == Dimension::Three;
+    project.dimension = options.dimension;
+    if (is_3d) project.window.scale = 1.0f;
     project.start_scene = AssetId("scenes/main");
     project.input.actions = {
         {"jump", {"key:space", "pad:south"}}, {"fire", {"key:x", "mouse:left", "pad:west"}}, {"quit", {"key:escape"}}};
     project.input.axes = {
         {"move_x", {"key:left", "key:a", "pad:dpad_left"}, {"key:right", "key:d", "pad:dpad_right"}, {"pad:left_x"}},
         {"move_y", {"key:up", "key:w", "pad:dpad_up"}, {"key:down", "key:s", "pad:dpad_down"}, {"pad:left_y"}}};
+    if (is_3d) {
+        project.input.axes.push_back({"look_x", {}, {}, {"pad:right_x"}});
+        project.input.axes.push_back({"look_y", {}, {}, {"pad:right_y"}});
+    }
 
     const Json manifest = {
         {"version", 1},
@@ -185,7 +271,7 @@ Result<void> create_project(const NewProject& options) {
          {{"Transform",
            {{"position", {static_cast<float>(options.width) / 2.0f, static_cast<float>(options.height) / 2.0f}}}},
           {"Camera", Json::object()}}}};
-    const Json scene = {{"version", 1}, {"entities", Json::array({camera})}};
+    const Json scene = is_3d ? start_scene_3d() : Json{{"version", 1}, {"entities", Json::array({camera})}};
 
     std::error_code error;
     for (const char* file : {"assets.json", "scenes/main.json"})
@@ -196,12 +282,22 @@ Result<void> create_project(const NewProject& options) {
     return project.save();  // last: its presence makes the folder a project
 }
 
-std::optional<std::string> asset_type_for(const fs::path& file) {
+std::optional<std::string> asset_type_for(const fs::path& file, Dimension dimension) {
+    const std::string extension = extension_of(file);
+    if (dimension == Dimension::Three) {
+        if (extension == ".glb" || extension == ".gltf") return "model";
+        if (extension == ".hdr" || extension == ".png" || extension == ".jpg" || extension == ".jpeg") return "image";
+        if (extension == ".json") {
+            const Result<std::string> text = read_text(file);
+            const Result<Json> json = text ? parse_json(text.value(), "") : Result<Json>(Error{""});
+            if (json && is_material(json.value())) return "material";
+        }
+    }
     static const std::map<std::string, std::string> types = {
         {".png", "texture"}, {".jpg", "texture"},    {".jpeg", "texture"}, {".bmp", "texture"}, {".ttf", "font"},
         {".otf", "font"},    {".wav", "sound"},      {".ogg", "sound"},    {".mp3", "sound"},   {".flac", "sound"},
         {".tmj", "tilemap"}, {".json", "animation"}, {".lua", "script"}};
-    const auto it = types.find(extension_of(file));
+    const auto it = types.find(extension);
     if (it == types.end()) return std::nullopt;
     return it->second;
 }
@@ -209,6 +305,50 @@ std::optional<std::string> asset_type_for(const fs::path& file) {
 std::string asset_folder(std::string_view type) {
     if (type == "animation") return "animations";
     return std::string(type) + "s";
+}
+
+bool is_material(const Json& json) {
+    if (!json.is_object() || !json.contains("version")) return false;
+    return std::all_of(json.items().begin(), json.items().end(), [](const auto& item) {
+        static const std::set<std::string> keys = {"version",          "base_color",
+                                                   "base_color_image", "metallic",
+                                                   "roughness",        "metallic_roughness_image",
+                                                   "normal_image",     "normal_scale",
+                                                   "occlusion_image",  "occlusion_strength",
+                                                   "emissive",         "emissive_strength",
+                                                   "emissive_image",   "alpha_mode",
+                                                   "alpha_cutoff",     "double_sided",
+                                                   "uv_scale",         "uv_offset",
+                                                   "uv_rotation"};
+        return keys.contains(item.key());
+    });
+}
+
+std::string material_template() {
+    return Json{{"version", 1}, {"base_color", {200, 200, 200, 255}}, {"metallic", 0}, {"roughness", 0.6}}.dump(2) +
+           "\n";
+}
+
+std::string guess_image_usage(std::string_view file_name) {
+    std::string word;
+    std::string usage = "color";
+    const auto end_word = [&] {
+        for (const char* normal : {"normal", "normals", "nor", "nrm", "norm", "normalgl"})
+            if (word == normal) usage = "normal";
+        for (const char* data : {"roughness", "rough", "metallic", "metalness", "metal", "ao", "occlusion", "orm",
+                                 "arm", "rma", "mask", "height", "displacement", "disp"})
+            if (word == data) usage = "data";
+        word.clear();
+    };
+    for (const char c : file_name) {
+        const char l = lower(c);
+        if (l >= 'a' && l <= 'z')
+            word += l;
+        else
+            end_word();
+    }
+    end_word();
+    return usage;
 }
 
 AssetId free_asset_id(const AssetManager& assets, std::string_view folder, std::string_view name,
@@ -223,16 +363,23 @@ AssetId free_asset_id(const AssetManager& assets, std::string_view folder, std::
     }
 }
 
-Result<AssetId> import_asset(AssetManager& assets, const fs::path& file, std::string type) {
+Result<AssetId> import_asset(AssetManager& assets, const fs::path& file, std::string type, Dimension dimension) {
     std::error_code error;
     if (!fs::is_regular_file(file, error)) return Error{"there is no file " + path_to_utf8(file)};
     if (type.empty()) {
-        const std::optional<std::string> found = asset_type_for(file);
+        const std::optional<std::string> found = asset_type_for(file, dimension);
         if (!found)
             return Error{"files of the type \"" + extension_of(file) +
                          "\" cannot be used. Images: png, jpg, bmp. Sounds: wav, ogg, mp3, flac. Fonts: ttf, otf. "
-                         "Maps: tmj (Tiled). Scripts: lua. Animations: json."};
+                         "Maps: tmj (Tiled). Scripts: lua. Animations: json." +
+                         (dimension == Dimension::Three ? " Models: glb, gltf. Skies: hdr. Materials: json." : "")};
         type = *found;
+    }
+
+    Json options = Json::object();
+    if (type == "image") {
+        const std::string usage = extension_of(file) == ".hdr" ? "hdr" : guess_image_usage(path_to_utf8(file.stem()));
+        if (usage != "color") options["usage"] = usage;
     }
 
     std::set<fs::path> visited;
@@ -243,17 +390,27 @@ Result<AssetId> import_asset(AssetManager& assets, const fs::path& file, std::st
         if (type == "tilemap")
             if (Result<void> done = import_map_files(assets, file, file, visited); !done) return Error{done.error()};
         return register_file(assets, free_asset_id(assets, asset_folder(type), path_to_utf8(file.stem()), {}), type,
-                             *path);
+                             *path, std::move(options));
     }
 
     const std::string extension = extension_of(file);
     const AssetId id = free_asset_id(assets, asset_folder(type), path_to_utf8(file.stem()), extension);
     path = id.str() + extension;
+    if (type == "model" && extension == ".gltf") {
+        // A folder for each: many models call their files "scene.bin" or "texture.png".
+        std::error_code found;
+        fs::path folder = path_from_utf8(id.str());
+        for (int number = 2; fs::exists(assets.root() / folder, found); ++number)
+            folder = path_from_utf8(id.str() + "-" + std::to_string(number));
+        const std::u8string inside_project = (folder / file.filename()).generic_u8string();
+        path = std::string(inside_project.begin(), inside_project.end());
+    }
     const fs::path target = assets.root() / path_from_utf8(*path);
     if (type == "tilemap")
         if (Result<void> done = import_map_files(assets, file, target, visited); !done) return Error{done.error()};
-    if (Result<void> copied = copy_into(file, target); !copied) return Error{copied.error()};
-    return register_file(assets, id, type, *path);
+    if (Result<void> copied = type == "model" ? copy_model(file, target) : copy_into(file, target); !copied)
+        return Error{copied.error()};
+    return register_file(assets, id, type, *path, std::move(options));
 }
 
 Result<AssetId> create_text_asset(AssetManager& assets, const std::string& type, std::string_view name,

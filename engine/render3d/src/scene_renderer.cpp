@@ -1,0 +1,1163 @@
+#include "maze/render3d/scene_renderer.hpp"
+
+#include <algorithm>
+#include <array>
+#include <cmath>
+#include <cstring>
+#include <format>
+#include <map>
+
+#include "maze/core/log.hpp"
+#include "maze/gpu/device.hpp"
+#include "maze/render3d/gpu_renderer_2d.hpp"
+#include "render_graph.hpp"
+#include "scene_extract.hpp"
+#include "shaders/light_grid.hpp"
+#include "shaders/lines.hpp"
+#include "shaders/occlusion.hpp"
+#include "shaders/post.hpp"
+#include "shaders/scene.hpp"
+#include "shaders/sky_light.hpp"
+
+namespace maze {
+
+using namespace scene;
+using gpu::BindGroupEntry;
+using gpu::BindingType;
+using gpu::Format;
+using gpu::State;
+using gpu::TextureUsage;
+
+namespace {
+
+constexpr Format kPicture = Format::RGBA16Float;
+constexpr Format kDepth = Format::Depth32Float;
+constexpr Format kMotion = Format::RG16Float;
+constexpr Format kBloom = Format::RG11B10Float;
+constexpr int kSpecularSize = 128;
+constexpr int kSpecularLevels = 6;
+constexpr int kDiffuseSize = 16;
+constexpr int kTableSize = 64;
+constexpr int kBloomSteps = 6;
+
+float halton(std::uint32_t index, std::uint32_t base) {
+    float result = 0, part = 1;
+    for (; index > 0; index /= base) {
+        part /= static_cast<float>(base);
+        result += part * static_cast<float>(index % base);
+    }
+    return result;
+}
+
+Vec4 size4(int width, int height) {
+    const auto w = static_cast<float>(width), h = static_cast<float>(height);
+    return {w, h, 1.0f / w, 1.0f / h};
+}
+Vec4 with_w(Vec3 v, float w) { return {v.x, v.y, v.z, w}; }
+
+enum class GeometryPass { Shadow, Depth, Motion, Lit };
+
+}  // namespace
+
+struct SceneRenderer3D::Impl {
+    Impl(gpu::Device& d, AssetManager& assets, JobSystem& jobs, NodeMatrices node_matrices, const RenderSettings3D& s)
+        : device(d), resources(d, assets), assets(assets), extractor(resources, assets, jobs, std::move(node_matrices)),
+          settings(s) {}
+    ~Impl();
+    Result<void> init();
+    Result<void> draw(const Registry& registry, const View3D& view, float alpha, const SceneTarget3D& target);
+
+    gpu::Device& device;
+    Resources resources;
+    AssetManager& assets;
+    Extractor extractor;
+    RenderSettings3D settings;
+    RenderGraphPool pool;
+    RenderStats3D stats;
+
+    gpu::PipelineLayout scene_layout, grid_layout, sky_layout, occlusion_layout, post_layout, line_layout;
+    std::map<std::uint32_t, gpu::Pipeline> geometry;  // by pass and variant
+    std::map<std::pair<int, Format>, gpu::Pipeline> post;
+    std::map<Format, gpu::Pipeline> lines_pipeline;
+    gpu::Pipeline sky_pipeline, grid_pipeline, specular_pipeline, diffuse_pipeline, table_pipeline, occlusion_pipeline,
+        smooth_pipeline;
+    std::array<gpu::Sampler, 4> material_samplers;
+    int samplers_anisotropy = 0;
+    gpu::Sampler shadow_sampler, smooth_sampler, sky_sampler;
+
+    gpu::Buffer clusters;
+    gpu::Texture specular_cube, diffuse_cube, table;
+    gpu::Texture no_sun_shadow, no_local_shadow;
+    bool scene_start = true;  // the next frame may take longer
+    bool prepared = false;  // table and the empty shadow maps
+    std::optional<SkyConstants> sky_drawn;
+    gpu::Texture sky_drawn_texture;
+
+    std::array<gpu::Texture, 2> history;
+    int history_width = 0, history_height = 0;
+    bool history_valid = false;
+    float history_exposure = 1;
+    Mat4 previous_view_projection;
+    std::uint32_t frame_number = 0;
+
+    struct Line {
+        Vec3 position;
+        Vec4 color;
+    };
+    std::vector<Line> lines;
+    bool keep_lit = false;
+    gpu::Texture lit;
+    int lit_width = 0, lit_height = 0;
+
+    // --- this frame
+    Scene* scene = nullptr;
+    FrameConstants frame;
+    gpu::BufferBinding frame_binding, objects_binding, skins_binding, lights_binding, views_binding, sky_binding;
+    gpu::TransientData instances;
+    gpu::BindGroup geometry_group;
+    gpu::Texture sky_texture;
+
+    struct Variant {
+        gpu::Cull cull = gpu::Cull::Back;
+        bool skinned = false, mask = false, blend = false;
+    };
+    static Variant variant_of(const Item& item);
+    Result<gpu::Pipeline> geometry_pipeline(GeometryPass pass, Variant variant);
+    void make_common_pipelines();  // so that no frame has to wait for the driver when something new appears
+    Result<gpu::Pipeline> post_pipeline(const gpu::ShaderCode& fragment, int id, Format format);
+    Result<void> make_samplers();
+    Result<void> resize_history(int width, int height);
+    Result<gpu::Texture> make_target(Format format, int width, int height, const char* name);
+    void release_pictures();
+    template <class T> Result<gpu::BufferBinding> upload(std::span<const T> data);
+    Result<void> prepare_frame(const ExtractView& view, const Environment& environment, bool temporal);
+    void draw_list(PassContext& pass, GeometryPass kind, const DrawList& list, const Mat4& view_projection,
+                   gpu::BindGroup light_group);
+    void fullscreen(PassContext& pass, const gpu::ShaderCode& fragment, int id, const PostPush& push,
+                    gpu::Texture target, Format view_format, Rect area, gpu::Load load, gpu::Texture picture,
+                    gpu::Texture second = {}, gpu::Texture motion = {}, gpu::Texture depth = {});
+    void draw_lines(PassContext& pass, gpu::Texture target, Format format, Rect area, const Mat4& view_projection);
+};
+
+namespace {
+// Problems while recording must not stop the frame; each message is written once.
+template <class T> bool check(const Result<T>& result, const char* what) {
+    if (result) return true;
+    static std::vector<std::string> said;
+    const std::string message = std::format("3D renderer, {}: {}", what, result.error());
+    if (std::ranges::find(said, message) == said.end()) {
+        log::error("{}", message);
+        if (said.size() < 100) said.push_back(message);
+    }
+    return false;
+}
+gpu::Binding binding(BindingType type, std::uint32_t slot, std::uint32_t count = 1) {
+    return {.type = type, .slot = slot, .count = count};
+}
+}  // namespace
+
+// --- objects that stay ---------------------------------------------------------------
+
+SceneRenderer3D::Impl::~Impl() {
+    release_pictures();
+    pool.clear(device);
+    for (const auto& [key, p] : geometry)
+        device.destroy(p);
+    for (const auto& [key, p] : post)
+        device.destroy(p);
+    for (const auto& [key, p] : lines_pipeline)
+        device.destroy(p);
+    for (const gpu::Pipeline p : {sky_pipeline, grid_pipeline, specular_pipeline, diffuse_pipeline, table_pipeline,
+                                  occlusion_pipeline, smooth_pipeline}) {
+        if (p) device.destroy(p);
+    }
+    for (const gpu::Sampler s : material_samplers)
+        if (s) device.destroy(s);
+    for (const gpu::Sampler s : {shadow_sampler, smooth_sampler, sky_sampler})
+        if (s) device.destroy(s);
+    if (clusters) device.destroy(clusters);
+    for (const gpu::Texture t : {specular_cube, diffuse_cube, table, no_sun_shadow, no_local_shadow})
+        if (t) device.destroy(t);
+}
+
+void SceneRenderer3D::Impl::release_pictures() {
+    for (gpu::Texture* t : {&history[0], &history[1], &lit}) {
+        if (*t) device.destroy(*t);
+        *t = {};
+    }
+    history_width = history_height = lit_width = lit_height = 0;
+    history_valid = false;
+}
+
+Result<gpu::Texture> SceneRenderer3D::Impl::make_target(Format format, int width, int height, const char* name) {
+    return device.create_texture({.format = format,
+                                  .width = width,
+                                  .height = height,
+                                  .usage = TextureUsage::ColorTarget | TextureUsage::ShaderRead,
+                                  .name = name});
+}
+
+Result<void> SceneRenderer3D::Impl::init() {
+    using B = BindingType;
+    const auto layout = [&](gpu::PipelineLayout& target, gpu::PipelineLayoutDesc desc) -> Result<void> {
+        Result<gpu::PipelineLayout> made = device.create_pipeline_layout(desc);
+        if (!made) return Error{made.error()};
+        target = made.value();
+        return {};
+    };
+    const gpu::BindGroupLayout geometry_group_layout{{binding(B::ConstantBuffer, 0), binding(B::StructuredBuffer, 0),
+                                                      binding(B::StructuredBuffer, 1), binding(B::Sampler, 0, 4)}};
+    const gpu::BindGroupLayout material{{binding(B::ConstantBuffer, 0), binding(B::Texture, 0), binding(B::Texture, 1),
+                                         binding(B::Texture, 2), binding(B::Texture, 3), binding(B::Texture, 4)}};
+    const gpu::BindGroupLayout light{{binding(B::StructuredBuffer, 0), binding(B::StructuredBuffer, 1),
+                                      binding(B::StructuredBuffer, 2), binding(B::Texture, 3), binding(B::Texture, 4),
+                                      binding(B::Texture, 5), binding(B::Texture, 6), binding(B::Texture, 7),
+                                      binding(B::Texture, 8), binding(B::Texture, 9), binding(B::ConstantBuffer, 0),
+                                      binding(B::Sampler, 0), binding(B::Sampler, 1), binding(B::Sampler, 2)}};
+    if (Result<void> r = layout(
+            scene_layout,
+            {.push_constants = sizeof(Mat4), .groups = {geometry_group_layout, material, light}, .name = "scene"});
+        !r)
+        return r;
+    if (Result<void> r =
+            layout(grid_layout, {.groups = {{{binding(B::ConstantBuffer, 0), binding(B::StructuredBuffer, 0),
+                                              binding(B::StorageBuffer, 0)}}},
+                                 .name = "light grid"});
+        !r)
+        return r;
+    if (Result<void> r = layout(sky_layout, {.push_constants = sizeof(SkyLevelPush),
+                                             .groups = {{{binding(B::ConstantBuffer, 0), binding(B::Texture, 0),
+                                                          binding(B::Sampler, 0), binding(B::StorageTexture, 0)}},
+                                                        {{binding(B::StorageTexture, 0)}}},
+                                             .name = "light of the sky"});
+        !r)
+        return r;
+    if (Result<void> r =
+            layout(occlusion_layout,
+                   {.push_constants = sizeof(OcclusionPush),
+                    .groups = {{{binding(B::ConstantBuffer, 0), binding(B::Texture, 0), binding(B::Texture, 1),
+                                 binding(B::StorageTexture, 0), binding(B::StorageTexture, 1)}}},
+                    .name = "occlusion"});
+        !r)
+        return r;
+    if (Result<void> r =
+            layout(post_layout, {.push_constants = sizeof(PostPush),
+                                 .groups = {{{binding(B::ConstantBuffer, 0)}},
+                                            {{binding(B::Texture, 0), binding(B::Texture, 1), binding(B::Texture, 2),
+                                              binding(B::Texture, 3), binding(B::Sampler, 0)}}},
+                                 .name = "post"});
+        !r)
+        return r;
+    if (Result<void> r = layout(line_layout, {.push_constants = sizeof(Mat4), .groups = {}, .name = "lines"}); !r)
+        return r;
+    if (Result<void> r = resources.init(scene_layout); !r) return r;
+
+    const auto compute = [&](gpu::Pipeline& target, gpu::PipelineLayout l,
+                             const gpu::ShaderCode& code) -> Result<void> {
+        Result<gpu::Pipeline> made = device.create_compute_pipeline({.layout = l, .shader = code, .name = code.entry});
+        if (!made) return Error{made.error()};
+        target = made.value();
+        return {};
+    };
+    for (const auto& [target, l, code] : {std::tuple{&grid_pipeline, grid_layout, &shaders::light_grid::cullLights},
+                                          {&specular_pipeline, sky_layout, &shaders::sky_light::specularMain},
+                                          {&diffuse_pipeline, sky_layout, &shaders::sky_light::diffuseMain},
+                                          {&table_pipeline, sky_layout, &shaders::sky_light::tableMain},
+                                          {&occlusion_pipeline, occlusion_layout, &shaders::occlusion::occlusionMain},
+                                          {&smooth_pipeline, occlusion_layout, &shaders::occlusion::smoothMain}}) {
+        if (Result<void> r = compute(*target, l, *code); !r) return r;
+    }
+    Result<gpu::Pipeline> sky =
+        device.create_graphics_pipeline({.layout = scene_layout,
+                                         .shaders = {shaders::scene::skyVertex, shaders::scene::skyFragment},
+                                         .cull = gpu::Cull::None,
+                                         .colors = {{.format = kPicture}},
+                                         .depth = {.format = kDepth, .write = false},
+                                         .name = "sky"});
+    if (!sky) return Error{sky.error()};
+    sky_pipeline = sky.value();
+
+    const auto sampler = [&](gpu::Sampler& target, const gpu::SamplerDesc& desc) -> Result<void> {
+        Result<gpu::Sampler> made = device.create_sampler(desc);
+        if (!made) return Error{made.error()};
+        target = made.value();
+        return {};
+    };
+    const auto clamp = gpu::AddressMode::ClampToEdge;
+    if (Result<void> r = sampler(shadow_sampler, {.address_u = clamp,
+                                                  .address_v = clamp,
+                                                  .address_w = clamp,
+                                                  .compare = gpu::Compare::GreaterEqual,
+                                                  .name = "shadows"});
+        !r)
+        return r;
+    if (Result<void> r =
+            sampler(smooth_sampler, {.address_u = clamp, .address_v = clamp, .address_w = clamp, .name = "smooth"});
+        !r)
+        return r;
+    if (Result<void> r = sampler(sky_sampler, {.address_v = clamp, .name = "sky"}); !r) return r;
+
+    Result<gpu::Buffer> buffer =
+        device.create_buffer({.size = std::uint64_t{kClustersX} * kClustersY * kClustersZ * (kClusterLights + 1) * 4,
+                              .usage = gpu::BufferUsage::ShaderRead | gpu::BufferUsage::ShaderWrite,
+                              .name = "light grid"});
+    if (!buffer) return Error{buffer.error()};
+    clusters = buffer.value();
+
+    const auto texture = [&](gpu::Texture& target, const gpu::TextureDesc& desc) -> Result<void> {
+        Result<gpu::Texture> made = device.create_texture(desc);
+        if (!made) return Error{made.error()};
+        target = made.value();
+        return {};
+    };
+    const TextureUsage written = TextureUsage::ShaderRead | TextureUsage::ShaderWrite;
+    const auto cube = [&](int size, int mips, const char* name) {
+        return gpu::TextureDesc{.type = gpu::TextureType::Cube,
+                                .format = kPicture,
+                                .width = size,
+                                .height = size,
+                                .layers = 6,
+                                .mips = mips,
+                                .usage = written,
+                                .name = name};
+    };
+    if (Result<void> r = texture(specular_cube, cube(kSpecularSize, kSpecularLevels, "reflected sky")); !r) return r;
+    if (Result<void> r = texture(diffuse_cube, cube(kDiffuseSize, 1, "diffuse sky")); !r) return r;
+    if (Result<void> r = texture(table, {.format = Format::RG16Float,
+                                         .width = kTableSize,
+                                         .height = kTableSize,
+                                         .usage = written,
+                                         .name = "reflection table"});
+        !r)
+        return r;
+    const TextureUsage depth = TextureUsage::ShaderRead | TextureUsage::DepthTarget;
+    if (Result<void> r = texture(no_sun_shadow, {.format = kDepth, .layers = 2, .usage = depth, .name = "no shadow"});
+        !r)
+        return r;
+    return texture(no_local_shadow, {.format = kDepth, .usage = depth, .name = "no shadow"});
+}
+
+Result<void> SceneRenderer3D::Impl::make_samplers() {
+    if (samplers_anisotropy == settings.anisotropy) return {};
+    for (std::size_t i = 0; i < 4; ++i) {
+        const gpu::Filter filter = (i & 1) != 0 ? gpu::Filter::Nearest : gpu::Filter::Linear;
+        const gpu::AddressMode mode = (i & 2) != 0 ? gpu::AddressMode::ClampToEdge : gpu::AddressMode::Repeat;
+        Result<gpu::Sampler> made = device.create_sampler({.min = filter,
+                                                           .mag = filter,
+                                                           .address_u = mode,
+                                                           .address_v = mode,
+                                                           .anisotropy = (i & 1) != 0 ? 1 : settings.anisotropy,
+                                                           .name = "material"});
+        if (!made) return Error{made.error()};
+        if (material_samplers[i]) device.destroy(material_samplers[i]);
+        material_samplers[i] = made.value();
+    }
+    samplers_anisotropy = settings.anisotropy;
+    return {};
+}
+
+Result<void> SceneRenderer3D::Impl::resize_history(int width, int height) {
+    if (history[0] && history_width == width && history_height == height) return {};
+    for (gpu::Texture& t : history) {
+        if (t) device.destroy(t);
+        t = {};
+    }
+    history_valid = false;
+    for (gpu::Texture& t : history) {
+        Result<gpu::Texture> made = make_target(kPicture, width, height, "history");
+        if (!made) return Error{made.error()};
+        t = made.value();
+    }
+    history_width = width;
+    history_height = height;
+    return {};
+}
+
+// --- pipelines -----------------------------------------------------------------------
+
+SceneRenderer3D::Impl::Variant SceneRenderer3D::Impl::variant_of(const Item& item) {
+    return {.cull = item.material->double_sided     ? gpu::Cull::None
+                    : (item.flags & kMirrored) != 0 ? gpu::Cull::Front
+                                                    : gpu::Cull::Back,
+            .skinned = item.skin != kNoSkin,
+            .mask = item.material->mask,
+            .blend = item.material->blend};
+}
+
+void SceneRenderer3D::Impl::make_common_pipelines() {
+    const bool motion = settings.anti_aliasing == AntiAliasing3D::Temporal;
+    for (const GeometryPass pass :
+         {GeometryPass::Shadow, motion ? GeometryPass::Motion : GeometryPass::Depth, GeometryPass::Lit}) {
+        for (const gpu::Cull cull : {gpu::Cull::Back, gpu::Cull::None}) {
+            for (const bool skinned : {false, true}) {
+                for (const bool mask : {false, true})
+                    check(geometry_pipeline(pass, {cull, skinned, mask, false}), "pipeline");
+                if (pass == GeometryPass::Lit) check(geometry_pipeline(pass, {cull, skinned, false, true}), "pipeline");
+            }
+        }
+    }
+}
+
+Result<gpu::Pipeline> SceneRenderer3D::Impl::geometry_pipeline(GeometryPass pass, Variant variant) {
+    const auto [cull, skinned, mask, wants_blend] = variant;
+    const bool blend = wants_blend && pass == GeometryPass::Lit;
+    const std::uint32_t key = static_cast<std::uint32_t>(pass) | static_cast<std::uint32_t>(cull) << 4 |
+                              (skinned ? 1u : 0u) << 8 | (mask ? 1u : 0u) << 9 | (blend ? 1u : 0u) << 10;
+    if (const auto known = geometry.find(key); known != geometry.end()) return known->second;
+
+    namespace code = shaders::scene;
+    gpu::GraphicsPipelineDesc desc;
+    desc.layout = scene_layout;
+    desc.cull = cull;
+    desc.depth.format = kDepth;
+    switch (pass) {
+    case GeometryPass::Shadow:
+        desc.depth_clamp = true;
+        desc.depth.slope_bias = -2.0f;
+        [[fallthrough]];
+    case GeometryPass::Depth:
+        if (mask) {
+            desc.shaders = {skinned ? code::depthMaskSkinnedVertex : code::depthMaskVertex, code::depthMaskFragment};
+        } else {
+            desc.shaders = {skinned ? code::depthSkinnedVertex : code::depthVertex};
+        }
+        break;
+    case GeometryPass::Motion:
+        if (mask) {
+            desc.shaders = {skinned ? code::motionMaskSkinnedVertex : code::motionMaskVertex, code::motionMaskFragment};
+        } else {
+            desc.shaders = {skinned ? code::motionSkinnedVertex : code::motionVertex, code::motionFragment};
+        }
+        desc.colors = {{.format = kMotion}};
+        break;
+    case GeometryPass::Lit:
+        desc.shaders = {skinned ? code::litSkinnedVertex : code::litVertex,
+                        mask ? code::litMaskFragment : code::litFragment};
+        desc.colors = {{.format = kPicture, .blend = blend ? gpu::Blend::Alpha : gpu::Blend::None}};
+        desc.depth.write = false;
+        break;
+    }
+    desc.vertex_buffers = {{.stride = sizeof(Vec3)},
+                           {.stride = sizeof(VertexRest)},
+                           {.stride = sizeof(std::uint32_t), .per_instance = true}};
+    // Only what the shader reads, in every pass.
+    desc.attributes = {{.location = 0, .format = Format::RGB32Float, .offset = 0, .buffer = 0},
+                       {.location = 4, .format = Format::R32Uint, .offset = 0, .buffer = 2}};
+    if (pass == GeometryPass::Lit)
+        desc.attributes.push_back({.location = 1, .format = Format::RG32Uint, .offset = 0, .buffer = 1});
+    if (pass == GeometryPass::Lit || mask) {
+        desc.attributes.push_back({.location = 2, .format = Format::R32Uint, .offset = 8, .buffer = 1});
+        desc.attributes.push_back({.location = 3, .format = Format::RGBA32Float, .offset = 12, .buffer = 1});
+    }
+    if (skinned) {
+        desc.vertex_buffers.push_back({.stride = sizeof(VertexJoints)});
+        desc.attributes.push_back({.location = 5, .format = Format::RGBA32Uint, .offset = 0, .buffer = 3});
+    }
+    constexpr std::array kNames{"shadow", "depth", "motion", "lit"};
+    desc.name = kNames[static_cast<std::size_t>(pass)];
+    Result<gpu::Pipeline> made = device.create_graphics_pipeline(desc);
+    if (made) geometry.emplace(key, made.value());
+    return made;
+}
+
+Result<gpu::Pipeline> SceneRenderer3D::Impl::post_pipeline(const gpu::ShaderCode& fragment, int id, Format format) {
+    const auto known = post.find({id, format});
+    if (known != post.end()) return known->second;
+    Result<gpu::Pipeline> made =
+        device.create_graphics_pipeline({.layout = post_layout,
+                                         .shaders = {shaders::post::fullscreenVertex, fragment},
+                                         .cull = gpu::Cull::None,
+                                         .colors = {{.format = format}},
+                                         .name = fragment.entry});
+    if (made) post.emplace(std::pair{id, format}, made.value());
+    return made;
+}
+
+// --- recording -----------------------------------------------------------------------
+
+template <class T> Result<gpu::BufferBinding> SceneRenderer3D::Impl::upload(std::span<const T> data) {
+    // At least one element: a binding cannot be empty.
+    const std::uint64_t size = std::max<std::uint64_t>(data.size_bytes(), sizeof(T));
+    Result<gpu::TransientData> memory = device.transient(size, 256);
+    if (!memory) return Error{memory.error()};
+    if (data.empty()) {
+        std::ranges::fill(memory.value().bytes, std::byte{0});
+    } else {
+        std::memcpy(memory.value().bytes.data(), data.data(), data.size_bytes());
+    }
+    return gpu::BufferBinding{memory.value().buffer, memory.value().offset, size, sizeof(T)};
+}
+
+// Bind group ids of `post`.
+enum PostId { kTemporal, kBloomDown, kBloomUp, kShow, kEncode, kSmoothEdges };
+
+void SceneRenderer3D::Impl::fullscreen(PassContext& pass, const gpu::ShaderCode& fragment, int id, const PostPush& push,
+                                       gpu::Texture target, Format view_format, Rect area, gpu::Load load,
+                                       gpu::Texture picture, gpu::Texture second, gpu::Texture motion,
+                                       gpu::Texture depth) {
+    const Result<gpu::Pipeline> pipeline = post_pipeline(fragment, id, view_format);
+    const gpu::Texture white = resources.white();
+    const std::array entries{BindGroupEntry::sampled(0, {.texture = picture}),
+                             BindGroupEntry::sampled(1, {.texture = second ? second : white}),
+                             BindGroupEntry::sampled(2, {.texture = motion ? motion : white}),
+                             BindGroupEntry::sampled(3, {.texture = depth ? depth : white}),
+                             BindGroupEntry::sampling(0, smooth_sampler)};
+    const std::array frame_entry{BindGroupEntry::constants(0, frame_binding)};
+    const Result<gpu::BindGroup> group = device.transient_bind_group(post_layout, 2, entries);
+    const Result<gpu::BindGroup> frame_group = device.transient_bind_group(post_layout, 1, frame_entry);
+    if (!check(pipeline, fragment.entry) || !check(group, fragment.entry) || !check(frame_group, fragment.entry))
+        return;
+    pass.commands.begin_rendering({.colors = {{.view = {.texture = target, .format = view_format}, .load = load}}});
+    pass.commands.set_viewport(area);
+    pass.commands.set_scissor(area);
+    pass.commands.set_pipeline(pipeline.value());
+    pass.commands.bind_group(1, frame_group.value());
+    pass.commands.bind_group(2, group.value());
+    pass.commands.push_constants(push);
+    pass.commands.draw({.vertex_count = 3});
+    pass.commands.end_rendering();
+}
+
+void SceneRenderer3D::Impl::draw_list(PassContext& pass, GeometryPass kind, const DrawList& list,
+                                      const Mat4& view_projection, gpu::BindGroup light_group) {
+    gpu::CommandList& commands = pass.commands;
+    gpu::Pipeline pipeline;
+    const GpuModel* model = nullptr;
+    const GpuMaterial* material = nullptr;
+    bool skinned = false;
+    for (const Batch& batch : list.batches) {
+        const Item& item = *batch.first;
+        const Result<gpu::Pipeline> wanted = geometry_pipeline(kind, variant_of(item));
+        if (!check(wanted, "pipeline")) continue;
+        if (pipeline != wanted.value()) {
+            const bool first = !pipeline;
+            pipeline = wanted.value();
+            commands.set_pipeline(pipeline);
+            if (first) {
+                commands.push_constants(view_projection);
+                commands.bind_group(1, geometry_group);
+                if (light_group) commands.bind_group(3, light_group);
+            }
+            commands.set_vertex_buffer(2, instances.buffer, instances.offset);
+            model = nullptr;  // the strides belong to the pipeline
+        }
+        if (material != item.material && (kind == GeometryPass::Lit || item.material->mask || !material)) {
+            material = item.material;
+            commands.bind_group(2, material->group);
+        }
+        if (model != item.model || skinned != (item.skin != kNoSkin)) {
+            model = item.model;
+            skinned = item.skin != kNoSkin;
+            commands.set_vertex_buffer(0, model->positions);
+            commands.set_vertex_buffer(1, model->rest);
+            if (skinned) commands.set_vertex_buffer(3, model->joints);
+            commands.set_index_buffer(model->indices);
+        }
+        const MeshLod& lod = item.part->lods[item.lod];
+        commands.draw_indexed({.index_count = lod.index_count,
+                               .instance_count = batch.count,
+                               .first_index = lod.first_index,
+                               .vertex_offset = item.part->vertex_offset,
+                               .first_instance = batch.begin});
+        ++stats.draw_calls;
+        stats.triangles += std::uint64_t{lod.index_count / 3} * batch.count;
+    }
+}
+
+void SceneRenderer3D::Impl::draw_lines(PassContext& pass, gpu::Texture target, Format format, Rect area,
+                                       const Mat4& view_projection) {
+    if (!lines_pipeline.contains(format)) {
+        const Result<gpu::Pipeline> made = device.create_graphics_pipeline(
+            {.layout = line_layout,
+             .shaders = {shaders::lines::lineVertex, shaders::lines::lineFragment},
+             .attributes = {{.location = 0, .format = Format::RGB32Float, .offset = offsetof(Line, position)},
+                            {.location = 1, .format = Format::RGBA32Float, .offset = offsetof(Line, color)}},
+             .vertex_buffers = {{.stride = sizeof(Line)}},
+             .topology = gpu::Topology::Lines,
+             .cull = gpu::Cull::None,
+             .colors = {{.format = format, .blend = gpu::Blend::Alpha}},
+             .name = "lines"});
+        if (!check(made, "lines")) return;
+        lines_pipeline.emplace(format, made.value());
+    }
+    const Result<gpu::BufferBinding> vertices = upload(std::span<const Line>(lines));
+    if (!check(vertices, "lines")) return;
+    pass.commands.begin_rendering(
+        {.colors = {{.view = {.texture = target, .format = format}, .load = gpu::Load::Keep}}});
+    pass.commands.set_viewport(area);
+    pass.commands.set_scissor(area);
+    pass.commands.set_pipeline(lines_pipeline.at(format));
+    pass.commands.push_constants(view_projection);
+    pass.commands.set_vertex_buffer(0, vertices.value().buffer, vertices.value().offset);
+    pass.commands.draw({.vertex_count = static_cast<std::uint32_t>(lines.size())});
+    pass.commands.end_rendering();
+}
+
+Result<void> SceneRenderer3D::Impl::prepare_frame(const ExtractView& view, const Environment& environment,
+                                                  bool temporal) {
+    FrameConstants f;
+    const float exposure = view.exposure;
+    f.steady_view_projection = view.view.view_projection();
+    f.previous_steady_view_projection = history_valid ? previous_view_projection : f.steady_view_projection;
+    f.projection = view.view.projection;
+    if (temporal) {
+        // Each frame looks at another place inside of the pixels.
+        const std::uint32_t step = frame_number % 8 + 1;
+        const float x = (halton(step, 2) - 0.5f) * 2.0f / static_cast<float>(view.width);
+        const float y = (halton(step, 3) - 0.5f) * 2.0f / static_cast<float>(view.height);
+        for (int c = 0; c < 4; ++c) {
+            f.projection.at(0, c) += x * f.projection.at(3, c);
+            f.projection.at(1, c) += y * f.projection.at(3, c);
+        }
+    }
+    f.view = view.view.view;
+    f.view_projection = f.projection * f.view;
+    f.inverse_view_projection = inverse(f.view_projection).value_or(Mat4{});
+    f.camera = with_w(view.view.position, view.orthographic ? 1.0f : 0.0f);
+    f.forward = with_w(view.forward, exposure);
+    f.size = size4(view.width, view.height);
+    f.fog = with_w(linear(environment.fog_color) * (environment.sky_intensity * exposure), environment.fog_density);
+    f.fog_start = environment.fog_start;
+    f.ambient = with_w(linear(environment.ambient_color) * (environment.ambient_intensity * exposure),
+                       static_cast<float>(kSpecularLevels - 1));
+    const float far_end = std::max(scene->light_far, 1.0f);
+    const float near_end = std::max(0.3f, far_end * 0.002f);
+    f.cluster.x = static_cast<float>(kClustersZ) / std::log2(far_end / near_end);
+    f.cluster.y = -std::log2(near_end) * f.cluster.x;
+    f.cluster.z = static_cast<float>(view.width) / static_cast<float>(kClustersX);
+    f.cluster.w = static_cast<float>(view.height) / static_cast<float>(kClustersY);
+    f.light_count = static_cast<std::uint32_t>(scene->lights.size());
+    f.directional_count = scene->directional_count;
+    f.cascade_count = static_cast<std::uint32_t>(scene->cascades.size());
+    f.shadow_filter = static_cast<std::uint32_t>(settings.shadow_filter);
+    f.number = frame_number;
+    f.mip_bias = std::min(std::log2(settings.render_scale), 0.0f) - (temporal ? 0.5f : 0.0f);
+    f.sun_shadow_size = static_cast<float>(std::max(settings.shadow_size, 1));
+    f.local_shadow_size = static_cast<float>(std::max(settings.local_shadow_size, 1));
+    f.has_occlusion = settings.ambient_occlusion ? 1.0f : 0.0f;
+    std::copy(std::begin(scene->directional), std::end(scene->directional), std::begin(f.directional));
+    for (std::size_t i = 0; i < scene->cascades.size(); ++i)
+        f.cascades[i] = [&] {
+            Mat4 to_texture;
+            to_texture.at(0, 0) = 0.5f;
+            to_texture.at(0, 3) = 0.5f;
+            to_texture.at(1, 1) = -0.5f;
+            to_texture.at(1, 3) = 0.5f;
+            return to_texture * scene->cascades[i].view_projection;
+        }();
+    f.cascade_texel = {scene->cascade_texel[0], scene->cascade_texel[1], scene->cascade_texel[2],
+                       scene->cascade_texel[3]};
+    frame = f;
+
+    const auto put = [](gpu::BufferBinding& target, Result<gpu::BufferBinding> made) -> Result<void> {
+        if (!made) return Error{made.error()};
+        target = made.value();
+        return {};
+    };
+    if (Result<void> r = put(frame_binding, device.transient_constants(frame)); !r) return r;
+    if (Result<void> r = put(objects_binding, upload(std::span<const ObjectData>(scene->objects))); !r) return r;
+    if (Result<void> r = put(skins_binding, upload(std::span<const Vec4>(scene->skin_rows))); !r) return r;
+    if (Result<void> r = put(lights_binding, upload(std::span<const LightData>(scene->lights))); !r) return r;
+    if (Result<void> r = put(views_binding, upload(std::span<const ShadowViewData>(scene->shadow_views))); !r) return r;
+    Result<gpu::TransientData> memory =
+        device.transient(std::max<std::uint64_t>(scene->instances.size(), 1) * sizeof(std::uint32_t), 16);
+    if (!memory) return Error{memory.error()};
+    instances = memory.value();
+    if (!scene->instances.empty())
+        std::memcpy(instances.bytes.data(), scene->instances.data(), scene->instances.size() * sizeof(std::uint32_t));
+
+    std::vector<BindGroupEntry> entries{BindGroupEntry::constants(0, frame_binding),
+                                        BindGroupEntry::structured(0, objects_binding),
+                                        BindGroupEntry::structured(1, skins_binding)};
+    for (std::uint32_t i = 0; i < 4; ++i) {
+        BindGroupEntry e = BindGroupEntry::sampling(0, material_samplers[i]);
+        e.element = i;
+        entries.push_back(e);
+    }
+    Result<gpu::BindGroup> group = device.transient_bind_group(scene_layout, 1, entries);
+    if (!group) return Error{group.error()};
+    geometry_group = group.value();
+    return {};
+}
+
+// --- a frame -------------------------------------------------------------------------
+
+Result<void> SceneRenderer3D::Impl::draw(const Registry& registry, const View3D& view, float alpha,
+                                         const SceneTarget3D& target) {
+    const gpu::TextureDesc* target_desc = device.describe(target.texture);
+    if (!target_desc) return Error{"the target does not exist"};
+    const Format target_format = target_desc->format;
+    Rect area = target.area;
+    if (area.empty()) area = {0, 0, static_cast<float>(target_desc->width), static_cast<float>(target_desc->height)};
+    const int out_width = std::max(1, static_cast<int>(std::lround(area.w)));
+    const int out_height = std::max(1, static_cast<int>(std::lround(area.h)));
+    const int width = std::max(1, static_cast<int>(std::lround(area.w * settings.render_scale)));
+    const int height = std::max(1, static_cast<int>(std::lround(area.h * settings.render_scale)));
+    const bool temporal = settings.anti_aliasing == AntiAliasing3D::Temporal;
+
+    gpu::CommandList& commands = target.commands;
+    ++frame_number;
+    resources.begin_frame(frame_number, scene_start);
+    scene_start = false;
+    if (Result<void> r = make_samplers(); !r) return r;
+    ExtractView extract_view = make_view(view, width, height);
+    scene = &extractor.extract(registry, extract_view, alpha, settings);
+    stats = scene->stats;
+    const Environment& environment = scene->environment;
+
+    // The sky, and whether its light must be calculated again.
+    SkyConstants sky;
+    const float intensity = environment.sky_intensity;
+    sky.zenith = with_w(linear(environment.sky_color) * intensity, 1);
+    sky.horizon = with_w(linear(environment.horizon_color) * intensity, 1);
+    sky.ground = with_w(linear(environment.ground_color) * intensity, 1);
+    sky.kind = environment.sky == SkyKind::Color ? 0u : 1u;
+    sky.turn = to_radians(environment.sky_rotation);
+    sky.intensity = intensity;
+    sky_texture = resources.white();
+    if (environment.sky == SkyKind::Texture && !environment.sky_texture.empty()) {
+        const AssetHandle<ImageData> handle = assets.load<ImageData>(environment.sky_texture);
+        gpu::Texture picture;
+        if (resources.image(handle.share(), picture) == Resources::Upload::Done) {  // the gradient until it is there
+            sky_texture = picture;
+            sky.kind = 2;
+            sky.texels = static_cast<float>(device.describe(picture)->width) / (2.0f * kPi);
+        } else if (handle.state() == AssetState::Failed) {
+            sky.zenith = {1, 0, 1, 1};
+            sky.kind = 0;
+        }
+    }
+    const bool new_sky = !sky_drawn || !(*sky_drawn == sky) || sky_drawn_texture != sky_texture;
+
+    if (temporal) {
+        if (Result<void> r = resize_history(width, height); !r) return r;
+    } else {
+        history_valid = false;
+    }
+    if (Result<void> r = prepare_frame(extract_view, environment, temporal); !r) return r;
+    Result<gpu::BufferBinding> sky_constants = device.transient_constants(sky);
+    if (!sky_constants) return Error{sky_constants.error()};
+    sky_binding = sky_constants.value();
+    if (keep_lit && (!lit || lit_width != width || lit_height != height)) {
+        if (lit) device.destroy(lit);
+        lit = {};
+        Result<gpu::Texture> made = make_target(kPicture, width, height, "kept picture");
+        if (!made) return Error{made.error()};
+        lit = made.value();
+        lit_width = width;
+        lit_height = height;
+    }
+
+    commands.begin_label("3D");
+
+    RenderGraph graph;
+    const Rect all{0, 0, static_cast<float>(width), static_cast<float>(height)};
+    const auto picture = [&](Format format, int w, int h, const char* name) {
+        return graph.create({.format = format, .width = w, .height = h, .name = name});
+    };
+    const GraphTexture screen = graph.import("target", target.texture);
+    const GraphTexture table_id = graph.import("reflection table", table, !prepared);
+    const GraphTexture specular_id = graph.import("reflected sky", specular_cube, !sky_drawn);
+    const GraphTexture diffuse_id = graph.import("diffuse sky", diffuse_cube, !sky_drawn);
+    const GraphBuffer clusters_id = graph.import("light grid", clusters, true);
+
+    // Things that are made once.
+    GraphTexture sun_id = graph.import("no sun shadow", no_sun_shadow, !prepared);
+    GraphTexture local_id = graph.import("no local shadow", no_local_shadow, !prepared);
+    if (!prepared) {
+        graph.add_pass("reflection table").write(table_id, State::ShaderWriteCompute).run([&](PassContext& pass) {
+            const std::array entries{BindGroupEntry::storage(0, gpu::TextureView{.texture = table})};
+            const Result<gpu::BindGroup> group = device.transient_bind_group(sky_layout, 2, entries);
+            if (!check(group, "reflection table")) return;
+            pass.commands.set_pipeline(table_pipeline);
+            pass.commands.bind_group(2, group.value());
+            pass.commands.push_constants(SkyLevelPush{});
+            pass.commands.dispatch({kTableSize / 8, kTableSize / 8, 1});
+        });
+        graph.add_pass("empty shadows")
+            .write(sun_id, State::DepthWrite)
+            .write(local_id, State::DepthWrite)
+            .run([&](PassContext& pass) {
+                for (const gpu::TextureView v : {gpu::TextureView{.texture = no_sun_shadow, .layer = 0},
+                                                 gpu::TextureView{.texture = no_sun_shadow, .layer = 1},
+                                                 gpu::TextureView{.texture = no_local_shadow}}) {
+                    pass.commands.begin_rendering({.depth = {.view = v}});
+                    pass.commands.end_rendering();
+                }
+            });
+    }
+    if (new_sky) {
+        graph.add_pass("light of the sky")
+            .write(specular_id, State::ShaderWriteCompute)
+            .write(diffuse_id, State::ShaderWriteCompute)
+            .run([&](PassContext& pass) {
+                const auto make = [&](gpu::Pipeline pipeline, gpu::Texture cube, int mip, int size, float roughness) {
+                    const std::array entries{
+                        BindGroupEntry::constants(0, sky_binding), BindGroupEntry::sampled(0, {.texture = sky_texture}),
+                        BindGroupEntry::sampling(0, sky_sampler),
+                        BindGroupEntry::storage(0, gpu::TextureView{.texture = cube, .mip = mip, .array = true})};
+                    const Result<gpu::BindGroup> group = device.transient_bind_group(sky_layout, 1, entries);
+                    if (!check(group, "light of the sky")) return;
+                    pass.commands.set_pipeline(pipeline);
+                    pass.commands.bind_group(1, group.value());
+                    pass.commands.push_constants(
+                        SkyLevelPush{.roughness = roughness, .size = static_cast<std::uint32_t>(size)});
+                    const auto groups = static_cast<std::uint32_t>((size + 7) / 8);
+                    pass.commands.dispatch({groups, groups, 6});
+                };
+                for (int mip = 0; mip < kSpecularLevels; ++mip)
+                    make(specular_pipeline, specular_cube, mip, kSpecularSize >> mip,
+                         static_cast<float>(mip) / static_cast<float>(kSpecularLevels - 1));
+                make(diffuse_pipeline, diffuse_cube, 0, kDiffuseSize, 0);
+            });
+    }
+
+    // Shadow maps.
+    if (!scene->cascades.empty()) {
+        sun_id = graph.create({.format = kDepth,
+                               .width = settings.shadow_size,
+                               .height = settings.shadow_size,
+                               // At least two, so that it is an array on every system.
+                               .layers = std::max(2, static_cast<int>(scene->cascades.size())),
+                               .name = "shadows of the sun"});
+        graph.add_pass("shadows of the sun").write(sun_id, State::DepthWrite).run([&, sun_id](PassContext& pass) {
+            for (std::size_t i = 0; i < scene->cascades.size(); ++i) {
+                pass.commands.begin_rendering(
+                    {.depth = {.view = {.texture = pass.texture(sun_id), .layer = static_cast<int>(i)}}});
+                draw_list(pass, GeometryPass::Shadow, scene->cascades[i].list, scene->cascades[i].view_projection, {});
+                pass.commands.end_rendering();
+            }
+        });
+    }
+    if (!scene->local_shadows.empty()) {
+        local_id = picture(kDepth, settings.local_shadow_size, settings.local_shadow_size, "shadows of lights");
+        graph.add_pass("shadows of lights").write(local_id, State::DepthWrite).run([&, local_id](PassContext& pass) {
+            pass.commands.begin_rendering({.depth = {.view = pass.view(local_id)}});
+            for (const ShadowMap& map : scene->local_shadows) {
+                const Rect tile{static_cast<float>(map.x), static_cast<float>(map.y), static_cast<float>(map.size),
+                                static_cast<float>(map.size)};
+                pass.commands.set_viewport(tile);
+                pass.commands.set_scissor(tile);
+                draw_list(pass, GeometryPass::Shadow, map.list, map.view_projection, {});
+            }
+            pass.commands.end_rendering();
+        });
+    }
+
+    // Depth first, so that each pixel is lit only once.
+    const GraphTexture depth_id = picture(kDepth, width, height, "depth");
+    GraphTexture motion_id;
+    {
+        auto pass = graph.add_pass("depth");
+        pass.write(depth_id, State::DepthWrite);
+        if (temporal) {
+            motion_id = picture(kMotion, width, height, "motion");
+            pass.write(motion_id, State::ColorTarget);
+        }
+        pass.run([&, depth_id, motion_id](PassContext& p) {
+            gpu::RenderPass targets{.depth = {.view = p.view(depth_id)}};
+            if (motion_id) targets.colors = {{.view = p.view(motion_id), .clear = {0, 0, 0, 0}}};
+            p.commands.begin_rendering(targets);
+            draw_list(p, motion_id ? GeometryPass::Motion : GeometryPass::Depth, scene->solid_depth,
+                      frame.view_projection, {});
+            p.commands.end_rendering();
+        });
+    }
+
+    if (!scene->lights.empty()) {
+        graph.add_pass("light grid").write(clusters_id, State::ShaderWriteCompute).run([&](PassContext& pass) {
+            const std::array entries{BindGroupEntry::constants(0, frame_binding),
+                                     BindGroupEntry::structured(0, lights_binding),
+                                     BindGroupEntry::storage(0, gpu::BufferBinding{clusters, 0, 0, 4})};
+            const Result<gpu::BindGroup> group = device.transient_bind_group(grid_layout, 1, entries);
+            if (!check(group, "light grid")) return;
+            pass.commands.set_pipeline(grid_pipeline);
+            pass.commands.bind_group(1, group.value());
+            pass.commands.dispatch({(kClustersX + 3) / 4, (kClustersY + 3) / 4, (kClustersZ + 3) / 4});
+        });
+    }
+
+    GraphTexture occlusion_id;
+    if (settings.ambient_occlusion) {
+        const int half_width = (width + 1) / 2, half_height = (height + 1) / 2;
+        const GraphTexture raw_id = picture(Format::RG16Float, half_width, half_height, "raw occlusion");
+        occlusion_id = picture(Format::R8Unorm, width, height, "occlusion");
+        const OcclusionPush push{
+            .radius = settings.ambient_occlusion_radius, .directions = 2, .steps = 4, .moving = temporal ? 1u : 0u};
+        const auto run = [&, push](PassContext& pass, gpu::Pipeline pipeline, gpu::Texture depth, gpu::Texture raw,
+                                   gpu::Texture raw_out, gpu::Texture smooth_out, int w, int h) {
+            const std::array entries{BindGroupEntry::constants(0, frame_binding),
+                                     BindGroupEntry::sampled(0, {.texture = depth}),
+                                     BindGroupEntry::sampled(1, {.texture = raw}),
+                                     BindGroupEntry::storage(0, gpu::TextureView{.texture = raw_out}),
+                                     BindGroupEntry::storage(1, gpu::TextureView{.texture = smooth_out})};
+            const Result<gpu::BindGroup> group = device.transient_bind_group(occlusion_layout, 1, entries);
+            if (!check(group, "occlusion")) return;
+            pass.commands.set_pipeline(pipeline);
+            pass.commands.bind_group(1, group.value());
+            pass.commands.push_constants(push);
+            pass.commands.dispatch(
+                {static_cast<std::uint32_t>((w + 7) / 8), static_cast<std::uint32_t>((h + 7) / 8), 1});
+        };
+        // Both shaders share a layout, so each pass gives the textures that it does not use as well.
+        graph.add_pass("occlusion")
+            .read(depth_id, State::ShaderReadCompute)
+            .write(raw_id, State::ShaderWriteCompute)
+            .run([=, this](PassContext& pass) {
+                run(pass, occlusion_pipeline, pass.texture(depth_id), resources.white(), pass.texture(raw_id),
+                    pass.texture(raw_id), half_width, half_height);
+            });
+        graph.add_pass("smooth occlusion")
+            .read(depth_id, State::ShaderReadCompute)
+            .read(raw_id, State::ShaderReadCompute)
+            .write(occlusion_id, State::ShaderWriteCompute)
+            .run([=, this](PassContext& pass) {
+                run(pass, smooth_pipeline, pass.texture(depth_id), pass.texture(raw_id), pass.texture(occlusion_id),
+                    pass.texture(occlusion_id), width, height);
+            });
+    }
+
+    // The lit picture.
+    const GraphTexture lit_id =
+        keep_lit ? graph.import("kept picture", lit, true) : picture(kPicture, width, height, "lit");
+    {
+        auto pass = graph.add_pass("scene");
+        pass.write(lit_id, State::ColorTarget)
+            .read(depth_id, State::DepthRead)
+            .read(sun_id, State::ShaderReadGraphics)
+            .read(local_id, State::ShaderReadGraphics)
+            .read(table_id, State::ShaderReadGraphics)
+            .read(specular_id, State::ShaderReadGraphics)
+            .read(diffuse_id, State::ShaderReadGraphics);
+        if (occlusion_id) pass.read(occlusion_id, State::ShaderReadGraphics);
+        if (!scene->lights.empty()) pass.read(clusters_id, State::ShaderReadGraphics);
+        pass.run([&, lit_id, depth_id, sun_id, local_id, occlusion_id](PassContext& p) {
+            const std::array entries{
+                BindGroupEntry::structured(0, lights_binding),
+                BindGroupEntry::structured(1, {.buffer = clusters, .stride = 4}),
+                BindGroupEntry::structured(2, views_binding),
+                BindGroupEntry::sampled(3, {.texture = p.texture(sun_id), .array = true}),
+                BindGroupEntry::sampled(4, {.texture = p.texture(local_id)}),
+                BindGroupEntry::sampled(5, {.texture = occlusion_id ? p.texture(occlusion_id) : resources.white()}),
+                BindGroupEntry::sampled(6, {.texture = specular_cube}),
+                BindGroupEntry::sampled(7, {.texture = diffuse_cube}),
+                BindGroupEntry::sampled(8, {.texture = table}),
+                BindGroupEntry::sampled(9, {.texture = sky_texture}),
+                BindGroupEntry::constants(0, sky_binding),
+                BindGroupEntry::sampling(0, shadow_sampler),
+                BindGroupEntry::sampling(1, smooth_sampler),
+                BindGroupEntry::sampling(2, sky_sampler)};
+            const Result<gpu::BindGroup> light_group = device.transient_bind_group(scene_layout, 3, entries);
+            if (!check(light_group, "scene")) return;
+            p.commands.begin_rendering(
+                {.colors = {{.view = p.view(lit_id)}},
+                 .depth = {.view = p.view(depth_id), .load = gpu::Load::Keep, .read_only = true}});
+            draw_list(p, GeometryPass::Lit, scene->solid, frame.view_projection, light_group.value());
+            p.commands.set_pipeline(sky_pipeline);
+            p.commands.push_constants(frame.view_projection);
+            p.commands.bind_group(1, geometry_group);
+            p.commands.bind_group(3, light_group.value());
+            p.commands.draw({.vertex_count = 3});
+            draw_list(p, GeometryPass::Lit, scene->transparent, frame.view_projection, light_group.value());
+            p.commands.end_rendering();
+        });
+    }
+    GraphTexture current = lit_id;
+
+    PostPush base;
+    base.size = base.source = size4(width, height);
+    if (temporal) {
+        const std::size_t now = frame_number & 1;
+        const GraphTexture old_id = graph.import("last picture", history[1 - now], !history_valid);
+        const GraphTexture new_id = graph.import("this picture", history[now], true);
+        PostPush push = base;
+        push.first = history_valid ? 0 : 1;
+        push.history_scale = extract_view.exposure / std::max(history_exposure, 1e-30f);
+        auto pass = graph.add_pass("temporal anti-aliasing");
+        pass.read(lit_id, State::ShaderReadGraphics)
+            .read(motion_id, State::ShaderReadGraphics)
+            .read(depth_id, State::ShaderReadGraphics)
+            .write(new_id, State::ColorTarget);
+        const bool valid = history_valid;
+        if (valid) pass.read(old_id, State::ShaderReadGraphics);
+        pass.run([=, this](PassContext& p) {
+            fullscreen(p, shaders::post::temporalFragment, kTemporal, push, p.texture(new_id), kPicture, all,
+                       gpu::Load::Clear, p.texture(lit_id), valid ? p.texture(old_id) : gpu::Texture{},
+                       p.texture(motion_id), p.texture(depth_id));
+        });
+        current = new_id;
+    }
+
+    GraphTexture bloom_id;
+    if (settings.bloom > 0.0f) {
+        struct Step {
+            GraphTexture id;
+            int width, height;
+        };
+        std::vector<Step> down{{current, width, height}};
+        for (int i = 0; i < kBloomSteps; ++i) {
+            const Step from = down.back();
+            const Step to{{}, std::max(1, from.width / 2), std::max(1, from.height / 2)};
+            if (to.width < 2 || to.height < 2) break;
+            down.push_back({picture(kBloom, to.width, to.height, "bloom"), to.width, to.height});
+            const GraphTexture to_id = down.back().id;
+            PostPush push;
+            push.size = size4(to.width, to.height);
+            push.source = size4(from.width, from.height);
+            push.first = i == 0 ? 1 : 0;
+            graph.add_pass("bloom down")
+                .read(from.id, State::ShaderReadGraphics)
+                .write(to_id, State::ColorTarget)
+                .run([=, this](PassContext& p) {
+                    fullscreen(p, shaders::post::bloomDownFragment, kBloomDown, push, p.texture(to_id), kBloom,
+                               {0, 0, push.size.x, push.size.y}, gpu::Load::Clear, p.texture(from.id));
+                });
+        }
+        if (down.size() > 1) bloom_id = down.back().id;
+        for (std::size_t i = down.size() - 1; i-- > 1;) {
+            const Step same = down[i], smaller = down[i + 1];
+            const GraphTexture from_id = bloom_id;
+            const GraphTexture to_id = picture(kBloom, same.width, same.height, "bloom");
+            PostPush push;
+            push.size = size4(same.width, same.height);
+            push.source = size4(smaller.width, smaller.height);
+            push.strength = 0.7f;  // how wide it is
+            graph.add_pass("bloom up")
+                .read(from_id, State::ShaderReadGraphics)
+                .read(same.id, State::ShaderReadGraphics)
+                .write(to_id, State::ColorTarget)
+                .run([=, this](PassContext& p) {
+                    fullscreen(p, shaders::post::bloomUpFragment, kBloomUp, push, p.texture(to_id), kBloom,
+                               {0, 0, push.size.x, push.size.y}, gpu::Load::Clear, p.texture(from_id),
+                               p.texture(same.id));
+                });
+            bloom_id = to_id;
+        }
+    }
+
+    // To the target.
+    PostPush show;
+    show.size = size4(out_width, out_height);
+    show.source = size4(width, height);
+    show.strength = bloom_id ? settings.bloom : 0.0f;
+    show.tone_mapping = environment.tone_mapping == ToneMapping::None   ? 0u
+                        : environment.tone_mapping == ToneMapping::Aces ? 1u
+                                                                        : 2u;
+    show.sharpen = temporal ? 0.5f : settings.render_scale < 1.0f ? 0.3f : 0.0f;
+    show.offset = {area.x, area.y};
+    // The shader writes encoded colours, so a target with sRGB conversion is written as if it had none.
+    const Format plain = target_format == Format::RGBA8Srgb   ? Format::RGBA8Unorm
+                         : target_format == Format::BGRA8Srgb ? Format::BGRA8Unorm
+                                                              : target_format;
+    if (settings.anti_aliasing == AntiAliasing3D::Fast) {
+        const GraphTexture encoded_id = picture(Format::RGBA8Unorm, out_width, out_height, "finished picture");
+        auto pass = graph.add_pass("tone mapping");
+        pass.read(current, State::ShaderReadGraphics).write(encoded_id, State::ColorTarget);
+        if (bloom_id) pass.read(bloom_id, State::ShaderReadGraphics);
+        pass.run([=, this](PassContext& p) {
+            fullscreen(p, shaders::post::encodeFragment, kEncode, show, p.texture(encoded_id), Format::RGBA8Unorm,
+                       {0, 0, show.size.x, show.size.y}, gpu::Load::Clear, p.texture(current),
+                       bloom_id ? p.texture(bloom_id) : gpu::Texture{});
+        });
+        PostPush edges = show;
+        edges.source = show.size;
+        graph.add_pass("smooth edges")
+            .read(encoded_id, State::ShaderReadGraphics)
+            .write(screen, State::ColorTarget)
+            .run([=, this](PassContext& p) {
+                fullscreen(p, shaders::post::smoothEdgesFragment, kSmoothEdges, edges, p.texture(screen), plain, area,
+                           gpu::Load::Keep, p.texture(encoded_id));
+            });
+    } else {
+        auto pass = graph.add_pass("tone mapping");
+        pass.read(current, State::ShaderReadGraphics).write(screen, State::ColorTarget);
+        if (bloom_id) pass.read(bloom_id, State::ShaderReadGraphics);
+        pass.run([=, this](PassContext& p) {
+            fullscreen(p, shaders::post::showFragment, kShow, show, p.texture(screen), plain, area, gpu::Load::Keep,
+                       p.texture(current), bloom_id ? p.texture(bloom_id) : gpu::Texture{});
+        });
+    }
+    if (!lines.empty()) {
+        graph.add_pass("lines").write(screen, State::ColorTarget).run([=, this](PassContext& p) {
+            draw_lines(p, p.texture(screen), plain, area, frame.steady_view_projection);
+        });
+    }
+
+    Result<void> result = graph.compile();
+    if (result) result = pool.execute(graph, device, commands);
+    commands.end_label();
+    lines.clear();
+    if (!result) return result;
+
+    prepared = true;
+    sky_drawn = sky;
+    sky_drawn_texture = sky_texture;
+    history_valid = temporal;
+    history_exposure = extract_view.exposure;
+    previous_view_projection = frame.steady_view_projection;
+    for (const gpu::Timing& t : device.timings().labels) {
+        if (t.name == "3D") stats.gpu_ms = t.gpu_ms;
+    }
+    return {};
+}
+
+// --- the public part -------------------------------------------------------------------
+
+SceneRenderer3D::SceneRenderer3D(std::unique_ptr<Impl> impl) : impl_(std::move(impl)) {}
+SceneRenderer3D::~SceneRenderer3D() = default;
+
+Result<std::unique_ptr<SceneRenderer3D>> SceneRenderer3D::create(gpu::Device& device, AssetManager& assets,
+                                                                 JobSystem& jobs, NodeMatrices node_matrices,
+                                                                 const RenderSettings3D& settings) {
+    auto impl = std::make_unique<Impl>(device, assets, jobs, std::move(node_matrices), settings);
+    if (const Result<void> r = impl->init(); !r) return Error{"cannot start the 3D renderer: " + r.error()};
+    std::unique_ptr<SceneRenderer3D> renderer(new SceneRenderer3D(std::move(impl)));
+    renderer->set_settings(settings);
+    return renderer;
+}
+
+void SceneRenderer3D::set_settings(const RenderSettings3D& wanted) {
+    RenderSettings3D s = wanted;
+    const int largest = static_cast<int>(impl_->device.capabilities().max_texture_size);
+    s.render_scale = std::clamp(s.render_scale, 0.25f, 2.0f);
+    const auto map_size = [&](int size) { return size < 256 ? 0 : std::min(size, largest) / 256 * 256; };
+    s.shadow_size = map_size(s.shadow_size);
+    s.local_shadow_size = map_size(s.local_shadow_size);
+    s.shadow_cascades = std::clamp(s.shadow_cascades, 1, static_cast<int>(kMaxCascades));
+    s.shadow_filter = std::clamp(s.shadow_filter, 0, 2);
+    s.shadow_distance = std::max(s.shadow_distance, 1.0f);
+    s.anisotropy = std::clamp(s.anisotropy, 1, 16);
+    s.max_lights = std::max(s.max_lights, 0);
+    s.bloom = std::clamp(s.bloom, 0.0f, 1.0f);
+    impl_->settings = s;
+    impl_->make_common_pipelines();
+}
+const RenderSettings3D& SceneRenderer3D::settings() const { return impl_->settings; }
+
+void SceneRenderer3D::draw(const Registry& registry, const View3D& view, float alpha, const SceneTarget3D& target) {
+    check(impl_->draw(registry, view, alpha, target), "drawing");
+}
+
+void SceneRenderer3D::draw(const Registry& registry, const View3D& view, float alpha, Renderer2D& target) {
+    const GpuTarget2D t = static_cast<GpuRenderer2D*>(target.native())->begin_foreign();
+    draw(registry, view, alpha, SceneTarget3D{.commands = t.commands, .texture = t.texture, .area = t.area});
+}
+
+void SceneRenderer3D::debug_line(Vec3 from, Vec3 to, Color color) {
+    const Vec4 c{static_cast<float>(color.r) / 255.0f, static_cast<float>(color.g) / 255.0f,
+                 static_cast<float>(color.b) / 255.0f, static_cast<float>(color.a) / 255.0f};
+    impl_->lines.push_back({from, c});
+    impl_->lines.push_back({to, c});
+}
+
+void SceneRenderer3D::reset_history() {
+    impl_->history_valid = false;
+    impl_->scene_start = true;
+    impl_->extractor.forget();
+}
+
+const RenderStats3D& SceneRenderer3D::stats() const { return impl_->stats; }
+void SceneRenderer3D::keep_lit_picture(bool keep) { impl_->keep_lit = keep; }
+gpu::Texture SceneRenderer3D::lit_picture() const { return impl_->lit; }
+
+}  // namespace maze

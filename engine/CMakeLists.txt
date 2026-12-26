@@ -21,8 +21,15 @@ maze_add_module(script
 
 if(MAZE_ENABLE_3D)
     maze_add_module(gpu PUBLIC maze::core maze::platform PRIVATE maze::nri SDL3::SDL3)
+    maze_add_module(model PUBLIC maze::core maze::assets PRIVATE maze::cgltf maze::meshopt maze::stb)
+    maze_add_module(physics3d PUBLIC maze::core maze::ecs maze::assets PRIVATE maze::model maze::jolt)
+    maze_add_module(animation3d PUBLIC maze::core maze::ecs maze::assets maze::model)
     maze_add_module(render3d
-        PUBLIC maze::core maze::platform maze::ecs maze::assets maze::gpu maze::render2d)
+        PUBLIC maze::core maze::platform maze::ecs maze::assets maze::model maze::gpu maze::render2d
+        PRIVATE maze::bc7enc)
+    include(MazeRenderer2D)
+    include(MazeSceneRenderer)
+    include(MazeScript3D)
 endif()
 
 # The runtime owns the game loop and puts all modules together. The player and the
@@ -33,7 +40,8 @@ maze_add_module(runtime
     PRIVATE SDL3::SDL3)
 if(MAZE_ENABLE_3D)
     # Only src/systems3d.cpp uses the 3D modules; the rest works through the interface in systems3d.hpp.
-    target_link_libraries(maze_runtime PRIVATE maze::render3d)
+    target_link_libraries(maze_runtime PRIVATE maze::physics3d maze::animation3d maze::render3d)
+    target_compile_definitions(maze_runtime PRIVATE MAZE_ENABLE_3D)
 endif()
 
 maze_glob(player_sources "${CMAKE_CURRENT_SOURCE_DIR}/runtime/player")

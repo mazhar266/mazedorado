@@ -331,6 +331,45 @@ TEST_CASE("compute writes a texture") {
     expect_no_messages(*d);
 }
 
+TEST_CASE("graphics, compute and graphics again in one frame") {
+    Device* d = device();
+    if (!d) return;
+    const PipelineLayout image_layout = must(
+        d->create_pipeline_layout({.groups = {{{{.type = BindingType::StorageTexture, .slot = 1}}}}, .name = "image"}));
+    const Pipeline compute = must(
+        d->create_compute_pipeline({.layout = image_layout, .shader = shaders::compute::computeMain, .name = "image"}));
+    const Texture image =
+        must(d->create_texture({.width = 8, .height = 8, .usage = TextureUsage::ShaderWrite, .name = "image"}));
+    const Pipeline graphics = must(d->create_graphics_pipeline(vertex_pipeline(push_layout(*d), Format::RGBA8Unorm)));
+    const Texture target = make_target(*d, 16, 16);
+    const Buffer buffer = vertices(*d, quad(-1, -1, 1, 1, 0.5f));
+
+    CommandList& commands = d->begin_frame();
+    for (const bool green : {false, true}) {
+        commands.transition(target, State::ColorTarget);
+        commands.begin_rendering({.colors = {{.view = {target}}}});
+        commands.set_pipeline(graphics);
+        commands.set_vertex_buffer(0, buffer);
+        commands.push_constants(tinted(green ? 0.0f : 1.0f, green ? 1.0f : 0.0f, 0));
+        commands.draw({.vertex_count = 6});
+        commands.end_rendering();
+
+        commands.transition(image, State::ShaderWriteCompute);
+        commands.set_pipeline(compute);
+        const std::array entries{BindGroupEntry::storage(1, TextureView{image})};
+        commands.bind_group(1, must(d->transient_bind_group(image_layout, 1, entries)));
+        commands.dispatch({});
+    }
+    must(d->end_frame());
+    CHECK(pixel(must(d->read_texture(target)), 8, 8) == Rgba{0, 255, 0, 255});
+    d->destroy(compute);
+    d->destroy(graphics);
+    d->destroy(image);
+    d->destroy(target);
+    d->destroy(buffer);
+    expect_no_messages(*d);
+}
+
 TEST_CASE("indirect draws written by a compute shader") {
     Device* d = device();
     if (!d) return;

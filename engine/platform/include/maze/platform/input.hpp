@@ -71,9 +71,18 @@ public:
     // screen = (window - offset) * scale. Set by the runtime for letterboxing and by the editor for its panel.
     void set_mouse_mapping(Vec2 offset, Vec2 scale);
 
-    bool gamepad_connected() const;                 // all gamepads act as one player
+    // Movement of the mouse since the previous step, x to the right and y down, in counts of the mouse: about one per
+    // pixel, whatever the size of the window. For cameras that turn with the mouse.
+    Vec2 mouse_motion() const;
+    // Captured: the pointer is hidden and cannot leave the window, mouse() stands still, and mouse_motion() has no
+    // limit. Window::poll_events does it. clear() ends it, so it also ends when the window loses focus.
+    void capture_mouse(bool captured);
+    bool mouse_captured() const;
 
-    // Simulate a device for tests and input replays. value: 0 or 1 for buttons, -1..1 for axes.
+    bool gamepad_connected() const;  // all gamepads act as one player
+
+    // Simulate a device for tests and input replays. value: 0 or 1 for buttons, -1..1 for axes. Two names work only
+    // here: "mouse:motion_x" and "mouse:motion_y" move the mouse by `value`, in the units of mouse_motion().
     Result<void> simulate(std::string_view binding, float value);
     void simulate_mouse(Vec2 screen);
 

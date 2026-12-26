@@ -15,6 +15,8 @@
 namespace maze::gpu {
 namespace {
 
+constexpr const char* kLost = "the graphics device was lost";
+
 constexpr std::uint64_t kBlockSize = 4u << 20;
 constexpr std::uint64_t kLargestKeptBlock = 32u << 20;
 // Loading many files without drawing in between must not collect all of their data in upload memory.
@@ -261,17 +263,27 @@ void DeviceImpl::free_everything() {
 
 void DeviceImpl::check(nri::Result result, const char* what) {
     if (result == nri::Result::SUCCESS) return;
+    if (device_lost) return;  // said already
     if (result == nri::Result::DEVICE_LOST) {
-        if (!device_lost) {
-            nri::DeviceLostDump dump = {};
-            nri::nriReportDeviceLostInfo(*device, dump);
-        }
-        device_lost = true;
+        nri::DeviceLostDump dump = {};
+        nri::nriReportDeviceLostInfo(*device, dump);
+        return lose(what, result);
     }
     log::error("GPU: {}: {}", what, to_string(result));
 }
 
+void DeviceImpl::lose(const char* what, nri::Result result) {
+    if (device_lost) return;
+    // Everything is freed from now on without waiting. After a mistake in our commands the card itself still works, so
+    // it may be busy with the frames before.
+    if (result != nri::Result::DEVICE_LOST) core.Wait(*fence, submitted);
+    device_lost = true;
+    log::error("GPU: the graphics card '{}' cannot be used any more: {}: {}", capabilities.adapter, what,
+               to_string(result));
+}
+
 Submission* DeviceImpl::recording() {
+    if (device_lost) return nullptr;
     if (open) return open;
     collect();
     const std::uint64_t done = completed();
@@ -325,16 +337,21 @@ nri::CommandBuffer* DeviceImpl::main_commands() {
 
 Result<void> DeviceImpl::submit(std::span<const nri::FenceSubmitDesc> wait,
                                 std::span<const nri::FenceSubmitDesc> signal) {
+    if (device_lost) return Error{kLost};
     Submission* s = recording();
     if (!s) return Error{"no command list"};
+    // Direct3D 12 only reports mistakes in commands here, and then accepts no more work. Leaving out one list would also
+    // leave resources in other states than remembered. So there is no way to go on.
+    nri::Result closed = nri::Result::SUCCESS;
     std::array<const nri::CommandBuffer*, 2> lists = {};
     std::uint32_t count = 0;
     const auto close = [&](nri::CommandBuffer* list, bool& is_open) {
         if (!is_open) return;
         is_open = false;
-        const nri::Result result = core.EndCommandBuffer(*list);
-        check(result, "cannot finish a command list");
-        if (result == nri::Result::SUCCESS) lists[count++] = list;
+        nri::Result result = core.EndCommandBuffer(*list);
+        if (std::exchange(fail_next_submission, false)) result = nri::Result::FAILURE;
+        if (result != nri::Result::SUCCESS) closed = result;
+        lists[count++] = list;
     };
     close(s->uploads, s->uploads_open);
     close(s->main, s->main_open);
@@ -348,7 +365,7 @@ Result<void> DeviceImpl::submit(std::span<const nri::FenceSubmitDesc> wait,
     desc.commandBufferNum = count;
     desc.signalFences = signals.data();
     desc.signalFenceNum = static_cast<std::uint32_t>(signals.size());
-    const nri::Result result = core.QueueSubmit(*queue, desc);
+    const nri::Result result = closed == nri::Result::SUCCESS ? core.QueueSubmit(*queue, desc) : closed;
 
     for (const Buffer handle : touched_buffers) {
         if (BufferObject* b = buffers.get(handle)) {
@@ -363,9 +380,10 @@ Result<void> DeviceImpl::submit(std::span<const nri::FenceSubmitDesc> wait,
     touched_textures.clear();
     open = nullptr;
     if (result != nri::Result::SUCCESS) {
-        check(result, "cannot submit work");
-        s->value = submitted;  // never signalled; the objects are free again
-        return Error{std::format("the graphics card did not accept the work: {}", to_string(result))};
+        s->value = submitted;  // never signalled
+        lose(closed != nri::Result::SUCCESS ? "a command list cannot be finished" : "it did not accept the work",
+             result);
+        return Error{kLost};
     }
     submitted = s->value;
     return {};
@@ -377,9 +395,7 @@ void DeviceImpl::wait_for(std::uint64_t value) {
 }
 
 void DeviceImpl::wait_idle() {
-    if (open && !in_frame) {
-        if (const Result<void> result = submit(); !result) log::error("GPU: {}", result.error());
-    }
+    if (open && !in_frame) static_cast<void>(submit());  // it reports errors itself
     wait_for(submitted);
     if (!device_lost) check(core.DeviceWaitIdle(device), "cannot wait for the graphics card");
     collect();
@@ -450,6 +466,7 @@ Result<void> Device::end_frame() {
     if (d.rendering) {
         log::error("GPU: end_frame inside of a render pass");
         d.commands->end_rendering();
+        d.rendering = false;
     }
     std::vector<nri::FenceSubmitDesc> wait;
     std::vector<nri::FenceSubmitDesc> signal;
@@ -472,7 +489,7 @@ Result<void> Device::end_frame() {
             chain->drop();
         }
     }
-    if (result && d.device_lost) return Error{"the graphics device was lost"};
+    if (result && d.device_lost) return Error{kLost};
     return result;
 }
 
@@ -488,10 +505,7 @@ bool Device::frame_finished(std::uint64_t frame) {
 
 void Device::wait_idle() { impl_->wait_idle(); }
 bool Device::lost() const { return impl_->device_lost; }
-void Device::simulate_loss() {
-    wait_idle();
-    impl_->device_lost = true;
-}
+void Device::fail_next_submission() { impl_->fail_next_submission = true; }
 bool Device::driver_validation() const { return impl_->driver_validation; }
 std::vector<std::string> Device::validation_messages() const {
     const std::scoped_lock lock(impl_->message_mutex);

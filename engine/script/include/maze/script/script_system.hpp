@@ -18,6 +18,7 @@ struct lua_State;
 
 namespace maze {
 
+class AnimationSystem3D;
 class AssetManager;
 class AudioSystem;
 class ComponentRegistry;
@@ -27,7 +28,10 @@ class PhysicsWorld;
 class PhysicsWorld3D;
 class SaveStore;
 class SceneManager;
+struct AnimationEvent3D;
+struct AnimationFinished3D;
 struct ContactEvent;
+struct ContactEvent3D;
 
 struct Script {
     AssetId script;
@@ -66,7 +70,8 @@ struct ScriptServices {
     Renderer2D& renderer;
     EventBus& events;                     // the script system listens to AssetReloaded, SceneUnloading, SceneLoaded
     RuntimeState& state;
-    PhysicsWorld3D* physics_3d = nullptr;  // only in 3D projects
+    PhysicsWorld3D* physics_3d = nullptr;  // both only in 3D projects
+    AnimationSystem3D* animations_3d = nullptr;
 };
 
 struct ScriptError {
@@ -93,6 +98,10 @@ public:
     void update(float dt);                // new on_start calls, timers, on_update
     void dispatch_contacts(std::span<const ContactEvent> contacts);
     void dispatch_animations(std::span<const AnimationFinished> finished);
+    // In 3D scenes instead of dispatch_contacts, and after dispatch_animations. Not in programs without 3D.
+    void dispatch_contacts_3d(std::span<const ContactEvent3D> contacts);
+    void dispatch_animations_3d(std::span<const AnimationEvent3D> events,
+                                std::span<const AnimationFinished3D> finished);
     void late_update(float dt);
 
     // An error is logged and kept here. The entity's script stops until the file is reloaded; the game goes on.

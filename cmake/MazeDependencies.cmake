@@ -231,6 +231,9 @@ target_link_libraries(maze_sol2 INTERFACE maze_lua)
 if(MAZE_ENABLE_3D)
     include(MazeGpu)
     include(MazeShaders)
+    include(MazeModel)
+    include(MazeTextures)
+    include(MazePhysics3D)
 endif()
 
 # --- Dear ImGui --------------------------------------------------------------

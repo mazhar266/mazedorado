@@ -16,7 +16,7 @@ This is version 2. [Version 1](https://github.com/mazhar266/mazedorado/tree/v1) 
 
 ## Build
 
-You need CMake 3.24 or newer, Ninja, Git and a C++20 compiler: GCC 13, Clang 17, Visual Studio 2022 or Xcode 15, or a newer version of these. CMake downloads all libraries during the first configuration (about 85 MB) and links them statically, so there is nothing else to install, except on Linux.
+You need CMake 3.24 or newer, Ninja, Git and a C++20 compiler: GCC 13, Clang 17, Visual Studio 2022 or Xcode 15, or a newer version of these. CMake downloads all libraries during the first configuration (about 85 MB, and up to 130 MB more for 3D) and links them statically, so there is nothing else to install, except on Linux.
 
 ### Linux
 
@@ -30,6 +30,8 @@ sudo apt install build-essential cmake ninja-build pkg-config \
   libasound2-dev libpulse-dev libpipewire-0.3-dev libdbus-1-dev libudev-dev
 ```
 
+3D projects need a driver with Vulkan 1.2 when they run, which current drivers of AMD, Intel and NVIDIA have. Without a graphics card, `mesa-vulkan-drivers` has a slow one that works on the processor. For the tests of the 3D modules, also install `vulkan-validationlayers` and `xvfb`.
+
 ### macOS
 
 ```bash
@@ -37,11 +39,13 @@ xcode-select --install
 brew install cmake ninja
 ```
 
-macOS 13.3 or newer is needed to run the programs.
+macOS 13.3 or newer is needed to run the programs. For 3D, CMake downloads MoltenVK, which translates Vulkan to Apple's Metal. The library `libMoltenVK.dylib` must stay next to the programs when you copy them; packages contain it.
 
 ### Windows
 
 Install Visual Studio 2022 with "Desktop development with C++", which includes CMake and Ninja. Run the commands below in the **x64 Native Tools Command Prompt**.
+
+The shaders for Direct3D 12 are compiled with `dxcompiler.dll` from the Windows 10 or 11 SDK, which is part of that installation. If CMake does not find it, install the SDK in the Visual Studio Installer, or set `MAZE_DXC_DIRECTORY` to the folder of that file.
 
 ### All systems
 
@@ -56,6 +60,7 @@ The programs are then in `build/release/bin`. Use the preset `debug` for a build
 |---|---|---|
 | `MAZE_BUILD_EDITOR` | `ON` | Build the editor |
 | `MAZE_BUILD_TESTS` | `ON` | Build the tests |
+| `MAZE_ENABLE_3D` | `ON` | Build the 3D modules. With `OFF`, NRI, Slang and the other libraries for 3D are not downloaded, and only 2D projects run |
 | `MAZE_WARNINGS_AS_ERRORS` | `OFF` | Stop at warnings in the engine's own code |
 
 For example: `cmake --preset release -DMAZE_BUILD_EDITOR=OFF`.
@@ -70,6 +75,8 @@ Every folder in `samples/` is a game. Give its path to the player or the editor:
 ```
 
 On Windows, write `build\release\bin\maze_player samples\<name>`. All options of the player are in [docs/architecture.md](docs/architecture.md#maze_player).
+
+To see how fast a game is on your computer, write the time of every part of a frame to a file: `maze_player <folder> --hidden --window 1920x1080 --benchmark result.json`.
 
 ## Test
 
@@ -88,6 +95,8 @@ cmake -DMODE=fix -P cmake/Format.cmake
 ```
 
 New `.cpp` files in `engine/<module>/src`, `editor/src` and `tests/<module>` are found automatically; no CMake file has to be changed.
+
+Shaders are written in [Slang](https://shader-slang.org). CMake downloads its compiler and runs it during the build, so changed `.slang` files are compiled like C++ files.
 
 ## Packages
 

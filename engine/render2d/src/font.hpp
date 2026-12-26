@@ -1,5 +1,5 @@
 #pragma once
-// Fonts and text layout. Glyph pictures live in the renderer's GlyphAtlas.
+// Fonts and text layout. Glyph pictures live in textures of the renderer.
 #include <SDL3_ttf/SDL_ttf.h>
 #include <hb.h>
 
@@ -21,7 +21,7 @@ struct RendererShared;
 
 // A glyph's picture in the atlas. Without a picture (a space), `texture` is empty.
 struct Glyph {
-    SDL_Texture* texture = nullptr;
+    void* texture = nullptr;  // as in Texture::native()
     Rect region;
     Vec2 offset;  // from the pen position on the baseline to the top left corner, in pixels
 };

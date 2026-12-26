@@ -31,6 +31,7 @@ public:
     Window& operator=(const Window&) = delete;
 
     // Reads all waiting system events, passes them to `input`, and returns false once the user asked to close.
+    // Then captures or frees the pointer as `input` says.
     // `raw_hook` (may be empty) sees each event first; if it returns true the event has no effect.
     bool poll_events(Input& input, const std::function<bool(const SDL_Event&)>& raw_hook = {});
 

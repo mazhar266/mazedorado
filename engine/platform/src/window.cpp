@@ -11,6 +11,7 @@ struct Window::Impl {
     SDL_Window* window = nullptr;
     bool video = false;
     bool gamepad = false;
+    bool relative_mouse = false;  // what was asked for last
 };
 
 Window::Window() : impl_(std::make_unique<Impl>()) {}
@@ -47,6 +48,12 @@ bool Window::poll_events(Input& input, const std::function<bool(const SDL_Event&
         if (event.type == SDL_EVENT_WINDOW_CLOSE_REQUESTED && event.window.windowID == SDL_GetWindowID(impl_->window))
             open = false;
         input.handle_event(event);
+    }
+    if (input.mouse_captured() != impl_->relative_mouse) {
+        impl_->relative_mouse = !impl_->relative_mouse;
+        // SDL itself lets go of the pointer while another window has the focus.
+        if (!SDL_SetWindowRelativeMouseMode(impl_->window, impl_->relative_mouse))
+            log::debug("the mouse cannot be captured here: {}", SDL_GetError());
     }
     return open;
 }

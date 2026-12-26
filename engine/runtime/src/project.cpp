@@ -7,12 +7,13 @@
 #include <string_view>
 
 #include "maze/platform/files.hpp"
+#include "maze/runtime/systems3d.hpp"
 #include "maze/scene/scene.hpp"
 
 namespace maze {
 namespace {
 
-// Version 2 adds "dimension" and "physics_3d". A 2D project is written as version 1.
+// Version 2 adds "dimension", "physics_3d" and "graphics". A 2D project is written as version 1.
 constexpr int kProjectVersion = 1;
 constexpr int kProjectVersionLatest = 2;
 constexpr const char* kFileName = "project.json";
@@ -136,14 +137,22 @@ Result<Project> Project::load(const std::filesystem::path& dir) {
             else if (*dimension != to_string(Dimension::Two))
                 r.fail("dimension", "expected \"2d\" or \"3d\"");
         }
-        if (p.dimension == Dimension::Three)
+        if (p.dimension == Dimension::Three) {
             r.object("physics_3d", [&](ObjectReader& o) { o.value("gravity", p.gravity_3d); });
-        else if (r.find("physics_3d"))
-            r.fail("physics_3d", "needs \"dimension\": \"3d\"");
+            if (const Json* graphics = r.find("graphics")) {
+                if (const Result<void> valid = check_graphics_settings(*graphics); !valid)
+                    r.fail("graphics", valid.error());
+                else
+                    p.graphics_3d = *graphics;
+            }
+        } else {
+            for (const char* key : {"physics_3d", "graphics"})
+                if (r.find(key)) r.fail(key, "needs \"dimension\": \"3d\"");
+        }
     } else if (version && *version != kProjectVersion) {
         r.fail("version", std::format("must be {} or {}", kProjectVersion, kProjectVersionLatest));
     } else {
-        for (const char* key : {"dimension", "physics_3d"})
+        for (const char* key : {"dimension", "physics_3d", "graphics"})
             if (r.find(key)) r.fail(key, "needs \"version\": 2");
     }
     r.string("name", p.name);
@@ -217,6 +226,7 @@ Json Project::to_json() const {
         j["version"] = kProjectVersionLatest;
         j["dimension"] = to_string(dimension);
         j["physics_3d"] = {{"gravity", gravity_3d}};
+        if (!graphics_3d.empty()) j["graphics"] = graphics_3d;
     }
     if (!startup_script.empty()) j["startup_script"] = startup_script;
     return j;

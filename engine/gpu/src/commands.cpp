@@ -21,6 +21,7 @@ nri::BindPoint bind_point(const PipelineObject& pipeline) {
 // --- states ------------------------------------------------------------------------
 
 void CommandList::transition(Texture texture, State state) {
+    if (device_.device_lost) return;
     TextureObject* object = device_.textures.get(texture);
     if (!object) return log::error("GPU: transition: no such texture");
     if (device_.rendering) return log::error("GPU: transition inside of a render pass");
@@ -34,6 +35,7 @@ void CommandList::transition(Texture texture, State state) {
 }
 
 void CommandList::transition(Buffer buffer, State state) {
+    if (device_.device_lost) return;
     BufferObject* object = device_.buffers.get(buffer);
     if (!object) return log::error("GPU: transition: no such buffer");
     if (device_.rendering) return log::error("GPU: transition inside of a render pass");
@@ -48,6 +50,7 @@ void CommandList::transition(Buffer buffer, State state) {
 }
 
 void CommandList::barrier(std::span<const TextureBarrier> barriers) {
+    if (device_.device_lost) return;
     if (device_.rendering) return log::error("GPU: barrier inside of a render pass");
     nri::CommandBuffer* list = device_.main_commands();
     if (!list) return;
@@ -87,6 +90,7 @@ void CommandList::set_tracked_state(Texture texture, State state) {
 // --- render passes -----------------------------------------------------------------
 
 void CommandList::begin_rendering(const RenderPass& pass) {
+    if (device_.device_lost) return;
     if (device_.rendering) return log::error("GPU: begin_rendering inside of a render pass");
     nri::CommandBuffer* list = device_.main_commands();
     if (!list) return;
@@ -141,18 +145,21 @@ void CommandList::begin_rendering(const RenderPass& pass) {
 }
 
 void CommandList::end_rendering() {
+    if (device_.device_lost) return;
     if (!device_.rendering) return log::error("GPU: end_rendering without begin_rendering");
     device_.core.CmdEndRendering(*device_.main_commands());
     device_.rendering = false;
 }
 
 void CommandList::set_viewport(Rect pixels, float min_depth, float max_depth) {
+    if (device_.device_lost) return;
     if (!device_.rendering) return log::error("GPU: set_viewport outside of a render pass");
     const nri::Viewport viewport = {pixels.x, pixels.y, pixels.w, pixels.h, min_depth, max_depth, false};
     device_.core.CmdSetViewports(*device_.main_commands(), &viewport, 1);
 }
 
 void CommandList::set_scissor(Rect pixels) {
+    if (device_.device_lost) return;
     if (!device_.rendering) return log::error("GPU: set_scissor outside of a render pass");
     const auto clamp = [](float value) { return static_cast<int>(std::clamp(value, 0.0f, 32767.0f)); };
     const int left = clamp(std::floor(pixels.x));
@@ -167,14 +174,17 @@ void CommandList::set_scissor(Rect pixels) {
 // --- what to draw with ---------------------------------------------------------------
 
 void CommandList::set_pipeline(Pipeline pipeline) {
+    if (device_.device_lost) return;
     const PipelineObject* object = device_.pipelines.get(pipeline);
     nri::CommandBuffer* list = device_.main_commands();
     if (!object || !list) {
         device_.pipeline = {};
         return log::error("GPU: set_pipeline: no such pipeline");
     }
+    // NRI has one current layout for graphics and compute together, so changing between them sets it again.
     PipelineLayout& bound = device_.bound_layout[object->compute ? 1 : 0];
     if (bound != object->layout) {
+        device_.bound_layout[object->compute ? 0 : 1] = {};
         device_.core.CmdSetPipelineLayout(*list, bind_point(*object), *device_.layouts.get(object->layout)->native);
         bound = object->layout;
     }
@@ -183,6 +193,7 @@ void CommandList::set_pipeline(Pipeline pipeline) {
 }
 
 void CommandList::bind_group(std::uint32_t space, BindGroup group) {
+    if (device_.device_lost) return;
     const PipelineObject* pipeline = device_.pipelines.get(device_.pipeline);
     const GroupObject* object = device_.groups.get(group);
     if (!pipeline) return log::error("GPU: bind_group before set_pipeline");
@@ -196,6 +207,7 @@ void CommandList::bind_group(std::uint32_t space, BindGroup group) {
 }
 
 void CommandList::push_constants(std::span<const std::byte> bytes) {
+    if (device_.device_lost) return;
     const PipelineObject* pipeline = device_.pipelines.get(device_.pipeline);
     if (!pipeline) return log::error("GPU: push_constants before set_pipeline");
     const std::uint32_t size = device_.layouts.get(pipeline->layout)->desc.push_constants;
@@ -209,6 +221,7 @@ void CommandList::push_constants(std::span<const std::byte> bytes) {
 }
 
 void CommandList::set_vertex_buffer(std::uint32_t slot, Buffer buffer, std::uint64_t offset) {
+    if (device_.device_lost) return;
     const PipelineObject* pipeline = device_.pipelines.get(device_.pipeline);
     const BufferObject* object = device_.buffers.get(buffer);
     if (!pipeline || slot >= pipeline->vertex_buffers.size()) {
@@ -221,6 +234,7 @@ void CommandList::set_vertex_buffer(std::uint32_t slot, Buffer buffer, std::uint
 }
 
 void CommandList::set_index_buffer(Buffer buffer, std::uint64_t offset, bool wide) {
+    if (device_.device_lost) return;
     const BufferObject* object = device_.buffers.get(buffer);
     nri::CommandBuffer* list = device_.main_commands();
     if (!object || !list || offset >= object->desc.size) return log::error("GPU: set_index_buffer: no such buffer");
@@ -231,6 +245,7 @@ void CommandList::set_index_buffer(Buffer buffer, std::uint64_t offset, bool wid
 // --- drawing -------------------------------------------------------------------------
 
 bool CommandList::can_draw(const char* what) {
+    if (device_.device_lost) return false;
     const PipelineObject* pipeline = device_.pipelines.get(device_.pipeline);
     if (device_.rendering && pipeline && !pipeline->compute) return true;
     log::error("GPU: {} needs a render pass and a graphics pipeline", what);
@@ -238,12 +253,14 @@ bool CommandList::can_draw(const char* what) {
 }
 
 void CommandList::draw(const DrawArguments& a) {
+    if (device_.device_lost) return;
     if (!can_draw("draw") || a.vertex_count == 0 || a.instance_count == 0) return;
     device_.core.CmdDraw(*device_.main_commands(),
                          {a.vertex_count, a.instance_count, a.first_vertex, a.first_instance});
 }
 
 void CommandList::draw_indexed(const DrawIndexedArguments& a) {
+    if (device_.device_lost) return;
     if (!can_draw("draw_indexed") || a.index_count == 0 || a.instance_count == 0) return;
     device_.core.CmdDrawIndexed(*device_.main_commands(),
                                 {a.index_count, a.instance_count, a.first_index, a.vertex_offset, a.first_instance});
@@ -255,6 +272,7 @@ static_assert(sizeof(DispatchArguments) == sizeof(nri::DispatchDesc));
 static_assert(sizeof(DispatchArguments) == sizeof(nri::DrawMeshTasksDesc));
 
 void CommandList::draw_indirect(const IndirectDraw& draw) {
+    if (device_.device_lost) return;
     const BufferObject* arguments = device_.buffers.get(draw.arguments);
     const BufferObject* count = device_.buffers.get(draw.count);
     if (!can_draw("draw_indirect")) return;
@@ -264,6 +282,7 @@ void CommandList::draw_indirect(const IndirectDraw& draw) {
 }
 
 void CommandList::draw_indexed_indirect(const IndirectDraw& draw) {
+    if (device_.device_lost) return;
     const BufferObject* arguments = device_.buffers.get(draw.arguments);
     const BufferObject* count = device_.buffers.get(draw.count);
     if (!can_draw("draw_indexed_indirect")) return;
@@ -274,12 +293,14 @@ void CommandList::draw_indexed_indirect(const IndirectDraw& draw) {
 }
 
 void CommandList::draw_mesh_tasks(const DispatchArguments& groups) {
+    if (device_.device_lost) return;
     if (!can_draw("draw_mesh_tasks")) return;
     if (!device_.pipelines.get(device_.pipeline)->mesh) return log::error("GPU: draw_mesh_tasks without a mesh shader");
     device_.mesh.CmdDrawMeshTasks(*device_.main_commands(), {groups.x, groups.y, groups.z});
 }
 
 void CommandList::draw_mesh_tasks_indirect(const IndirectDraw& draw) {
+    if (device_.device_lost) return;
     const BufferObject* arguments = device_.buffers.get(draw.arguments);
     const BufferObject* count = device_.buffers.get(draw.count);
     if (!can_draw("draw_mesh_tasks_indirect")) return;
@@ -293,6 +314,7 @@ void CommandList::draw_mesh_tasks_indirect(const IndirectDraw& draw) {
 // --- compute and copies ----------------------------------------------------------------
 
 void CommandList::dispatch(const DispatchArguments& groups) {
+    if (device_.device_lost) return;
     const PipelineObject* pipeline = device_.pipelines.get(device_.pipeline);
     if (device_.rendering || !pipeline || !pipeline->compute) {
         return log::error("GPU: dispatch needs a compute pipeline, outside of a render pass");
@@ -301,6 +323,7 @@ void CommandList::dispatch(const DispatchArguments& groups) {
 }
 
 void CommandList::dispatch_indirect(Buffer arguments, std::uint64_t offset) {
+    if (device_.device_lost) return;
     const PipelineObject* pipeline = device_.pipelines.get(device_.pipeline);
     const BufferObject* object = device_.buffers.get(arguments);
     if (device_.rendering || !pipeline || !pipeline->compute || !object) {
@@ -311,6 +334,7 @@ void CommandList::dispatch_indirect(Buffer arguments, std::uint64_t offset) {
 
 void CommandList::copy_buffer(Buffer target, std::uint64_t target_offset, Buffer source, std::uint64_t source_offset,
                               std::uint64_t size) {
+    if (device_.device_lost) return;
     const BufferObject* to = device_.buffers.get(target);
     const BufferObject* from = device_.buffers.get(source);
     nri::CommandBuffer* list = device_.main_commands();
@@ -323,6 +347,7 @@ void CommandList::copy_buffer(Buffer target, std::uint64_t target_offset, Buffer
 
 void CommandList::copy_texture(Texture target, const TextureRegion& target_region, Texture source,
                                const TextureRegion& source_region) {
+    if (device_.device_lost) return;
     const TextureObject* to = device_.textures.get(target);
     const TextureObject* from = device_.textures.get(source);
     nri::CommandBuffer* list = device_.main_commands();
@@ -336,6 +361,7 @@ void CommandList::copy_texture(Texture target, const TextureRegion& target_regio
 
 void CommandList::copy_texture_to_buffer(Buffer target, std::uint64_t offset, Texture source,
                                          const TextureRegion& region) {
+    if (device_.device_lost) return;
     const BufferObject* to = device_.buffers.get(target);
     const TextureObject* from = device_.textures.get(source);
     nri::CommandBuffer* list = device_.main_commands();
@@ -358,12 +384,14 @@ void CommandList::copy_texture_to_buffer(Buffer target, std::uint64_t offset, Te
 }
 
 void CommandList::begin_label(const char* name) {
+    if (device_.device_lost) return;
     nri::CommandBuffer* list = device_.main_commands();
     if (!list) return;
     device_.core.CmdBeginAnnotation(*list, name, kLabelColor);
     if (TimingFrame* frame = device_.timing()) device_.begin_timing(*frame, name);
 }
 void CommandList::end_label() {
+    if (device_.device_lost) return;
     nri::CommandBuffer* list = device_.main_commands();
     if (!list) return;
     // The outermost entry is the frame itself.

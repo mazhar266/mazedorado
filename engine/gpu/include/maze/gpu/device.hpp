@@ -83,7 +83,8 @@ public:
     void end_rendering();
 
     void set_pipeline(Pipeline pipeline);
-    // After set_pipeline. Groups and push constants stay valid until a pipeline with another layout is set.
+    // After set_pipeline. Groups and push constants stay valid until a pipeline with another layout is set, or one of
+    // the other kind: graphics after compute, or compute after graphics.
     void bind_group(std::uint32_t space, BindGroup group);
     void push_constants(std::span<const std::byte> bytes);
     template <class T>
@@ -205,14 +206,15 @@ public:
 
     // Waits until the GPU is at most frames_in_flight behind.
     CommandList& begin_frame();
-    // An error means that the picture is lost: the device was removed or its driver crashed (see lost).
+    // An error means that the device is lost: it was removed, its driver crashed, or it refused the commands. The log has
+    // the reason, once. From then on commands do nothing, create_* fails, and lost() is true. Make a new Device or end.
     Result<void> end_frame();
     std::uint64_t frame_number() const;  // of the current or the last frame; the first is 1
     // True once the GPU has finished that frame. For reading buffers back without waiting.
     bool frame_finished(std::uint64_t frame);
     void wait_idle();
     bool lost() const;
-    void simulate_loss();  // for tests of what a program does then
+    void fail_next_submission();  // for tests: as if the driver refused the next command list. The device is lost then
 
     // Measures every label from the next frame on. False if the adapter cannot.
     bool set_timing(bool on);

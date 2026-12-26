@@ -10,6 +10,13 @@ endforeach()
 if(MAZE_ENABLE_3D)
     maze_add_tests(gpu maze_gpu)
     maze_add_tests(render3d maze_render3d)
+    set_tests_properties(render3d PROPERTIES LABELS gpu)
+    maze_add_tests(model maze_model)
+    maze_add_tests(animation3d maze_animation3d)
+    target_link_libraries(maze_test_animation3d PRIVATE maze::physics3d) # colliders on animated nodes
+    maze_add_tests(physics3d maze_physics3d)
+    target_link_libraries(maze_test_script PRIVATE maze::physics3d maze::animation3d maze::model)
+    target_compile_definitions(maze_test_script PRIVATE MAZE_ENABLE_3D)
     maze_add_shaders(maze_test_gpu gpu/test.slang
         ENTRIES vertexMain:vertex fragmentMain:fragment texturedMain:fragment bindlessMain:fragment
                 meshMain:mesh meshFragmentMain:fragment)
@@ -38,3 +45,7 @@ if(MAZE_BUILD_EDITOR)
 endif()
 
 add_subdirectory(smoke)
+if(MAZE_ENABLE_3D)
+    add_subdirectory(renderer2d_gpu)
+    target_compile_definitions(maze_test_runtime PRIVATE MAZE_ENABLE_3D)
+endif()

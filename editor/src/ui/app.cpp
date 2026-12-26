@@ -1,6 +1,7 @@
 #include "ui/app.hpp"
 
 #include <SDL3/SDL_events.h>
+#include <SDL3/SDL_messagebox.h>
 #include <SDL3/SDL_video.h>
 #include <imgui.h>
 #include <imgui_stdlib.h>
@@ -168,13 +169,17 @@ bool App::open_project(const std::filesystem::path& dir, AssetId scene) {
     SDL_SetWindowResizable(engine.window().native(), true);
     const std::filesystem::path settings = settings_dir();
     imgui_ = std::make_unique<ImGuiLayer>(engine.window(), engine.renderer(),
-                                          settings.empty() ? settings : settings / "layout.ini", fonts());
+                                          settings.empty() ? settings : settings / "layout.ini", fonts(),
+                                          session_->project_is_3d());
     ui_ = std::make_unique<EditorUi>(*session_);
     engine.set_event_hook([this](const SDL_Event& event) {
         imgui_->handle_event(event);
         return ui_->handle_event(event);
     });
-    engine.set_overlay([this] { imgui_->render(); });
+    engine.set_overlay([this] {
+        ui_->render_previews();
+        imgui_->render();
+    });
     remember(dir);
     return true;
 }
@@ -213,6 +218,8 @@ bool App::project_frame() {
         if (Result<void> stopped = session_->stop(); !stopped) log::error("{}", stopped.error());
     }
 
+    if (!graphics_working(session_->engine().renderer())) return graphics_lost();
+
     const EditorUi::Request request = ui_->take_request();
     switch (request.kind) {
     case EditorUi::Request::Kind::None: break;
@@ -221,6 +228,24 @@ bool App::project_frame() {
     case EditorUi::Request::Kind::OpenProject: open_project(request.project, request.scene); break;
     }
     return true;
+}
+
+// The graphics card does not come back for this program. What was not saved goes into a file of its own.
+bool App::graphics_lost() {
+    std::string text = "The graphics card stopped working, for example because its driver was replaced or crashed. "
+                       "The reason is in the log. Please start the editor again.";
+    if (Result<void> stopped = session_->stop(); !stopped) log::error("{}", stopped.error());
+    if (session_->document().dirty()) {
+        const std::filesystem::path file = session_->engine().project().dir / "unsaved-scene.json";
+        const Result<void> written = write_text(file, session_->document().to_json().dump(2) + "\n");
+        text += written ? "\n\nThe changes to the scene are in " + path_to_utf8(file) + "."
+                        : "\n\nThe changes to the scene could not be saved: " + written.error();
+    }
+    log::error("{}", text);
+    if (!scripted() && !options_.hidden)
+        SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "Mazedorado Editor", text.c_str(), nullptr);
+    exit_code_ = 4;
+    return false;
 }
 
 // --- Start screen ---
@@ -331,6 +356,7 @@ void App::draw_start_screen() {
             ImGui::Spacing();
             ImGui::PushItemWidth(unit * 20.0f);
             ImGui::InputTextWithHint("Name", "My game", &new_project_.name);
+            choose_dimension(new_project_);
             int size[2] = {new_project_.width, new_project_.height};
             if (ImGui::InputInt2("Screen size", size)) {
                 new_project_.width = size[0];

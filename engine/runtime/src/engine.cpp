@@ -387,9 +387,9 @@ Result<std::unique_ptr<Engine>> Engine::create(const EngineConfig& config, const
         if (!world) return Error{"the 3D world could not be started: " + world.error()};
         e.world_3d = std::move(world).value();
     }
-    e.scripts = std::make_unique<ScriptSystem>(ScriptServices{*e.scenes, e.components, *e.assets, *e.input, *e.physics,
-                                                              *e.audio, *e.saves, *e.renderer, e.events, e.state,
-                                                              e.world_3d ? e.world_3d->physics() : nullptr});
+    e.scripts = std::make_unique<ScriptSystem>(ScriptServices{
+        *e.scenes, e.components, *e.assets, *e.input, *e.physics, *e.audio, *e.saves, *e.renderer, e.events, e.state,
+        e.world_3d ? e.world_3d->physics() : nullptr, e.world_3d ? e.world_3d->animations() : nullptr});
     e.on_loaded = e.events.subscribe<SceneLoaded>([&e](const SceneLoaded&) { e.scene_loaded(); });
 
     if (setup) setup(*engine);

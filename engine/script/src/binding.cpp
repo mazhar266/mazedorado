@@ -62,6 +62,11 @@ void add_bindings(sol::table& target, std::span<const Binding> bindings) {
     lua_pop(L, 1);
 }
 
+void set_field(lua_State* L, const char* key, float value) {
+    lua_pushnumber(L, static_cast<double>(value));
+    lua_setfield(L, -2, key);
+}
+
 const Entity* to_entity(lua_State* L, int index) {
     return static_cast<const Entity*>(luaL_testudata(L, index, kEntityType));
 }
@@ -75,6 +80,14 @@ std::string type_name(lua_State* L, int index) {
 }
 
 void Args::fail(const std::string& problem) const { throw Failure(std::string(name) + ": " + problem); }
+
+void Args::need_3d() const {
+    if (!host.in_3d()) fail("works only in 3D scenes");
+}
+
+void Args::need_2d(const std::string& instead) const {
+    if (host.in_3d()) fail("works only in 2D scenes, " + instead);
+}
 
 void Args::bad(int i, const char* argument, const std::string& expected) const {
     // The entity before the colon is not counted as an argument.
@@ -183,7 +196,7 @@ int Args::push(const std::vector<Entity>& list) const {
     return 1;
 }
 
-Options::Options(const Args& args, int index, const char* argument, std::initializer_list<std::string_view> known)
+Options::Options(const Args& args, int index, const char* argument, std::span<const std::string_view> known)
     : args_(args), index_(index), argument_(argument), present_(!args.absent(index)) {
     if (!present_) return;
     args.table(index, argument);
@@ -297,6 +310,12 @@ Entity Options::entity(const char* key) const {
     }
     lua_pop(args_.L, 1);
     return result;
+}
+
+bool Options::is_text(const char* key) const {
+    const int type = push(key);
+    lua_pop(args_.L, 1);
+    return type == LUA_TSTRING;
 }
 
 void Options::push_table(const char* key) const {

@@ -194,6 +194,7 @@ struct DeviceImpl {
     std::vector<SwapChainImpl*> acquired;
     std::unique_ptr<CommandList> commands;
     bool device_lost = false;
+    bool fail_next_submission = false;
 
     bool timing_wanted = false;
     std::vector<TimingFrame> timing_frames;
@@ -229,7 +230,8 @@ struct DeviceImpl {
     void wait_idle();
     void collect();
     void discard(std::function<void()> free) { garbage.push_back({submitted + 1, std::move(free)}); }
-    void check(nri::Result result, const char* what);
+    void check(nri::Result result, const char* what);  // logs errors
+    void lose(const char* what, nri::Result result);
 
     struct Piece {
         BufferObject* object;

@@ -11,12 +11,14 @@
 #include <string>
 #include <vector>
 
+#include "maze/core/json.hpp"
 #include "maze/core/math3d.hpp"
 #include "maze/core/result.hpp"
 #include "maze/render2d/renderer.hpp"
 
 namespace maze {
 
+class AnimationSystem3D;
 class AssetManager;
 class ComponentRegistry;
 class EventBus;
@@ -58,7 +60,15 @@ public:
     // Draws into the current target of Graphics3D::renderer_2d, over the whole target. 2D drawing that follows lies on
     // top.
     virtual void draw(const Draw3D& draw) = 0;
-    virtual PhysicsWorld3D* physics() { return nullptr; }  // for scripts
+    // Quality and other settings of the picture, with the keys of "graphics" in project.json. For scripts and menus; may
+    // be called at any time and counts from the next frame on. set_ replaces all of them: a key that is missing has its
+    // default again, so add keys to graphics_settings() to change only some. After an error nothing has changed.
+    // They stay when the scene changes; reset() brings back those of the project.
+    virtual Json graphics_settings() const { return Json::object(); }
+    virtual Result<void> set_graphics_settings(const Json&) { return Error{"this world draws nothing"}; }
+    // For ScriptServices.
+    virtual PhysicsWorld3D* physics() { return nullptr; }
+    virtual AnimationSystem3D* animations() { return nullptr; }
 };
 
 // The graphics card and the window's picture. Lives longer than all assets.
@@ -85,6 +95,10 @@ using Graphics3DFactory = std::function<Result<std::unique_ptr<Graphics3D>>(cons
 // variables for developers: MAZE_GPU_VALIDATION=1 checks every call, and each mistake counts as an error in the log;
 // MAZE_GPU_BACKEND=vulkan or d3d12; MAZE_GPU_ADAPTER takes the card with this text in its name.
 Result<std::unique_ptr<Graphics3D>> create_graphics_3d(const Graphics3DConfig& config);
+
+// Says what is wrong with "graphics" of project.json. A program that was built without 3D accepts every object, because
+// it does not run the project anyway.
+Result<void> check_graphics_settings(const Json& settings);
 
 // --- What a program can ask about Engine::renderer(), in 2D projects too.
 

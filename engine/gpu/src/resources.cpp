@@ -80,7 +80,7 @@ void DeviceImpl::barrier(nri::CommandBuffer& list, const TextureObject& object, 
 
 Result<nri::CommandBuffer*> DeviceImpl::begin_upload(Buffer, BufferObject& object) {
     nri::CommandBuffer* list = upload_commands();
-    if (!list) return Error{"no command list"};
+    if (!list) return Error{"the graphics device was lost"};
     if (object.state.start != State::CopyDestination)
         barrier(*list, object, object.state.start, State::CopyDestination);
     return list;
@@ -102,7 +102,7 @@ void DeviceImpl::end_upload(Buffer handle, BufferObject& object, nri::CommandBuf
 
 Result<nri::CommandBuffer*> DeviceImpl::begin_upload(Texture, TextureObject& object) {
     nri::CommandBuffer* list = upload_commands();
-    if (!list) return Error{"no command list"};
+    if (!list) return Error{"the graphics device was lost"};
     if (object.state.start == State::Undefined && object.state.used_by == open->value) {
         return Error{std::format("texture '{}' was used in this frame before its first upload", object.desc.name)};
     }

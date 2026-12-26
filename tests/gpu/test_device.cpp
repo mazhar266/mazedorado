@@ -223,3 +223,47 @@ TEST_CASE("timings of labels") {
     }
     expect_no_messages(*d);
 }
+
+TEST_CASE("a refused command list is reported once, and nothing after it") {
+    if (!device()) return;
+    // A device of its own, because it cannot be used afterwards.
+    const std::unique_ptr<Device> own = must(Device::create({.validation = true}));
+    const Texture target = make_target(*own, 32, 32);
+    const auto frame = [&] {
+        CommandList& commands = own->begin_frame();
+        commands.begin_label("clear");
+        commands.transition(target, State::ColorTarget);
+        commands.begin_rendering({.colors = {{.view = {target}}}});
+        commands.set_viewport({0, 0, 32, 32});
+        commands.end_rendering();
+        commands.end_label();
+        return own->end_frame();
+    };
+    own->set_timing(true);
+    for (int i = 0; i < 3; ++i)
+        must(frame());
+    CHECK_FALSE(own->lost());
+
+    const auto errors = [first = log::recent().size()] {
+        std::vector<std::string> texts;
+        const std::vector<log::Message> all = log::recent();
+        for (std::size_t i = first; i < all.size(); ++i) {
+            if (all[i].level == log::Level::Error) texts.push_back(all[i].text);
+        }
+        return texts;
+    };
+    own->fail_next_submission();
+    CHECK_FALSE(frame());
+    CHECK(own->lost());
+    for (int i = 0; i < 5; ++i)
+        CHECK_FALSE(frame());
+    CHECK_FALSE(
+        own->create_buffer({.size = 4, .usage = BufferUsage::ShaderRead, .name = "late"}, std::vector<std::byte>(4)));
+    CHECK_FALSE(own->read_texture(target));
+    own->wait_idle();
+    own->destroy(target);
+    const std::vector<std::string> texts = errors();
+    REQUIRE(texts.size() == 1);
+    CHECK(texts[0].find("cannot be used any more") != std::string::npos);
+    CHECK(own->validation_messages().empty());
+}

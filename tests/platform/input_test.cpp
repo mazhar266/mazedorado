@@ -248,3 +248,83 @@ TEST_CASE("window") {
     SDL_PushEvent(&quit);
     CHECK_FALSE(window.poll_events(input));
 }
+
+TEST_CASE_FIXTURE(Fixture, "movement of the mouse") {
+    const auto move = [&](float x, float y, float dx, float dy) {
+        SDL_Event e{};
+        e.type = SDL_EVENT_MOUSE_MOTION;
+        e.motion.x = x;
+        e.motion.y = y;
+        e.motion.xrel = dx;
+        e.motion.yrel = dy;
+        input.handle_event(e);
+    };
+    input.set_mouse_mapping({}, {2, 2});
+    move(10, 20, 3, -1);
+    move(14, 21, 4, 1);
+    CHECK(input.mouse_motion() == Vec2{});  // not before the step
+    step();
+    CHECK(input.mouse_motion() == Vec2{7, 0});  // all of it, not scaled
+    CHECK(input.mouse() == Vec2{28, 42});
+    step();
+    CHECK(input.mouse_motion() == Vec2{});
+
+    // Captured: the pointer stands still.
+    input.capture_mouse(true);
+    CHECK(input.mouse_captured());
+    move(500, 500, 100, 50);
+    SDL_Event click{};
+    click.type = SDL_EVENT_MOUSE_BUTTON_DOWN;
+    click.button.button = SDL_BUTTON_LEFT;
+    click.button.down = true;
+    click.button.x = 500;
+    input.handle_event(click);
+    CHECK(step() == "dp-");
+    CHECK(input.mouse() == Vec2{28, 42});
+    CHECK(input.mouse_motion() == Vec2{100, 50});
+
+    // The focus goes away: free again, and nothing is left over.
+    move(0, 0, 5, 5);
+    SDL_Event lost{};
+    lost.type = SDL_EVENT_WINDOW_FOCUS_LOST;
+    input.handle_event(lost);
+    CHECK_FALSE(input.mouse_captured());
+    step();
+    CHECK(input.mouse_motion() == Vec2{});
+    move(1, 1, 0, 0);
+    CHECK(input.mouse() == Vec2{2, 2});
+
+    // As in a recorded input file.
+    sim("mouse:motion_x", 25);
+    sim("mouse:motion_x", 5);
+    sim("mouse:motion_y", -10);
+    step();
+    CHECK(input.mouse_motion() == Vec2{30, -10});
+    step();
+    CHECK(input.mouse_motion() == Vec2{});
+    CHECK_FALSE(input.simulate("mouse:motion", 1).ok());
+    // They are no buttons or axes.
+    CHECK_FALSE(InputMap::from_json(Json::parse(R"({"actions": {"a": ["mouse:motion_x"]}})")).ok());
+    CHECK_FALSE(InputMap::from_json(Json::parse(R"({"axes": {"a": {"analog": ["mouse:motion_x"]}}})")).ok());
+}
+
+TEST_CASE("the window captures the mouse when the input says so") {
+    Result<std::unique_ptr<Window>> created =
+        Window::create({.title = "Test", .width = 200, .height = 100, .hidden = true});
+    REQUIRE(created.ok());
+    Window& window = *created.value();
+    Input input;
+    CHECK(window.poll_events(input));
+    CHECK_FALSE(SDL_GetWindowRelativeMouseMode(window.native()));
+    input.capture_mouse(true);
+    CHECK(window.poll_events(input));
+    CHECK(SDL_GetWindowRelativeMouseMode(window.native()));
+    CHECK(window.poll_events(input));
+    CHECK(input.mouse_captured());
+    SDL_Event lost{};
+    lost.type = SDL_EVENT_WINDOW_FOCUS_LOST;
+    SDL_PushEvent(&lost);
+    CHECK(window.poll_events(input));
+    CHECK_FALSE(input.mouse_captured());
+    CHECK_FALSE(SDL_GetWindowRelativeMouseMode(window.native()));
+}

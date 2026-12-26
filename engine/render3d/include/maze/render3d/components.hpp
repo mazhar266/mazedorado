@@ -11,6 +11,7 @@
 
 #include "maze/core/asset_id.hpp"
 #include "maze/core/math.hpp"
+#include "maze/model/shapes.hpp"
 
 namespace maze {
 
@@ -26,10 +27,6 @@ struct Camera3D {
     float far_plane = 1000.0f;  // orthographic only; a perspective camera has no far plane
     bool operator==(const Camera3D&) const = default;
 };
-
-// Model: the file named by `model`. The others need no file and fit in a box of 1 metre around the entity's position.
-// Plane: flat, faces up. Cylinder and Capsule stand upright; the capsule is 2 metres high.
-enum class MeshShape { Model, Box, Sphere, Plane, Cylinder, Capsule };
 
 struct MeshRenderer {
     MeshShape shape = MeshShape::Model;

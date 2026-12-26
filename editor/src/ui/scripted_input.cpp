@@ -11,6 +11,7 @@
 
 #include "maze/ecs/component_registry.hpp"
 #include "maze/ecs/components.hpp"
+#include "maze/ecs/hierarchy.hpp"
 #include "maze/ecs/registry.hpp"
 #include "maze/platform/files.hpp"
 #include "maze/platform/window.hpp"
@@ -46,9 +47,16 @@ Result<int> find_button(const std::string& name) {
     return Error{"unknown mouse button \"" + name + "\""};
 }
 
-EntityKey find_entity(SceneDocument& document, const std::string& name) {
-    for (std::size_t i = 0; i < document.size(); ++i)
-        if (document.name(document.at(i).key) == name) return document.at(i).key;
+Vec3 position_of(const Json& value) {
+    if (value.size() == 3) return value.get<Vec3>();
+    const Vec2 flat = value.get<Vec2>();
+    return {flat.x, flat.y, 0.0f};
+}
+
+// Also finds the parts of prefab instances.
+EntityKey find_entity(SceneDocument& document, const std::string& name, const Registry& registry) {
+    for (const Entity e : registry.entities())
+        if (const Name* found = registry.try_get<Name>(e); found && found->value == name) return document.key_of(e);
     return kNoEntity;
 }
 
@@ -137,6 +145,23 @@ Result<void> ScriptedInput::run(const Json& step, EditorSession* session, Editor
 }
 
 Result<void> ScriptedInput::run_in_project(const Json& step, EditorSession& session, EditorUi& ui) {
+    const auto move_to = [&](const std::optional<Vec2>& place) -> Result<void> {
+        if (!place) return Error{"this place cannot be seen"};
+        mouse_ = *place;
+        return {};
+    };
+    if (step.contains("mouse_world") && step.at("mouse_world").size() == 3)
+        return move_to(ui.world_to_window(step.at("mouse_world").get<Vec3>()));
+    if (step.contains("mouse_handle")) return move_to(ui.gizmo_to_window(step.at("mouse_handle").get<std::string>()));
+    if (step.contains("mouse_axis")) return move_to(ui.axis_button_to_window(step.at("mouse_axis").get<std::string>()));
+    if (step.contains("mouse_row")) {
+        // "offset": 0 is the middle of the row, -8 its upper and 8 its lower edge.
+        std::optional<Vec2> place = ui.entity_row(
+            find_entity(session.document(), step.at("mouse_row").get<std::string>(), session.engine().registry()));
+        if (place) *place += step.value("offset", Vec2{});
+        return move_to(place);
+    }
+    if (step.contains("mouse_asset")) return move_to(ui.asset_row(step.at("mouse_asset").get<std::string>()));
     if (step.contains("mouse_world")) {
         mouse_ = ui.panel_to_window(ui.camera().to_panel(step.at("mouse_world").get<Vec2>()));
         return {};
@@ -174,7 +199,7 @@ Result<void> ScriptedInput::run_in_project(const Json& step, EditorSession& sess
         session.engine().request_screenshot(path_from_utf8(step.at("screenshot").get<std::string>()));
         return {};
     }
-    if (step.contains("expect")) return check(step.at("expect"), session);
+    if (step.contains("expect")) return check(step.at("expect"), session, ui);
     if (step.contains("command")) return run_command(step.at("command").get<std::string>(), step, session, ui);
     return Error{"unknown step"};
 }
@@ -195,27 +220,56 @@ Result<void> ScriptedInput::run_command(const std::string& name, const Json& ste
     if (name == "redo") return document.redo();
     if (name == "save") return session.save();
     if (name == "save_as") return session.save_as(text("name"));
-    if (name == "new_scene") return session.new_scene();
+    if (name == "new_scene") {
+        const std::string kind = step.value("dimension", "");
+        return kind.empty() ? session.new_scene() : session.new_scene(kind == "3d" ? Dimension::Three : Dimension::Two);
+    }
+    if (name == "new_material") return drop(session.create_material(text("name")));
+    if (name == "set_material") return session.set_material(document.primary(), asset("asset"));
+    if (name == "select_asset") return ui.select_asset(asset("asset")), Result<void>{};
+    if (name == "gizmo") {
+        const std::string mode = step.value("mode", "move");
+        if (mode != "move" && mode != "turn" && mode != "scale") return Error{"unknown mode"};
+        ui.set_gizmo(mode == "move"   ? GizmoMode::Move
+                     : mode == "turn" ? GizmoMode::Rotate
+                                      : GizmoMode::Scale,
+                     step.value("local", false));
+        return {};
+    }
+    if (name == "unlink_prefab") return session.unlink_prefab(document.primary());
+    if (name == "apply_prefab") return session.apply_to_prefab(document.primary());
     if (name == "open_scene") return session.open_scene(asset("scene"));
     if (name == "delete") return document.remove(document.selection());
-    if (name == "duplicate") return document.duplicate(document.selection(), step.value("offset", Vec2{16.0f, 16.0f}));
+    if (name == "duplicate")
+        return document.duplicate(document.selection(), step.contains("offset") ? position_of(step.at("offset"))
+                                                        : session.is_3d()       ? Vec3{}
+                                                                                : Vec3{16.0f, 16.0f, 0.0f});
     if (name == "import") return drop(session.import_file(path_from_utf8(text("file"))));
     if (name == "new_script") return drop(session.create_script(text("name")));
     if (name == "save_prefab") return drop(session.save_as_prefab(document.primary(), text("name")));
-    if (name == "place") return drop(session.place_asset(asset("asset"), step.at("position").get<Vec2>()));
+    if (name == "place") return drop(session.place_asset(asset("asset"), position_of(step.at("position"))));
     if (name == "create") {
-        for (const EntityTemplate& entity : entity_templates())
+        EntityKey parent = kNoEntity;
+        if (step.contains("parent")) {
+            parent = find_entity(document, text("parent"), session.engine().registry());
+            if (parent == kNoEntity) return Error{"there is no such parent"};
+        }
+        for (const EntityTemplate& entity : entity_templates(document.dimension()))
             if (entity.label == text("entity"))
-                return drop(session.create_from_template(entity, step.at("position").get<Vec2>()));
+                return drop(session.create_from_template(entity, position_of(step.at("position")), parent));
         return Error{"unknown kind of entity"};
     }
     if (name == "add_component") return document.add_component(document.selection(), text("component"));
     if (name == "set")
         return document.set_field(document.selection(), text("component"), text("field"), step.at("value"));
     if (name == "select") {
-        const EntityKey key = find_entity(document, text("name"));
+        const EntityKey key = find_entity(document, text("name"), session.engine().registry());
         if (key == kNoEntity) return Error{"there is no such entity"};
         document.select(key);
+        return {};
+    }
+    if (name == "view" && session.is_3d()) {
+        ui.camera_3d().place(step.at("position").get<Vec3>(), step.at("target").get<Vec3>());
         return {};
     }
     if (name == "view") {
@@ -228,7 +282,7 @@ Result<void> ScriptedInput::run_command(const std::string& name, const Json& ste
     return Error{"unknown command"};
 }
 
-Result<void> ScriptedInput::check(const Json& expected, EditorSession& session) {
+Result<void> ScriptedInput::check(const Json& expected, EditorSession& session, const EditorUi& ui) {
     SceneDocument& document = session.document();
     const auto compare = [](const std::string& what, const Json& found, const Json& wanted) -> Result<void> {
         if (found == wanted) return {};
@@ -246,7 +300,20 @@ Result<void> ScriptedInput::check(const Json& expected, EditorSession& session) 
             same = compare(what, document.dirty(), wanted);
         else if (what == "scene")
             same = compare(what, session.scene_title(), wanted);
-        else if (what == "selection") {
+        else if (what == "mouse_captured")
+            same = compare(what, ui.game_has_mouse(), wanted);
+        else if (what == "parents") {
+            // {"name": "name of the parent"}, or null
+            const Registry& registry = session.engine().registry();
+            for (const auto& [name, parent] : wanted.items()) {
+                const Entity e = find_by_name(registry, name);
+                if (!registry.valid(e)) return Error{"there is no entity " + name};
+                const Name* found =
+                    registry.valid(registry.parent(e)) ? registry.try_get<Name>(registry.parent(e)) : nullptr;
+                same = compare("the parent of " + name, found ? Json(found->value) : Json(), parent);
+                if (!same) return same;
+            }
+        } else if (what == "selection") {
             Json names = Json::array();
             for (const EntityKey key : document.selection())
                 names.push_back(document.name(key));
@@ -257,6 +324,12 @@ Result<void> ScriptedInput::check(const Json& expected, EditorSession& session) 
             for (const auto& [name, position] : wanted.items()) {
                 const Transform* transform = registry.try_get<Transform>(find_by_name(registry, name));
                 if (!transform) return Error{"there is no entity " + name + " with a position"};
+                if (position.size() == 3) {  // metres in the world
+                    const Vec3 place = world_transform(registry, find_by_name(registry, name)).position;
+                    if (length(place - position.get<Vec3>()) > 0.02f)
+                        return Error{name + " is at " + Json(place).dump() + ", not " + position.dump()};
+                    continue;
+                }
                 if (length(transform->position.xy() - position.get<Vec2>()) > 1.0f)
                     return Error{name + " is at " + Json(transform->position).dump() + ", not " + position.dump()};
             }

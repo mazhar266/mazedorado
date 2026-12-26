@@ -1,0 +1,22 @@
+# Runs maze_player with a 3D project and looks at the log and the measured times.
+#   cmake -DPLAYER=<program> -DWORK_DIR=<dir> -DPROJECT=<dir> -P run_3d.cmake -- <options of the player...>
+cmake_minimum_required(VERSION 3.24)
+include("${CMAKE_CURRENT_LIST_DIR}/common.cmake")
+
+run_3d("${PROJECT}" ${options})
+if("--screenshot" IN_LIST options AND NOT EXISTS "${WORK_DIR}/picture.png")
+    message(FATAL_ERROR "There is no screenshot")
+endif()
+if("--benchmark" IN_LIST options)
+    file(READ "${WORK_DIR}/benchmark.json" json)
+    foreach(key IN ITEMS adapter frames_per_second)
+        string(JSON value GET "${json}" ${key})
+        message("${key}: ${value}")
+    endforeach()
+    string(JSON median GET "${json}" frame_ms median)
+    string(JSON first GET "${json}" gpu_ms 0 name)
+    string(JSON width GET "${json}" resolution 0)
+    if(NOT first STREQUAL "frame" OR NOT median GREATER 0 OR NOT width EQUAL 320)
+        message(FATAL_ERROR "Wrong benchmark: ${json}")
+    endif()
+endif()
