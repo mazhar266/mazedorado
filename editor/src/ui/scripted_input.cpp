@@ -17,6 +17,7 @@
 #include "maze/platform/window.hpp"
 #include "model/project_files.hpp"
 #include "model/session.hpp"
+#include "three/imgui_gpu.hpp"
 #include "ui/editor_ui.hpp"
 
 namespace maze::editor {
@@ -235,6 +236,10 @@ Result<void> ScriptedInput::run_command(const std::string& name, const Json& ste
                                       : GizmoMode::Scale,
                      step.value("local", false));
         return {};
+    }
+    if (name == "lose_graphics") {
+        if (!session.project_is_3d()) return Error{"only in 3D projects"};
+        return lose_graphics(session.engine().renderer()), Result<void>{};
     }
     if (name == "unlink_prefab") return session.unlink_prefab(document.primary());
     if (name == "apply_prefab") return session.apply_to_prefab(document.primary());

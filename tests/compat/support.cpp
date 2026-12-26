@@ -63,11 +63,14 @@ fs::path data_dir() { return path_from_utf8(MAZE_COMPAT_DIR); }
 fs::path samples_dir() { return path_from_utf8(MAZE_SAMPLES_DIR); }
 
 std::vector<fs::path> sample_projects() {
+    // By name, so that a game of version 2.0 can neither disappear nor become a version 2 file without notice. Newer
+    // samples are not part of the promise.
     std::vector<fs::path> result;
-    for (const fs::directory_entry& entry : fs::directory_iterator(samples_dir()))
-        if (fs::exists(entry.path() / "project.json")) result.push_back(entry.path());
-    std::sort(result.begin(), result.end());
-    REQUIRE(result.size() >= 5);
+    for (const char* name : {"beat-them-up", "platformer", "rpg", "shooter", "tank"}) {
+        result.push_back(samples_dir() / name);
+        CAPTURE(name);
+        REQUIRE(read_json(result.back() / "project.json").value("version", 0) == 1);
+    }
     return result;
 }
 

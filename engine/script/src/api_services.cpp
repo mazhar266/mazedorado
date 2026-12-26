@@ -1,5 +1,6 @@
 // maze.input, audio, timer, events, save, text, time, log, debug, and `require`.
 #include <algorithm>
+#include <cmath>
 #include <iterator>
 
 #include "convert.hpp"
@@ -242,6 +243,46 @@ int now(Args& a) { return a.push(a.host.services.state.time); }
 int step(Args& a) { return a.push(a.host.services.state.step_seconds); }
 int fps(Args& a) { return a.push(a.host.services.state.fps); }
 
+// --- maze.graphics ---
+
+void need_graphics(const Args& a) {
+    if (!a.host.services.graphics_settings || !a.host.services.set_graphics_settings) {
+        a.fail("works only in 3D projects, and project.json does not say \"dimension\": \"3d\"");
+    }
+}
+
+int get_graphics(Args& a) {
+    need_graphics(a);
+    Json settings = a.host.services.graphics_settings();
+    if (!settings.contains("quality")) settings["quality"] = "high";   // so that a menu has something to show
+    push_json(a.L, settings);
+    return 1;
+}
+
+int set_graphics(Args& a) {
+    need_graphics(a);
+    a.table(1, "settings");
+    const Json changes = to_json(a.host, a.L, 1, "settings");
+    if (!changes.is_object()) a.fail("settings must have names as keys");
+    Json settings = a.host.services.graphics_settings();
+    for (const auto& [key, value] : changes.items()) {
+        const double number = value.is_number_float() ? value.get<double>() : 0.5;
+        // Lua calculates 512.0 where a whole number is needed.
+        const bool whole = number == std::floor(number) && std::abs(number) < 1e15;
+        settings[key] = whole ? Json(static_cast<std::int64_t>(number)) : value;
+    }
+    if (const Result<void> done = a.host.services.set_graphics_settings(settings); !done) a.fail(done.error());
+    return a.none();
+}
+
+int reset_graphics(Args& a) {
+    need_graphics(a);
+    if (const Result<void> done = a.host.services.set_graphics_settings(a.host.project_graphics); !done) {
+        a.fail(done.error());
+    }
+    return a.none();
+}
+
 // --- maze.debug ---
 
 int show_colliders(Args& a) {
@@ -385,6 +426,11 @@ constexpr Binding kTime[] = {
     {"maze.time.step", step},
     {"maze.time.fps", fps},
 };
+constexpr Binding kGraphics[] = {
+    {"maze.graphics.get", get_graphics},
+    {"maze.graphics.set", set_graphics},
+    {"maze.graphics.reset", reset_graphics},
+};
 constexpr Binding kDebug[] = {
     {"maze.debug.show_colliders", show_colliders},
     {"maze.debug.colliders_shown", colliders_shown},
@@ -405,6 +451,7 @@ void add_service_api(sol::state& lua, sol::table& maze) {
     add("text", kText);
     add("time", kTime);
     add_math_api(maze);
+    add("graphics", kGraphics);
     add("debug", kDebug);
 
     lua_State* L = lua.lua_state();

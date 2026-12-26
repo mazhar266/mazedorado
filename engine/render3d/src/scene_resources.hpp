@@ -75,6 +75,7 @@ public:
     Upload image(const std::shared_ptr<const ImageData>& data, gpu::Texture& texture);
 
     gpu::Texture white() const { return white_; }
+    gpu::Texture missing_picture() const { return magenta_; }
 
 private:
     struct GpuImage {

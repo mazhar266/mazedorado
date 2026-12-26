@@ -146,7 +146,7 @@ TEST_CASE("3D: spawn and create") {
     w.fails("maze.spawn('prefabs/ball', { rotation = 90 })",
             "unknown key \"rotation\" in options, allowed are: x y z rotation_x");
     w.fails("maze.spawn('prefabs/plain', { velocity_y = 9 })", "has no RigidBody3D or CharacterController3D");
-    w.fails("maze.create({ components = { Camera = {} } }):add('Nothing')", "there is no component");
+    w.fails("maze.create({}):add('Nothing')", "there is no component");
     w.scripts->clear_errors();
     w.lua("maze.create({ name = 'thing', components = { Transform = {} } }):add('RigidBody3D')");
     w.step3(2);
@@ -656,6 +656,81 @@ TEST_CASE("3D: the third person example of the documentation") {
     w.step3(1);
     CHECK_FALSE(w.input.mouse_captured());
     CHECK_EQ(w.last_error(), "");
+}
+
+TEST_CASE("3D: components of 2D are refused") {
+    World3 w;
+    w.lua("maze.create({ name = 'e', components = { Transform = {} } })");
+    for (const std::string name : {"RigidBody", "Collider", "Camera", "Tilemap"}) {
+        w.fails("maze.create({ components = { " + name + " = {} } })",
+                name + " is only for 2d scenes, and this scene is 3d");
+        w.fails("maze.find('e'):add('" + name + "')", name + " is only for 2d scenes, and this scene is 3d");
+    }
+    w.load("", "2d");
+    w.lua("maze.create({ components = { Transform = {}, RigidBody = {}, Collider = {}, Camera = {}, Tilemap = {} } })");
+}
+
+TEST_CASE("3D: maze.graphics") {
+    World3 w;
+    w.lua(R"(
+        local g = maze.graphics
+        assert(g.get().quality == "high" and g.get().shadow_distance == 60)
+        g.set({ quality = "low", max_lights = 2.0 * 64, bloom = 0.25 })
+        local s = g.get()
+        assert(s.quality == "low" and s.shadow_distance == 60 and math.type(s.max_lights) == "integer" and s.bloom == 0.25)
+        assert(maze.save.write("options", s))
+    )");
+    CHECK(w.graphics == Json::parse(R"({"quality": "low", "max_lights": 128, "bloom": 0.25, "shadow_distance": 60})"));
+    const Json before = w.graphics;
+    w.fails("maze.graphics.set({ quality = 'medium', glow = 1 })", "maze.graphics.set: glow: unknown key");
+    w.fails("maze.graphics.set()", "maze.graphics.set: argument 1 (settings) must be a table, got nothing");
+    w.fails("maze.graphics.set({ 'low' })", "maze.graphics.set: settings must have names as keys");
+    CHECK(w.graphics == before);
+    w.lua("maze.graphics.reset() assert(maze.graphics.get().quality == 'high')");
+    CHECK(w.graphics == Json{{"shadow_distance", 60}});
+    w.lua("maze.graphics.set({}) maze.graphics.set(maze.save.read('options'))");
+    CHECK(w.graphics == before);
+}
+
+TEST_CASE("3D: the options menu of the documentation") {
+    World3 w;
+    w.script("scripts/startup", documented("-- scripts/startup.lua"));
+    w.script("scripts/options", documented("-- scripts/options.lua"));
+    REQUIRE(w.input
+                .set_map(InputMap::from_json(Json::parse(R"({"actions": {"menu": ["key:escape"],
+        "next": ["key:q"]}})"))
+                             .value())
+                .ok());
+    REQUIRE(w.scripts->run_startup(AssetId("scripts/startup")).ok());   // nothing was saved yet
+    w.lua(
+        R"(maze.create({ name = "options", components = { Transform = {}, Text = {}, Script = { script = "scripts/options" } } }))");
+    w.step3(2);
+    w.lua("assert(maze.find('options'):get('Text', 'visible') == false)");
+    const auto press = [&](const char* key) {
+        REQUIRE(w.input.simulate(key, 1).ok());
+        w.step3();
+        REQUIRE(w.input.simulate(key, 0).ok());
+        w.step3();
+    };
+    press("key:q");
+    CHECK_FALSE(w.graphics.contains("quality"));   // the menu is closed
+    press("key:escape");
+    CHECK(w.state.paused);
+    w.lua("assert(maze.find('options'):get('Text', 'text'):find('high', 1, true))");
+    press("key:q");
+    CHECK(w.graphics["quality"] == "low");
+    w.lua("assert(maze.find('options'):get('Text', 'text'):find('low', 1, true))");
+    press("key:escape");
+    CHECK_FALSE(w.state.paused);
+    CHECK_EQ(w.last_error(), "");
+
+    // The next start of the game.
+    w.graphics = {{"shadow_distance", 60}};
+    REQUIRE(w.scripts->run_startup(AssetId("scripts/startup")).ok());
+    CHECK(w.graphics["quality"] == "low");
+    // A file from another version does not stop the game.
+    w.lua("maze.save.write('options', { graphics = { glow = 1 } })");
+    REQUIRE(w.scripts->run_startup(AssetId("scripts/startup")).ok());
 }
 
 TEST_CASE("3D: many scripted entities, without growing memory") {

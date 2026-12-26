@@ -10,6 +10,7 @@
 #include "maze/ecs/registry.hpp"
 #include "maze/render3d/components.hpp"
 #include "maze/render3d/scene_renderer.hpp"
+#include "scene_particles.hpp"
 #include "scene_resources.hpp"
 
 namespace maze::scene {
@@ -24,6 +25,7 @@ struct Item {
     Vec4 color;
     std::uint32_t flags = 0;
     std::uint32_t skin = kNoSkin, previous_skin = kNoSkin;  // rows
+    std::uint32_t skin_rows = 0;
     std::uint32_t slot = 0;  // in the buffer of objects, for items that are drawn
     std::uint8_t lod = 0;
     bool casts = false;
@@ -35,6 +37,7 @@ struct Batch {  // items that differ only in their object data: one draw call
     const Item* first = nullptr;
     std::uint32_t begin = 0;  // in the list of instances
     std::uint32_t count = 0;
+    float distance = 0;  // along the view, of the first one
 };
 struct DrawList {
     std::vector<Batch> batches;
@@ -46,6 +49,8 @@ struct ShadowMap {  // one tile or one cascade
     Vec3 center;  // of a point or spot light; nothing further than `range` counts
     float range = 0;  // 0: sun
     int x = 0, y = 0, size = 0;  // pixels
+    std::uint64_t contents = 0;  // of everything that decides how the map looks
+    bool unchanged = false;  // the texture still has it from the last picture; `list` is empty
     DrawList list;
 };
 
@@ -68,6 +73,8 @@ struct Scene {
     std::vector<std::uint32_t> instances;  // slots of items; the batches point here
     std::vector<ObjectData> objects;
     RenderStats3D stats;
+    int lights_without_shadow = 0;  // there was no room
+    int lights_left_out = 0;
 };
 
 struct ExtractView {
@@ -92,6 +99,8 @@ public:
     // The result is valid until the next call.
     Scene& extract(const Registry& registry, ExtractView& view, float alpha, const RenderSettings3D& settings);
     void forget();  // the places of the last picture
+    void forget_shadows() { drawn_maps_.clear(); }  // their textures are new
+    const WorldPoses& poses() const { return poses_; }  // of the last extract
 
 private:
     struct Record {  // one entity
@@ -128,7 +137,14 @@ private:
     std::vector<const GpuMaterial*> materials_;
     std::vector<Past> past_;  // by entity index
     std::vector<Mat4> past_worlds_;
+    std::vector<std::uint8_t> past_lods_;
     std::vector<Vec4> past_rows_;
+    struct DrawnMap {
+        int x, y, size;  // y = -1 - n: cascade n
+        std::uint64_t contents;
+        bool operator==(const DrawnMap&) const = default;
+    };
+    std::vector<DrawnMap> drawn_maps_;  // what the textures hold since the last picture
     std::uint64_t frame_ = 1;
     struct ShadowWish {
         std::size_t light;

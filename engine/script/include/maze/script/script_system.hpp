@@ -1,6 +1,7 @@
 #pragma once
 // Lua 5.4 scripts. The Lua API is described in docs/lua-api.md. Main thread only.
 #include <cstdint>
+#include <functional>
 #include <memory>
 #include <optional>
 #include <span>
@@ -10,6 +11,7 @@
 #include "maze/core/asset_id.hpp"
 #include "maze/core/json.hpp"
 #include "maze/core/math3d.hpp"
+#include "maze/core/result.hpp"
 #include "maze/ecs/entity.hpp"
 #include "maze/render2d/animation.hpp"
 #include "maze/render2d/renderer.hpp"
@@ -72,6 +74,9 @@ struct ScriptServices {
     RuntimeState& state;
     PhysicsWorld3D* physics_3d = nullptr;  // both only in 3D projects
     AnimationSystem3D* animations_3d = nullptr;
+    // World3D::graphics_settings and set_graphics_settings; empty in 2D projects.
+    std::function<Json()> graphics_settings = {};
+    std::function<Result<void>(const Json&)> set_graphics_settings = {};
 };
 
 struct ScriptError {

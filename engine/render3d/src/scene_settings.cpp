@@ -18,6 +18,8 @@ RenderSettings3D RenderSettings3D::preset(Quality3D quality) {
         s.shadow_filter = 1;
         s.anisotropy = 4;
         s.lod_pixels = 1.5f;
+        s.min_pixels = 1.5f;
+        s.max_particles = 20000;
         s.max_lights = 512;
         break;
     case Quality3D::Low:
@@ -32,6 +34,8 @@ RenderSettings3D RenderSettings3D::preset(Quality3D quality) {
         s.bloom = 0.0f;
         s.anisotropy = 2;
         s.lod_pixels = 2.5f;
+        s.min_pixels = 3.0f;
+        s.max_particles = 5000;
         s.max_lights = 128;
         break;
     }
@@ -94,6 +98,8 @@ Result<void> read_field(const std::string& key, const Json& value, RenderSetting
     if (key == "bloom") return read(value, s.bloom, 0, 1);
     if (key == "anisotropy") return read(value, s.anisotropy, 1, 16);
     if (key == "lod_pixels") return read(value, s.lod_pixels, 0, 100);
+    if (key == "min_pixels") return read(value, s.min_pixels, 0, 100);
+    if (key == "max_particles") return read(value, s.max_particles, 0, 200000);
     if (key == "max_lights") return read(value, s.max_lights, 0, 4096);
     return Error{"unknown key"};
 }

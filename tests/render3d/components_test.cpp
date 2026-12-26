@@ -23,7 +23,7 @@ struct Fixture {
 }  // namespace
 
 TEST_CASE_FIXTURE(Fixture, "all components are for 3D scenes, and keep their values as JSON") {
-    CHECK(components.all().size() == 6);
+    CHECK(components.all().size() == 7);
     for (const ComponentInfo* info : components.all()) {
         CAPTURE(info->name);
         CHECK(info->only_in == Dimension::Three);

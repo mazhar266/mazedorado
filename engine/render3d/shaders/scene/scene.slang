@@ -169,6 +169,10 @@ void depthMaskFragment(DepthVarying v) {
     if (base_alpha(v.uv, v.alpha) < material.alpha_cutoff) discard;
 }
 
+// Empties one tile of a shadow map: everything as far away as possible.
+[shader("vertex")]
+float4 clearVertex(uint vertex : SV_VertexID) : SV_Position { return fullscreen_triangle(vertex, 0.0).position; }
+
 // --- depth and motion ---
 
 struct Motion {

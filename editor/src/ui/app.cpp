@@ -34,6 +34,7 @@ std::string usage() {
            "  --frames <n>          stop after n frames\n"
            "  --screenshot <file>   write the last frame as PNG (needs --frames or --script)\n"
            "  --script <file>       run the steps in this file, then stop\n"
+           "  --draw-every <n>      draw only every n-th frame and the screenshots, to be faster\n"
            "  --hidden              do not show the window\n";
 }
 
@@ -54,7 +55,7 @@ Result<AppOptions> parse_options(const std::vector<std::string>& arguments) {
             options.project = path_from_utf8(argument);
             continue;
         }
-        const auto known = {"--scene", "--size", "--frames", "--screenshot", "--script", "--font"};
+        const auto known = {"--scene", "--size", "--frames", "--screenshot", "--script", "--font", "--draw-every"};
         if (std::find(known.begin(), known.end(), argument) == known.end()) return Error{"unknown option " + argument};
         if (i + 1 >= arguments.size()) return Error{argument + " needs a value"};
         const std::string& value = arguments[++i];
@@ -65,6 +66,8 @@ Result<AppOptions> parse_options(const std::vector<std::string>& arguments) {
             std::uint64_t frames = 0;
             if (!number(value, frames)) return Error{"--frames needs a number above 0"};
             options.frames = frames;
+        } else if (argument == "--draw-every") {
+            if (!number(value, options.draw_every)) return Error{"--draw-every needs a number above 0"};
         } else if (argument == "--size") {
             const std::size_t x = value.find('x');
             if (x == std::string::npos || !number(std::string_view(value).substr(0, x), options.width) ||
@@ -153,6 +156,7 @@ bool App::open_project(const std::filesystem::path& dir, AssetId scene) {
     config.scene = scene;
     config.hidden_window = options_.hidden;
     config.one_step_per_frame = scripted();
+    config.draw_every = scripted() ? options_.draw_every : 1;
     config.window_size = {static_cast<float>(options_.width), static_cast<float>(options_.height)};
     close_start_screen();
     Result<std::unique_ptr<EditorSession>> session = EditorSession::open(config);

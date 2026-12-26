@@ -39,6 +39,7 @@ struct MeshRenderer {
     bool visible = true;
     bool cast_shadows = true;
     bool receive_shadows = true;
+    float draw_distance = 0.0f;  // metres; further away it is not drawn and casts no shadow; 0: no limit
     bool operator==(const MeshRenderer&) const = default;
 };
 
@@ -92,6 +93,55 @@ struct Environment {
     float exposure = 0.0f;  // in stops: +1 is twice as bright
     ToneMapping tone_mapping = ToneMapping::Aces;
     bool operator==(const Environment&) const = default;
+};
+
+enum class ParticleBlend {
+    Alpha,  // covers what is behind: smoke, dust, water
+    Additive  // adds light: fire, sparks
+};
+
+// Many small pictures that face the camera and live for a short time. They move by the rules below and touch nothing.
+// SceneRenderer3D::step moves them, so they stand still while the game is paused. The same scene and the same steps
+// always give the same picture.
+struct ParticleEmitter3D {
+    bool active = true;  // false: no new ones; the others live on
+    float rate = 20.0f;  // new ones per second
+    int burst = 0;  // so many at once, when the emitter appears and each time `trigger` changes
+    int trigger = 0;
+    int max_particles = 1000;
+    int seed = 0;  // 0: another one for each entity
+    bool local_space = false;  // true: they move along with the entity
+
+    // At birth. Directions and the box turn with the entity.
+    Vec3 box;  // size of the box in which they appear; 0: a point
+    Vec3 direction{0.0f, 1.0f, 0.0f};
+    float spread = 20.0f;  // largest angle away from the direction
+    float speed = 1.0f;  // metres per second
+    float speed_random = 0.0f;  // 0 to 1: part that differs from particle to particle, also for the next two
+    float lifetime = 1.0f;  // seconds
+    float lifetime_random = 0.0f;
+    float size_random = 0.0f;
+
+    // Later. World directions.
+    float gravity = 0.0f;  // metres per second squared, downwards; negative rises
+    float drag = 0.0f;  // per second: how fast a particle takes the speed of the wind; 0: never
+    Vec3 wind;  // metres per second
+
+    // From birth to end.
+    float size_start = 0.2f;  // metres
+    float size_end = 0.2f;
+    Color color_start;
+    Color color_end{255, 255, 255, 0};
+    float fade_in = 0.1f;  // part of the life until it has its full colour
+    float intensity = 1.0f;  // brightness of the colour, like emissive_strength of a material
+    float spin = 0.0f;  // degrees per second, to both sides
+    float stretch = 0.0f;  // seconds: makes a particle as much longer as it moves in this time, for sparks and rain
+
+    AssetId texture;  // manifest type "image"; empty: a soft dot
+    ParticleBlend blend = ParticleBlend::Alpha;
+    bool lit = false;  // true: `color` is that of a surface in the light of the sky and the sun
+    float softness = 0.2f;  // metres: fades out in front of things instead of cutting into them; 0: hard
+    bool operator==(const ParticleEmitter3D&) const = default;
 };
 
 class ComponentRegistry;

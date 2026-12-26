@@ -2,6 +2,7 @@
 
 #include <meshoptimizer.h>
 
+#include <algorithm>
 #include <cmath>
 
 namespace maze {
@@ -105,6 +106,35 @@ std::vector<unsigned char> uv_seams(const RawPart& raw) {
     return flags;
 }
 
+// Leaves out triangles without area: they show nothing, and which way they face depends on rounding.
+void remove_empty_triangles(const std::vector<Vertex>& vertices, std::vector<std::uint32_t>& indices) {
+    std::size_t kept = 0;
+    for (std::size_t i = 0; i + 2 < indices.size(); i += 3) {
+        const Vec3 a = vertices[indices[i]].position, b = vertices[indices[i + 1]].position,
+                   c = vertices[indices[i + 2]].position;
+        const float longest = std::max({dot(b - a, b - a), dot(c - a, c - a), dot(c - b, c - b)});
+        if (!(length(cross(b - a, c - a)) > 1e-5f * longest)) continue;
+        for (std::size_t k = 0; k < 3; ++k)
+            indices[kept + k] = indices[i + k];
+        kept += 3;
+    }
+    indices.resize(kept);
+}
+
+// The part of the surface whose triangles face away from the normals of their vertices. When vertices are joined, a
+// triangle can turn over; then there is a hole on one side.
+double turned_over(const std::vector<Vertex>& vertices, const std::vector<std::uint32_t>& indices) {
+    double turned = 0, all = 0;
+    for (std::size_t i = 0; i + 2 < indices.size(); i += 3) {
+        const Vertex &a = vertices[indices[i]], &b = vertices[indices[i + 1]], &c = vertices[indices[i + 2]];
+        const Vec3 normal = cross(b.position - a.position, c.position - a.position);
+        const double area = length(normal);
+        all += area;
+        if (!(dot(normal, a.normal + b.normal + c.normal) > 0.0f)) turned += area;
+    }
+    return all > 0 ? turned / all : 0;
+}
+
 // Appends the coarser levels to the indices.
 std::vector<MeshLod> make_lods(RawPart& raw) {
     const std::vector<Vertex>& vertices = raw.vertices;
@@ -113,18 +143,34 @@ std::vector<MeshLod> make_lods(RawPart& raw) {
     std::vector<MeshLod> lods{{0, static_cast<std::uint32_t>(raw.indices.size()), 0.0f}};
     if (raw.indices.size() / 3 < kMinLodTriangles * 2) return lods;
     const std::vector<unsigned char> seams = uv_seams(raw);
+    // Some models have normals that point anywhere. They are not worse in a level than in the full mesh.
+    const double most_turned = turned_over(vertices, raw.indices);
     std::vector<std::uint32_t> level = raw.indices;
     while (lods.size() < kMaxLods) {
         const auto triangles = static_cast<std::size_t>(static_cast<float>(level.size() / 3) * kLodRatio);
         if (triangles < kMinLodTriangles) break;
         // From the level before, which is much faster than from the full mesh. The errors add up at most.
-        std::vector<std::uint32_t> next(level.size());
+        const auto simplify = [&](float part, float& error) {
+            std::vector<std::uint32_t> result(level.size());
+            const std::size_t wanted = static_cast<std::size_t>(static_cast<float>(triangles) * part) * 3;
+            result.resize(meshopt_simplifyWithAttributes(
+                result.data(), level.data(), level.size(), &vertices[0].position.x, vertices.size(), sizeof(Vertex),
+                &vertices[0].normal.x, sizeof(Vertex), weights, 3, seams.data(), wanted, kMaxLodError,
+                meshopt_SimplifyPrune | meshopt_SimplifyPermissive, &error));
+            remove_empty_triangles(vertices, result);
+            return result;
+        };
+        // If triangles turn over, a little more or less can avoid it.
+        std::vector<std::uint32_t> next;
         float error = 0.0f;
-        next.resize(meshopt_simplifyWithAttributes(
-            next.data(), level.data(), level.size(), &vertices[0].position.x, vertices.size(), sizeof(Vertex),
-            &vertices[0].normal.x, sizeof(Vertex), weights, 3, seams.data(), triangles * 3, kMaxLodError,
-            meshopt_SimplifyPrune | meshopt_SimplifyPermissive, &error));
-        if (next.empty() || static_cast<float>(next.size()) > static_cast<float>(level.size()) * kWorthIt) break;
+        bool good = false;
+        for (const float part : {1.0f, 1.15f, 0.85f, 1.3f, 0.7f, 1.5f}) {
+            next = simplify(part, error);
+            good = !next.empty() && static_cast<float>(next.size()) <= static_cast<float>(level.size()) * kWorthIt &&
+                   turned_over(vertices, next) <= most_turned;
+            if (good) break;
+        }
+        if (!good) break;  // the next levels would start from this one
         meshopt_optimizeVertexCache(next.data(), next.data(), next.size(), vertices.size());
         lods.push_back({static_cast<std::uint32_t>(raw.indices.size()), static_cast<std::uint32_t>(next.size()),
                         lods.back().error + error * scale});

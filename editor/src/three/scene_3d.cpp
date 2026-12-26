@@ -274,6 +274,8 @@ public:
     }
 
     float height_above_ground(const Json& components) override {
+        for (const char* high : {"DirectionalLight", "PointLight", "SpotLight", "Camera3D"})
+            if (components.contains(high)) return 2.0f;  // on the ground they are of no use
         const Json mesh_renderer = components.value("MeshRenderer", Json::object());
         if (!mesh_renderer.is_object()) return 0.0f;
         const std::string shape = mesh_renderer.value("shape", "model");

@@ -450,6 +450,19 @@ function Soldier:on_animation_end(animation)
 end
 ```
 
+### Particles
+
+Fire and smoke run by themselves. For single bursts, such as sparks, give the [`ParticleEmitter3D`](components.md#particleemitter3d) a `rate` of 0, and change `trigger` for each burst. In a prefab, `burst` alone is enough: it comes when the entity appears.
+
+```lua
+-- On an entity with: "ParticleEmitter3D": { "active": true, "rate": 0, "burst": 40, "speed": 4, "blend": "additive" }
+function Anvil:on_contact_begin(other, contact)
+    if contact.sensor or contact.speed < 2 then return end
+    local count = self.entity:get("ParticleEmitter3D", "trigger")
+    self.entity:set("ParticleEmitter3D", { trigger = count + 1 })
+end
+```
+
 ### Physics in 3D
 
 `filter` is the same as in 2D.
@@ -483,6 +496,56 @@ Nothing here makes tables, so it is fast enough for every step. Rotations are th
 | `maze.math.forward(yaw, pitch)` | x, y, z | the opposite, length 1 |
 | `maze.math.orbit(x, y, z, yaw, pitch, distance)` | x, y, z | place of a camera with this yaw and pitch that sees the given place from this distance |
 | `maze.math.ground_move(right, forward, yaw)` | x, z | a movement as a camera with this yaw sees it, on the ground. At most 1 long, so that diagonal is not faster |
+
+### Graphics settings
+
+For 3D projects, also in the startup script and in 2D scenes. In a 2D project these functions raise an error.
+
+| Function | Returns | Notes |
+|---|---|---|
+| `maze.graphics.get()` | table | `quality` and all keys that `project.json` or a script has set. The others have the value of the quality |
+| `maze.graphics.set(settings)` | | changes the keys in the table and keeps all others, from the next frame on. `quality` is `"low"`, `"medium"` or `"high"`; [all keys](architecture.md#graphics-settings). A wrong key or value is an error, and then nothing changes |
+| `maze.graphics.reset()` | | back to the settings of `project.json` |
+
+A key that was set on its own keeps its value when the quality changes: after `set({ bloom = 0 })` there is no bloom in any quality. The settings stay when the scene changes and end with the program, so save them.
+
+A pause menu that changes the quality and remembers it. The script is on an entity with a `Text`; the actions are `menu` and `next`:
+
+```lua
+-- scripts/options.lua
+local Options = { runs_when_paused = true }
+local after = { low = "medium", medium = "high", high = "low" }
+
+function Options:show()
+    self.entity:set("Text", { visible = maze.scene.paused(),
+        text = "Paused\nQuality: " .. maze.graphics.get().quality })
+end
+
+function Options:on_start() self:show() end
+
+function Options:on_update()
+    if maze.input.pressed("menu") then
+        maze.scene.set_paused(not maze.scene.paused())
+        self:show()
+    elseif maze.scene.paused() and maze.input.pressed("next") then
+        maze.graphics.set({ quality = after[maze.graphics.get().quality] })
+        maze.save.write("options", { graphics = maze.graphics.get() })
+        self:show()
+    end
+end
+
+return Options
+```
+
+```lua
+-- scripts/startup.lua
+local options = maze.save.read("options")
+if options and not pcall(maze.graphics.set, options.graphics) then
+    maze.log.warn("the saved graphics settings do not fit this version")
+end
+```
+
+`pcall` is there because the file can come from another version of the game.
 
 ### A third person game
 

@@ -20,7 +20,8 @@ fs::path home_dir() {
     return fs::current_path(error);
 }
 
-void FileBrowser::open(Mode mode, const fs::path& start) {
+void FileBrowser::open(Mode mode, const fs::path& start, Dimension dimension) {
+    dimension_ = dimension;
     mode_ = mode;
     used_enter_ = false;
     std::error_code error;
@@ -51,7 +52,7 @@ void FileBrowser::go(const fs::path& folder) {
         entry.folder = it->is_directory(ignored);
         if (!entry.folder && mode_ == Mode::Folder) continue;
         entry.project = entry.folder && is_project(entry.path);
-        entry.usable = !entry.folder && asset_type_for(entry.path).has_value();
+        entry.usable = !entry.folder && asset_type_for(entry.path, dimension_).has_value();
         entries.push_back(std::move(entry));
     }
     std::sort(entries.begin(), entries.end(),

@@ -127,9 +127,15 @@ Result<void> Benchmark::write(const std::filesystem::path& file) const {
                       {"frames_per_second", average > 0.0 ? rounded(1000.0 / average) : 0.0},
                       {"frame_ms", frame},
                       {"cpu_ms", cpu_parts_.to_json()},
+                      {"gpu_timing", gpu_},
                       {"gpu_ms", gpu_parts_.to_json()},
                       {"gpu_recording_ms", recording_parts_.to_json()}};
     if (Result<void> written = write_text(file, out.dump(2) + "\n"); !written) return written;
+    if (!gpu_) {
+        log::info("benchmark: there are no times of the graphics card, gpu_ms is empty: {}",
+                  engine_.project().dimension == Dimension::Three ? "this card or its driver cannot measure them"
+                                                                  : "they are only measured in 3D projects");
+    }
     log::info("benchmark: {:.2f} ms per frame, {:.0f} frames per second; saved as {}", average,
               out["frames_per_second"].get<double>(), path_to_utf8(file));
     return {};

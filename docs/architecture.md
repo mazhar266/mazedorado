@@ -430,6 +430,7 @@ maze_player <project folder> [options]
   --hidden              do not show the window
   --input <file>        replay input, see below
   --screenshot <file>   write the last frame as PNG (needs --frames)
+  --draw-every <n>      draw only every n-th frame, 0: none; see below
   --window <w>x<h>      size of the window, instead of the project's
   --benchmark <file>    measure 1000 frames, or --frames, and write the times as JSON
   --strict              stop with exit code 3 at the first script error
@@ -454,6 +455,8 @@ An input file drives a game without a person, for tests. Frames count from 0:
 
 With `--fixed`, each step first waits until everything that was requested is loaded, so a scene switch always happens in the step after `maze.scene.load` and a replay gives the same result in every run.
 
+`--draw-every 0` runs a game without drawing, for long tests of 3D games on computers without a fast graphics card. Steps, input, scripts, physics, sound, loading and scene changes are the same as with drawing, with `--fixed` also bit for bit: a frame that is not drawn still asks for the assets it would show. `--screenshot` always draws the last frame. In 3D it can look a little rougher than in a run that draws every frame, because temporal anti-aliasing has no earlier frames to mix. Not together with `--benchmark`. The replays of 3D projects in `tests/smoke` use it.
+
 Without a display, set `SDL_VIDEODRIVER=dummy` and `SDL_AUDIODRIVER=dummy`. The log also goes to `log.txt` in the preference folder.
 
 ### Benchmark
@@ -472,7 +475,8 @@ All times are in milliseconds, with `average`, `median`, `p95`, `p99` and `max`:
 | `resolution`, `frames`, `build`, `system`, `project`, `scene`, `engine`, `processor_threads` | what was measured, and where |
 | `frame_ms`, `frames_per_second` | whole frames, by the clock |
 | `cpu_ms` | parts of the frame on the main thread, as in the profiler. `draw/wait for graphics card` is long when the graphics card is the slower one |
-| `gpu_ms` | passes on the graphics card. `frame` is all of them. Empty in 2D projects and without timers in the driver |
+| `gpu_timing` | `true` if the times of the graphics card could be measured. `false` in 2D projects and when the card or its driver has no timers, as on virtual Macs; the log says why |
+| `gpu_ms` | passes on the graphics card. `frame` is all of them. Empty when `gpu_timing` is `false` |
 | `gpu_recording_ms` | how long the main thread needed to describe these passes |
 
 A name such as `frame/3D/bloom` is a part of `frame/3D`. The file has no names of folders or users.
@@ -523,7 +527,7 @@ glTF 2.0, as `.glb` or `.gltf` with its `.bin` and pictures next to it (read wit
 - Ignored with one warning per model: cameras, lights, morph targets, points and lines, other optional extensions. An extension under `extensionsRequired` that is not read is an error.
 - Only the scene that the file shows first is read, and the joints that its skins need.
 - Missing normals are flat. Missing tangents are made with the method of MikkTSpace, from the UV set of the normal map. Eight joints per vertex are read, and the four strongest are kept.
-- Each part is sorted for the vertex cache and gets up to 8 levels of detail, each with about half of the triangles of the one before. `MeshLod::error` is in the units of the positions: multiply it with the scale of the node and of the entity to get metres.
+- Each part is sorted for the vertex cache and gets up to 8 levels of detail, each with about half of the triangles of the one before. A level in which a triangle would turn over is made in another size, or left out with all after it. `MeshLod::error` is in the units of the positions: multiply it with the scale of the node and of the entity to get metres.
 - A material has one UV transform for all of its pictures. If they differ in the file, that of the first picture counts, with a warning.
 - A negative scale of a node keeps its sign; the renderer turns the front side round. A mesh with a skin is placed by its joints alone: the transform of its own node does not count, as glTF says.
 - A broken file is an error, never a crash. A small file that would need very much memory, because it names the same data thousands of times or claims to have billions of vertices, is refused.
@@ -648,6 +652,7 @@ Not done yet: root motion, additive animations and inverse kinematics.
 
 - `SceneManager::dimension` decides in each call whether a function of the Lua API means 2D or 3D. Places, turning and parents need only `core` and `ecs`.
 - `ScriptServices` has `physics_3d` and `animations_3d`, both null in 2D projects. `World3D` hands them over, and calls `dispatch_contacts_3d` and `dispatch_animations_3d`, the latter with events before ends.
+- `maze.graphics` works through two functions in `ScriptServices`, which the runtime connects to `World3D`. They are empty in 2D projects.
 - Sounds with a place need `AudioSystem::set_listener`, which the runtime calls after each step with the place and the right side of `RuntimeState::view_3d`.
 - `entity:destroy` runs `on_destroy` from the top down, each script after that of its parent, and then queues all of them. A child that got another parent meanwhile stays.
 - The pointer is captured by `Input::capture_mouse`; `Window::poll_events` applies it. `Input::clear` ends it, so it ends when the window loses focus and when a game in the editor stops.
@@ -667,8 +672,10 @@ public:
     void set_settings(const RenderSettings3D& settings);
     void draw(const Registry& registry, const View3D& view, float alpha, Renderer2D& target);          // its current target
     void draw(const Registry& registry, const View3D& view, float alpha, const SceneTarget3D& target); // any texture
+    void step(const Registry& registry, float dt);      // moves the particles; in each step, last, not while paused
     void debug_line(Vec3 from, Vec3 to, Color color);   // drawn on top in the next draw
-    void reset_history();                               // after a jump of the camera or a new scene
+    void reset_history();                               // after a jump of the camera
+    void reset();                                       // for a new scene: also without particles
     const RenderStats3D& stats() const;
 };
 Result<RenderSettings3D> parse_render_settings_3d(const Json& json);
@@ -679,7 +686,7 @@ Result<RenderSettings3D> parse_render_settings_3d(const Json& json);
 - `Renderer2D::begin_frame` starts the GPU frame, `present` ends it. `World3D::draw` runs between them, after anything drawn before was flushed. The 3D picture is tone mapped into the target; 2D colours are not.
 - The 3D picture is drawn with the pixels of the real window, not of the virtual resolution. `View3D::viewport` stays in screen units.
 - `Renderer2D::read_pixels` includes the 3D picture, so `--screenshot` works.
-- `textures.hpp` has the `ImagePrepare` for `register_model_assets`: it makes the levels of detail on the worker threads and, with a cache folder, compresses colours to BC7 and normal maps to BC5. The first start of a game takes longer because of that, about one second of one processor core for each million pixels. The results are kept in the user's cache folder (`mazedorado/textures`, at most 2 GB, the least used ones are deleted). The name of a file comes from the pixels, so nothing can be out of date. Damaged files are ignored. Not compressed: sides that are not multiples of 4 or below 64, the filter `nearest`, and pictures with the usage `data` or `hdr`. Without a window there is no cache and no compression.
+- `textures.hpp` has the `ImagePrepare` for `register_model_assets`: it makes the levels of detail on the worker threads and, with a cache folder, compresses colours to BC7 and normal maps to BC5. The first start of a game takes longer because of that, about a quarter of a second of one processor core for each million pixels. The results are kept in the user's cache folder (`mazedorado/textures`, at most 2 GB, the least used ones are deleted). The name of a file comes from the pixels, so nothing can be out of date. Damaged files are ignored. Not compressed: sides that are not multiples of 4, pictures with fewer than 256 x 256 pixels, the filter `nearest`, and pictures with the usage `data` or `hdr`. Without a window there is no cache and no compression.
 - In the first frame of a scene the renderer uploads everything it needs. After that at most about 24 MB per frame; what does not fit is drawn one or more frames later.
 - An asset that is not loaded yet is not drawn. A missing material, picture of a base colour or sky shows as magenta, a missing model as a magenta box. The renderer uploads what it draws, and frees it when the `AssetManager` drops or replaces the object.
 - 2D and 3D go into one picture in memory, 8 bits per channel, with the size of the window. `present` copies it to the window. So `--screenshot`, `--hidden` and a minimised window need no special case. 2D colours are mixed as they are stored, in sRGB, as `SDL_Renderer` does it.
@@ -699,7 +706,7 @@ Result<RenderSettings3D> parse_render_settings_3d(const Json& json);
 | `depth` | depth of everything solid, and motion for temporal anti-aliasing, also of skeletons | |
 | `light grid` | lists the lights of each of 16 x 9 x 24 parts of the view, at most 64 per part | |
 | `occlusion`, `smooth occlusion` | ambient occlusion from the depth, at half size | `ambient_occlusion` |
-| `scene` | lit surfaces, the sky, then transparent things from back to front | |
+| `scene` | lit surfaces, the sky, then transparent things and particles from back to front | |
 | `temporal anti-aliasing` | mixes in the last frames | `anti_aliasing` |
 | `bloom down`, `bloom up` | light that spreads around bright places | `bloom` 0 |
 | `tone mapping`, `smooth edges` | exposure is in the light already; to the colours of the screen | |
@@ -708,7 +715,10 @@ Result<RenderSettings3D> parse_render_settings_3d(const Json& json);
 - **Render graph** (`src/render_graph.hpp`, private): a pass names the textures and buffers that it reads and writes, each with its state. The graph finds the order, the barriers, passes that nobody needs, and shares the memory of short-lived textures. Its mistakes name the pass and the resource.
 - **Colours** are linear, 16 bit float, and already multiplied with the exposure, so real light values fit.
 - **Materials** follow the metallic-roughness model of glTF, with the light that bounces between small facets, so that a surface never gives back more light than it gets. Transparent things cast no shadow. A `color` with alpha below 255 makes any material transparent.
-- **Limits**: 4 directional lights, one of them with shadows. Shadow maps are drawn again in every frame. There is no occlusion culling, and light does not bounce from one object to another.
+- **Particles** (`scene_particles.cpp`): each one remembers how it was born, and a formula gives its place, so pictures do not depend on the frame rate. They are calculated on the processor, by all threads. Random numbers come from the seed and a counter: the same steps give the same picture. They touch nothing.
+- **Shadow maps** keep their contents. Each one has a number made of everything that decides how it looks: its place, and the places, meshes and skeletons in it. It is drawn again only when that number changes. The sun's maps move with the camera in large steps, so the far ones stay the same for many frames. Things that stand still therefore cost little; put `cast_shadows` off on small things that always move.
+- **Left out**: what looks smaller than `min_pixels` or is further away than `MeshRenderer.draw_distance`. Changing to a simpler level of detail needs a clear difference, so nothing flickers at the border.
+- **Limits**: 4 directional lights, one of them with shadows. When there are more lights, shadow maps or particles than fit, the log says so once. There is no occlusion culling, and light does not bounce from one object to another.
 - **Tests** (`tests/render3d`) check numbers in the picture before tone mapping: `keep_lit_picture`. A stored picture is used only for the scene with everything in it.
 
 #### Graphics settings
@@ -729,5 +739,7 @@ Result<RenderSettings3D> parse_render_settings_3d(const Json& json);
 | `bloom` | 0 | 0.04 | 0.04 | 0 to 1 |
 | `anisotropy` | 2 | 4 | 8 | 1 to 16 |
 | `lod_pixels` | 2.5 | 1.5 | 1 | error in pixels at which a simpler mesh is used |
+| `min_pixels` | 3 | 1.5 | 1 | what looks smaller is not drawn; 0: everything is |
+| `max_particles` | 5000 | 20000 | 50000 | in one picture; the closest emitters come first |
 | `max_lights` | 128 | 512 | 1024 | point and spot lights in one picture, the most important first |
 | `vsync` | true | true | true | |

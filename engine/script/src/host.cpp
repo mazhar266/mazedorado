@@ -66,6 +66,8 @@ void Host::open_state() {
     L = lua_->lua_state();
     *static_cast<Host**>(lua_getextraspace(L)) = this;   // new Lua threads copy it
     open_sandbox(*lua_);
+    // The runtime brings them back to the values of the project before it resets the scripts.
+    if (services.graphics_settings) project_graphics = services.graphics_settings();
 
     lua_newtable(L);
     lua_newtable(L);

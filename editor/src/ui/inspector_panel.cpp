@@ -559,8 +559,10 @@ void EditorUi::draw_scene_settings() {
     ImGui::TextUnformatted(session_->scene_title().c_str());
     ImGui::TextDisabled(doc().size() == 1 ? "%zu entity" : "%zu entities", doc().size());
     ImGui::Spacing();
-    if (session_->project_is_3d()) ImGui::TextDisabled(session_->is_3d() ? "3D scene" : "2D scene");
-    ImGui::Spacing();
+    if (session_->project_is_3d()) {
+        ImGui::TextDisabled(session_->is_3d() ? "3D scene" : "2D scene");
+        ImGui::Spacing();
+    }
     ImGui::TextWrapped("Select an entity in the scene or in the list to change it here.");
     ImGui::Spacing();
     if (!section("Preload", false)) return;

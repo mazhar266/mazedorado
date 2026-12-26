@@ -175,6 +175,8 @@ public:
     lua_State* L = nullptr;   // the Lua thread that runs now
     std::unordered_map<AssetId, Module> modules;
 
+    Json project_graphics;   // the graphics settings before any script changed them
+
     std::vector<ScriptError> errors;
     std::uint64_t error_count = 0;
 

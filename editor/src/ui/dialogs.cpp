@@ -95,7 +95,9 @@ void EditorUi::open_dialog(Dialog dialog) {
         new_project_.dimension = session_->engine().project().dimension;
         if (new_project_.dimension == Dimension::Three) new_project_.width = 1280, new_project_.height = 720;
         break;
-    case Dialog::Import: browser_.open(FileBrowser::Mode::Files, home_dir()); break;
+    case Dialog::Import:
+        browser_.open(FileBrowser::Mode::Files, home_dir(), session_->engine().project().dimension);
+        break;
     case Dialog::SaveSceneAs: dialog_text_ = session_->scene_has_file() ? "" : "level"; break;
     case Dialog::NewScript: dialog_text_ = "script"; break;
     case Dialog::NewMaterial: dialog_text_ = "material"; break;
@@ -430,6 +432,16 @@ void EditorUi::draw_project_settings() {
             };
             p.clear_color = {byte(color[0]), byte(color[1]), byte(color[2]), 255};
         }
+    }
+    if (p.dimension == Dimension::Three && section("3D picture", true)) {
+        // Other keys of "graphics" stay as they are.
+        const std::string quality = p.graphics_3d.value("quality", "high");
+        if (ImGui::BeginCombo("Quality", quality.c_str())) {
+            for (const char* choice : {"low", "medium", "high"})
+                if (ImGui::Selectable(choice, quality == choice)) p.graphics_3d["quality"] = choice;
+            ImGui::EndCombo();
+        }
+        ImGui::SetItemTooltip("Shadows, smooth edges and other effects. high needs a good graphics card.");
     }
     if (section("Physics and sound", true)) {
         if (p.dimension == Dimension::Three) {

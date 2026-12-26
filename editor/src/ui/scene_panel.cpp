@@ -51,6 +51,11 @@ Vec2 EditorUi::panel_to_window(Vec2 panel) const { return view_origin_ + panel /
 Vec3 EditorUi::placing_position() {
     if (session_->is_3d()) {
         Surface surface = surface_at(camera_3d_.viewport() * 0.5f);
+        if (surface.normal.y < 0.7f) {  // not on a wall, but on the floor in front of it
+            const Ray down{surface.point + surface.normal * 0.75f, {0.0f, -1.0f, 0.0f}};
+            const std::optional<SceneHit> floor = queries_->pick(session_->engine().registry(), down);
+            surface.point = floor ? floor->point : Vec3{down.origin.x, 0.0f, down.origin.z};
+        }
         if (snap_3d_.on) {
             surface.point.x = snap(surface.point.x, snap_3d_.move);
             surface.point.z = snap(surface.point.z, snap_3d_.move);

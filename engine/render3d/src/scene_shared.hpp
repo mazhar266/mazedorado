@@ -100,6 +100,10 @@ struct OcclusionPush {
     float radius = 0;
     std::uint32_t directions = 0, steps = 0, moving = 0;
 };
+struct ParticlePush {
+    std::uint32_t first = 0, flags = 0;
+    float softness = 0, intensity = 1;
+};
 struct PostPush {
     Vec4 size = {}, source = {};
     float strength = 0;

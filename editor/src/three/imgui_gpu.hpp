@@ -21,4 +21,7 @@ public:
     virtual void render(ImDrawData& data) = 0;  // in the overlay of the engine
 };
 
+// For tests: as if the driver stopped working in the next frame.
+void lose_graphics(Renderer2D& renderer);
+
 }  // namespace maze::editor

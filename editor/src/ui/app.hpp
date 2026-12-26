@@ -35,6 +35,7 @@ struct AppOptions {
     std::optional<std::uint64_t> frames;   // stop after this many
     std::filesystem::path screenshot;      // of the last frame
     std::filesystem::path script;          // scripted input, see docs/editor.md
+    std::uint64_t draw_every = 1;          // draw only some frames, for tests; 0: only screenshots
     bool hidden = false;
     int width = 1440;
     int height = 860;

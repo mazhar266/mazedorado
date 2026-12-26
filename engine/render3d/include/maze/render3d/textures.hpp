@@ -16,8 +16,8 @@ class Device;
 
 inline constexpr std::uint64_t kTextureCacheLimit = std::uint64_t{2} << 30;  // bytes
 
-// With a `cache` folder, colours (BC7) and normal maps (BC5) are compressed, if the card can read that. It takes seconds
-// for a large picture, so the result is kept in that folder; when the folder is larger than `limit`, the files that
+// With a `cache` folder, colours (BC7) and normal maps (BC5) are compressed, if the card can read that. That takes a
+// while for many pictures, so the result is kept in that folder; when the folder is larger than `limit`, the files that
 // were not used for the longest time are deleted. Without a folder nothing is compressed or written.
 //
 // Not compressed: other pictures, those with the filter "nearest", with sides that are not multiples of 4, and small

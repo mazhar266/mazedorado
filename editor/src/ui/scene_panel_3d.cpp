@@ -3,6 +3,7 @@
 #include <imgui.h>
 
 #include <algorithm>
+#include <cfloat>
 #include <cmath>
 
 #include "maze/assets/asset_manager.hpp"
@@ -214,6 +215,8 @@ void EditorUi::draw_toolbar_3d() {
     }
     ImGui::SetItemTooltip("Size of a step");
     ImGui::SameLine(0.0f, 10.0f);
+    // In a narrow window they are only in the View menu.
+    if (ImGui::GetContentRegionAvail().x < ImGui::GetFontSize() * 12.0f) return ImGui::NewLine();
     ImGui::Checkbox("Grid", &grid_.visible);
     ImGui::SameLine();
     ImGui::Checkbox("Colliders", &show_colliders_);
@@ -468,6 +471,19 @@ void EditorUi::handle_scene_mouse_3d(Vec2 origin, float pixels) {
                 } else {
                     const Aabb box = queries_->world_bounds(registry, e);
                     middle = projector.point(box.empty() ? doc().world(doc().key_of(e)).position : box.center());
+                    // Not the floor below everything: what reaches beyond the rectangle on all sides is not meant.
+                    Vec2 first{FLT_MAX, FLT_MAX}, last{-FLT_MAX, -FLT_MAX};
+                    for (int i = 0; i < 8 && !box.empty(); ++i) {
+                        const std::optional<Vec2> corner =
+                            projector.point({(i & 1) != 0 ? box.max.x : box.min.x, (i & 2) != 0 ? box.max.y : box.min.y,
+                                             (i & 4) != 0 ? box.max.z : box.min.z});
+                        if (!corner) middle.reset();  // it goes past the camera
+                        first = {std::min(first.x, corner.value_or(first).x),
+                                 std::min(first.y, corner.value_or(first).y)};
+                        last = {std::max(last.x, corner.value_or(last).x), std::max(last.y, corner.value_or(last).y)};
+                    }
+                    if (first.x < area.x && first.y < area.y && last.x > area.x + area.w && last.y > area.y + area.h)
+                        middle.reset();
                 }
                 if (middle && area.contains(*middle) && std::find(keys.begin(), keys.end(), key) == keys.end())
                     keys.push_back(key);

@@ -52,6 +52,8 @@ struct RenderSettings3D {
     float bloom = 0.04f;              // part of the light that spreads around bright places; 0: none
     int anisotropy = 8;               // 1 to 16; sharpness of textures seen from the side
     float lod_pixels = 1.0f;          // a simpler mesh is used when its error is smaller than this
+    float min_pixels = 1.0f;          // things that look smaller than this are not drawn; 0: all are
+    int max_particles = 50000;        // in one picture; the closest emitters come first
     int max_lights = 1024;            // point and spot lights in one picture; the least important ones are left out
 
     static RenderSettings3D preset(Quality3D quality);
@@ -67,6 +69,8 @@ struct RenderStats3D {
     int culled = 0;      // mesh parts outside of the picture
     int lights = 0;
     int shadow_maps = 0;
+    int shadow_maps_drawn = 0;  // the others did not change since the last picture
+    int particles = 0;
     std::uint64_t triangles = 0;  // of all passes
     double gpu_ms = 0.0;  // some frames old; 0 unless gpu::Device::set_timing is on
 };
@@ -97,6 +101,9 @@ public:
     void set_settings(const RenderSettings3D& settings);  // from the next draw on
     const RenderSettings3D& settings() const;
 
+    // Moves the particles. In every step of the game, after everything else has moved; not while it is paused.
+    void step(const Registry& registry, float dt);
+
     // Into the current target of `target`, which must come from create_gpu_renderer_2d. Covers the virtual screen.
     void draw(const Registry& registry, const View3D& view, float alpha, Renderer2D& target);
     // The same, between begin_frame and end_frame of the device.
@@ -104,8 +111,10 @@ public:
 
     // On top of everything in the next draw, one pixel wide.
     void debug_line(Vec3 from, Vec3 to, Color color);
-    // After a jump of the camera or a new scene: nothing of the last frames is mixed in.
+    // After a jump of the camera: nothing of the last frames is mixed in.
     void reset_history();
+    // For a new scene: the same, and all particles are gone.
+    void reset();
 
     const RenderStats3D& stats() const;
 

@@ -20,6 +20,7 @@ struct Model {
 class World3 : public World {
 public:
     std::unique_ptr<PhysicsWorld3D> physics_3d;
+    Json graphics = {{"shadow_distance", 60}};   // the real ones need the renderer
     std::unique_ptr<AnimationSystem3D> animations;
 
     explicit World3(ScriptConfig config = {}, const std::string& entities = "") : World(config) {
@@ -33,10 +34,16 @@ public:
             return m != nullptr ? m->model : AssetId{};
         });
         scripts.reset();
-        scripts =
-            std::make_unique<ScriptSystem>(ScriptServices{*scenes, components, assets, input, *physics, *audio, *saves,
-                                                          renderer, events, state, physics_3d.get(), animations.get()},
-                                           config);
+        scripts = std::make_unique<ScriptSystem>(ScriptServices{*scenes, components, assets, input, *physics, *audio,
+                                                                *saves, renderer, events, state, physics_3d.get(),
+                                                                animations.get(), [this] { return graphics; },
+                                                                [this](const Json& settings) -> Result<void> {
+                                                                    if (settings.contains("glow"))
+                                                                        return Error{"glow: unknown key"};
+                                                                    graphics = settings;
+                                                                    return {};
+                                                                }},
+                                                 config);
         load(entities);
     }
     ~World3() { scripts.reset(); }

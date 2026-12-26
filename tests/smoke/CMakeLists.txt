@@ -28,11 +28,18 @@ file(GLOB inputs CONFIGURE_DEPENDS "${PROJECT_SOURCE_DIR}/samples/*/smoke.json")
 foreach(project IN LISTS projects)
     get_filename_component(directory "${project}" DIRECTORY)
     get_filename_component(name "${directory}" NAME)
+    # Test machines draw 3D games with the processor: a small picture, and not every frame.
+    set(drawing "")
+    file(READ "${project}" text)
+    string(JSON dimension ERROR_VARIABLE no_dimension GET "${text}" dimension)
+    if(dimension STREQUAL "3d")
+        set(drawing --window 320x180 --draw-every 20)
+    endif()
     if(TARGET maze_player)
-        maze_add_run_test(smoke_${name} smoke "" maze_player "${directory}" --frames 300 ${player_options})
+        maze_add_run_test(smoke_${name} smoke "" maze_player "${directory}" --frames 300 ${player_options} ${drawing})
         if("${directory}/smoke.json" IN_LIST inputs)
             maze_add_run_test(smoke_play_${name} smoke "" maze_player "${directory}"
-                --frames 900 ${player_options} --input "${directory}/smoke.json")
+                --frames 900 ${player_options} ${drawing} --input "${directory}/smoke.json")
         endif()
     endif()
     if(TARGET maze_editor)
@@ -64,12 +71,21 @@ foreach(i RANGE ${last})
         list(APPEND expect "${text}")
     endforeach()
 
+    # 3D games are drawn by the processor on most test machines, which takes too long for whole playthroughs. The smoke
+    # tests above draw them.
+    set(drawing "")
+    file(READ "${PROJECT_SOURCE_DIR}/samples/${game}/project.json" project)
+    string(JSON dimension ERROR_VARIABLE no_dimension GET "${project}" dimension)
+    if(dimension STREQUAL "3d")
+        set(drawing --draw-every 0)
+    endif()
+
     set(file "${PROJECT_SOURCE_DIR}/samples/${game}/tests/${name}.json")
     list(APPEND listed "${file}")
     if(TARGET maze_player)
         maze_add_run_test(replay_${game}_${name} replay "${expect}"
             maze_player "${PROJECT_SOURCE_DIR}/samples/${game}" ${scene}
-            --frames ${frames} ${player_options} --input "${file}")
+            --frames ${frames} ${player_options} ${drawing} --input "${file}")
         if(frames GREATER 4000)
             # The longest ones start first, so that no processor core is idle at the end.
             set_tests_properties(replay_${game}_${name} PROPERTIES COST ${frames})

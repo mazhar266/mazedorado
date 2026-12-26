@@ -175,7 +175,7 @@ PreparedImage make_levels(const ImageData& image) {
 bool can_compress(const ImageData& image) {
     return !image.is_float && image.filter == ImageFilter::Linear &&
            (image.usage == ImageUsage::Color || image.usage == ImageUsage::Normal) && image.width % 4 == 0 &&
-           image.height % 4 == 0 && image.width >= 64 && image.height >= 64;
+           image.height % 4 == 0 && image.width * image.height >= 256 * 256;  // smaller ones save little
 }
 
 PreparedImage compress(const PreparedImage& levels, ImageUsage usage) {
@@ -186,7 +186,10 @@ PreparedImage compress(const PreparedImage& levels, ImageUsage usage) {
     }();
     bc7enc_compress_block_params params;
     bc7enc_compress_block_params_init(&params);
-    params.m_max_partitions = 16;  // of 64: twice as fast, and hardly a visible difference
+    // The fastest way: only blocks with one line of colours. Four times as fast as with 16 partitions; the difference is
+    // small and only at hard edges between strong colours. Players wait for this at the first start.
+    params.m_max_partitions = 0;
+    params.m_try_least_squares = false;
 
     PreparedImage result;
     result.width = levels.width;

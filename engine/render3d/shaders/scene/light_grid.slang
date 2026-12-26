@@ -4,7 +4,8 @@
 
 ConstantBuffer<Frame> frame : register(b0, space1);
 StructuredBuffer<Light> lights : register(t0, space1);
-RWStructuredBuffer<uint> clusters : register(u0, space1);  // for each: count, then indices
+// For each: count, then indices. At the very end: the longest list that did not fit, 0 if all did.
+RWStructuredBuffer<uint> clusters : register(u0, space1);
 
 float3 view_point(float2 pixel, float distance) {
     float2 clip = float2(pixel.x * frame.size.z * 2.0 - 1.0, 1.0 - pixel.y * frame.size.w * 2.0);
@@ -37,7 +38,7 @@ void cullLights(uint3 id : SV_DispatchThreadID) {
     uint place = ((id.z * count.y + id.y) * count.x + id.x) * (frame.cluster_count.w + 1);
     uint found = 0;
     // The lights are sorted: if the list is full, the least important ones are missing.
-    for (uint n = 0; n < frame.light_count && found < frame.cluster_count.w; ++n) {
+    for (uint n = 0; n < frame.light_count; ++n) {
         Light light = lights[n];
         float3 position = mul(frame.view, float4(light.position, 1.0)).xyz;
         float3 away = position - clamp(position, box_min, box_max);
@@ -51,7 +52,9 @@ void cullLights(uint3 id : SV_DispatchThreadID) {
             if (side * light.cone_cos - along * light.cone_sin > radius || along < -radius) continue;
         }
         ++found;
-        clusters[place + found] = n;
+        if (found <= frame.cluster_count.w) clusters[place + found] = n;
     }
-    clusters[place] = found;
+    clusters[place] = min(found, frame.cluster_count.w);
+    if (found > frame.cluster_count.w)
+        InterlockedMax(clusters[count.x * count.y * count.z * (frame.cluster_count.w + 1)], found);
 }

@@ -101,7 +101,7 @@ Limits:
 
 ## Camera
 
-The entity's position is the centre of the view. The rotation and scale of its `Transform` are ignored: the view is always upright, and `zoom` sets its size. If several cameras are active, the first one is used. Without a camera, world and screen coordinates are the same.
+Only for 2D scenes; 3D scenes have `Camera3D`. The entity's position is the centre of the view. The rotation and scale of its `Transform` are ignored: the view is always upright, and `zoom` sets its size. If several cameras are active, the first one is used. Without a camera, world and screen coordinates are the same.
 
 | Field | Type | Default | Meaning |
 |---|---|---|---|
@@ -114,7 +114,7 @@ The entity's position is the centre of the view. The rotation and scale of its `
 
 ## Tilemap
 
-The entity's position is the top left corner of the map.
+Only for 2D scenes. The entity's position is the top left corner of the map.
 
 | Field | Type | Default | Meaning |
 |---|---|---|---|
@@ -147,7 +147,7 @@ Not everything in Tiled is supported:
 
 ## RigidBody
 
-Makes an entity with a `Collider` move by physics. A `Collider` alone is static.
+Only for 2D scenes; 3D scenes have `RigidBody3D`. Makes an entity with a `Collider` move by physics. A `Collider` alone is static.
 
 | Field | Type | Default | Meaning |
 |---|---|---|---|
@@ -162,6 +162,8 @@ Makes an entity with a `Collider` move by physics. A `Collider` alone is static.
 A kinematic body does not collide with static or other kinematic bodies. Use a dynamic body with `fixed_rotation` for characters.
 
 ## Collider
+
+Only for 2D scenes; 3D scenes have `Collider3D`.
 
 | Field | Type | Default | Meaning |
 |---|---|---|---|
@@ -241,6 +243,7 @@ Looks forward. To let it follow something, give it a parent.
 | `color` | color | white | multiplied with the base colour. With an alpha below 255 the object is transparent |
 | `visible` | bool | `true` | |
 | `cast_shadows`, `receive_shadows` | bool | `true` | |
+| `draw_distance` | float | `0` | at least 0; metres. Further away it is not drawn and casts no shadow; 0: no limit |
 
 ## Animator
 
@@ -310,6 +313,46 @@ Shines forward in a cone. The fields of `PointLight`, with an `intensity` of `20
 |---|---|---|---|
 | `inner_angle` | float | `20` | 0 to 89; full light inside. From the middle of the cone |
 | `outer_angle` | float | `30` | 0.1 to 89; no light outside. If `inner_angle` is larger, it counts as this |
+
+## ParticleEmitter3D
+
+Fire, smoke, sparks, rain, dust: many small pictures that face the camera. They touch nothing, and stand still while the game is paused. The same scene always gives the same particles.
+
+| Field | Type | Default | Meaning |
+|---|---|---|---|
+| `active` | bool | `true` | false: no new particles; the others live on |
+| `rate` | float | `20` | 0 to 20000; new ones per second |
+| `burst` | int | `0` | 0 to 20000; so many at once, when the emitter appears and each time `trigger` changes |
+| `trigger` | int | `0` | change it from a script for another burst |
+| `max_particles` | int | `1000` | 1 to 20000; at the same time |
+| `seed` | int | `0` | 0: another one for each entity |
+| `local_space` | bool | `false` | true: particles move along with the entity |
+| `box` | vec3 | `[0, 0, 0]` | they appear somewhere in a box of this size; turns and scales with the entity |
+| `direction` | vec3 | `[0, 1, 0]` | turns with the entity |
+| `spread` | float | `20` | 0 to 180; largest angle away from the direction |
+| `speed` | float | `1` | metres per second |
+| `lifetime` | float | `1` | 0.01 to 120; seconds |
+| `speed_random`, `lifetime_random`, `size_random` | float | `0` | 0 to 1; 0.3 gives values from 70 to 100 percent |
+| `gravity` | float | `0` | metres per second squared, downwards; negative rises |
+| `drag` | float | `0` | at least 0; how fast particles take the speed of the `wind`. About 1 / `drag` seconds |
+| `wind` | vec3 | `[0, 0, 0]` | metres per second, in the world. Needs `drag` |
+| `size_start`, `size_end` | float | `0.2` | at least 0; metres, at birth and at the end |
+| `color_start`, `color_end` | color | white, white with alpha 0 | |
+| `fade_in` | float | `0.1` | 0 to 1; part of the life until the full colour |
+| `intensity` | float | `1` | at least 0; brightness. Values above 1 glow |
+| `spin` | float | `0` | up to so many degrees per second, to both sides |
+| `stretch` | float | `0` | at least 0; seconds. A particle is as much longer as it moves in this time: for sparks and rain |
+| `texture` | asset `image` | `""` | empty: a soft dot |
+| `blend` | `"alpha"`, `"additive"` | `"alpha"` | alpha covers what is behind: smoke, dust. additive adds light: fire, sparks |
+| `lit` | bool | `false` | true: the sky and directional lights shine on the particles. Other lights do not |
+| `softness` | float | `0.2` | at least 0; metres. Particles fade out in front of things instead of cutting into them |
+
+A burst from a script:
+
+```lua
+local sparks = self.entity:get("ParticleEmitter3D")
+self.entity:set("ParticleEmitter3D", { trigger = sparks.trigger + 1 })
+```
 
 ## Environment
 

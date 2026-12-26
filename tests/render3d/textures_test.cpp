@@ -77,14 +77,14 @@ TEST_CASE("smaller levels are the mean of the light") {
 
 TEST_CASE("what is compressed looks like the picture") {
     for (const ImageUsage usage : {ImageUsage::Color, ImageUsage::Normal}) {
-        const ImageData image = photo(64, usage);
+        const ImageData image = photo(256, usage);
         REQUIRE(can_compress(image));
         const PreparedImage p = compress(make_levels(image), usage);
-        REQUIRE(p.levels.size() == 7);
-        CHECK(p.levels[0].size() == 64 * 64);
-        CHECK(p.levels[6].size() == 16);
+        REQUIRE(p.levels.size() == 9);
+        CHECK(p.levels[0].size() == 256 * 256);
+        CHECK(p.levels[8].size() == 16);
         double sum = 0;
-        for (int block = 0; block < 256; ++block) {
+        for (int block = 0; block < 4096; ++block) {
             std::array<std::uint8_t, 64> out{};
             const std::byte* source = p.levels[0].data() + block * 16;
             if (usage == ImageUsage::Normal) {
@@ -93,26 +93,26 @@ TEST_CASE("what is compressed looks like the picture") {
                 REQUIRE(bc7decomp::unpack_bc7(source, reinterpret_cast<bc7decomp::color_rgba*>(out.data())));
             }
             for (int i = 0; i < 16; ++i) {
-                const Color c = pixel(image.pixels,
-                                      static_cast<std::size_t>((block / 16 * 4 + i / 4) * 64 + block % 16 * 4 + i % 4));
+                const Color c = pixel(
+                    image.pixels, static_cast<std::size_t>((block / 64 * 4 + i / 4) * 256 + block % 64 * 4 + i % 4));
                 const std::array<int, 3> wanted{c.r, c.g, c.b};
                 for (std::size_t k = 0; k < (usage == ImageUsage::Normal ? 2u : 3u); ++k)
                     sum += std::abs(wanted[k] - out[static_cast<std::size_t>(i) * 4 + k]);
             }
         }
-        CHECK(sum / (64 * 64 * 3) < 1.5);
+        CHECK(sum / (256 * 256 * 3) < 2.5);
     }
-    ImageData no = photo(64, ImageUsage::Color);
+    ImageData no = photo(256, ImageUsage::Color);
     no.filter = ImageFilter::Nearest;
     CHECK_FALSE(can_compress(no));
-    CHECK_FALSE(can_compress(photo(64, ImageUsage::Data)));
-    CHECK_FALSE(can_compress(photo(66, ImageUsage::Color)));
-    CHECK_FALSE(can_compress(photo(32, ImageUsage::Color)));
+    CHECK_FALSE(can_compress(photo(256, ImageUsage::Data)));
+    CHECK_FALSE(can_compress(photo(258, ImageUsage::Color)));
+    CHECK_FALSE(can_compress(photo(128, ImageUsage::Color)));
 }
 
 TEST_CASE("the cache trusts no file and keeps its limit") {
     TempDir dir;
-    const ImageData image = photo(64, ImageUsage::Color);
+    const ImageData image = photo(256, ImageUsage::Color);
     const PreparedImage p = compress(make_levels(image), image.usage);
     const std::string key = TextureCache::key(image);
     TextureCache cache(dir.path() / "a" / "b", 1 << 20);
@@ -130,7 +130,7 @@ TEST_CASE("the cache trusts no file and keeps its limit") {
     other = image;
     other.usage = ImageUsage::Normal;
     CHECK(TextureCache::key(other) != key);
-    CHECK_FALSE(cache.read(key, photo(128, ImageUsage::Color)));  // another size under the same key
+    CHECK_FALSE(cache.read(key, photo(512, ImageUsage::Color)));  // another size under the same key
 
     std::ifstream in(files[0], std::ios::binary);
     const std::string good(std::istreambuf_iterator<char>(in), {});
@@ -249,13 +249,27 @@ TEST_CASE("after the start of a scene, uploads are spread over the frames") {
     }
 }
 
-TEST_CASE("speed of compression" * doctest::skip()) {
-    const ImageData image = photo(1024, ImageUsage::Color);
-    const auto start = std::chrono::steady_clock::now();
-    const PreparedImage levels = make_levels(image);
-    const auto middle = std::chrono::steady_clock::now();
-    compress(levels, image.usage);
-    const auto end = std::chrono::steady_clock::now();
-    MESSAGE("levels ", std::chrono::duration<double>(middle - start).count(), " s, BC7 ",
-            std::chrono::duration<double>(end - middle).count(), " s for 1024 x 1024");
+// To measure, with -ns: the first and the second start of a game with 20 pictures.
+TEST_CASE("speed of preparing pictures" * doctest::skip()) {
+    gpu::Device* d = device();
+    if (!d) return;
+    TempDir cache;
+    std::vector<ImageData> images;
+    for (int i = 0; i < 20; ++i) {
+        images.push_back(photo(1024, i % 3 == 2 ? ImageUsage::Normal : ImageUsage::Color));
+        images.back().pixels[0] = static_cast<std::byte>(i);
+    }
+    JobSystem jobs(5);
+    for (const char* start : {"first", "second"}) {
+        const ImagePrepare prepare = make_texture_preparer(*d, cache.path());
+        const auto begin = std::chrono::steady_clock::now();
+        jobs.parallel_for(images.size(), 1, [&](std::size_t a, std::size_t b) {
+            for (; a < b; ++a) {
+                ImageData copy = images[a];
+                CHECK(prepare(copy).ok());
+            }
+        });
+        MESSAGE(start, " start: ", std::chrono::duration<double>(std::chrono::steady_clock::now() - begin).count(),
+                " s");
+    }
 }

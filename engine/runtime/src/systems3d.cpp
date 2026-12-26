@@ -4,6 +4,7 @@
 
 #ifdef MAZE_ENABLE_3D
 #include <cstdlib>
+#include <filesystem>
 #include <format>
 #include <string_view>
 
@@ -20,6 +21,7 @@
 #include "maze/render3d/components.hpp"
 #include "maze/render3d/gpu_renderer_2d.hpp"
 #include "maze/render3d/scene_renderer.hpp"
+#include "maze/render3d/textures.hpp"
 #include "maze/runtime/project.hpp"
 #include "maze/scene/scene_manager.hpp"
 #include "maze/script/script_system.hpp"
@@ -56,7 +58,7 @@ class World final : public World3D {
 public:
     // `screen` is null when nothing is shown. `vsync`: false when the program wants none, whatever the settings say.
     World(const World3DServices& services, Renderer2D& target, gpu::SwapChain* screen, bool vsync)
-        : on_loaded_(services.events.subscribe<SceneLoaded>([this](const SceneLoaded&) { scene_->reset_history(); })),
+        : on_loaded_(services.events.subscribe<SceneLoaded>([this](const SceneLoaded&) { scene_->reset(); })),
           registry_(services.registry), project_(services.project), target_(target), screen_(screen), vsync_(vsync),
           physics_(services.registry, services.assets, services.jobs, services.project.gravity_3d),
           animations_(services.registry, services.assets, services.jobs, [](const Registry& registry, Entity e) {
@@ -91,7 +93,10 @@ public:
 
     void step_physics(float dt) override { physics_.step(dt); }
     void dispatch_contacts(ScriptSystem& scripts) override { scripts.dispatch_contacts_3d(physics_.contacts()); }
-    void step_animations(float dt) override { animations_.step(dt); }
+    void step_animations(float dt) override {
+        animations_.step(dt);
+        scene_->step(registry_, dt);  // particles
+    }
     void dispatch_animations(ScriptSystem& scripts) override {
         scripts.dispatch_animations_3d(animations_.events(), animations_.finished());
     }
@@ -178,7 +183,11 @@ public:
         register_physics3d_components(components);
         register_animation3d_components(components);
     }
-    void register_assets(AssetManager& assets) override { register_model_assets(assets); }
+    void register_assets(AssetManager& assets) override {
+        // Without a window, as in tests, nothing is compressed and nothing is written to the disk.
+        register_model_assets(
+            assets, make_texture_preparer(*device_, screen_ ? default_texture_cache() : std::filesystem::path{}));
+    }
 
     Result<std::unique_ptr<World3D>> create_world(const World3DServices& services) override {
         auto world = std::make_unique<World>(services, *renderer_, screen_.get(), vsync_);

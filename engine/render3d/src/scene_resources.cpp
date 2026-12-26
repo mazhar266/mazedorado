@@ -311,6 +311,7 @@ const GpuMaterial* Resources::material(const std::shared_ptr<const MaterialData>
             return m.ready ? &m : nullptr;
     }
     destroy(m);
+    m.id = next_material_++;  // it looks different now
     m.group = {};
     m.constants = {};
     m.images = images;

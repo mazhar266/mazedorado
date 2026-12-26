@@ -64,14 +64,16 @@ void register_render_components(ComponentRegistry& components) {
         .field("follow", &Camera::follow, {.help = "Name of the entity to follow."})
         .field("smoothing", &Camera::smoothing, {.help = "Seconds to cover most of the distance.", .min = 0.0})
         .field("offset", &Camera::offset, {.help = "Added to the view, for example to shake it."})
-        .field("bounds", &Camera::bounds, {.help = "The view stays inside. Zero size: no limit."});
+        .field("bounds", &Camera::bounds, {.help = "The view stays inside. Zero size: no limit."})
+        .only_in(Dimension::Two);
 
     components.add<Tilemap>("Tilemap")
         .field("map", &Tilemap::map, {.asset_type = "tilemap"})
         .field("layer", &Tilemap::layer, layer)
         .field("visible", &Tilemap::visible)
         .field("collision", &Tilemap::collision, {.help = "Make static colliders from solid tiles."})
-        .field("collision_layer", &Tilemap::collision_layer);
+        .field("collision_layer", &Tilemap::collision_layer)
+        .only_in(Dimension::Two);
 }
 
 }  // namespace maze

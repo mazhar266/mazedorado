@@ -149,6 +149,67 @@ TEST_CASE("engine: scripts hear of contacts in a 3D scene") {
     CHECK(heard == 1);
 }
 
+TEST_CASE("engine: particles move with the game, stand still while it is paused, and start again with the scene") {
+    const TempDir dir;
+    dir.write("project.json", R"({"version": 2, "dimension": "3d", "name": "Sparks", "id": "test-sparks",
+        "start_scene": "scenes/main", "window": {"width": 160, "height": 120}, "graphics": {"anti_aliasing": "none"}})");
+    dir.write("assets.json", R"({"version": 1, "assets": [
+        {"id": "scenes/main", "type": "scene", "path": "main.json"},
+        {"id": "scenes/empty", "type": "scene", "path": "empty.json"}]})");
+    const std::string start = R"({"version": 2, "dimension": "3d", "entities": [
+        {"name": "camera", "components": {"Transform": {"position": [0, 1, 5]}, "Camera3D": {}}},
+        {"name": "sky", "components": {"Environment": {"sky": "color", "sky_color": [0, 0, 0]}}})";
+    dir.write("empty.json", start + "]}");
+    dir.write("main.json", start + R"(,
+        {"name": "fire", "components": {"Transform": {}, "ParticleEmitter3D":
+            {"rate": 200, "speed": 2, "size_start": 0.5, "color_end": [255, 0, 0, 255]}}}]})");
+    EngineConfig config;
+    config.project_dir = dir.path();
+    config.hidden_window = true;
+    config.one_step_per_frame = true;
+    auto created = Engine::create(config);
+    REQUIRE_MESSAGE(created.ok(), (created.ok() ? std::string() : created.error()));
+    Engine& engine = *created.value();
+    const auto picture = [&](int frames) {
+        const std::filesystem::path file = dir.path() / "shot.png";
+        engine.request_screenshot(file);
+        for (int i = 0; i < frames; ++i)
+            REQUIRE(engine.frame());
+        const auto data = read_bytes(file);
+        REQUIRE(data.ok());
+        return decode_image(data.value().data(), data.value().size()).value().rgba;
+    };
+    const auto bright = [](const std::vector<std::uint8_t>& rgba) {
+        int count = 0;
+        for (std::size_t i = 0; i < rgba.size(); i += 4)
+            count += rgba[i] > 60;
+        return count;
+    };
+    const auto advance = [&](int frames) {
+        for (int i = 0; i < frames; ++i)
+            REQUIRE(engine.frame());
+    };
+    REQUIRE(engine.scenes().load_now(AssetId("scenes/main")).ok());
+    advance(30);
+    const std::vector<std::uint8_t> first = picture(1);
+    CHECK(bright(first) > 200);
+    engine.set_paused(true);
+    const std::vector<std::uint8_t> paused = picture(1);
+    advance(20);
+    CHECK(picture(1) == paused);
+    engine.set_paused(false);
+    advance(5);
+    CHECK(picture(1) != paused);
+
+    REQUIRE(engine.scenes().load_now(AssetId("scenes/empty")).ok());
+    CHECK(bright(picture(1)) == 0);  // nothing is left of them
+    REQUIRE(engine.scenes().load_now(AssetId("scenes/main")).ok());
+    advance(30);
+    CHECK(picture(1) == first);
+    REQUIRE(engine.scenes().load_now(AssetId("scenes/main")).ok());  // the same scene again
+    CHECK(bright(picture(1)) < bright(first) / 2);
+}
+
 TEST_CASE("engine: the quality changes while the game runs") {
     Cube game;
     World3D& world = *game.engine->world_3d();

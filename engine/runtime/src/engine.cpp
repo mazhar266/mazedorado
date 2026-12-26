@@ -50,6 +50,7 @@ struct Engine::Impl {
     Project project;
     EngineMode mode = EngineMode::Edit;
     bool one_step_per_frame = false;
+    std::uint64_t draw_every = 1;
 
     // Destroyed from the last to the first: what uses a service goes before the service.
     EventBus events;
@@ -105,6 +106,9 @@ struct Engine::Impl {
         const Vec2 size = renderer->virtual_size();
         state.view = scene_view(size, 1.0f);
         state.view_3d = in_3d() ? world_3d->camera_view(size, 1.0f) : std::nullopt;
+        std::optional<AudioListener> ears;
+        if (state.view_3d) ears = {state.view_3d->position, state.view_3d->view.row(0).xyz()};
+        audio->set_listener(ears);
     }
 
     // The 2D camera. In 3D scenes there is none, and 2D elements are placed in screen units.
@@ -241,6 +245,40 @@ struct Engine::Impl {
         input->set_mouse_mapping({screen.x, screen.y}, {size.x / screen.w, size.y / screen.h});
     }
 
+    // Drawing is what starts to load assets that are not preloaded, and scripts can notice when a model is there. So a
+    // frame that is not drawn asks for the same ones: the pictures and fonts of all components, and every asset of
+    // those that can be seen. Other systems load what they use themselves.
+    void request_drawn_assets() {
+        const auto load = [&](const Json& id) {
+            const auto& text = id.get_ref<const std::string&>();
+            if (!text.empty()) assets->preload(AssetId(text));
+        };
+        const auto only_drawn = [](const std::string& type) {
+            return type == "texture" || type == "font" || type == "image" || type == "material";
+        };
+        const std::vector<Entity> entities = registry().entities();
+        for (const ComponentInfo* info : components.all()) {
+            const FieldInfo* visible = info->find_field("visible");
+            std::vector<const FieldInfo*> fields;
+            for (const FieldInfo& field : info->fields) {
+                const std::string& type = field.options.asset_type;
+                if (!type.empty() && (visible || only_drawn(type))) fields.push_back(&field);
+            }
+            if (fields.empty()) continue;
+            for (const Entity e : entities) {
+                const void* component = info->const_data(registry(), e);
+                if (!component || (visible && visible->get(component) == false)) continue;
+                for (const FieldInfo* field : fields) {
+                    const Json value = field->get(component);
+                    if (value.is_string()) load(value);
+                    if (value.is_array())
+                        for (const Json& id : value)
+                            load(id);
+                }
+            }
+        }
+    }
+
     void draw() {
         MAZE_PROFILE_SCOPE("draw");
         renderer->begin_frame(project.clear_color);
@@ -316,6 +354,7 @@ Result<std::unique_ptr<Engine>> Engine::create(const EngineConfig& config, const
     if (!config.start_scene.empty()) e.project.start_scene = config.start_scene;
     const Project& p = e.project;
     e.one_step_per_frame = config.one_step_per_frame;
+    e.draw_every = config.draw_every;
     e.timestep = FixedTimestep(p.step_hz);
     e.state.step_seconds = e.timestep.step();
     log::info("project \"{}\" in {}", p.name, path_to_utf8(p.dir));
@@ -387,9 +426,17 @@ Result<std::unique_ptr<Engine>> Engine::create(const EngineConfig& config, const
         if (!world) return Error{"the 3D world could not be started: " + world.error()};
         e.world_3d = std::move(world).value();
     }
-    e.scripts = std::make_unique<ScriptSystem>(ScriptServices{
-        *e.scenes, e.components, *e.assets, *e.input, *e.physics, *e.audio, *e.saves, *e.renderer, e.events, e.state,
-        e.world_3d ? e.world_3d->physics() : nullptr, e.world_3d ? e.world_3d->animations() : nullptr});
+    ScriptServices script_services{*e.scenes, e.components, *e.assets,   *e.input, *e.physics,
+                                   *e.audio,  *e.saves,     *e.renderer, e.events, e.state};
+    if (World3D* world = e.world_3d.get()) {
+        script_services.physics_3d = world->physics();
+        script_services.animations_3d = world->animations();
+        script_services.graphics_settings = [world] { return world->graphics_settings(); };
+        script_services.set_graphics_settings = [world](const Json& json) {
+            return world->set_graphics_settings(json);
+        };
+    }
+    e.scripts = std::make_unique<ScriptSystem>(std::move(script_services));
     e.on_loaded = e.events.subscribe<SceneLoaded>([&e](const SceneLoaded&) { e.scene_loaded(); });
 
     if (setup) setup(*engine);
@@ -421,7 +468,11 @@ bool Engine::frame() {
     }
     e.run_steps(seconds);
     if (e.mode == EngineMode::Play) e.audio->update(e.registry());
-    e.draw();
+    const bool drawn = e.draw_every != 0 && e.frames % e.draw_every == 0;
+    if (drawn || !e.screenshot.empty())
+        e.draw();
+    else
+        e.request_drawn_assets();
     ++e.frames;
     // Without vsync, or with a hidden window, do not use a whole processor core for thousands of frames.
     if (!e.one_step_per_frame && e.clock.elapsed() < 0.001) SDL_Delay(1);

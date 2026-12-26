@@ -49,6 +49,10 @@ target_compile_definitions(maze_stb PUBLIC
 
 file(GLOB meshoptimizer_sources "${meshoptimizer_SOURCE_DIR}/src/*.cpp")
 add_library(maze_meshopt STATIC EXCLUDE_FROM_ALL ${meshoptimizer_sources})
+if(NOT MSVC)
+    # The same levels of detail on x86-64 and ARM64, as in our own code.
+    target_compile_options(maze_meshopt PRIVATE -ffp-contract=off)
+endif()
 target_include_directories(maze_meshopt SYSTEM PUBLIC "${meshoptimizer_SOURCE_DIR}/src")
 
 foreach(library IN ITEMS cgltf stb meshopt)

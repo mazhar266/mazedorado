@@ -22,19 +22,21 @@ namespace {
 
 enum ExitCode { kOk = 0, kNotStarted = 1, kUsage = 2, kScriptError = 3, kGraphicsLost = 4 };
 
-constexpr std::string_view kHelp = "maze_player <project folder> [options]\n"
-                                   "  --scene <id>          start with another scene\n"
-                                   "  --frames <n>          stop after n frames\n"
-                                   "  --fixed               one step per frame, without waiting for real time\n"
-                                   "  --hidden              do not show the window\n"
-                                   "  --input <file>        replay input from a JSON file\n"
-                                   "  --screenshot <file>   write the last frame as PNG (needs --frames)\n"
-                                   "  --window <w>x<h>      size of the window, instead of the project's\n"
-                                   "  --benchmark <file>    measure 1000 frames, or --frames, as fast as possible and\n"
-                                   "                        write the times as JSON; switches --fixed on\n"
-                                   "  --strict              stop with exit code 3 at the first script error\n"
-                                   "  --log <level>         trace, debug, info, warn, error\n"
-                                   "  --no-hot-reload\n";
+constexpr std::string_view kHelp =
+    "maze_player <project folder> [options]\n"
+    "  --scene <id>          start with another scene\n"
+    "  --frames <n>          stop after n frames\n"
+    "  --fixed               one step per frame, without waiting for real time\n"
+    "  --hidden              do not show the window\n"
+    "  --input <file>        replay input from a JSON file\n"
+    "  --screenshot <file>   write the last frame as PNG (needs --frames)\n"
+    "  --draw-every <n>      draw only every n-th frame, 0: none; the game runs the same\n"
+    "  --window <w>x<h>      size of the window, instead of the project's\n"
+    "  --benchmark <file>    measure 1000 frames, or --frames, as fast as possible and\n"
+    "                        write the times as JSON; switches --fixed on\n"
+    "  --strict              stop with exit code 3 at the first script error\n"
+    "  --log <level>         trace, debug, info, warn, error\n"
+    "  --no-hot-reload\n";
 
 struct Options {
     EngineConfig engine;
@@ -67,7 +69,7 @@ Result<Options> parse(const std::vector<std::string>& arguments) {
         const std::string& name = arguments[i];
         std::string value;
         for (std::string_view with_value :
-             {"--scene", "--frames", "--input", "--screenshot", "--log", "--window", "--benchmark"}) {
+             {"--scene", "--frames", "--input", "--screenshot", "--log", "--window", "--benchmark", "--draw-every"}) {
             if (name != with_value) continue;
             if (i + 1 >= arguments.size() || arguments[i + 1].empty()) return Error{name + " needs a value"};
             value = arguments[++i];
@@ -80,6 +82,10 @@ Result<Options> parse(const std::vector<std::string>& arguments) {
             const auto parsed = std::from_chars(value.data(), end, o.frames);
             if (parsed.ec != std::errc() || parsed.ptr != end || o.frames == 0)
                 return Error{"--frames needs a whole number above 0"};
+        } else if (name == "--draw-every") {
+            const char* end = value.data() + value.size();
+            const auto parsed = std::from_chars(value.data(), end, o.engine.draw_every);
+            if (parsed.ec != std::errc() || parsed.ptr != end) return Error{"--draw-every needs a whole number"};
         } else if (name == "--fixed") {
             o.engine.one_step_per_frame = true;
         } else if (name == "--hidden") {
@@ -124,6 +130,8 @@ Result<Options> parse(const std::vector<std::string>& arguments) {
     }
     if (o.help) return o;
     if (o.engine.project_dir.empty()) return Error{"the project folder is missing"};
+    if (!o.benchmark.empty() && o.engine.draw_every != 1)
+        return Error{"--draw-every and --benchmark do not go together: a benchmark measures drawing"};
     if (!o.benchmark.empty() && o.frames == 0) o.frames = kBenchmarkFrames;
     if (!o.screenshot.empty() && o.frames == 0) return Error{"--screenshot needs --frames"};
     return o;

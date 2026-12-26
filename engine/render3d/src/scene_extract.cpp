@@ -1,6 +1,8 @@
 #include "scene_extract.hpp"
 
 #include <algorithm>
+#include <array>
+#include <bit>
 #include <cmath>
 #include <functional>
 
@@ -67,6 +69,7 @@ ExtractView make_view(const View3D& view, int width, int height) {
 void Extractor::forget() {
     past_.clear();
     past_worlds_.clear();
+    past_lods_.clear();
     past_rows_.clear();
 }
 
@@ -211,6 +214,8 @@ void Extractor::place(const ExtractView& view, const RenderSettings3D& settings)
                     const std::uint32_t offset = model.skin_offset[static_cast<std::size_t>(draw.skin)];
                     item.world = entity;
                     item.skin = (r.first_joint + offset) * 3;
+                    item.skin_rows = static_cast<std::uint32_t>(
+                        r.data->skins[static_cast<std::size_t>(draw.skin)].joints.size() * 3);
                     item.previous_skin = known ? old_rows + (past.first_joint + offset) * 3 : item.skin;
                     Aabb box;
                     for (std::size_t j = 0; j < item.part->joint_bounds.size(); ++j) {
@@ -227,15 +232,27 @@ void Extractor::place(const ExtractView& view, const RenderSettings3D& settings)
                 if (mesh.receive_shadows) item.flags |= kReceivesShadows;
                 if (mirrored(item.world)) item.flags |= kMirrored;
                 item.casts = mesh.cast_shadows && !item.material->blend;
-                item.in_picture = frustum.intersects(item.bounds);
                 item.distance = dot(item.bounds.center() - view.view.position, view.forward);
-                // The simplest mesh whose error is too small to see.
-                const float distance =
-                    view.orthographic ? 1.0f : std::max(distance_to(item.bounds, view.view.position), view.near_plane);
-                const float scale = largest_scale(item.world) * pixels / distance;
+                const float distance = distance_to(item.bounds, view.view.position);
+                // Pixels per metre, there.
+                const float detail = view.orthographic ? pixels : pixels / std::max(distance, view.near_plane);
+                if (mesh.draw_distance > 0.0f && distance > mesh.draw_distance) {
+                    item.casts = false;
+                } else {
+                    item.in_picture = frustum.intersects(item.bounds) &&
+                                      2.0f * length(item.bounds.half_size()) * detail >= settings.min_pixels;
+                }
+                // The simplest mesh whose error is too small to see. Going to a simpler one needs a clear reason, so that
+                // a thing at the border does not change back and forth.
+                const float scale = largest_scale(item.world) * detail;
                 const std::vector<MeshLod>& lods = item.part->lods;
-                while (item.lod + 1u < lods.size() && lods[item.lod + 1u].error * scale < settings.lod_pixels)
-                    ++item.lod;
+                const auto error = [&](std::size_t lod) { return lods[lod].error * scale; };
+                std::size_t lod = known ? std::min<std::size_t>(past_lods_[past.first_item + d], lods.size() - 1) : 0;
+                while (lod > 0 && error(lod) >= settings.lod_pixels)
+                    --lod;
+                while (lod + 1 < lods.size() && error(lod + 1) < settings.lod_pixels * (known ? 0.75f : 1.0f))
+                    ++lod;
+                item.lod = static_cast<std::uint8_t>(lod);
             }
         }
     });
@@ -244,8 +261,11 @@ void Extractor::place(const ExtractView& view, const RenderSettings3D& settings)
     scene_.skin_rows.insert(scene_.skin_rows.end(), past_rows_.begin(), past_rows_.end());
     past_rows_.assign(scene_.skin_rows.begin(), scene_.skin_rows.begin() + old_rows);
     past_worlds_.resize(scene_.items.size());
-    for (std::size_t i = 0; i < scene_.items.size(); ++i)
+    past_lods_.resize(scene_.items.size());
+    for (std::size_t i = 0; i < scene_.items.size(); ++i) {
         past_worlds_[i] = scene_.items[i].world;
+        past_lods_[i] = scene_.items[i].lod;
+    }
     for (const Record& r : records_) {
         past_[r.entity.index] = {.generation = r.entity.generation,
                                  .frame = frame_,
@@ -342,6 +362,7 @@ void Extractor::find_lights(const Registry& registry, const ExtractView& view, c
         return a.importance != b.importance ? a.importance > b.importance : a.entity.index < b.entity.index;
     });
     const auto most = static_cast<std::size_t>(settings.max_lights);
+    scene_.lights_left_out = static_cast<int>(found.size() - std::min(found.size(), most));
     if (found.size() > most) found.resize(most);
     for (const Found& f : found) {
         if (f.shadows && settings.local_shadow_size > 0)
@@ -357,7 +378,7 @@ void Extractor::find_lights(const Registry& registry, const ExtractView& view, c
 
 // The view is cut into parts by distance, each with its own shadow map. A map covers the sphere around its part, which
 // has the same size however the camera turns, and it moves in steps of whole pixels. So the edges of shadows stand
-// still when the camera moves.
+// still when the camera moves. The steps are large, so that a map can often be used again in the next picture.
 std::vector<ShadowMap> make_cascades(const ExtractView& view, Vec3 to_light, const RenderSettings3D& settings,
                                      std::array<float, kMaxCascades>& texels) {
     std::vector<ShadowMap> maps;
@@ -388,12 +409,13 @@ std::vector<ShadowMap> make_cascades(const ExtractView& view, Vec3 to_light, con
             radius = std::sqrt((end - middle) * (end - middle) + end * end * k2);
         }
         const float size = static_cast<float>(settings.shadow_size);
-        // Room for the filter, and for moving by less than a pixel.
-        radius = std::ceil(radius * 16.0f) / 16.0f * size / (size - 10.0f);
+        // Room for the filter, and for moving by less than a step.
+        constexpr float kStep = 64;  // pixels
+        radius = std::ceil(radius * 16.0f) / 16.0f * size / (size - kStep - 10.0f);
         const float texel = 2.0f * radius / size;
         Vec3 center = transform_point(turn, view.view.position + view.forward * middle);
-        center.x = std::floor(center.x / texel) * texel;
-        center.y = std::floor(center.y / texel) * texel;
+        const auto snap = [step = texel * kStep](float v) { return std::floor(v / step + 0.5f) * step; };
+        center = {snap(center.x), snap(center.y), snap(center.z)};
         // Things between the light and this box are drawn at its near side (depth clamp).
         ShadowMap map;
         const Mat4 projection = Mat4::orthographic(2.0f * radius, 2.0f * radius, 0.0f, 2.0f * radius);
@@ -412,6 +434,7 @@ std::vector<ShadowMap> make_cascades(const ExtractView& view, Vec3 to_light, con
 // need six.
 void Extractor::make_local_shadows(const RenderSettings3D& settings) {
     const int atlas = settings.local_shadow_size;
+    scene_.lights_without_shadow = 0;
     if (wishes_.empty()) return;
     struct Tiles {
         ShadowWish wish;
@@ -429,7 +452,10 @@ void Extractor::make_local_shadows(const RenderSettings3D& settings) {
         while (size > unit && size / unit * (size / unit) * count > free)
             size /= 2;
         const int needed = size / unit * (size / unit) * count;
-        if (needed > free || size < 32) continue;  // no shadow
+        if (needed > free || size < 32) {
+            ++scene_.lights_without_shadow;
+            continue;
+        }
         free -= needed;
         all.push_back({wish, size});
     }
@@ -491,6 +517,16 @@ std::uint64_t sort_key(const Item& item, bool with_material) {
            std::uint64_t{item.part->id & 0xFFFFFFFu} << 8 | item.lod;
 }
 
+std::uint64_t mix(std::uint64_t hash, std::uint64_t v) {
+    hash = (hash ^ v) * 0x9FB21C651E98DF25u;
+    return hash ^ (hash >> 29);
+}
+std::uint64_t mix(std::uint64_t hash, std::span<const float> values) {
+    for (const float v : values)
+        hash = mix(hash, std::uint64_t{std::bit_cast<std::uint32_t>(v)});
+    return hash;
+}
+
 struct Entry {
     std::uint64_t key;
     std::uint32_t item;
@@ -500,8 +536,10 @@ void make_batches(std::vector<Entry>& entries, const std::vector<Item>& items, D
                   std::vector<std::uint32_t>& instances) {
     for (std::size_t i = 0; i < entries.size(); ++i) {
         if (i == 0 || entries[i].key != entries[i - 1].key)
-            list.batches.push_back(
-                {.first = &items[entries[i].item], .begin = static_cast<std::uint32_t>(instances.size()), .count = 0});
+            list.batches.push_back({.first = &items[entries[i].item],
+                                    .begin = static_cast<std::uint32_t>(instances.size()),
+                                    .count = 0,
+                                    .distance = items[entries[i].item].distance});
         ++list.batches.back().count;
         instances.push_back(entries[i].item);  // the slot is put in later
     }
@@ -544,6 +582,19 @@ void Extractor::make_lists() {
                     return a.key != b.key ? a.key < b.key : a.item < b.item;
                 });
             }
+            if (n < FirstMap) continue;
+            ShadowMap& map = *maps[n - FirstMap];
+            map.contents = mix(1, map.view_projection.m);
+            for (const Entry& entry : list) {
+                const Item& item = items[entry.item];
+                map.contents = mix(mix(map.contents, entry.key), item.world.m);
+                if (item.material->mask) map.contents = mix(map.contents, std::array{item.color.w});
+                if (item.skin == kNoSkin) continue;
+                for (std::uint32_t row = 0; row < item.skin_rows; ++row) {
+                    const Vec4& v = scene_.skin_rows[item.skin + row];
+                    map.contents = mix(map.contents, std::array{v.x, v.y, v.z, v.w});
+                }
+            }
         }
     });
 
@@ -553,8 +604,18 @@ void Extractor::make_lists() {
     make_batches(entries[Solid], items, scene_.solid, scene_.instances);
     make_batches(entries[Depth], items, scene_.solid_depth, scene_.instances);
     make_batches(entries[Transparent], items, scene_.transparent, scene_.instances);
-    for (std::size_t i = 0; i < maps.size(); ++i)
-        make_batches(entries[FirstMap + i], items, maps[i]->list, scene_.instances);
+    // A map that would look the same again stays as it is.
+    std::vector<DrawnMap> now;
+    for (std::size_t i = 0; i < maps.size(); ++i) {
+        ShadowMap& map = *maps[i];
+        const bool cascade = i < scene_.cascades.size();
+        now.push_back({map.x, cascade ? -1 - static_cast<int>(i) : map.y, map.size, map.contents});
+        map.unchanged = std::ranges::find(drawn_maps_, now.back()) != drawn_maps_.end();
+        if (map.unchanged) continue;
+        make_batches(entries[FirstMap + i], items, map.list, scene_.instances);
+        ++scene_.stats.shadow_maps_drawn;
+    }
+    drawn_maps_ = std::move(now);
 
     // Only what is drawn somewhere goes to the graphics card.
     std::vector<bool> used(items.size(), false);

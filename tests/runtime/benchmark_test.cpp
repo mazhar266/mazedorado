@@ -58,6 +58,7 @@ TEST_CASE_FIXTURE(Game, "benchmark: a 2D project") {
     CHECK(j["resolution"] == Json({400, 300}));
     CHECK(j["frame_ms"]["median"] > 0.0);
     CHECK(j["cpu_ms"].size() > 3);
+    CHECK(j["gpu_timing"] == false);
     CHECK(j["gpu_ms"].empty());
     CHECK(j["project"] == "test");
 

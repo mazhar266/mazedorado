@@ -149,6 +149,7 @@ Result<std::unique_ptr<EditorSession>> EditorSession::open(const Config& config)
     engine_config.mode = EngineMode::Edit;
     engine_config.hidden_window = config.hidden_window;
     engine_config.one_step_per_frame = config.one_step_per_frame;
+    engine_config.draw_every = config.draw_every;
     engine_config.start_scene = config.scene;
     engine_config.window_title = "Mazedorado Editor";
     engine_config.window_size = config.window_size;

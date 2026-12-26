@@ -110,6 +110,12 @@ TEST_CASE("functions that are only for 3D scenes say so") {
         w.fails(std::string("maze.") + f + "(1, 2, 3, 4)", std::string("maze.") + f + ": works only in 3D scenes");
 }
 
+TEST_CASE("maze.graphics in a 2D project") {
+    World w;
+    for (const char* f : {"get()", "set({ quality = 'low' })", "reset()"})
+        w.fails(std::string("maze.graphics.") + f, "works only in 3D projects, and project.json does not say");
+}
+
 TEST_CASE("version 2 functions ignore further numbers in 2D, as before") {
     World w;
     w.lua(R"(

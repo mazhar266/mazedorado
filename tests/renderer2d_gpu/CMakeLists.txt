@@ -3,7 +3,7 @@
 # --- The same tests as for SDL_Renderer ----------------------------------------
 
 set(render2d "${CMAKE_CURRENT_SOURCE_DIR}/../render2d")
-add_executable(maze_test_renderer2d_gpu main.cpp support.hpp gpu_test.cpp engine_test.cpp
+add_executable(maze_test_renderer2d_gpu main.cpp support.hpp gpu_test.cpp engine_test.cpp drawing_test.cpp
     "${render2d}/fixture.hpp" "${render2d}/renderer_test.cpp" "${render2d}/scene_test.cpp"
     "${render2d}/text_test.cpp" "${render2d}/tilemap_test.cpp" "${render2d}/unicode_test.cpp")
 get_target_property(private_libraries maze_render2d MAZE_PRIVATE_LIBRARIES)
@@ -26,7 +26,7 @@ set(has_xvfb FALSE)
 if(MAZE_XVFB_RUN AND CMAKE_SYSTEM_NAME STREQUAL "Linux")
     set(has_xvfb TRUE)
     add_test(NAME renderer2d_gpu_window
-        COMMAND "${MAZE_XVFB_RUN}" -a "$<TARGET_FILE:maze_test_renderer2d_gpu>" "-tc=window*"
+        COMMAND ${maze_xvfb} "$<TARGET_FILE:maze_test_renderer2d_gpu>" "-tc=window*"
         WORKING_DIRECTORY "${work}")
     set_tests_properties(renderer2d_gpu_window PROPERTIES LABELS gpu TIMEOUT 300
         ENVIRONMENT "SDL_VIDEODRIVER=x11;SDL_AUDIODRIVER=dummy")
@@ -53,7 +53,7 @@ add_test(NAME player_without_graphics_card
 # The samples of version 2 look the same with both renderers.
 if(has_xvfb AND TARGET maze_compare_pictures)
     function(maze_add_same_test name directory frames)
-        add_test(NAME gpu_same_${name} COMMAND "${MAZE_XVFB_RUN}" -a "${CMAKE_COMMAND}"
+        add_test(NAME gpu_same_${name} COMMAND ${maze_xvfb} "${CMAKE_COMMAND}"
             "-DPLAYER=$<TARGET_FILE:maze_player>" "-DWORK_DIR=${CMAKE_CURRENT_BINARY_DIR}/same_${name}"
             "-DPROJECT=${directory}" "-DCOMPARE=$<TARGET_FILE:maze_compare_pictures>"
             -P "${CMAKE_CURRENT_SOURCE_DIR}/same_as_sdl.cmake" -- --frames ${frames} ${options} ${ARGN})

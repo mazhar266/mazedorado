@@ -32,6 +32,8 @@ void register_render3d_components(ComponentRegistry& components) {
         .field("visible", &MeshRenderer::visible)
         .field("cast_shadows", &MeshRenderer::cast_shadows)
         .field("receive_shadows", &MeshRenderer::receive_shadows)
+        .field("draw_distance", &MeshRenderer::draw_distance,
+               {.help = "Not drawn further away. Metres; 0: no limit.", .min = 0})
         .only_in(Dimension::Three)
         .since(2);
     components.add<DirectionalLight>("DirectionalLight")
@@ -75,6 +77,43 @@ void register_render3d_components(ComponentRegistry& components) {
         .field("exposure", &Environment::exposure, {.help = "+1 is twice as bright.", .min = -24, .max = 24})
         .enum_field("tone_mapping", &Environment::tone_mapping,
                     {{"none", ToneMapping::None}, {"aces", ToneMapping::Aces}, {"agx", ToneMapping::Agx}})
+        .only_in(Dimension::Three)
+        .since(2);
+    components.add<ParticleEmitter3D>("ParticleEmitter3D")
+        .field("active", &ParticleEmitter3D::active, {.help = "Off: no new particles."})
+        .field("rate", &ParticleEmitter3D::rate, {.help = "New particles per second.", .min = 0, .max = 20000})
+        .field("burst", &ParticleEmitter3D::burst,
+               {.help = "So many at once, at the start and when trigger changes.", .min = 0, .max = 20000})
+        .field("trigger", &ParticleEmitter3D::trigger, {.help = "Change it to emit a burst."})
+        .field("max_particles", &ParticleEmitter3D::max_particles, {.min = 1, .max = 20000})
+        .field("seed", &ParticleEmitter3D::seed, {.help = "0: another one for each entity."})
+        .field("local_space", &ParticleEmitter3D::local_space, {.help = "Move along with the entity."})
+        .field("box", &ParticleEmitter3D::box, {.help = "Particles appear in a box of this size. Metres."})
+        .field("direction", &ParticleEmitter3D::direction)
+        .field("spread", &ParticleEmitter3D::spread,
+               {.help = "Largest angle away from the direction. Degrees.", .min = 0, .max = 180})
+        .field("speed", &ParticleEmitter3D::speed, {.help = "Metres per second."})
+        .field("speed_random", &ParticleEmitter3D::speed_random, {.min = 0, .max = 1})
+        .field("lifetime", &ParticleEmitter3D::lifetime, {.help = "Seconds.", .min = 0.01, .max = 120})
+        .field("lifetime_random", &ParticleEmitter3D::lifetime_random, {.min = 0, .max = 1})
+        .field("size_random", &ParticleEmitter3D::size_random, {.min = 0, .max = 1})
+        .field("gravity", &ParticleEmitter3D::gravity, {.help = "Downwards; negative rises."})
+        .field("drag", &ParticleEmitter3D::drag, {.help = "How fast it takes the speed of the wind.", .min = 0})
+        .field("wind", &ParticleEmitter3D::wind, {.help = "Metres per second. Needs drag."})
+        .field("size_start", &ParticleEmitter3D::size_start, {.help = "Metres.", .min = 0})
+        .field("size_end", &ParticleEmitter3D::size_end, {.help = "Metres.", .min = 0})
+        .field("color_start", &ParticleEmitter3D::color_start)
+        .field("color_end", &ParticleEmitter3D::color_end)
+        .field("fade_in", &ParticleEmitter3D::fade_in,
+               {.help = "Part of the life until the full colour.", .min = 0, .max = 1})
+        .field("intensity", &ParticleEmitter3D::intensity, {.help = "Brightness.", .min = 0})
+        .field("spin", &ParticleEmitter3D::spin, {.help = "Degrees per second."})
+        .field("stretch", &ParticleEmitter3D::stretch, {.help = "Seconds; for sparks and rain.", .min = 0})
+        .field("texture", &ParticleEmitter3D::texture, {.asset_type = "image", .help = "Empty: a soft dot."})
+        .enum_field("blend", &ParticleEmitter3D::blend,
+                    {{"alpha", ParticleBlend::Alpha}, {"additive", ParticleBlend::Additive}})
+        .field("lit", &ParticleEmitter3D::lit, {.help = "By the sky and the sun."})
+        .field("softness", &ParticleEmitter3D::softness, {.help = "Fades out in front of things. Metres.", .min = 0})
         .only_in(Dimension::Three)
         .since(2);
 }

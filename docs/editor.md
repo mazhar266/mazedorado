@@ -6,7 +6,7 @@
 maze_editor [project folder] [--scene <id>] [--size <w>x<h>] [--font <file>]
 ```
 
-Without a folder, it shows a start screen where you open a project or make a new one. A new project has one scene with a camera, and input for moving, `jump` and `fire`.
+Without a folder, it shows a start screen where you open a project or make a new one. A new project has one scene with a camera, and input for moving, `jump` and `fire`. A 3D project starts with a camera, a sun, a ground and a sky. It can also have 2D scenes, for example for menus; a 2D project cannot have 3D scenes.
 
 ![The editor with a level of the platformer sample](images/editor.png)
 
@@ -23,19 +23,54 @@ Without a folder, it shows a start screen where you open a project or make a new
 
 To give an entity behaviour, press **New script...**, drag the script onto the entity (in the scene or in the list), and double click it in the list to open it in your text editor. Saved changes are used at once, also while the game runs. The [Lua API](lua-api.md) lists what scripts can do.
 
+## Make a small 3D level
+
+1. Start `maze_editor`, choose **New project**, type a name, choose **3D**, pick a folder and press **Create**.
+2. Press **+ Create > Physics > Solid block**. It stands on the ground in the middle of the view. Press **R** and drag the red handle to make it wider.
+3. Press **+ Create > Physics > Physics body** for a box that falls. Press **W** and drag the green arrow up.
+4. Press **New material...** and type a name. Choose its colour and roughness at the right of the asset browser, then drag it from the list onto the block.
+5. Press **Import...** and choose a model (`.glb` or `.gltf`), or drop the file onto the window. Drag it from the list into the scene. If it is far too large or looks backwards, change **scale** or **rotation** beside its preview.
+6. Press **+ Create > Light and sky > Point light**. In the list of entities, drag the light onto the model: now it goes along with it.
+7. Right click the model in the list and choose **Save as prefab...**. The light is part of the prefab. Drag the prefab from the asset browser into the scene as often as you like.
+8. The small picture in the corner shows what the game's camera sees. Select `camera` and move it until you like the picture.
+9. Press **Play** (F5), and again to go back. Save with Ctrl+S.
+
+![A small 3D level in the editor](images/editor-3d.png)
+
 ## Panels
 
 **Scene** shows the scene while you edit and the game while it runs. The blue frame is what a camera shows. Green outlines are colliders, yellow ones are sensors. A diamond marks an entity that draws nothing. Things in screen space, such as a score, are drawn from the top left corner of the panel; the pink frame marks the size of the game's screen.
 
-**Entities** lists the entities in the order of the scene file. Drag one to change the order: with the same layer, later ones are drawn on top. Blue names are made from a prefab.
+**Entities** is the tree of entities, in the order of the scene file. In 2D, later ones with the same layer are drawn on top. Drag an entity to the edge between two others to change the order, onto the middle of another one to put it below that one, or onto the empty space to take it out. It stays where it is in the scene. Everything below an entity moves, turns and is deleted, copied and duplicated together with it. An entity cannot be put below itself. Blue names are made from a prefab.
 
-**Inspector** shows the components of the selected entity. Hold the mouse on a number and drag to change it, or double click to type. If several entities are selected, a change applies to all that have the component. Right click a field name to go back to the default. Lists, such as tags, are written with commas. Below a `Script` you find the values of the script's `properties` table. With nothing selected, the panel shows the scene's preload list.
+**Inspector** shows the components of the selected entity. Hold the mouse on a number and drag to change it, or double click to type. If several entities are selected, a change applies to all that have the component. Right click a field name to go back to the default. Lists, such as tags, are written with commas. Below a `Script` you find the values of the script's `properties` table. With nothing selected, the panel shows the scene's preload list. In 3D scenes, units are shown in grey behind the names.
 
-**Assets** lists the files in the asset manifest. Drag a texture, prefab, tilemap, sound, font or script into the scene, or an asset onto a matching field in the inspector. Double click a scene to open it. Right click a font and use **Fallback fonts** to choose fonts for letters that it does not have; the numbers show the order. **Import...** copies files into the project and gives each one an ID. A Tiled map brings its tileset images along. **Remove from project...** removes the entry, not the file.
+**Assets** lists the files in the asset manifest. Drag a texture, prefab, tilemap, sound, font or script into the scene, or an asset onto a matching field in the inspector. Double click a scene to open it. Right click a font and use **Fallback fonts** to choose fonts for letters that it does not have; the numbers show the order. **Import...** copies files into the project and gives each one an ID. A Tiled map brings its tileset images along, a `.gltf` model its data and pictures. **Remove from project...** removes the entry, not the file.
 
 **Log** shows the messages of the engine and of `print` in scripts. **Profiler** shows how long the parts of a frame take.
 
 You can drag panels by their tabs. **View > Reset layout** puts them back.
+
+## 3D scenes
+
+The view has its own camera, which is not the one of the game. See [keyboard and mouse](#keyboard-and-mouse) for how to move it. The round buttons in the upper corner look along an axis; the button below them switches the perspective off and on.
+
+- **Handles.** With **Move**, **Turn** and **Scale** (W, E, R), the selected entity has coloured handles: red for x, green for y, blue for z. Small squares move along two axes, the white one in the middle moves in the plane of the picture or scales everything. With several entities, all of them follow, and the last one that was selected is the centre. X switches between the axes of the world and those of the entity.
+- **Snap** uses steps, whose size is next to it. Moves along the axes of the world land on multiples of the step. Hold Alt for the opposite.
+- **Signs** stand for things without a picture: cameras, lights, sounds, triggers, characters. Select one to see how far a light shines and what a camera sees. Green lines are colliders, yellow ones are sensors. The outline of a selected entity is orange, weaker for what is below it.
+- **A click** on a prefab instance selects all of it, another click the part under the mouse. Clicks go through handles if you do not drag them.
+- **Text and pictures on the screen** are drawn from the upper left corner of the view. The pink frame marks the size of the game's screen. Drag them as in 2D.
+- **View > Camera preview** shows or hides the small picture. It is what the selected camera sees, or else the game's camera.
+- The grid is drawn over things, also where they are in front of it.
+- Models are shown in their rest pose, and an entity with a `NodeAttachment` at its own `Transform`. Both move when the game runs.
+
+**In the asset browser** of a 3D project, a selected model, material or image has details at the right:
+
+- *Models* turn when you drag their preview, and the wheel makes them larger. `scale` and `rotation` are stored in the manifest and count for all entities. Click an animation to play it.
+- *Materials* are edited there. Changes are saved at once and seen everywhere. Ctrl+Z does not bring them back, but **Undo all changes** does, as long as the material stays selected. Drag a material onto an entity, or choose one for each material of a model in the inspector.
+- *Images* are for materials and the sky. Their `usage` is guessed from words in the file name such as `normal` or `roughness`: check it. Drag an `.hdr` picture into the scene to use it as the sky. To use a picture for `Sprite`, right click it and choose **Use it for 2D pictures**.
+
+If the computer has no usable graphics card, a 3D project is not opened, and the start screen shows the reason. If the card stops working while you edit, the editor ends and puts unsaved changes into `unsaved-scene.json` in the project folder.
 
 ## Text in other languages
 
@@ -53,13 +88,15 @@ An instance stores only what differs from its prefab; those fields are blue in t
 
 - **Apply** writes the values of this instance into the prefab file. All other instances follow, except for values of their own. Undo does not bring the old prefab file back.
 - **Unlink** makes an ordinary entity with the same values.
+- Everything below an entity belongs to its prefab. You can select the parts of an instance and change them; the changes are stored with the instance. To give a part another parent, unlink the instance first.
+- What you put below an instance is stored in the scene, until you press **Apply**. A part that other scenes still change cannot be taken out of the prefab: a message names the scene.
 - Right click a blue field to use the prefab's value again.
 
 ## Play mode
 
 ![The game running in the scene view](images/editor-play.png)
 
-Click the picture to give the game the keyboard and mouse. **Pause** (F6) stops the time and **Step** (F10) runs one step. The entity list and the inspector show the running game; the scene cannot be changed until you stop it.
+Click the picture to give the game the keyboard and mouse. If the game hides the pointer, Esc gives it back to you. It is also free while the game is paused. **Pause** (F6) stops the time and **Step** (F10) runs one step. The entity list and the inspector show the running game; the scene cannot be changed until you stop it.
 
 ## Keyboard and mouse
 
@@ -82,6 +119,19 @@ On a Mac, use Cmd instead of Ctrl.
 | Ctrl+N, Ctrl+O, Ctrl+S, Ctrl+Shift+S | new, open, save, save as |
 | F5, F6, F10 | play or stop, pause, one step |
 
+Different in 3D scenes:
+
+| Input | Action |
+|---|---|
+| drag on empty space | select everything in a rectangle |
+| right button, drag | look around |
+| right button with W, A, S, D, Q, E | fly, with Shift faster; the wheel changes the speed |
+| middle button, drag | move the view |
+| Alt+drag | turn around the middle of the view |
+| W, E, R | move, turn, scale |
+| X | axes of the world or of the entity |
+| arrow keys, Page up, Page down | move the selection by one step, with Shift by 0.1 metres |
+
 ## If something goes wrong
 
 - *The project could not be opened*: the message names the file, entity and field. If only the start scene is broken, open another one with `--scene <id>`.
@@ -94,8 +144,10 @@ For tests and screenshots, the editor can run without a person:
 
 ```
 maze_editor <project> --frames <n> [--screenshot <file>] [--hidden]
-maze_editor [project] --script <file> [--screenshot <file>] [--hidden]
+maze_editor [project] --script <file> [--screenshot <file>] [--hidden] [--draw-every <n>]
 ```
+
+`--draw-every` draws only every n-th frame and the screenshots. That helps on computers without a graphics card.
 
 A script is a JSON list of steps. Without a project it begins on the start screen, where only `wait`, `mouse`, the mouse buttons, `wheel`, `key` and `text` work. Each takes at least one frame:
 
@@ -103,15 +155,18 @@ A script is a JSON list of steps. Without a project it begins on the start scree
 |---|---|
 | `{"wait": 5}` | let 5 frames pass; use 10 at the start, while the panels are arranged |
 | `{"mouse": [x, y]}`, `{"mouse_world": [x, y]}` | move the mouse to a place in the window, or to a position in the scene |
+| `{"mouse_world": [x, y, z]}` | in a 3D scene, move the mouse to where this place is seen |
+| `{"mouse_handle": "x"}`, `{"mouse_axis": "-z"}` | to a handle (`x`, `y`, `z`, `yz`, `zx`, `xy`, `view`, `all`) or a round axis button |
+| `{"mouse_row": "name", "offset": [0, -8]}`, `{"mouse_asset": "models/car"}` | to a row of the entity list or the asset browser; `offset` in pixels from its middle |
 | `{"click": "left"}`, `{"down": "left"}`, `{"up": "left"}`, `{"wheel": 1}` | mouse buttons and wheel |
 | `{"key": "ctrl+z"}`, `{"text": "abc"}` | keyboard, for the editor |
 | `{"ime_text": "abc"}` | text as an input method of the system sends it |
 | `{"game_key": "Right", "pressed": true}` | keyboard, for the running game |
 | `{"close_window": true}` | press the window's close button |
 | `{"screenshot": "a.png"}` | save a picture of this frame |
-| `{"expect": {"entities": 3, "selection": ["a"], "positions": {"a": [0, 0]}}}` | stop with an error if this is not true. Also: `playing`, `paused`, `dirty`, `scene`, `fields` |
+| `{"expect": {"entities": 3, "selection": ["a"], "positions": {"a": [0, 0]}}}` | stop with an error if this is not true. Also: `playing`, `paused`, `dirty`, `scene`, `fields`, `parents` (`{"name": "parent"}`) and `mouse_captured`. Three numbers are a place in the world in metres |
 | `{"command": "place", "asset": "prefabs/coin", "position": [10, 20]}` | run a command without the mouse |
 
-Commands: `create` (`entity`, `position`), `place`, `select` (`name`), `set` (`component`, `field`, `value`), `add_component`, `delete`, `duplicate`, `save_prefab` (`name`), `import` (`file`), `new_script` (`name`), `new_scene`, `open_scene` (`scene`), `save`, `save_as` (`name`), `undo`, `redo`, `play`, `pause`, `resume`, `step`, `stop`, `view` (`center`, `zoom`), `show` (`panel`) and `project_settings`.
+Commands: `create` (`entity`, `position`, `parent`), `place`, `select` (`name`), `set` (`component`, `field`, `value`), `add_component`, `delete`, `duplicate`, `save_prefab` (`name`), `apply_prefab`, `unlink_prefab`, `import` (`file`), `new_script` (`name`), `new_material` (`name`), `set_material` (`asset`), `select_asset` (`asset`), `new_scene` (`dimension`: `2d` or `3d`), `open_scene` (`scene`), `save`, `save_as` (`name`), `undo`, `redo`, `play`, `pause`, `resume`, `step`, `stop`, `view` (`center`, `zoom`; in 3D `position`, `target`), `gizmo` (`mode`: `move`, `turn` or `scale`; `local`), `lose_graphics`, `show` (`panel`) and `project_settings`.
 
-Exit codes: 0 normal end, 1 the project could not be opened, 2 wrong command line or script file, 3 a step failed.
+Exit codes: 0 normal end, 1 the project could not be opened, 2 wrong command line or script file, 3 a step failed, 4 the graphics card stopped working.

@@ -6,6 +6,8 @@
 #include <cstring>
 #include <format>
 #include <map>
+#include <numeric>
+#include <utility>
 
 #include "maze/core/log.hpp"
 #include "maze/gpu/device.hpp"
@@ -15,6 +17,7 @@
 #include "shaders/light_grid.hpp"
 #include "shaders/lines.hpp"
 #include "shaders/occlusion.hpp"
+#include "shaders/particles.hpp"
 #include "shaders/post.hpp"
 #include "shaders/scene.hpp"
 #include "shaders/sky_light.hpp"
@@ -60,9 +63,9 @@ enum class GeometryPass { Shadow, Depth, Motion, Lit };
 }  // namespace
 
 struct SceneRenderer3D::Impl {
-    Impl(gpu::Device& d, AssetManager& assets, JobSystem& jobs, NodeMatrices node_matrices, const RenderSettings3D& s)
-        : device(d), resources(d, assets), assets(assets), extractor(resources, assets, jobs, std::move(node_matrices)),
-          settings(s) {}
+    Impl(gpu::Device& d, AssetManager& assets, JobSystem& j, NodeMatrices node_matrices, const RenderSettings3D& s)
+        : device(d), resources(d, assets), assets(assets), jobs(j),
+          extractor(resources, assets, j, std::move(node_matrices)), settings(s) {}
     ~Impl();
     Result<void> init();
     Result<void> draw(const Registry& registry, const View3D& view, float alpha, const SceneTarget3D& target);
@@ -70,17 +73,20 @@ struct SceneRenderer3D::Impl {
     gpu::Device& device;
     Resources resources;
     AssetManager& assets;
+    JobSystem& jobs;
     Extractor extractor;
+    Particles particles;
     RenderSettings3D settings;
     RenderGraphPool pool;
     RenderStats3D stats;
 
-    gpu::PipelineLayout scene_layout, grid_layout, sky_layout, occlusion_layout, post_layout, line_layout;
+    gpu::PipelineLayout scene_layout, grid_layout, sky_layout, occlusion_layout, post_layout, line_layout,
+        particle_layout;
     std::map<std::uint32_t, gpu::Pipeline> geometry;  // by pass and variant
     std::map<std::pair<int, Format>, gpu::Pipeline> post;
     std::map<Format, gpu::Pipeline> lines_pipeline;
-    gpu::Pipeline sky_pipeline, grid_pipeline, specular_pipeline, diffuse_pipeline, table_pipeline, occlusion_pipeline,
-        smooth_pipeline;
+    gpu::Pipeline particle_pipeline, sky_pipeline, grid_pipeline, specular_pipeline, diffuse_pipeline, table_pipeline,
+        occlusion_pipeline, smooth_pipeline;
     std::array<gpu::Sampler, 4> material_samplers;
     int samplers_anisotropy = 0;
     gpu::Sampler shadow_sampler, smooth_sampler, sky_sampler;
@@ -88,6 +94,17 @@ struct SceneRenderer3D::Impl {
     gpu::Buffer clusters;
     gpu::Texture specular_cube, diffuse_cube, table;
     gpu::Texture no_sun_shadow, no_local_shadow;
+    // These keep their contents from picture to picture; only what changes is drawn again.
+    gpu::Texture sun_map, local_map;
+    int sun_map_size = 0, sun_map_layers = 0, local_map_size = 0;
+    bool sun_map_new = true, local_map_new = true;
+    gpu::Pipeline clear_pipeline;  // for one tile of local_map
+
+    // Whether some part of the view had more lights than fit is only known on the graphics card. Asked now and then.
+    gpu::Buffer overflow_copy;
+    std::uint64_t overflow_frame = 0;  // of the device, in which the copy is made; 0: none
+    bool said_overflow = false, said_no_shadow = false, said_left_out = false, said_particles = false;
+    void tell_limits();
     bool scene_start = true;  // the next frame may take longer
     bool prepared = false;  // table and the empty shadow maps
     std::optional<SkyConstants> sky_drawn;
@@ -111,6 +128,7 @@ struct SceneRenderer3D::Impl {
 
     // --- this frame
     Scene* scene = nullptr;
+    const Particles::Drawing* particle_drawing = nullptr;
     FrameConstants frame;
     gpu::BufferBinding frame_binding, objects_binding, skins_binding, lights_binding, views_binding, sky_binding;
     gpu::TransientData instances;
@@ -129,13 +147,16 @@ struct SceneRenderer3D::Impl {
     Result<void> resize_history(int width, int height);
     Result<gpu::Texture> make_target(Format format, int width, int height, const char* name);
     void release_pictures();
+    Result<void> prepare_shadow_maps();
     template <class T> Result<gpu::BufferBinding> upload(std::span<const T> data);
     Result<void> prepare_frame(const ExtractView& view, const Environment& environment, bool temporal);
-    void draw_list(PassContext& pass, GeometryPass kind, const DrawList& list, const Mat4& view_projection,
+    void draw_list(PassContext& pass, GeometryPass kind, std::span<const Batch> list, const Mat4& view_projection,
                    gpu::BindGroup light_group);
     void fullscreen(PassContext& pass, const gpu::ShaderCode& fragment, int id, const PostPush& push,
                     gpu::Texture target, Format view_format, Rect area, gpu::Load load, gpu::Texture picture,
                     gpu::Texture second = {}, gpu::Texture motion = {}, gpu::Texture depth = {});
+    // Things and particles, together from back to front.
+    void draw_transparent(PassContext& pass, gpu::BindGroup light_group, gpu::Texture depth, gpu::Texture sun_shadows);
     void draw_lines(PassContext& pass, gpu::Texture target, Format format, Rect area, const Mat4& view_projection);
 };
 
@@ -167,8 +188,8 @@ SceneRenderer3D::Impl::~Impl() {
         device.destroy(p);
     for (const auto& [key, p] : lines_pipeline)
         device.destroy(p);
-    for (const gpu::Pipeline p : {sky_pipeline, grid_pipeline, specular_pipeline, diffuse_pipeline, table_pipeline,
-                                  occlusion_pipeline, smooth_pipeline}) {
+    for (const gpu::Pipeline p : {clear_pipeline, particle_pipeline, sky_pipeline, grid_pipeline, specular_pipeline,
+                                  diffuse_pipeline, table_pipeline, occlusion_pipeline, smooth_pipeline}) {
         if (p) device.destroy(p);
     }
     for (const gpu::Sampler s : material_samplers)
@@ -176,7 +197,9 @@ SceneRenderer3D::Impl::~Impl() {
     for (const gpu::Sampler s : {shadow_sampler, smooth_sampler, sky_sampler})
         if (s) device.destroy(s);
     if (clusters) device.destroy(clusters);
-    for (const gpu::Texture t : {specular_cube, diffuse_cube, table, no_sun_shadow, no_local_shadow})
+    if (overflow_copy) device.destroy(overflow_copy);
+    for (const gpu::Texture t :
+         {specular_cube, diffuse_cube, table, no_sun_shadow, no_local_shadow, sun_map, local_map})
         if (t) device.destroy(t);
 }
 
@@ -252,6 +275,25 @@ Result<void> SceneRenderer3D::Impl::init() {
         return r;
     if (Result<void> r = resources.init(scene_layout); !r) return r;
 
+    if (Result<void> r = layout(particle_layout,
+                                {.push_constants = sizeof(ParticlePush),
+                                 .groups = {{{binding(B::ConstantBuffer, 0), binding(B::StructuredBuffer, 0),
+                                              binding(B::Texture, 1), binding(B::Texture, 2), binding(B::Texture, 3),
+                                              binding(B::Sampler, 0), binding(B::Sampler, 1)}},
+                                            {{binding(B::Texture, 0)}}},
+                                 .name = "particles"});
+        !r)
+        return r;
+    Result<gpu::Pipeline> particle = device.create_graphics_pipeline(
+        {.layout = particle_layout,
+         .shaders = {shaders::particles::particleVertex, shaders::particles::particleFragment},
+         .cull = gpu::Cull::None,
+         .colors = {{.format = kPicture, .blend = gpu::Blend::Premultiplied}},
+         .depth = {.format = kDepth, .write = false},
+         .name = "particles"});
+    if (!particle) return Error{particle.error()};
+    particle_pipeline = particle.value();
+
     const auto compute = [&](gpu::Pipeline& target, gpu::PipelineLayout l,
                              const gpu::ShaderCode& code) -> Result<void> {
         Result<gpu::Pipeline> made = device.create_compute_pipeline({.layout = l, .shader = code, .name = code.entry});
@@ -297,11 +339,26 @@ Result<void> SceneRenderer3D::Impl::init() {
         return r;
     if (Result<void> r = sampler(sky_sampler, {.address_v = clamp, .name = "sky"}); !r) return r;
 
+    const std::vector<std::uint32_t> empty(std::size_t{kClustersX} * kClustersY * kClustersZ * (kClusterLights + 1) +
+                                           1);
     Result<gpu::Buffer> buffer =
-        device.create_buffer({.size = std::uint64_t{kClustersX} * kClustersY * kClustersZ * (kClusterLights + 1) * 4,
+        device.create_buffer({.size = empty.size() * sizeof(std::uint32_t),
                               .usage = gpu::BufferUsage::ShaderRead | gpu::BufferUsage::ShaderWrite,
-                              .name = "light grid"});
+                              .name = "light grid"},
+                             std::as_bytes(std::span(empty)));
     if (!buffer) return Error{buffer.error()};
+    Result<gpu::Buffer> copy = device.create_buffer(
+        {.size = sizeof(std::uint32_t), .memory = gpu::Memory::Readback, .name = "light grid check"});
+    if (!copy) return Error{copy.error()};
+    overflow_copy = copy.value();
+    Result<gpu::Pipeline> clear =
+        device.create_graphics_pipeline({.layout = scene_layout,
+                                         .shaders = {shaders::scene::clearVertex},
+                                         .cull = gpu::Cull::None,
+                                         .depth = {.format = kDepth, .compare = gpu::Compare::Always},
+                                         .name = "clear shadow"});
+    if (!clear) return Error{clear.error()};
+    clear_pipeline = clear.value();
     clusters = buffer.value();
 
     const auto texture = [&](gpu::Texture& target, const gpu::TextureDesc& desc) -> Result<void> {
@@ -356,6 +413,71 @@ Result<void> SceneRenderer3D::Impl::make_samplers() {
     return {};
 }
 
+Result<void> SceneRenderer3D::Impl::prepare_shadow_maps() {
+    const int layers = std::max(2, settings.shadow_cascades);  // at least two, so that it is an array on every system
+    const auto make = [&](gpu::Texture& map, int size, int count, const char* name) -> Result<void> {
+        if (map) device.destroy(map);
+        map = {};
+        extractor.forget_shadows();
+        if (size == 0) return {};
+        Result<gpu::Texture> made =
+            device.create_texture({.format = kDepth,
+                                   .width = size,
+                                   .height = size,
+                                   .layers = count,
+                                   .usage = TextureUsage::ShaderRead | TextureUsage::DepthTarget,
+                                   .name = name});
+        if (!made) return Error{made.error()};
+        map = made.value();
+        return {};
+    };
+    if (sun_map_size != settings.shadow_size || (sun_map && sun_map_layers != layers)) {
+        sun_map_size = 0;
+        if (Result<void> r = make(sun_map, settings.shadow_size, layers, "shadows of the sun"); !r) return r;
+        sun_map_size = settings.shadow_size;
+        sun_map_layers = layers;
+        sun_map_new = true;
+    }
+    if (local_map_size != settings.local_shadow_size) {
+        local_map_size = 0;
+        if (Result<void> r = make(local_map, settings.local_shadow_size, 1, "shadows of lights"); !r) return r;
+        local_map_size = settings.local_shadow_size;
+        local_map_new = true;
+    }
+    return {};
+}
+
+// Each of them once: a game that reaches a limit reaches it in every picture.
+void SceneRenderer3D::Impl::tell_limits() {
+    const auto tell = [](bool& said, const std::string& message) {
+        if (!std::exchange(said, true)) log::warn("3D renderer: {}", message);
+    };
+    if (scene->lights_left_out > 0) {
+        tell(said_left_out, std::format("{} lights are left out, because one picture has at most {} (max_lights)",
+                                        scene->lights_left_out, settings.max_lights));
+    }
+    if (scene->lights_without_shadow > 0) {
+        tell(said_no_shadow, std::format("{} lights cast no shadow, because there is no room for more shadow maps "
+                                         "(local_shadow_size). A point light needs six",
+                                         scene->lights_without_shadow));
+    }
+    if (particle_drawing->left_out > 0) {
+        tell(said_particles,
+             std::format("{} particles are left out, because one picture has at most {} (max_particles)",
+                         particle_drawing->left_out, settings.max_particles));
+    }
+    if (overflow_frame != 0 && device.frame_finished(overflow_frame)) {
+        std::uint32_t most = 0;
+        std::memcpy(&most, device.mapped(overflow_copy).data(), sizeof(most));
+        if (most > 0) {
+            tell(said_overflow, std::format("{} lights reach the same place, but only the {} most important ones are "
+                                            "used there. Give them a shorter range",
+                                            most, kClusterLights));
+        }
+        overflow_frame = 0;
+    }
+}
+
 Result<void> SceneRenderer3D::Impl::resize_history(int width, int height) {
     if (history[0] && history_width == width && history_height == height) return {};
     for (gpu::Texture& t : history) {
@@ -388,7 +510,7 @@ void SceneRenderer3D::Impl::make_common_pipelines() {
     const bool motion = settings.anti_aliasing == AntiAliasing3D::Temporal;
     for (const GeometryPass pass :
          {GeometryPass::Shadow, motion ? GeometryPass::Motion : GeometryPass::Depth, GeometryPass::Lit}) {
-        for (const gpu::Cull cull : {gpu::Cull::Back, gpu::Cull::None}) {
+        for (const gpu::Cull cull : {gpu::Cull::Back, gpu::Cull::None, gpu::Cull::Front}) {
             for (const bool skinned : {false, true}) {
                 for (const bool mask : {false, true})
                     check(geometry_pipeline(pass, {cull, skinned, mask, false}), "pipeline");
@@ -478,7 +600,7 @@ Result<gpu::Pipeline> SceneRenderer3D::Impl::post_pipeline(const gpu::ShaderCode
 template <class T> Result<gpu::BufferBinding> SceneRenderer3D::Impl::upload(std::span<const T> data) {
     // At least one element: a binding cannot be empty.
     const std::uint64_t size = std::max<std::uint64_t>(data.size_bytes(), sizeof(T));
-    Result<gpu::TransientData> memory = device.transient(size, 256);
+    Result<gpu::TransientData> memory = device.transient(size, std::lcm(std::uint64_t{256}, std::uint64_t{sizeof(T)}));
     if (!memory) return Error{memory.error()};
     if (data.empty()) {
         std::ranges::fill(memory.value().bytes, std::byte{0});
@@ -518,14 +640,14 @@ void SceneRenderer3D::Impl::fullscreen(PassContext& pass, const gpu::ShaderCode&
     pass.commands.end_rendering();
 }
 
-void SceneRenderer3D::Impl::draw_list(PassContext& pass, GeometryPass kind, const DrawList& list,
+void SceneRenderer3D::Impl::draw_list(PassContext& pass, GeometryPass kind, std::span<const Batch> list,
                                       const Mat4& view_projection, gpu::BindGroup light_group) {
     gpu::CommandList& commands = pass.commands;
     gpu::Pipeline pipeline;
     const GpuModel* model = nullptr;
     const GpuMaterial* material = nullptr;
     bool skinned = false;
-    for (const Batch& batch : list.batches) {
+    for (const Batch& batch : list) {
         const Item& item = *batch.first;
         const Result<gpu::Pipeline> wanted = geometry_pipeline(kind, variant_of(item));
         if (!check(wanted, "pipeline")) continue;
@@ -562,6 +684,63 @@ void SceneRenderer3D::Impl::draw_list(PassContext& pass, GeometryPass kind, cons
         ++stats.draw_calls;
         stats.triangles += std::uint64_t{lod.index_count / 3} * batch.count;
     }
+}
+
+void SceneRenderer3D::Impl::draw_transparent(PassContext& pass, gpu::BindGroup light_group, gpu::Texture depth,
+                                             gpu::Texture sun_shadows) {
+    const std::span<const Batch> things = scene->transparent.batches;
+    const auto draw_things = [&](std::size_t from, std::size_t to) {
+        if (to > from)
+            draw_list(pass, GeometryPass::Lit, things.subspan(from, to - from), frame.view_projection, light_group);
+    };
+    if (particle_drawing->batches.empty()) return draw_things(0, things.size());
+
+    const Result<gpu::BufferBinding> data = upload(std::span<const ParticleData>(particle_drawing->data));
+    if (!check(data, "particles")) return draw_things(0, things.size());
+    const std::array entries{BindGroupEntry::constants(0, frame_binding),
+                             BindGroupEntry::structured(0, data.value()),
+                             BindGroupEntry::sampled(1, {.texture = depth}),
+                             BindGroupEntry::sampled(2, {.texture = sun_shadows, .array = true}),
+                             BindGroupEntry::sampled(3, {.texture = diffuse_cube}),
+                             BindGroupEntry::sampling(0, shadow_sampler),
+                             BindGroupEntry::sampling(1, smooth_sampler)};
+    const Result<gpu::BindGroup> group = device.transient_bind_group(particle_layout, 1, entries);
+    if (!check(group, "particles")) return draw_things(0, things.size());
+    std::size_t done = 0;
+    for (const ParticleBatch& batch : particle_drawing->batches) {
+        std::size_t next = done;
+        while (next < things.size() && things[next].distance >= batch.distance)
+            ++next;
+        draw_things(done, next);
+        done = next;
+
+        gpu::Texture picture = resources.white();
+        if (!batch.texture.empty()) {
+            const AssetHandle<ImageData> handle = assets.load<ImageData>(batch.texture);
+            if (resources.image(handle.share(), picture) != Resources::Upload::Done) {
+                if (handle.state() != AssetState::Failed) continue;  // not there yet
+                picture = resources.missing_picture();
+            }
+        }
+        const std::array picture_entry{BindGroupEntry::sampled(0, {.texture = picture})};
+        const Result<gpu::BindGroup> picture_group = device.transient_bind_group(particle_layout, 2, picture_entry);
+        if (!check(picture_group, "particles")) continue;
+        pass.commands.set_pipeline(particle_pipeline);
+        pass.commands.bind_group(1, group.value());
+        pass.commands.bind_group(2, picture_group.value());
+        ParticlePush push;
+        push.first = batch.first;
+        push.flags = (batch.blend == ParticleBlend::Additive ? 1u : 0u) | (batch.lit ? 2u : 0u) |
+                     (batch.texture.empty() ? 0u : 4u);
+        push.softness = batch.softness;
+        push.intensity = batch.intensity;
+        pass.commands.push_constants(push);
+        pass.commands.draw({.vertex_count = batch.count * 6});
+        ++stats.draw_calls;
+        stats.triangles += std::uint64_t{batch.count} * 2;
+        stats.particles += static_cast<int>(batch.count);
+    }
+    draw_things(done, things.size());
 }
 
 void SceneRenderer3D::Impl::draw_lines(PassContext& pass, gpu::Texture target, Format format, Rect area,
@@ -700,9 +879,13 @@ Result<void> SceneRenderer3D::Impl::draw(const Registry& registry, const View3D&
     resources.begin_frame(frame_number, scene_start);
     scene_start = false;
     if (Result<void> r = make_samplers(); !r) return r;
+    if (Result<void> r = prepare_shadow_maps(); !r) return r;
     ExtractView extract_view = make_view(view, width, height);
     scene = &extractor.extract(registry, extract_view, alpha, settings);
     stats = scene->stats;
+    particle_drawing = &particles.collect(registry, extractor.poses(), view, extract_view.forward, alpha,
+                                          settings.max_particles, jobs);
+    tell_limits();
     const Environment& environment = scene->environment;
 
     // The sky, and whether its light must be calculated again.
@@ -812,36 +995,42 @@ Result<void> SceneRenderer3D::Impl::draw(const Registry& registry, const View3D&
             });
     }
 
-    // Shadow maps.
+    // Shadow maps, as far as they changed.
+    const auto changed = [](const ShadowMap& map) { return !map.unchanged; };
     if (!scene->cascades.empty()) {
-        sun_id = graph.create({.format = kDepth,
-                               .width = settings.shadow_size,
-                               .height = settings.shadow_size,
-                               // At least two, so that it is an array on every system.
-                               .layers = std::max(2, static_cast<int>(scene->cascades.size())),
-                               .name = "shadows of the sun"});
-        graph.add_pass("shadows of the sun").write(sun_id, State::DepthWrite).run([&, sun_id](PassContext& pass) {
-            for (std::size_t i = 0; i < scene->cascades.size(); ++i) {
-                pass.commands.begin_rendering(
-                    {.depth = {.view = {.texture = pass.texture(sun_id), .layer = static_cast<int>(i)}}});
-                draw_list(pass, GeometryPass::Shadow, scene->cascades[i].list, scene->cascades[i].view_projection, {});
-                pass.commands.end_rendering();
-            }
-        });
+        sun_id = graph.import("shadows of the sun", sun_map, sun_map_new);
+        if (std::ranges::any_of(scene->cascades, changed)) {
+            graph.add_pass("shadows of the sun").write(sun_id, State::DepthWrite).run([&](PassContext& pass) {
+                for (std::size_t i = 0; i < scene->cascades.size(); ++i) {
+                    const ShadowMap& map = scene->cascades[i];
+                    if (map.unchanged) continue;
+                    pass.commands.begin_rendering(
+                        {.depth = {.view = {.texture = sun_map, .layer = static_cast<int>(i)}}});
+                    draw_list(pass, GeometryPass::Shadow, map.list.batches, map.view_projection, {});
+                    pass.commands.end_rendering();
+                }
+            });
+        }
     }
     if (!scene->local_shadows.empty()) {
-        local_id = picture(kDepth, settings.local_shadow_size, settings.local_shadow_size, "shadows of lights");
-        graph.add_pass("shadows of lights").write(local_id, State::DepthWrite).run([&, local_id](PassContext& pass) {
-            pass.commands.begin_rendering({.depth = {.view = pass.view(local_id)}});
-            for (const ShadowMap& map : scene->local_shadows) {
-                const Rect tile{static_cast<float>(map.x), static_cast<float>(map.y), static_cast<float>(map.size),
-                                static_cast<float>(map.size)};
-                pass.commands.set_viewport(tile);
-                pass.commands.set_scissor(tile);
-                draw_list(pass, GeometryPass::Shadow, map.list, map.view_projection, {});
-            }
-            pass.commands.end_rendering();
-        });
+        local_id = graph.import("shadows of lights", local_map, local_map_new);
+        if (std::ranges::any_of(scene->local_shadows, changed)) {
+            graph.add_pass("shadows of lights").write(local_id, State::DepthWrite).run([&](PassContext& pass) {
+                pass.commands.begin_rendering({.depth = {.view = {.texture = local_map},
+                                                         .load = local_map_new ? gpu::Load::Clear : gpu::Load::Keep}});
+                for (const ShadowMap& map : scene->local_shadows) {
+                    if (map.unchanged) continue;
+                    const Rect tile{static_cast<float>(map.x), static_cast<float>(map.y), static_cast<float>(map.size),
+                                    static_cast<float>(map.size)};
+                    pass.commands.set_viewport(tile);
+                    pass.commands.set_scissor(tile);
+                    pass.commands.set_pipeline(clear_pipeline);
+                    pass.commands.draw({.vertex_count = 3});
+                    draw_list(pass, GeometryPass::Shadow, map.list.batches, map.view_projection, {});
+                }
+                pass.commands.end_rendering();
+            });
+        }
     }
 
     // Depth first, so that each pixel is lit only once.
@@ -858,7 +1047,7 @@ Result<void> SceneRenderer3D::Impl::draw(const Registry& registry, const View3D&
             gpu::RenderPass targets{.depth = {.view = p.view(depth_id)}};
             if (motion_id) targets.colors = {{.view = p.view(motion_id), .clear = {0, 0, 0, 0}}};
             p.commands.begin_rendering(targets);
-            draw_list(p, motion_id ? GeometryPass::Motion : GeometryPass::Depth, scene->solid_depth,
+            draw_list(p, motion_id ? GeometryPass::Motion : GeometryPass::Depth, scene->solid_depth.batches,
                       frame.view_projection, {});
             p.commands.end_rendering();
         });
@@ -875,6 +1064,13 @@ Result<void> SceneRenderer3D::Impl::draw(const Registry& registry, const View3D&
             pass.commands.bind_group(1, group.value());
             pass.commands.dispatch({(kClustersX + 3) / 4, (kClustersY + 3) / 4, (kClustersZ + 3) / 4});
         });
+        if (!said_overflow && overflow_frame == 0 && scene->lights.size() > kClusterLights) {
+            overflow_frame = device.frame_number();
+            graph.add_pass("light grid check").read(clusters_id, State::CopySource).keep().run([&](PassContext& pass) {
+                const std::uint64_t place = std::uint64_t{kClustersX} * kClustersY * kClustersZ * (kClusterLights + 1);
+                pass.commands.copy_buffer(overflow_copy, 0, clusters, place * 4, 4);
+            });
+        }
     }
 
     GraphTexture occlusion_id;
@@ -952,13 +1148,13 @@ Result<void> SceneRenderer3D::Impl::draw(const Registry& registry, const View3D&
             p.commands.begin_rendering(
                 {.colors = {{.view = p.view(lit_id)}},
                  .depth = {.view = p.view(depth_id), .load = gpu::Load::Keep, .read_only = true}});
-            draw_list(p, GeometryPass::Lit, scene->solid, frame.view_projection, light_group.value());
+            draw_list(p, GeometryPass::Lit, scene->solid.batches, frame.view_projection, light_group.value());
             p.commands.set_pipeline(sky_pipeline);
             p.commands.push_constants(frame.view_projection);
             p.commands.bind_group(1, geometry_group);
             p.commands.bind_group(3, light_group.value());
             p.commands.draw({.vertex_count = 3});
-            draw_list(p, GeometryPass::Lit, scene->transparent, frame.view_projection, light_group.value());
+            draw_transparent(p, light_group.value(), p.texture(depth_id), p.texture(sun_id));
             p.commands.end_rendering();
         });
     }
@@ -1088,6 +1284,8 @@ Result<void> SceneRenderer3D::Impl::draw(const Registry& registry, const View3D&
     commands.end_label();
     lines.clear();
     if (!result) return result;
+    if (!scene->cascades.empty()) sun_map_new = false;
+    if (!scene->local_shadows.empty()) local_map_new = false;
 
     prepared = true;
     sky_drawn = sky;
@@ -1128,6 +1326,7 @@ void SceneRenderer3D::set_settings(const RenderSettings3D& wanted) {
     s.shadow_distance = std::max(s.shadow_distance, 1.0f);
     s.anisotropy = std::clamp(s.anisotropy, 1, 16);
     s.max_lights = std::max(s.max_lights, 0);
+    s.max_particles = std::clamp(s.max_particles, 0, 200000);
     s.bloom = std::clamp(s.bloom, 0.0f, 1.0f);
     impl_->settings = s;
     impl_->make_common_pipelines();
@@ -1135,13 +1334,16 @@ void SceneRenderer3D::set_settings(const RenderSettings3D& wanted) {
 const RenderSettings3D& SceneRenderer3D::settings() const { return impl_->settings; }
 
 void SceneRenderer3D::draw(const Registry& registry, const View3D& view, float alpha, const SceneTarget3D& target) {
-    check(impl_->draw(registry, view, alpha, target), "drawing");
+    if (!check(impl_->draw(registry, view, alpha, target), "drawing"))
+        impl_->extractor.forget_shadows();  // some may not have been drawn
 }
 
 void SceneRenderer3D::draw(const Registry& registry, const View3D& view, float alpha, Renderer2D& target) {
     const GpuTarget2D t = static_cast<GpuRenderer2D*>(target.native())->begin_foreign();
     draw(registry, view, alpha, SceneTarget3D{.commands = t.commands, .texture = t.texture, .area = t.area});
 }
+
+void SceneRenderer3D::step(const Registry& registry, float dt) { impl_->particles.step(registry, dt); }
 
 void SceneRenderer3D::debug_line(Vec3 from, Vec3 to, Color color) {
     const Vec4 c{static_cast<float>(color.r) / 255.0f, static_cast<float>(color.g) / 255.0f,
@@ -1150,6 +1352,10 @@ void SceneRenderer3D::debug_line(Vec3 from, Vec3 to, Color color) {
     impl_->lines.push_back({to, c});
 }
 
+void SceneRenderer3D::reset() {
+    reset_history();
+    impl_->particles.clear();
+}
 void SceneRenderer3D::reset_history() {
     impl_->history_valid = false;
     impl_->scene_start = true;

@@ -224,4 +224,8 @@ Result<std::unique_ptr<ImGuiGpu>> ImGuiGpu::create(Renderer2D& renderer) {
     return std::unique_ptr<ImGuiGpu>(std::move(backend));
 }
 
+void lose_graphics(Renderer2D& renderer) {
+    static_cast<GpuRenderer2D*>(renderer.native())->device().fail_next_submission();
+}
+
 }  // namespace maze::editor

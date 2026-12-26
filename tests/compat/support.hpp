@@ -24,7 +24,7 @@ namespace compat {
 
 std::filesystem::path data_dir();     // tests/compat
 std::filesystem::path samples_dir();
-std::vector<std::filesystem::path> sample_projects();  // sorted folders that have a project.json
+std::vector<std::filesystem::path> sample_projects();  // the folders of the five games of version 2.0
 
 maze::Json read_json(const std::filesystem::path& file);
 

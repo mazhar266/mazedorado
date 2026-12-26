@@ -41,6 +41,9 @@ struct EngineConfig {
     bool hidden_window = false;
     // Ignore real time: every frame is one step, and a step waits for all loading, so runs are repeatable. For tests.
     bool one_step_per_frame = false;
+    // Draw only every n-th frame, or none with 0, for tests on computers without a fast graphics card. Everything else
+    // happens as if all frames were drawn. A requested screenshot is always drawn.
+    std::uint64_t draw_every = 1;
     unsigned worker_threads = 0;  // 0: as many as fit the machine
     AssetId start_scene = {};  // replaces the project's start scene when set
     std::optional<std::string> window_title = {};  // editor

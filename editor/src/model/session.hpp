@@ -35,6 +35,7 @@ public:
         AssetId scene;  // empty: the project's start scene
         bool hidden_window = false;
         bool one_step_per_frame = false;
+        std::uint64_t draw_every = 1;  // as in EngineConfig
         Vec2 window_size{1440.0f, 860.0f};
     };
     static Result<std::unique_ptr<EditorSession>> open(const Config& config);
