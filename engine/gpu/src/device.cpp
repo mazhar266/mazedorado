@@ -108,7 +108,9 @@ Capabilities report(const nri::DeviceDesc& desc) {
     c.async_compute = desc.adapterDesc.queueNum[static_cast<std::size_t>(nri::QueueType::COMPUTE)] > 0;
     c.texture_compression_bc = desc.features.textureCompressionBC;
     c.texture_compression_astc = desc.features.textureCompressionASTC;
-    c.timestamps = desc.features.timestamp;
+    // The graphics card of a virtual Mac says that it has timestamps, but all of a frame are the same: 0 ms everywhere.
+    const bool virtual_mac = std::string_view(desc.adapterDesc.name).find("Paravirtual") != std::string_view::npos;
+    c.timestamps = desc.features.timestamp && !virtual_mac;
     c.sampler_min_max = desc.features.filterOpMinMax;
     c.wave_operations = desc.shaderFeatures.waveQuery && desc.shaderFeatures.waveArithmetic;
     c.max_texture_size = desc.dimensions.texture2DMaxDim;
