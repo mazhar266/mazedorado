@@ -1,4 +1,10 @@
-# Run in the NRI source directory after the download. macOS only matters here.
+# Run in the NRI source directory after the download.
+#
+# Windows: NRI adds its own empty versions of the opacity micromap structures when
+# a constant is missing in d3d12.h. Newer versions of the Windows SDK 10.0.26100
+# have the structures but not the constant. MazeGpu.cmake tests for the structures.
+#
+# macOS:
 #
 # We ship MoltenVK next to the program and load it directly, without the Vulkan
 # loader, so that players have nothing to install. NRI 192 expects the loader:
@@ -34,3 +40,6 @@ replace_once(Source/VK/DeviceVK.hpp
 replace_once(Source/VK/DeviceVK.hpp
     "#ifdef __APPLE__\n    instanceCreateInfo.flags ="
     "#if 0 // patched: no Vulkan loader\n    instanceCreateInfo.flags =")
+replace_once(Source/D3D12/SharedD3D12.h
+    "BYTE_ALIGNMENT 128\n\nstruct D3D12_RAYTRACING_GEOMETRY_OMM_LINKAGE_DESC {\n    bool unused;\n};\n\nstruct D3D12_RAYTRACING_OPACITY_MICROMAP_HISTOGRAM_ENTRY {\n    bool unused;\n};\n#endif"
+    "BYTE_ALIGNMENT 128\n#    ifndef MAZE_D3D12_HAS_MICROMAPS // patched\nstruct D3D12_RAYTRACING_GEOMETRY_OMM_LINKAGE_DESC {\n    bool unused;\n};\n\nstruct D3D12_RAYTRACING_OPACITY_MICROMAP_HISTOGRAM_ENTRY {\n    bool unused;\n};\n#    endif\n#endif")

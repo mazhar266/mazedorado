@@ -100,6 +100,12 @@ if(WIN32 AND MSVC)
     target_compile_definitions(maze_nri PRIVATE
         NRI_ENABLE_D3D12_SUPPORT=1 NRI_AGILITY_SDK_VERSION_MAJOR=D3D12_SDK_VERSION)
     target_link_libraries(maze_nri PRIVATE d3d12 dxgi dxguid)
+    include(CheckCXXSourceCompiles)
+    check_cxx_source_compiles("#include <d3d12.h>
+        int main() { return (int)sizeof(D3D12_RAYTRACING_OPACITY_MICROMAP_HISTOGRAM_ENTRY); }" maze_d3d12_has_micromaps)
+    if(maze_d3d12_has_micromaps)
+        target_compile_definitions(maze_nri PRIVATE MAZE_D3D12_HAS_MICROMAPS)
+    endif()
 endif()
 
 # --- MoltenVK ----------------------------------------------------------------
