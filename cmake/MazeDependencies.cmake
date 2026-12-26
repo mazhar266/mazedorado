@@ -67,6 +67,9 @@ maze_add_dependency(sdl3
     SDL_SHARED=OFF SDL_STATIC=ON SDL_TEST_LIBRARY=OFF SDL_TESTS=OFF SDL_EXAMPLES=OFF
     SDL_INSTALL=OFF SDL_UNINSTALL=OFF
     CMAKE_DISABLE_PRECOMPILE_HEADERS=ON) # ccache cannot cache them
+# The inner loops of SDL's software renderer lose 20 % of their speed at some addresses. Without this line, any change of
+# ours can move them there.
+target_compile_options(SDL3-static PRIVATE $<$<C_COMPILER_ID:GNU,Clang,AppleClang>:-falign-functions=64>)
 
 # PNG and JPG are decoded by the bundled stb_image; no other library is needed.
 maze_fetch(sdl3_image

@@ -1,5 +1,5 @@
-// The right side of the asset browser in 3D projects: previews, the options of models and images, and a small editor for
-// material files.
+// The right side of the asset browser in 3D projects: previews, the options of models and images, and a small editor
+// for material files.
 #include <imgui.h>
 
 #include <algorithm>

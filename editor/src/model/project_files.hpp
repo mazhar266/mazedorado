@@ -51,7 +51,8 @@ AssetId free_asset_id(const AssetManager& assets, std::string_view folder, std::
                       std::string_view extension);
 
 // Copies the file into the project, unless it is already there, adds it to the manifest and saves the manifest.
-// `type` empty: decided by the file name. In a 3D project, pictures become images for materials instead of textures. A file that is in the manifest already gives its existing ID.
+// `type` empty: decided by the file name. In a 3D project, pictures become images for materials instead of textures.
+// A file that is in the manifest already gives its existing ID.
 // The images of a Tiled map and its external tilesets are imported too.
 // The files a glTF model uses are copied next to it.
 Result<AssetId> import_asset(AssetManager& assets, const std::filesystem::path& file, std::string type = {},

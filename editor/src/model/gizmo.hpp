@@ -1,6 +1,7 @@
 #pragma once
 // The handles for moving, turning and scaling in the 3D scene view: where they are, which one is under the mouse, and
-// what a drag means. Only calculations; the drawing is in ui/scene_panel_3d.cpp. Mouse positions are pixels of the view.
+// what a drag means. Only calculations; the drawing is in ui/scene_panel_3d.cpp. Mouse positions are pixels of the
+// view.
 #include <array>
 #include <vector>
 

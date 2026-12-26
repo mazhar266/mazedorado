@@ -179,7 +179,8 @@ TEST_CASE("models, materials and pictures in the asset browser") {
     ])",
                   1) == 0);
     CHECK(read_json(game / "materials/red.json")["base_color"] == Json{200, 10, 10, 255});
-    for (const Json& asset : read_json(game / "assets.json")["assets"])
+    const Json manifest = read_json(game / "assets.json");
+    for (const Json& asset : manifest["assets"])
         if (asset["type"] == "image") CHECK(asset["options"]["usage"] == "normal");
 
     const auto red = [](int r, int g, int b) { return r > 90 && g < r / 2 && b < r / 2; };
