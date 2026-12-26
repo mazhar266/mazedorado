@@ -10,6 +10,7 @@
 #include "maze/ecs/registry.hpp"
 #include "maze/render3d/components.hpp"
 #include "maze/render3d/scene_renderer.hpp"
+#include "scene_field.hpp"
 #include "scene_particles.hpp"
 #include "scene_resources.hpp"
 
@@ -31,6 +32,7 @@ struct Item {
     bool casts = false;
     bool in_picture = false;
     float distance = 0;  // along the view
+    float scale = 1;  // largest
 };
 
 struct Batch {  // items that differ only in their object data: one draw call
@@ -93,19 +95,29 @@ std::vector<ShadowMap> make_cascades(const ExtractView& view, Vec3 to_light, con
 
 class Extractor {
 public:
-    Extractor(Resources& resources, AssetManager& assets, JobSystem& jobs, SceneRenderer3D::NodeMatrices node_matrices)
-        : resources_(resources), assets_(assets), jobs_(jobs), node_matrices_(std::move(node_matrices)) {}
+    Extractor(gpu::Device& device, Resources& resources, AssetManager& assets, JobSystem& jobs,
+              SceneRenderer3D::NodeMatrices node_matrices)
+        : field_(device, resources), resources_(resources), assets_(assets), jobs_(jobs),
+          node_matrices_(std::move(node_matrices)) {}
 
     // The result is valid until the next call.
     Scene& extract(const Registry& registry, ExtractView& view, float alpha, const RenderSettings3D& settings);
     void forget();  // the places of the last picture
+    Field& field() { return field_; }
+    void feed_field(const Registry& registry);  // after drawing: gives it what stands still
     void forget_shadows() { drawn_maps_.clear(); }  // their textures are new
-    const WorldPoses& poses() const { return poses_; }  // of the last extract
 
 private:
+    Field field_;
+    bool first_picture_ = true;
+    bool use_field_ = false;
+    std::vector<std::pair<Entity, const MeshRenderer*>> asked_;
+    std::vector<Field::Candidate> candidates_;
+
     struct Record {  // one entity
         Entity entity;
         const MeshRenderer* mesh = nullptr;
+        Pose pose = {};
         const GpuModel* model = nullptr;
         const ModelData* data = nullptr;
         std::span<const Mat4> nodes = {};
@@ -113,6 +125,8 @@ private:
         std::uint32_t first_item = 0, items = 0;
         std::uint32_t first_material = 0;
         std::uint32_t first_joint = kNoSkin;
+        bool complete = true;  // everything of it is loaded
+        int still = 0;
     };
     struct Past {
         std::uint32_t generation = 0;
@@ -120,18 +134,19 @@ private:
         const GpuModel* model = nullptr;
         std::uint32_t first_item = 0, items = 0;
         std::uint32_t first_joint = kNoSkin;
+        int still = 0;  // pictures without moving
     };
     void collect(const Registry& registry, float alpha);
-    void place(const ExtractView& view, const RenderSettings3D& settings);
+    void place(const Registry& registry, const ExtractView& view, const RenderSettings3D& settings);
     void find_lights(const Registry& registry, const ExtractView& view, const RenderSettings3D& settings);
     void make_local_shadows(const RenderSettings3D& settings);
-    void make_lists();
+    void make_lists(Vec3 camera);
 
     Resources& resources_;
     AssetManager& assets_;
     JobSystem& jobs_;
     SceneRenderer3D::NodeMatrices node_matrices_;
-    WorldPoses poses_;
+    float alpha_ = 1;
     Scene scene_;
     std::vector<Record> records_;
     std::vector<const GpuMaterial*> materials_;

@@ -1,6 +1,6 @@
 # Samples
 
-Five small games. Each is a folder of data and Lua scripts and runs with the same `maze_player`:
+Six small games. Each is a folder of data and Lua scripts and runs with the same `maze_player`:
 
 ```
 maze_player samples/platformer
@@ -13,6 +13,7 @@ maze_player samples/platformer
 | [`platformer`](platformer) | *Coin Runner*: two levels with moving platforms, slimes and spikes | Tiled maps, jump with coyote time and jump buffer, checkpoints, scrolling background |
 | [`rpg`](rpg) | *The Sun Stone*: a short quest in two maps | Dialogue with choices, bag, quest, doors, save and load |
 | [`beat-them-up`](beat-them-up) | *Fossil Street*: one level against a gang that sells dinosaurs. The dinosaurs bite everybody | Close combat with height and depth, chained blows, enemies that take turns, fights that lock the camera, a boss |
+| [`warm-by-nightfall`](warm-by-nightfall) | *Warm by Nightfall*, a 3D game: Fenn, the smallest stove, carries the fire through a snowed-in mountain village before night comes | Third person camera, carrying things, moving platforms, a puzzle with mirrors, machines that calm down, light and sky that change with the story, sounds with a place, graphics settings in the menu |
 
 ## Controls
 
@@ -25,6 +26,7 @@ All games also work with a gamepad.
 | Coin Runner | Arrow keys or A, D: run. Space, W or up: jump, hold for a higher jump. P: pause. Escape: title |
 | The Sun Stone | Arrow keys or WASD: walk. Space or Enter: talk and choose. X: swing the sword. I: bag. Escape: menu with save and load |
 | Fossil Street | Arrow keys or WASD: walk. J or X: hit; four hits in a row knock down. K or Space: jump, and J in the air: kick. L or C: throw the enemy in front of you at the others. Enter: pause. Escape: pause, then title |
+| Warm by Nightfall | WASD or arrow keys: walk. Mouse: look. Space: jump, hold for a higher jump. E or right button: take, put down, use. F or left button: warm breath. Escape or P: pause |
 
 ## The tank game and version 1
 
@@ -53,6 +55,8 @@ Input replays play the games without a person. `smoke.json` in each game plays t
 | `rpg/tests/faint.json` | 900 | `scenes/cave` | is hurt, drinks a potion, faints | `player fainted` |
 | `beat-them-up/tests/win.json` | 10374 | title | wins all five fights | `stage clear` |
 | `beat-them-up/tests/continue.json` | 4182 | title | is defeated and goes on | `continued` |
+| `warm-by-nightfall/tests/win.json` | 14430 | title | lights all fires and the great furnace | `the evening is over` |
+| `warm-by-nightfall/tests/continue.json` | 2150 | title | falls until the fire is out, goes on, leaves and comes back | `continued` |
 
 ```
 maze_player samples/rpg --scene scenes/village --fixed --hidden --strict --input samples/rpg/tests/quest.json --frames 4600
@@ -64,4 +68,5 @@ A replay depends on the exact positions in the game. After a change to a level o
 
 - Pictures, helicopter sound and maps in `tank`: version 1 of this repository. The pictures, sounds and maps of `shooter`, `platformer` and `rpg` were made for these samples and have the licence of this repository.
 - Pictures and sounds in `beat-them-up`: public domain (CC0) from OpenGameArt.org, listed in [CREDITS.md](beat-them-up/CREDITS.md).
-- Fonts: *Press Start 2P*, *Silkscreen* and *VT323*, SIL Open Font License 1.1. The licence is next to each font file.
+- Everything in `warm-by-nightfall`: public domain (CC0). The models, pictures and some sounds are made by the scripts in its `source` folder; the authors of the music, the other sounds and the fonts are in [CREDITS.md](warm-by-nightfall/CREDITS.md).
+- Fonts of the other games: *Press Start 2P*, *Silkscreen* and *VT323*, SIL Open Font License 1.1. The licence is next to each font file.

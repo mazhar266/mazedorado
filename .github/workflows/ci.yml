@@ -62,3 +62,10 @@ jobs:
       - name: Compiler cache statistics
         if: always()
         run: ccache --show-stats
+
+  # Test packages without a release: a push whose commit message contains [package]. They are at the bottom of the page
+  # of the run, for people who are signed in to GitHub.
+  package:
+    name: Test packages
+    if: github.event_name == 'push' && contains(github.event.head_commit.message, '[package]')
+    uses: ./.github/workflows/package.yml

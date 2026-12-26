@@ -65,7 +65,7 @@ enum class GeometryPass { Shadow, Depth, Motion, Lit };
 struct SceneRenderer3D::Impl {
     Impl(gpu::Device& d, AssetManager& assets, JobSystem& j, NodeMatrices node_matrices, const RenderSettings3D& s)
         : device(d), resources(d, assets), assets(assets), jobs(j),
-          extractor(resources, assets, j, std::move(node_matrices)), settings(s) {}
+          extractor(d, resources, assets, j, std::move(node_matrices)), settings(s) {}
     ~Impl();
     Result<void> init();
     Result<void> draw(const Registry& registry, const View3D& view, float alpha, const SceneTarget3D& target);
@@ -132,7 +132,7 @@ struct SceneRenderer3D::Impl {
     FrameConstants frame;
     gpu::BufferBinding frame_binding, objects_binding, skins_binding, lights_binding, views_binding, sky_binding;
     gpu::TransientData instances;
-    gpu::BindGroup geometry_group;
+    gpu::BindGroup geometry_group, field_group;  // the second with the objects of the field
     gpu::Texture sky_texture;
 
     struct Variant {
@@ -155,6 +155,12 @@ struct SceneRenderer3D::Impl {
     void fullscreen(PassContext& pass, const gpu::ShaderCode& fragment, int id, const PostPush& push,
                     gpu::Texture target, Format view_format, Rect area, gpu::Load load, gpu::Texture picture,
                     gpu::Texture second = {}, gpu::Texture motion = {}, gpu::Texture depth = {});
+    CullView picture_cull;
+    void cull_field(gpu::CommandList& commands, const CullView& view, Field::Target target);
+    void draw_field(PassContext& pass, GeometryPass kind, Field::Target target, const Mat4& view_projection,
+                    gpu::BindGroup light_group);
+    CullView shadow_cull(const ShadowMap& map, float texel) const;
+    void draw_shadow_map(PassContext& pass, const ShadowMap& map);
     // Things and particles, together from back to front.
     void draw_transparent(PassContext& pass, gpu::BindGroup light_group, gpu::Texture depth, gpu::Texture sun_shadows);
     void draw_lines(PassContext& pass, gpu::Texture target, Format format, Rect area, const Mat4& view_projection);
@@ -274,6 +280,7 @@ Result<void> SceneRenderer3D::Impl::init() {
     if (Result<void> r = layout(line_layout, {.push_constants = sizeof(Mat4), .groups = {}, .name = "lines"}); !r)
         return r;
     if (Result<void> r = resources.init(scene_layout); !r) return r;
+    if (Result<void> r = extractor.field().init(); !r) return r;
 
     if (Result<void> r = layout(particle_layout,
                                 {.push_constants = sizeof(ParticlePush),
@@ -686,6 +693,65 @@ void SceneRenderer3D::Impl::draw_list(PassContext& pass, GeometryPass kind, std:
     }
 }
 
+void SceneRenderer3D::Impl::cull_field(gpu::CommandList& commands, const CullView& view, Field::Target target) {
+    if (extractor.field().size() > 0) check(extractor.field().cull(commands, view, target), "culling");
+}
+
+void SceneRenderer3D::Impl::draw_field(PassContext& pass, GeometryPass kind, Field::Target target,
+                                       const Mat4& view_projection, gpu::BindGroup light_group) {
+    const Field& field = extractor.field();
+    gpu::CommandList& commands = pass.commands;
+    gpu::Pipeline pipeline;
+    for (const Field::Draw& draw : field.draws()) {
+        const Result<gpu::Pipeline> wanted =
+            geometry_pipeline(kind, {.cull = draw.material->double_sided ? gpu::Cull::None
+                                             : draw.mirrored             ? gpu::Cull::Front
+                                                                         : gpu::Cull::Back,
+                                     .mask = draw.material->mask});
+        if (!check(wanted, "pipeline")) continue;
+        if (pipeline != wanted.value()) {
+            const bool first = !pipeline;
+            pipeline = wanted.value();
+            commands.set_pipeline(pipeline);
+            if (first) {
+                commands.push_constants(view_projection);
+                commands.bind_group(1, field_group);
+                if (light_group) commands.bind_group(3, light_group);
+            }
+        }
+        commands.bind_group(2, draw.material->group);
+        commands.set_vertex_buffer(0, draw.model->positions);
+        commands.set_vertex_buffer(1, draw.model->rest);
+        commands.set_index_buffer(draw.model->indices);
+        for (std::uint32_t lod = 0; lod < draw.part->lods.size(); ++lod) {
+            // The place in the buffer instead of first_instance: not every card has that in indirect draws.
+            commands.set_vertex_buffer(2, field.result(target).visible,
+                                       std::uint64_t{draw.first_place + lod * draw.room} * sizeof(std::uint32_t));
+            commands.draw_indexed_indirect(
+                {.arguments = field.result(target).commands,
+                 .offset = std::uint64_t{draw.first_command + lod} * sizeof(gpu::DrawIndexedArguments)});
+            ++stats.draw_calls;
+        }
+    }
+}
+
+CullView SceneRenderer3D::Impl::shadow_cull(const ShadowMap& map, float texel) const {
+    CullView c;
+    c.set_planes(map.frustum);
+    c.camera = picture_cull.camera;
+    c.flags = kCullShadow;
+    c.light = map.center;
+    c.range = map.range;
+    c.shadow_texel = texel * std::min(settings.lod_pixels, 1.0f);
+    return c;
+}
+
+// Inside of a render pass; the field is culled already.
+void SceneRenderer3D::Impl::draw_shadow_map(PassContext& pass, const ShadowMap& map) {
+    draw_list(pass, GeometryPass::Shadow, map.list.batches, map.view_projection, {});
+    if (extractor.field().size() > 0) draw_field(pass, GeometryPass::Shadow, Field::kShadow, map.view_projection, {});
+}
+
 void SceneRenderer3D::Impl::draw_transparent(PassContext& pass, gpu::BindGroup light_group, gpu::Texture depth,
                                              gpu::Texture sun_shadows) {
     const std::span<const Batch> things = scene->transparent.batches;
@@ -856,6 +922,21 @@ Result<void> SceneRenderer3D::Impl::prepare_frame(const ExtractView& view, const
     Result<gpu::BindGroup> group = device.transient_bind_group(scene_layout, 1, entries);
     if (!group) return Error{group.error()};
     geometry_group = group.value();
+    if (extractor.field().size() > 0) {
+        entries[1] = BindGroupEntry::structured(0, extractor.field().objects());
+        group = device.transient_bind_group(scene_layout, 1, entries);
+        if (!group) return Error{group.error()};
+        field_group = group.value();
+        CullView c;
+        c.set_planes(Frustum::from_matrix(view.view.view_projection()));
+        c.camera = view.view.position;
+        c.pixels = 0.5f * static_cast<float>(view.height) * std::abs(view.view.projection.at(1, 1));
+        c.lod_pixels = settings.lod_pixels;
+        c.min_pixels = settings.min_pixels;
+        c.near_plane = view.near_plane;
+        c.flags = view.orthographic ? kCullOrthographic : 0;
+        picture_cull = c;
+    }
     return {};
 }
 
@@ -883,8 +964,7 @@ Result<void> SceneRenderer3D::Impl::draw(const Registry& registry, const View3D&
     ExtractView extract_view = make_view(view, width, height);
     scene = &extractor.extract(registry, extract_view, alpha, settings);
     stats = scene->stats;
-    particle_drawing = &particles.collect(registry, extractor.poses(), view, extract_view.forward, alpha,
-                                          settings.max_particles, jobs);
+    particle_drawing = &particles.collect(registry, view, extract_view.forward, alpha, settings.max_particles, jobs);
     tell_limits();
     const Environment& environment = scene->environment;
 
@@ -1004,9 +1084,10 @@ Result<void> SceneRenderer3D::Impl::draw(const Registry& registry, const View3D&
                 for (std::size_t i = 0; i < scene->cascades.size(); ++i) {
                     const ShadowMap& map = scene->cascades[i];
                     if (map.unchanged) continue;
+                    cull_field(pass.commands, shadow_cull(map, scene->cascade_texel[i]), Field::kShadow);
                     pass.commands.begin_rendering(
                         {.depth = {.view = {.texture = sun_map, .layer = static_cast<int>(i)}}});
-                    draw_list(pass, GeometryPass::Shadow, map.list.batches, map.view_projection, {});
+                    draw_shadow_map(pass, map);
                     pass.commands.end_rendering();
                 }
             });
@@ -1016,19 +1097,23 @@ Result<void> SceneRenderer3D::Impl::draw(const Registry& registry, const View3D&
         local_id = graph.import("shadows of lights", local_map, local_map_new);
         if (std::ranges::any_of(scene->local_shadows, changed)) {
             graph.add_pass("shadows of lights").write(local_id, State::DepthWrite).run([&](PassContext& pass) {
-                pass.commands.begin_rendering({.depth = {.view = {.texture = local_map},
-                                                         .load = local_map_new ? gpu::Load::Clear : gpu::Load::Keep}});
-                for (const ShadowMap& map : scene->local_shadows) {
+                gpu::Load load = local_map_new ? gpu::Load::Clear : gpu::Load::Keep;
+                for (std::size_t i = 0; i < scene->local_shadows.size(); ++i) {
+                    const ShadowMap& map = scene->local_shadows[i];
                     if (map.unchanged) continue;
+                    // Fine enough for things that are 1 metre away from the light.
+                    cull_field(pass.commands, shadow_cull(map, scene->shadow_views[i].texel), Field::kShadow);
+                    pass.commands.begin_rendering({.depth = {.view = {.texture = local_map}, .load = load}});
+                    load = gpu::Load::Keep;
                     const Rect tile{static_cast<float>(map.x), static_cast<float>(map.y), static_cast<float>(map.size),
                                     static_cast<float>(map.size)};
                     pass.commands.set_viewport(tile);
                     pass.commands.set_scissor(tile);
                     pass.commands.set_pipeline(clear_pipeline);
                     pass.commands.draw({.vertex_count = 3});
-                    draw_list(pass, GeometryPass::Shadow, map.list.batches, map.view_projection, {});
+                    draw_shadow_map(pass, map);
+                    pass.commands.end_rendering();
                 }
-                pass.commands.end_rendering();
             });
         }
     }
@@ -1046,9 +1131,14 @@ Result<void> SceneRenderer3D::Impl::draw(const Registry& registry, const View3D&
         pass.run([&, depth_id, motion_id](PassContext& p) {
             gpu::RenderPass targets{.depth = {.view = p.view(depth_id)}};
             if (motion_id) targets.colors = {{.view = p.view(motion_id), .clear = {0, 0, 0, 0}}};
+            cull_field(p.commands, picture_cull, Field::kPicture);
             p.commands.begin_rendering(targets);
             draw_list(p, motion_id ? GeometryPass::Motion : GeometryPass::Depth, scene->solid_depth.batches,
                       frame.view_projection, {});
+            if (extractor.field().size() > 0) {
+                draw_field(p, motion_id ? GeometryPass::Motion : GeometryPass::Depth, Field::kPicture,
+                           frame.view_projection, {});
+            }
             p.commands.end_rendering();
         });
     }
@@ -1149,6 +1239,8 @@ Result<void> SceneRenderer3D::Impl::draw(const Registry& registry, const View3D&
                 {.colors = {{.view = p.view(lit_id)}},
                  .depth = {.view = p.view(depth_id), .load = gpu::Load::Keep, .read_only = true}});
             draw_list(p, GeometryPass::Lit, scene->solid.batches, frame.view_projection, light_group.value());
+            if (extractor.field().size() > 0)
+                draw_field(p, GeometryPass::Lit, Field::kPicture, frame.view_projection, light_group.value());
             p.commands.set_pipeline(sky_pipeline);
             p.commands.push_constants(frame.view_projection);
             p.commands.bind_group(1, geometry_group);
@@ -1286,6 +1378,8 @@ Result<void> SceneRenderer3D::Impl::draw(const Registry& registry, const View3D&
     if (!result) return result;
     if (!scene->cascades.empty()) sun_map_new = false;
     if (!scene->local_shadows.empty()) local_map_new = false;
+
+    extractor.feed_field(registry);
 
     prepared = true;
     sky_drawn = sky;

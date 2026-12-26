@@ -1,0 +1,32 @@
+{
+  "version": 2,
+  "name": "fenn",
+  "tags": ["hero"],
+  "components": {
+    "Transform": {},
+    "CharacterController3D": {"radius": 0.36, "height": 1.2, "max_slope": 48, "step_height": 0.28, "push_force": 260, "layer": "hero"},
+    "Script": {"script": "scripts/hero"}
+  },
+  "children": [
+    {
+      "id": "body",
+      "name": "body",
+      "components": {
+        "Transform": {},
+        "MeshRenderer": {"model": "models/fenn"},
+        "Animator": {"animation": "idle", "blend_with": ["walk", "run"]},
+        "Script": {"script": "scripts/hero_body"}
+      }
+    },
+    {
+      "id": "glow",
+      "name": "glow",
+      "parent": "body",
+      "components": {
+        "Transform": {"position": [0, 0.62, -0.75]},
+        "PointLight": {"color": [255, 150, 70], "intensity": 3.2, "range": 7}
+      }
+    },
+    {"id": "hold", "name": "hold", "parent": "body", "components": {"Transform": {"position": [0, 0.62, -0.62]}}}
+  ]
+}

@@ -1,0 +1,18 @@
+{
+  "version": 2,
+  "name": "lantern",
+  "tags": ["warm", "lantern"],
+  "components": {
+    "Transform": {},
+    "MeshRenderer": {"model": "models/lantern"},
+    "Collider3D": {"shape": "cylinder", "size": [0.6, 0.95, 0.6], "offset": [0, 0.475, 0], "layer": "thin"},
+    "Script": {"script": "scripts/lantern"}
+  },
+  "children": [
+    {
+      "id": "light",
+      "name": "light",
+      "components": {"Transform": {"position": [0, 1.15, 0]}, "PointLight": {"color": [255, 178, 92], "intensity": 0, "range": 6}}
+    }
+  ]
+}

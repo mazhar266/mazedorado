@@ -302,8 +302,13 @@ std::vector<EditorUi::Icon> EditorUi::icons() const {
         const Icon3D kind = queries_->icon(registry, e);
         if (kind == Icon3D::None) continue;
         const Vec3 place = doc().world(doc().key_of(e)).position;
-        if (const std::optional<Vec2> p = projector.point(place))
-            found.push_back({e, kind, *p, length(place - view.position)});
+        const std::optional<Vec2> p = projector.point(place);
+        if (!p) continue;
+        // Smaller far away, so that a large scene is not covered with them.
+        const float distance = length(place - view.position);
+        const float size = camera_3d_.orthographic() ? 1.0f : std::clamp(18.0f / std::max(distance, 0.1f), 0.4f, 1.0f);
+        if (distance > 150.0f && !camera_3d_.orthographic() && !doc().selected(doc().key_of(e))) continue;
+        found.push_back({e, kind, *p, distance, kIconRadius * size});
     }
     // From back to front, as they are drawn.
     std::stable_sort(found.begin(), found.end(), [](const Icon& a, const Icon& b) { return a.distance > b.distance; });
@@ -328,7 +333,7 @@ Entity EditorUi::pick_3d(Vec2 mouse) const {
     if (best) return best;
     const std::vector<Icon> signs = icons();
     for (auto icon = signs.rbegin(); icon != signs.rend(); ++icon)
-        if (length(icon->place - mouse) <= (kIconRadius + 2.0f) * view_pixels_) return icon->entity;
+        if (length(icon->place - mouse) <= (icon->radius + 2.0f) * view_pixels_) return icon->entity;
     const std::optional<SceneHit> hit = queries_->pick(registry, camera_3d_.view().screen_to_ray(mouse));
     return hit ? hit->entity : kNullEntity;
 }
@@ -760,7 +765,7 @@ void EditorUi::draw_scene_overlay_3d(ImDrawList* list, Vec2 origin, Vec2 size, f
         const EntityKey key = doc().key_of(icon.entity);
         const IconStyle style = icon_style(icon.kind);
         const ImVec2 at = window(icon.place);
-        const float radius = kIconRadius * scale;
+        const float radius = icon.radius * scale;
         const bool selected = doc().selected(key);
         const bool plain = icon.kind == Icon3D::Entity;  // often only a group: do not cover its children
         if (!plain) list->AddCircleFilled(at, radius, IM_COL32(24, 28, 36, 205));
@@ -768,7 +773,7 @@ void EditorUi::draw_scene_overlay_3d(ImDrawList* list, Vec2 origin, Vec2 size, f
             list->AddCircle(at, radius, selected ? kSelectedColor : faded(style.color, 0.55f), 0,
                             selected ? 2.5f : 1.0f);
         draw_sign(list, icon.kind, at, radius * (plain ? 0.45f : 0.62f), style.color);
-        const bool hovered = drag_ == Drag::None && length(icon.place - mouse) <= kIconRadius * pixels;
+        const bool hovered = drag_ == Drag::None && length(icon.place - mouse) <= icon.radius * pixels;
         if (selected || hovered) {
             const std::string name = doc().name(key);
             label(list, {at.x + radius + 6.0f, at.y - ImGui::GetFontSize() / 2.0f}, IM_COL32(226, 232, 242, 255),

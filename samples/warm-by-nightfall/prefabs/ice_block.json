@@ -1,0 +1,11 @@
+{
+  "version": 2,
+  "name": "ice_block",
+  "tags": ["warm"],
+  "components": {
+    "Transform": {},
+    "MeshRenderer": {"model": "models/ice_block"},
+    "Collider3D": {"shape": "cylinder", "size": [1.9, 1.75, 1.9], "offset": [0, 0.87, 0]},
+    "Script": {"script": "scripts/ice"}
+  }
+}

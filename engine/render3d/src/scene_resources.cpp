@@ -91,6 +91,7 @@ void Resources::begin_frame(std::uint64_t frame, bool everything) {
     std::erase_if(models_, [&](const auto& entry) {
         if (!entry.second.source.expired()) return false;
         destroy(entry.second);
+        ++epoch_;
         return true;
     });
     std::erase_if(materials_, [&](const auto& entry) {
@@ -98,6 +99,7 @@ void Resources::begin_frame(std::uint64_t frame, bool everything) {
             return false;
         for (const GpuMaterial& m : entry.second)
             destroy(m);
+        ++epoch_;
         return true;
     });
     std::erase_if(images_, [&](const auto& entry) {
@@ -310,14 +312,21 @@ const GpuMaterial* Resources::material(const std::shared_ptr<const MaterialData>
         if (image(ref->embedded ? ref->embedded : ref->handle.share(), ignored) == Upload::Later)
             return m.ready ? &m : nullptr;
     }
+    if (m.group) ++epoch_;
     destroy(m);
     m.id = next_material_++;  // it looks different now
+    m.fade = fade;
     m.group = {};
     m.constants = {};
     m.images = images;
     m.failed = failed;
     rebuild(m, *data, fade);
     return m.ready ? &m : nullptr;
+}
+
+void Resources::refresh(const GpuMaterial& m) {
+    const bool fade = m.fade;
+    if (const std::shared_ptr<const MaterialData> data = m.source.lock()) material(data, fade);
 }
 
 void Resources::rebuild(GpuMaterial& m, const MaterialData& data, bool fade) {

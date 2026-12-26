@@ -1,0 +1,5 @@
+{
+  "version": 2,
+  "name": "smoke",
+  "components": {"Transform": {}, "MeshRenderer": {"model": "models/puff", "materials": ["materials/smoke"], "cast_shadows": false}}
+}

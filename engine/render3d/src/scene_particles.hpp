@@ -42,8 +42,8 @@ public:
         int left_out = 0;  // particles beyond `limit`, those of the emitters that are furthest away
     };
     // Between the last two steps.
-    const Drawing& collect(const Registry& registry, const WorldPoses& poses, const View3D& view, Vec3 forward,
-                           float alpha, int limit, JobSystem& jobs);
+    const Drawing& collect(const Registry& registry, const View3D& view, Vec3 forward, float alpha, int limit,
+                           JobSystem& jobs);
 
 private:
     struct Particle {

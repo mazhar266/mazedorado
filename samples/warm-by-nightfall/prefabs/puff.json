@@ -1,0 +1,5 @@
+{
+  "version": 2,
+  "name": "puff",
+  "components": {"Transform": {}, "MeshRenderer": {"model": "models/puff", "materials": ["materials/puff"], "cast_shadows": false}}
+}

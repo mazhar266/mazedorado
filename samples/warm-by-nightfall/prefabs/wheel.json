@@ -1,0 +1,18 @@
+{
+  "version": 2,
+  "name": "wheel",
+  "tags": ["use"],
+  "components": {
+    "Transform": {},
+    "MeshRenderer": {"model": "models/wheel_stand"},
+    "Collider3D": {"size": [0.9, 1.6, 0.6], "offset": [0, 0.8, 0.25]},
+    "Script": {"script": "scripts/wheel"}
+  },
+  "children": [
+    {
+      "id": "wheel",
+      "name": "wheel",
+      "components": {"Transform": {"position": [0, 1.05, -0.02]}, "MeshRenderer": {"model": "models/wheel"}}
+    }
+  ]
+}

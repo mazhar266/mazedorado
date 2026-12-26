@@ -5,6 +5,7 @@
 #include <bit>
 #include <cmath>
 #include <functional>
+#include <utility>
 
 #include "maze/assets/asset_manager.hpp"
 
@@ -67,6 +68,8 @@ ExtractView make_view(const View3D& view, int width, int height) {
 }
 
 void Extractor::forget() {
+    first_picture_ = true;
+    field_.clear();
     past_.clear();
     past_worlds_.clear();
     past_lods_.clear();
@@ -79,11 +82,12 @@ Scene& Extractor::extract(const Registry& registry, ExtractView& view, float alp
     scene_.environment = {};
     if (const Entity e = registry.view<Environment>().first()) scene_.environment = registry.get<Environment>(e);
     view.exposure = std::exp2(scene_.environment.exposure);
-    poses_.update(registry, alpha);
+    alpha_ = alpha;
+    use_field_ = settings.gpu_culling;
     collect(registry, alpha);
-    place(view, settings);
+    place(registry, view, settings);
     find_lights(registry, view, settings);
-    make_lists();
+    make_lists(view.view.position);
     return scene_;
 }
 
@@ -93,9 +97,29 @@ Scene& Extractor::extract(const Registry& registry, ExtractView& view, float alp
 void Extractor::collect(const Registry& registry, float alpha) {
     records_.clear();
     materials_.clear();
-    registry.view<MeshRenderer>().each([&](Entity e, const MeshRenderer& mesh) {
-        if (mesh.visible) records_.push_back({.entity = e, .mesh = &mesh});
-    });
+    const bool had_field = field_.size() > 0;
+    field_.begin(use_field_);
+    if (had_field && field_.size() == 0) first_picture_ = true;  // do not wait again
+    if (field_.size() == 0) {
+        registry.view<MeshRenderer>().each([&](Entity e, const MeshRenderer& mesh) {
+            if (mesh.visible) records_.push_back({.entity = e, .mesh = &mesh});
+        });
+    } else {
+        // What stands still on the graphics card needs no more than this look.
+        asked_.clear();
+        registry.view<MeshRenderer>().each([&](Entity e, const MeshRenderer& mesh) {
+            if (mesh.visible) asked_.emplace_back(e, &mesh);
+        });
+        jobs_.parallel_for(asked_.size(), 1024, [&](std::size_t begin, std::size_t end) {
+            for (; begin < end; ++begin)
+                if (field_.keeps(registry, alpha, asked_[begin].first, *asked_[begin].second))
+                    asked_[begin].second = nullptr;
+        });
+        for (const auto& [entity, mesh] : asked_)
+            if (mesh) records_.push_back({.entity = entity, .mesh = mesh});
+        field_.end();
+    }
+    scene_.stats.gpu_objects = static_cast<int>(field_.size());
     std::ranges::sort(records_, {}, [](const Record& r) { return r.entity.index; });
 
     std::uint32_t items = 0, joints = 0;
@@ -166,7 +190,7 @@ void Extractor::collect(const Registry& registry, float alpha) {
 }
 
 // All threads: matrices, boxes, level of detail, and what is in the picture.
-void Extractor::place(const ExtractView& view, const RenderSettings3D& settings) {
+void Extractor::place(const Registry& registry, const ExtractView& view, const RenderSettings3D& settings) {
     const Frustum frustum = Frustum::from_matrix(view.view.view_projection());
     const float pixels = 0.5f * static_cast<float>(view.height) * std::abs(view.view.projection.at(1, 1));
     const auto old_rows = static_cast<std::uint32_t>(scene_.skin_rows.size());
@@ -178,10 +202,11 @@ void Extractor::place(const ExtractView& view, const RenderSettings3D& settings)
     jobs_.parallel_for(records_.size(), 32, [&](std::size_t begin, std::size_t end) {
         std::vector<Mat4> joint_matrices;
         for (std::size_t n = begin; n < end; ++n) {
-            const Record& r = records_[n];
+            Record& r = records_[n];
             const MeshRenderer& mesh = *r.mesh;
             const GpuModel& model = *r.model;
-            const Mat4 entity = poses_.get(r.entity).matrix();
+            r.pose = interpolated_pose(registry, r.entity, alpha_);
+            const Mat4 entity = r.pose.matrix();
             const Past& past = past_[r.entity.index];
             const bool known = past.generation == r.entity.generation && past.frame + 1 == frame_ &&
                                past.model == r.model && past.items == r.items;
@@ -199,6 +224,7 @@ void Extractor::place(const ExtractView& view, const RenderSettings3D& settings)
                             joint_matrices[j].row(row);
                 }
             }
+            r.still = known ? past.still + 1 : 0;
             const Vec3 tint = linear(mesh.color);
             for (std::uint32_t d = 0; d < r.items; ++d) {
                 const GpuModel::Draw& draw = model.draws[d];
@@ -207,7 +233,10 @@ void Extractor::place(const ExtractView& view, const RenderSettings3D& settings)
                 const std::size_t slots = r.data ? r.data->materials.size() : 1;
                 const auto slot = static_cast<std::size_t>(draw.material);
                 item.material = materials_[r.first_material + (draw.material < 0 ? slots : std::min(slot, slots))];
-                if (!item.material) continue;  // still loading
+                if (!item.material) {  // still loading
+                    r.complete = false;
+                    continue;
+                }
                 item.model = &model;
                 item.part = &model.parts[draw.part];
                 if (draw.skin >= 0) {
@@ -228,6 +257,7 @@ void Extractor::place(const ExtractView& view, const RenderSettings3D& settings)
                     item.bounds = transform(item.world, item.part->bounds);
                 }
                 item.previous = known ? past_worlds_[past.first_item + d] : item.world;
+                if (!(item.previous == item.world)) r.still = 0;
                 item.color = {tint.x, tint.y, tint.z, static_cast<float>(mesh.color.a) / 255.0f};
                 if (mesh.receive_shadows) item.flags |= kReceivesShadows;
                 if (mirrored(item.world)) item.flags |= kMirrored;
@@ -244,7 +274,8 @@ void Extractor::place(const ExtractView& view, const RenderSettings3D& settings)
                 }
                 // The simplest mesh whose error is too small to see. Going to a simpler one needs a clear reason, so that
                 // a thing at the border does not change back and forth.
-                const float scale = largest_scale(item.world) * detail;
+                item.scale = largest_scale(item.world);
+                const float scale = item.scale * detail;
                 const std::vector<MeshLod>& lods = item.part->lods;
                 const auto error = [&](std::size_t lod) { return lods[lod].error * scale; };
                 std::size_t lod = known ? std::min<std::size_t>(past_lods_[past.first_item + d], lods.size() - 1) : 0;
@@ -272,8 +303,30 @@ void Extractor::place(const ExtractView& view, const RenderSettings3D& settings)
                                  .model = r.model,
                                  .first_item = r.first_item,
                                  .items = r.items,
-                                 .first_joint = r.first_joint};
+                                 .first_joint = r.first_joint,
+                                 .still = r.still};
     }
+}
+
+void Extractor::feed_field(const Registry& registry) {
+    constexpr int kStill = 30;  // pictures
+    const bool first = std::exchange(first_picture_, false);
+    if (!use_field_) return;
+    candidates_.clear();
+    for (const Record& r : records_) {
+        if (!(r.complete && r.first_joint == kNoSkin && r.mesh->color.a == 255)) continue;
+        if (r.nodes.data() != r.model->rest_pose.data()) continue;  // moved by an animation
+        if (!first && r.still < kStill) continue;
+        // At the start everything counts as standing, unless it is known to move.
+        const Transform* now = registry.try_get<Transform>(r.entity);
+        const PreviousTransform* before = registry.try_get<PreviousTransform>(r.entity);
+        if (!now || (before && !(*now == before->value))) continue;
+        const std::span<const Item> items = std::span(scene_.items).subspan(r.first_item, r.items);
+        const bool solid = std::ranges::none_of(items, [](const Item& i) { return i.part && i.material->blend; });
+        const bool any = std::ranges::any_of(items, [](const Item& i) { return i.part != nullptr; });
+        if (solid && any) candidates_.push_back({.entity = r.entity, .mesh = r.mesh, .pose = r.pose, .items = items});
+    }
+    field_.offer(registry, candidates_, first);
 }
 
 // --- lights ------------------------------------------------------------------------
@@ -299,8 +352,8 @@ void Extractor::find_lights(const Registry& registry, const ExtractView& view, c
     registry.view<DirectionalLight>().each([&](Entity e, const DirectionalLight& light) {
         if (light.intensity <= 0.0f) return;
         const Vec3 color = color_of(light.color, light.intensity);
-        suns.push_back(
-            {e, rotate(poses_.get(e).rotation, {0, 0, 1}), color, light.cast_shadows, color.x + color.y + color.z});
+        suns.push_back({e, rotate(interpolated_pose(registry, e, alpha_).rotation, {0, 0, 1}), color,
+                        light.cast_shadows, color.x + color.y + color.z});
     });
     // One light has the cascades: the brightest with shadows. It comes first.
     std::ranges::sort(suns, [](const Sun& a, const Sun& b) {
@@ -342,11 +395,11 @@ void Extractor::find_lights(const Registry& registry, const ExtractView& view, c
         return &f.data;
     };
     registry.view<PointLight>().each([&](Entity e, const PointLight& light) {
-        add(e, poses_.get(e).position, light.range, color_of(light.color, light.intensity), light.intensity,
-            light.cast_shadows, 0.0f);
+        add(e, interpolated_pose(registry, e, alpha_).position, light.range, color_of(light.color, light.intensity),
+            light.intensity, light.cast_shadows, 0.0f);
     });
     registry.view<SpotLight>().each([&](Entity e, const SpotLight& light) {
-        const Pose& pose = poses_.get(e);
+        const Pose pose = interpolated_pose(registry, e, alpha_);
         LightData* data = add(e, pose.position, light.range, color_of(light.color, light.intensity), light.intensity,
                               light.cast_shadows, light.outer_angle);
         if (!data) return;
@@ -547,7 +600,8 @@ void make_batches(std::vector<Entry>& entries, const std::vector<Item>& items, D
 
 }  // namespace
 
-void Extractor::make_lists() {
+void Extractor::make_lists(Vec3 camera) {
+    const std::array camera_place{camera.x, camera.y, camera.z};
     std::vector<Item>& items = scene_.items;
     // One list per view, filled on all threads.
     std::vector<ShadowMap*> maps;
@@ -584,7 +638,8 @@ void Extractor::make_lists() {
             }
             if (n < FirstMap) continue;
             ShadowMap& map = *maps[n - FirstMap];
-            map.contents = mix(1, map.view_projection.m);
+            map.contents = mix(field_.size() > 0 ? field_.version() : 0, map.view_projection.m);
+            if (field_.size() > 0 && field_.depends_on_camera()) map.contents = mix(map.contents, camera_place);
             for (const Entry& entry : list) {
                 const Item& item = items[entry.item];
                 map.contents = mix(mix(map.contents, entry.key), item.world.m);

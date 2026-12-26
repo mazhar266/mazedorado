@@ -1,0 +1,11 @@
+{
+  "version": 2,
+  "name": "sign",
+  "tags": ["use", "sign"],
+  "components": {
+    "Transform": {},
+    "MeshRenderer": {"model": "models/sign"},
+    "Collider3D": {"size": [1.1, 1.5, 0.25], "offset": [0, 0.75, 0], "layer": "thin"},
+    "Script": {"script": "scripts/sign"}
+  }
+}

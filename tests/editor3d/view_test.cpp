@@ -1,6 +1,9 @@
 // The 3D scene view with simulated mouse and keyboard, and its pictures.
 #include <SDL3/SDL_stdinc.h>
 
+#include <cstring>
+#include <span>
+
 #include "support.hpp"
 
 using namespace maze;
@@ -188,6 +191,68 @@ TEST_CASE("models, materials and pictures in the asset browser") {
     CHECK(count(material, 8, 690, 32, 852, red) > 40);         // and in the list
     CHECK(count(material, 846, 462, 1078, 593, red) > 100);    // what the game's camera sees
     CHECK(count(model, 550, 670, 735, 852, blue) > 3000);      // the shirt
+}
+
+TEST_CASE("imported models bring their files, and skies change the environment") {
+    if (!has_card()) return;
+    TempDir dir("import3d");
+    auto session = open_session(new_game(dir));
+    write_robot(dir.path() / "robot.glb");
+    // The same model as text, with its data in a file of its own.
+    const Bytes glb = read_bytes(dir.path() / "robot.glb").value();
+    const auto number = [&](std::size_t at) {
+        std::uint32_t value = 0;
+        std::memcpy(&value, glb.data() + at, sizeof value);
+        return static_cast<std::size_t>(value);
+    };
+    const std::size_t text_size = number(12);
+    Json json = Json::parse(std::string(reinterpret_cast<const char*>(glb.data()) + 20, text_size));
+    json["buffers"][0]["uri"] = "parts/my%20data.bin";
+    for (const char* folder : {"one", "two"}) {
+        dir.write(std::string(folder) + "/scene.gltf", json.dump());
+        REQUIRE_OK(write_bytes(dir.path() / folder / "parts/my data.bin",
+                               std::span(glb).subspan(28 + text_size, number(20 + text_size))));
+    }
+    AssetManager& assets = session->engine().assets();
+    const Result<AssetId> one = session->import_file(dir.path() / "one/scene.gltf"),
+                          two = session->import_file(dir.path() / "two/scene.gltf");
+    REQUIRE_OK(one);
+    REQUIRE_OK(two);
+    CHECK(assets.info(one.value())->path == "models/scene/scene.gltf");
+    CHECK(assets.info(two.value())->path == "models/scene-2/scene.gltf");
+    const Errors errors;
+    REQUIRE_OK(session->place_asset(two.value(), {0, 0, 0}));
+    session->engine().frame();
+    CHECK(errors.text() == "");
+
+    std::filesystem::remove(dir.path() / "one/parts/my data.bin");
+    const Result<AssetId> broken = session->import_file(dir.path() / "one/scene.gltf");
+    REQUIRE_FALSE(broken.ok());
+    CHECK(broken.error().find("needs another file") != std::string::npos);
+
+    std::string sky = "#?RADIANCE\nFORMAT=32-bit_rle_rgbe\n\n-Y 2 +X 4\n";
+    for (int i = 0; i < 8; ++i)
+        sky += "\x40\x60\x80\x81";
+    dir.write("evening.hdr", sky);
+    const Result<AssetId> evening = session->import_file(dir.path() / "evening.hdr");
+    REQUIRE_OK(evening);
+    CHECK(assets.info(evening.value())->options["usage"] == "hdr");
+    const std::size_t before = session->document().size();
+    REQUIRE_OK(session->place_asset(evening.value(), {}));
+    CHECK(session->document().size() == before);
+    session->engine().frame();
+    CHECK(errors.text() == "");
+    CHECK(session->document().to_json()["entities"][3]["components"]["Environment"]["sky_texture"] ==
+          evening.value().str());
+
+    REQUIRE_OK(write_png({4, 4, std::vector<std::uint8_t>(64, 255)}, path_to_utf8(dir.path() / "wall.png")));
+    const Result<AssetId> wall = session->import_file(dir.path() / "wall.png");
+    REQUIRE_OK(wall);
+    CHECK_FALSE(session->place_asset(wall.value(), {}).ok());
+    REQUIRE_OK(session->set_asset_type(wall.value(), "texture"));
+    REQUIRE_OK(session->place_asset(wall.value(), {1, 2, 3}));  // on the screen
+    CHECK(session->document().to_json()["entities"].back()["components"]["Sprite"]["space"] == "screen");
+    CHECK_FALSE(session->set_asset_type(wall.value(), "image").ok());  // the scene uses it
 }
 
 TEST_CASE("the game gets the mouse while it runs, and always gives it back") {

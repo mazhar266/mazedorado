@@ -718,6 +718,7 @@ Result<RenderSettings3D> parse_render_settings_3d(const Json& json);
 - **Particles** (`scene_particles.cpp`): each one remembers how it was born, and a formula gives its place, so pictures do not depend on the frame rate. They are calculated on the processor, by all threads. Random numbers come from the seed and a counter: the same steps give the same picture. They touch nothing.
 - **Shadow maps** keep their contents. Each one has a number made of everything that decides how it looks: its place, and the places, meshes and skeletons in it. It is drawn again only when that number changes. The sun's maps move with the camera in large steps, so the far ones stay the same for many frames. Things that stand still therefore cost little; put `cast_shadows` off on small things that always move.
 - **Left out**: what looks smaller than `min_pixels` or is further away than `MeshRenderer.draw_distance`. Changing to a simpler level of detail needs a clear difference, so nothing flickers at the border.
+- **Culling on the graphics card** (`scene_field.cpp`, `gpu_culling`, off by default): for scenes with many thousands of objects. Things that stand still are kept in buffers on the card. For each view a compute shader decides what is seen and with which level of detail, and writes the draw calls. The processor only checks that nothing changed. What moves, is transparent, has a skeleton, or has fewer than 16 equals goes the usual way, and each object changes between the two by itself: at the start of a scene at once, later after it stood still for 30 frames. It needs plain indirect draws only, so it also works on macOS. The picture is the same, except that levels of detail may change at slightly different distances. There is no occlusion culling.
 - **Limits**: 4 directional lights, one of them with shadows. When there are more lights, shadow maps or particles than fit, the log says so once. There is no occlusion culling, and light does not bounce from one object to another.
 - **Tests** (`tests/render3d`) check numbers in the picture before tone mapping: `keep_lit_picture`. A stored picture is used only for the scene with everything in it.
 
@@ -739,6 +740,7 @@ Result<RenderSettings3D> parse_render_settings_3d(const Json& json);
 | `bloom` | 0 | 0.04 | 0.04 | 0 to 1 |
 | `anisotropy` | 2 | 4 | 8 | 1 to 16 |
 | `lod_pixels` | 2.5 | 1.5 | 1 | error in pixels at which a simpler mesh is used |
+| `gpu_culling` | false | false | false | see above; for many thousands of objects that stand still |
 | `min_pixels` | 3 | 1.5 | 1 | what looks smaller is not drawn; 0: everything is |
 | `max_particles` | 5000 | 20000 | 50000 | in one picture; the closest emitters come first |
 | `max_lights` | 128 | 512 | 1024 | point and spot lights in one picture, the most important first |

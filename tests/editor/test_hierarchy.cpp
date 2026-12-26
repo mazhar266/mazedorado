@@ -287,3 +287,14 @@ TEST_CASE("two instances of the same prefab") {
     CHECK(w.scenes->registry().size() == 3 + 2 * 4);
     w.check_saved();
 }
+
+TEST_CASE("an ID that is written in the file stays") {
+    TreeWorld w;
+    REQUIRE_OK(w.doc().move_in_tree({w.b}, w.a));  // makes the ID "a"
+    REQUIRE_OK(w.doc().load(Json::parse(R"({"version": 2, "dimension": "2d", "entities": [
+        {"name": "x", "id": "a", "components": {"Transform": {}}}, {"name": "y", "components": {"Transform": {}}}]})"),
+                            {}));
+    REQUIRE_OK(w.doc().move_in_tree({w.key(1)}, w.key(0)));
+    REQUIRE_OK(w.doc().move_in_tree({w.key(1)}, kNoEntity));
+    CHECK(w.doc().to_json()["entities"][0]["id"] == "a");
+}

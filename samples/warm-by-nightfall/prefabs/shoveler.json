@@ -1,0 +1,35 @@
+{
+  "version": 2,
+  "name": "shoveler",
+  "tags": ["warm", "shoveler"],
+  "components": {
+    "Transform": {},
+    "CharacterController3D": {"radius": 0.56, "height": 1.15, "step_height": 0.2, "push_force": 0, "layer": "machine"},
+    "Script": {"script": "scripts/shoveler"}
+  },
+  "children": [
+    {
+      "id": "body",
+      "name": "body",
+      "components": {"Transform": {}, "MeshRenderer": {"model": "models/shoveler"}, "Animator": {"animation": "drive"}}
+    },
+    {
+      "id": "lamp",
+      "name": "lamp",
+      "parent": "body",
+      "components": {
+        "Transform": {"position": [0, 0.8, -0.7]},
+        "PointLight": {"color": [150, 200, 255], "intensity": 1.6, "range": 4.5}
+      }
+    },
+    {
+      "id": "sound",
+      "name": "sound",
+      "components": {
+        "Transform": {},
+        "AudioSource": {"sound": "sounds/machine", "volume": 0.5, "loop": true},
+        "SpatialSound": {"min_distance": 1.5, "max_distance": 16}
+      }
+    }
+  ]
+}

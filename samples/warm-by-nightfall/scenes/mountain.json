@@ -1,0 +1,2911 @@
+{
+  "version": 2,
+  "dimension": "3d",
+  "preload": [
+    "prefabs/puff",
+    "prefabs/smoke",
+    "prefabs/spark",
+    "prefabs/shard",
+    "models/snowfall_a",
+    "models/snowfall_b",
+    "models/beam",
+    "models/bird",
+    "models/bell",
+    "materials/window_lit",
+    "materials/lamp_warm",
+    "materials/lamp_alert",
+    "materials/furnace_lit",
+    "materials/fire_out",
+    "sounds/alert",
+    "sounds/beam",
+    "sounds/breath",
+    "sounds/bump",
+    "sounds/chime_small",
+    "sounds/chime_stage",
+    "sounds/clank",
+    "sounds/cold",
+    "sounds/fire",
+    "sounds/gate",
+    "sounds/gust",
+    "sounds/hurt",
+    "sounds/ice_break",
+    "sounds/ice_crack",
+    "sounds/ignite",
+    "sounds/jump",
+    "sounds/land",
+    "sounds/machine",
+    "sounds/menu_choose",
+    "sounds/menu_move",
+    "sounds/mirror",
+    "sounds/pick_up",
+    "sounds/plate",
+    "sounds/purr",
+    "sounds/put_down",
+    "sounds/ratchet",
+    "sounds/splash",
+    "sounds/steam",
+    "sounds/step_1",
+    "sounds/step_2",
+    "sounds/step_3",
+    "sounds/step_4",
+    "sounds/tower_bell",
+    "sounds/tower_bell_high",
+    "sounds/water",
+    "sounds/wood_step",
+    "images/bubble",
+    "images/button",
+    "images/ember_empty",
+    "images/ember_full",
+    "images/key",
+    "images/key_wide",
+    "images/lantern",
+    "images/marker",
+    "images/panel",
+    "images/shade",
+    "images/vignette",
+    "fonts/title",
+    "fonts/text"
+  ],
+  "entities": [
+    {"name": "world", "components": {"Script": {"script": "scripts/world"}}},
+    {
+      "name": "environment",
+      "components": {
+        "Environment": {
+          "sky": "gradient",
+          "sky_color": [86, 122, 186],
+          "horizon_color": [238, 196, 170],
+          "ground_color": [120, 126, 150],
+          "fog_color": [206, 190, 200],
+          "fog_density": 0.006,
+          "fog_start": 14,
+          "ambient_intensity": 1.0,
+          "exposure": 0.45
+        }
+      }
+    },
+    {
+      "name": "sun",
+      "components": {
+        "Transform": {"position": [0.0, 40.0, 0.0], "rotation": [-30, 236, 0]},
+        "DirectionalLight": {"color": [255, 206, 158], "intensity": 3.4}
+      }
+    },
+    {
+      "name": "camera",
+      "components": {
+        "Transform": {"position": [0.0, 12.0, 26.0]},
+        "Camera3D": {"fov": 58, "near": 0.12},
+        "Script": {"script": "scripts/camera"}
+      }
+    },
+    {"name": "fenn", "prefab": "prefabs/fenn", "components": {"Transform": {"position": [0.0, 0.02, 6.5]}}},
+    {"name": "hud", "components": {"Script": {"script": "scripts/hud"}}},
+    {"name": "menu", "components": {"Script": {"script": "scripts/menu"}}},
+    {
+      "name": "land",
+      "components": {
+        "Transform": {"position": [0.0, 0.0, 0.0]},
+        "MeshRenderer": {"model": "models/land"},
+        "Collider3D": {"shape": "mesh", "model": "models/land", "friction": 0.8}
+      }
+    },
+    {
+      "name": "far_land",
+      "components": {
+        "Transform": {"position": [0.0, 0.0, 0.0]},
+        "MeshRenderer": {"model": "models/far_land", "cast_shadows": false}
+      }
+    },
+    {
+      "name": "water",
+      "components": {
+        "Transform": {"position": [0.0, -1.7, -34.0], "scale": [130, 1, 22]},
+        "MeshRenderer": {"shape": "plane", "materials": ["materials/water"], "cast_shadows": false}
+      }
+    },
+    {
+      "name": "stars",
+      "components": {
+        "Transform": {"position": [0.0, 0.0, 0.0]},
+        "MeshRenderer": {"model": "models/stars", "visible": false, "cast_shadows": false}
+      }
+    },
+    {
+      "name": "aurora",
+      "components": {
+        "Transform": {"position": [-10.0, 62.0, -40.0]},
+        "MeshRenderer": {"model": "models/aurora", "visible": false, "cast_shadows": false}
+      }
+    },
+    {
+      "name": "house_c",
+      "tags": ["window", "stage_1"],
+      "components": {
+        "Transform": {"position": [0.0, 0.0, 11.6]},
+        "MeshRenderer": {"model": "models/house_c"},
+        "Collider3D": {"size": [6.4, 4.6, 4.6], "offset": [0, 2.3, 0]}
+      }
+    },
+    {
+      "name": "house_a",
+      "tags": ["window", "stage_1"],
+      "components": {
+        "Transform": {"position": [10.2, 0.0, 3.5], "rotation": [0, 82, 0]},
+        "MeshRenderer": {"model": "models/house_a"},
+        "Collider3D": {"size": [5.0, 4.6, 5.4], "offset": [0, 2.3, 0]}
+      }
+    },
+    {
+      "name": "house_b",
+      "tags": ["window", "stage_1"],
+      "components": {
+        "Transform": {"position": [-10.4, 0.0, 5.2], "rotation": [0, -96, 0]},
+        "MeshRenderer": {"model": "models/house_b"},
+        "Collider3D": {"size": [4.2, 5.6, 4.6], "offset": [0, 2.8, 0]}
+      }
+    },
+    {
+      "name": "brazier_1",
+      "prefab": "prefabs/brazier",
+      "components": {"Transform": {"position": [0.0, 0.0, -4.0]}, "Script": {"properties": {"stage": 1}}}
+    },
+    {
+      "name": "wood_pile",
+      "components": {
+        "Transform": {"position": [-8.6, 0.0, -3.2], "rotation": [0, 18, 0]},
+        "MeshRenderer": {"model": "models/wood_pile"},
+        "Collider3D": {"size": [2.0, 1.4, 2.4], "offset": [0, 0.7, 0]}
+      }
+    },
+    {
+      "name": "firewood_1",
+      "prefab": "prefabs/firewood",
+      "components": {"Transform": {"position": [-6.0, 0.02, -2.4], "rotation": [0, 30, 0]}}
+    },
+    {
+      "name": "gate",
+      "components": {"Transform": {"position": [0.0, 0.0, -13.6]}, "MeshRenderer": {"model": "models/gate_frame"}}
+    },
+    {
+      "name": "gate_post",
+      "components": {"Transform": {"position": [-2.55, 0.0, -13.6]}, "Collider3D": {"size": [1.0, 4.2, 1.0], "offset": [0, 2.1, 0]}}
+    },
+    {
+      "name": "gate_post",
+      "components": {"Transform": {"position": [2.55, 0.0, -13.6]}, "Collider3D": {"size": [1.0, 4.2, 1.0], "offset": [0, 2.1, 0]}}
+    },
+    {
+      "name": "gate_wall",
+      "components": {
+        "Transform": {"position": [-4.4, 0.0, -13.6], "scale": [1.5, 1.7, 1.2]},
+        "MeshRenderer": {"model": "models/rock_b"},
+        "Collider3D": {"shape": "convex", "model": "models/rock_b"}
+      }
+    },
+    {
+      "name": "gate_wall",
+      "components": {
+        "Transform": {"position": [4.4, 0.0, -13.6], "scale": [1.5, 1.7, 1.2]},
+        "MeshRenderer": {"model": "models/rock_b"},
+        "Collider3D": {"shape": "convex", "model": "models/rock_b"}
+      }
+    },
+    {
+      "name": "gate_bars",
+      "components": {
+        "Transform": {"position": [0.0, 0.0, -13.6]},
+        "MeshRenderer": {"model": "models/gate_bars"},
+        "RigidBody3D": {"type": "kinematic"},
+        "Collider3D": {"size": [4.2, 3.6, 0.3], "offset": [0, 1.8, 0]},
+        "Script": {"script": "scripts/door", "properties": {"stage": 1, "y": -3.75, "speed": 1.6}}
+      }
+    },
+    {
+      "name": "sign_1",
+      "prefab": "prefabs/sign",
+      "components": {
+        "Transform": {"position": [4.2, 0.0, 0.6], "rotation": [0, 215, 0]},
+        "Script": {
+          "properties": {"text": "Fires need two things: wood, and a warm breath.\nCarry the wood to the bowl, then breathe on it."}
+        }
+      }
+    },
+    {"name": "lantern_1", "prefab": "prefabs/lantern", "components": {"Transform": {"position": [-7.4, 0.0, 9.3]}}},
+    {
+      "name": "lamp_post",
+      "prefab": "prefabs/lamp_post",
+      "tags": ["lamp", "stage_1"],
+      "components": {"Transform": {"position": [3.4, 0.0, -10.6], "rotation": [0, 200, 0]}}
+    },
+    {
+      "name": "lamp_post",
+      "prefab": "prefabs/lamp_post",
+      "tags": ["lamp", "stage_1"],
+      "components": {"Transform": {"position": [-3.4, 0.0, -10.6], "rotation": [0, -20, 0]}}
+    },
+    {
+      "name": "lamp_post",
+      "prefab": "prefabs/lamp_post",
+      "tags": ["lamp", "stage_1"],
+      "components": {"Transform": {"position": [5.6, 0.0, 9.4], "rotation": [0, 90, 0]}}
+    },
+    {
+      "name": "firewood_2",
+      "prefab": "prefabs/firewood",
+      "components": {"Transform": {"position": [9.6, 0.02, -24.2], "rotation": [0, 80, 0]}}
+    },
+    {
+      "name": "sign_2",
+      "prefab": "prefabs/sign",
+      "components": {
+        "Transform": {"position": [2.4, 0.0, -20.4], "rotation": [0, 205, 0]},
+        "Script": {"properties": {"text": "Bridge up? The wheel is on the other side.\nThe stones are dry, the brook is not."}}
+      }
+    },
+    {
+      "name": "step_stone",
+      "prefab": "prefabs/step_stone",
+      "components": {"Transform": {"position": [-5.2, -0.15, -29.4], "rotation": [0, 152, 0]}}
+    },
+    {
+      "name": "step_stone",
+      "prefab": "prefabs/step_stone",
+      "components": {"Transform": {"position": [-7.2, -0.15, -32.5], "rotation": [0, 72, 0]}}
+    },
+    {
+      "name": "step_stone",
+      "prefab": "prefabs/step_stone",
+      "components": {"Transform": {"position": [-2.6, -0.15, -38.7], "rotation": [0, 256, 0]}}
+    },
+    {
+      "name": "floe_1",
+      "prefab": "prefabs/floe",
+      "components": {
+        "Transform": {"position": [-5.0, -0.25, -35.6], "scale": [1.2, 1, 1.12]},
+        "Script": {"properties": {"dx": 2.3, "seconds": 7}}
+      }
+    },
+    {"name": "ember_1", "prefab": "prefabs/ember", "components": {"Transform": {"position": [-7.2, 0.75, -32.5]}}},
+    {
+      "name": "water_sound",
+      "components": {
+        "Transform": {"position": [0.0, -1.7, -34.0]},
+        "AudioSource": {"sound": "sounds/water", "loop": true, "volume": 0.8},
+        "SpatialSound": {"min_distance": 4, "max_distance": 34}
+      }
+    },
+    {
+      "name": "bridge_posts",
+      "components": {"Transform": {"position": [5.0, 0.0, -41.0]}, "MeshRenderer": {"model": "models/bridge_posts"}}
+    },
+    {
+      "name": "bridge_post",
+      "components": {
+        "Transform": {"position": [3.4, 0.0, -41.0]},
+        "Collider3D": {"size": [0.45, 3.5, 0.45], "offset": [0, 1.75, 0]}
+      }
+    },
+    {
+      "name": "bridge_post",
+      "components": {
+        "Transform": {"position": [6.6, 0.0, -41.0]},
+        "Collider3D": {"size": [0.45, 3.5, 0.45], "offset": [0, 1.75, 0]}
+      }
+    },
+    {
+      "name": "bridge",
+      "tags": ["wood"],
+      "components": {
+        "Transform": {"position": [5.0, 0.04, -41.0], "rotation": [80, 180, 0], "scale": [1, 1, 1.08]},
+        "MeshRenderer": {"model": "models/bridge"},
+        "RigidBody3D": {"type": "kinematic"},
+        "Collider3D": {"size": [2.5, 0.2, 13.5], "offset": [0, -0.1, -6.75], "friction": 0.8},
+        "Script": {"script": "scripts/bridge", "properties": {"wheel": "wheel_1"}}
+      }
+    },
+    {
+      "name": "wheel_1",
+      "prefab": "prefabs/wheel",
+      "components": {
+        "Transform": {"position": [8.8, 0.0, -43.2], "rotation": [0, 200, 0]},
+        "Script": {"properties": {"text": "Turn the wheel"}}
+      }
+    },
+    {
+      "name": "brazier_2",
+      "prefab": "prefabs/brazier",
+      "components": {"Transform": {"position": [0.5, 0.0, -49.5]}, "Script": {"properties": {"stage": 2}}}
+    },
+    {
+      "name": "house_c",
+      "tags": ["window", "stage_2"],
+      "components": {
+        "Transform": {"position": [-6.4, 0.0, -52.4], "rotation": [0, 230, 0]},
+        "MeshRenderer": {"model": "models/house_c"},
+        "Collider3D": {"size": [6.4, 4.6, 4.6], "offset": [0, 2.3, 0]}
+      }
+    },
+    {"name": "lantern_2", "prefab": "prefabs/lantern", "components": {"Transform": {"position": [-6.6, 0.0, -45.2]}}},
+    {
+      "name": "lamp_post",
+      "prefab": "prefabs/lamp_post",
+      "tags": ["lamp", "stage_2"],
+      "components": {"Transform": {"position": [7.6, 0.0, -46.4], "rotation": [0, 180, 0]}}
+    },
+    {
+      "name": "lamp_post",
+      "prefab": "prefabs/lamp_post",
+      "tags": ["lamp", "stage_2"],
+      "components": {"Transform": {"position": [-2.6, 0.0, -44.4]}}
+    },
+    {
+      "name": "ramp_ice",
+      "prefab": "prefabs/ice_block",
+      "components": {
+        "Transform": {"position": [5.9, 0.594, -53.16], "scale": [1.25, 1.25, 1.25]},
+        "Script": {"properties": {"stage": 2}}
+      }
+    },
+    {
+      "name": "ramp_ice",
+      "prefab": "prefabs/ice_block",
+      "components": {
+        "Transform": {"position": [7.4, 0.594, -54.77], "rotation": [0, 70, 0], "scale": [1.25, 1.25, 1.25]},
+        "Script": {"properties": {"stage": 2}}
+      }
+    },
+    {
+      "name": "ramp_ice",
+      "prefab": "prefabs/ice_block",
+      "components": {
+        "Transform": {"position": [8.9, 0.594, -56.61], "rotation": [0, 140, 0], "scale": [1.25, 1.25, 1.25]},
+        "Script": {"properties": {"stage": 2}}
+      }
+    },
+    {
+      "name": "saw_mill",
+      "tags": ["window", "stage_3"],
+      "components": {
+        "Transform": {"position": [22.0, 3.0, -77.6], "rotation": [0, 180, 0]},
+        "MeshRenderer": {"model": "models/saw_mill"}
+      }
+    },
+    {
+      "name": "mill_wall",
+      "components": {"Transform": {"position": [22.0, 3.0, -80.6]}, "Collider3D": {"size": [7.2, 3.5, 0.3], "offset": [0, 1.75, 0]}}
+    },
+    {
+      "name": "mill_wall",
+      "components": {"Transform": {"position": [18.5, 3.0, -77.6]}, "Collider3D": {"size": [0.3, 3.5, 6.2], "offset": [0, 1.75, 0]}}
+    },
+    {
+      "name": "mill_wall",
+      "components": {"Transform": {"position": [25.5, 3.0, -77.6]}, "Collider3D": {"size": [0.3, 3.5, 6.2], "offset": [0, 1.75, 0]}}
+    },
+    {
+      "name": "mill_wall",
+      "components": {
+        "Transform": {"position": [19.75, 3.0, -74.6]},
+        "Collider3D": {"size": [2.6, 3.5, 0.3], "offset": [0, 1.75, 0]}
+      }
+    },
+    {
+      "name": "mill_wall",
+      "components": {
+        "Transform": {"position": [24.25, 3.0, -74.6]},
+        "Collider3D": {"size": [2.6, 3.5, 0.3], "offset": [0, 1.75, 0]}
+      }
+    },
+    {
+      "name": "mill_wall",
+      "components": {"Transform": {"position": [22.0, 6.3, -77.6]}, "Collider3D": {"size": [8.0, 0.3, 7.0], "offset": [0, 0.15, 0]}}
+    },
+    {
+      "name": "shed_door",
+      "components": {
+        "Transform": {"position": [22.0, 3.0, -74.45]},
+        "MeshRenderer": {"model": "models/shed_door"},
+        "RigidBody3D": {"type": "kinematic"},
+        "Collider3D": {"size": [2.16, 2.9, 0.2], "offset": [0, 1.45, 0]},
+        "Script": {"script": "scripts/door", "properties": {"plates": true, "stage": 3, "x": -2.3, "speed": 1.4}}
+      }
+    },
+    {
+      "name": "saw",
+      "components": {
+        "Transform": {"position": [24.0, 3.0, -78.6], "rotation": [0, 90, 0]},
+        "MeshRenderer": {"model": "models/saw"},
+        "Collider3D": {"size": [2.6, 0.9, 1.0], "offset": [0, 0.45, 0]}
+      }
+    },
+    {
+      "name": "firewood_3",
+      "prefab": "prefabs/firewood",
+      "components": {"Transform": {"position": [21.2, 3.02, -78.4], "rotation": [0, 15, 0]}}
+    },
+    {"name": "plate_1", "prefab": "prefabs/plate", "components": {"Transform": {"position": [17.4, 3.0, -70.4]}}},
+    {"name": "plate_2", "prefab": "prefabs/plate", "components": {"Transform": {"position": [27.4, 3.0, -71.6]}}},
+    {
+      "name": "crate_1",
+      "prefab": "prefabs/crate",
+      "components": {"Transform": {"position": [14.6, 3.02, -66.4], "rotation": [0, 12, 0]}}
+    },
+    {
+      "name": "crate_2",
+      "prefab": "prefabs/crate",
+      "components": {"Transform": {"position": [41.7, 3.02, -58.8], "rotation": [0, 40, 0]}}
+    },
+    {
+      "name": "cave_ice",
+      "prefab": "prefabs/ice_block",
+      "components": {"Transform": {"position": [35.85, 2.9, -62.15], "rotation": [0, 40, 0], "scale": [1.2, 1.2, 1.2]}}
+    },
+    {
+      "name": "cave_ice",
+      "prefab": "prefabs/ice_block",
+      "components": {"Transform": {"position": [37.95, 2.9, -59.65], "rotation": [0, 40, 0], "scale": [1.2, 1.2, 1.2]}}
+    },
+    {
+      "name": "sign_3",
+      "prefab": "prefabs/sign",
+      "components": {
+        "Transform": {"position": [17.2, 3.0, -59.8], "rotation": [0, 230, 0]},
+        "Script": {"properties": {"text": "The shovelers are not bad. They are only cold.\nThree warm breaths, and they purr."}}
+      }
+    },
+    {
+      "name": "sign_4",
+      "prefab": "prefabs/sign",
+      "components": {
+        "Transform": {"position": [20.0, 3.0, -72.6], "rotation": [0, 180, 0]},
+        "Script": {"properties": {"text": "Both plates down, and the mill door opens."}}
+      }
+    },
+    {
+      "name": "brazier_3",
+      "prefab": "prefabs/brazier",
+      "components": {"Transform": {"position": [29.5, 3.0, -64.0]}, "Script": {"properties": {"stage": 3}}}
+    },
+    {
+      "name": "shoveler_1",
+      "prefab": "prefabs/shoveler",
+      "components": {
+        "Transform": {"position": [21.0, 3.02, -64.0], "rotation": [0, 90, 0]},
+        "Script": {"properties": {"points": [[20, -63.5], [26, -60.5], [27, -67], [21, -68]]}}
+      }
+    },
+    {
+      "name": "shoveler_2",
+      "prefab": "prefabs/shoveler",
+      "components": {
+        "Transform": {"position": [33.0, 3.02, -70.0], "rotation": [0, 180, 0]},
+        "Script": {"properties": {"points": [[33.5, -72], [36, -66], [31, -68.5]]}}
+      }
+    },
+    {
+      "name": "house_a",
+      "tags": ["window", "stage_3"],
+      "components": {
+        "Transform": {"position": [14.0, 3.0, -74.8], "rotation": [0, 146, 0]},
+        "MeshRenderer": {"model": "models/house_a"},
+        "Collider3D": {"size": [5.0, 4.6, 5.4], "offset": [0, 2.3, 0]}
+      }
+    },
+    {"name": "lantern_3", "prefab": "prefabs/lantern", "components": {"Transform": {"position": [38.4, 3.0, -69.6]}}},
+    {"name": "lantern_4", "prefab": "prefabs/lantern", "components": {"Transform": {"position": [40.3, 3.0, -56.0]}}},
+    {
+      "name": "lamp_post",
+      "prefab": "prefabs/lamp_post",
+      "tags": ["lamp", "stage_3"],
+      "components": {"Transform": {"position": [24.0, 3.0, -57.0]}}
+    },
+    {
+      "name": "lamp_post",
+      "prefab": "prefabs/lamp_post",
+      "tags": ["lamp", "stage_3"],
+      "components": {"Transform": {"position": [30.4, 3.0, -76.6], "rotation": [0, 180, 0]}}
+    },
+    {
+      "name": "lamp_post",
+      "prefab": "prefabs/lamp_post",
+      "tags": ["lamp", "stage_3"],
+      "components": {"Transform": {"position": [12.6, 3.0, -63.5], "rotation": [0, 200, 0]}}
+    },
+    {
+      "name": "lift_tower",
+      "components": {"Transform": {"position": [35.0, 3.0, -76.4]}, "MeshRenderer": {"model": "models/lift_tower"}}
+    },
+    {
+      "name": "lift_leg",
+      "components": {
+        "Transform": {"position": [33.15, 3.0, -76.4]},
+        "Collider3D": {"size": [0.25, 14.5, 2.2], "offset": [0, 7.25, 0]}
+      }
+    },
+    {
+      "name": "lift_leg",
+      "components": {
+        "Transform": {"position": [36.85, 3.0, -76.4]},
+        "Collider3D": {"size": [0.25, 14.5, 2.2], "offset": [0, 7.25, 0]}
+      }
+    },
+    {
+      "name": "lift",
+      "tags": ["moving", "wood"],
+      "components": {
+        "Transform": {"position": [35.0, 3.14, -76.4]},
+        "MeshRenderer": {"model": "models/lift"},
+        "RigidBody3D": {"type": "kinematic"},
+        "Collider3D": {"size": [3.0, 0.24, 3.0], "offset": [0, -0.12, 0], "friction": 0.9},
+        "Script": {"script": "scripts/lift", "properties": {"stage": 3, "height": 9.9, "speed": 2.6}}
+      }
+    },
+    {
+      "name": "rope_1",
+      "components": {"Transform": {"position": [34.0, 4.0, -76.4]}, "MeshRenderer": {"model": "models/rope"}}
+    },
+    {
+      "name": "rope_2",
+      "components": {"Transform": {"position": [36.0, 4.0, -76.4]}, "MeshRenderer": {"model": "models/rope"}}
+    },
+    {
+      "name": "dock",
+      "tags": ["wood"],
+      "components": {
+        "Transform": {"position": [35.0, 13.03, -78.0]},
+        "MeshRenderer": {"model": "models/dock"},
+        "Collider3D": {"size": [3.2, 0.2, 3.0], "offset": [0, -0.1, -1.5], "friction": 0.8}
+      }
+    },
+    {
+      "name": "dock",
+      "tags": ["wood"],
+      "components": {
+        "Transform": {"position": [26.43, 13.05, -86.78], "rotation": [0, 249.35, 0]},
+        "MeshRenderer": {"model": "models/dock"},
+        "Collider3D": {"size": [3.2, 0.2, 3.0], "offset": [0, -0.1, -1.5], "friction": 0.8}
+      }
+    },
+    {
+      "name": "dock",
+      "tags": ["wood"],
+      "components": {
+        "Transform": {"position": [23.67, 13.05, -87.82], "rotation": [0, 69.35, 0]},
+        "MeshRenderer": {"model": "models/dock"},
+        "Collider3D": {"size": [3.2, 0.2, 3.0], "offset": [0, -0.1, -1.5], "friction": 0.8}
+      }
+    },
+    {
+      "name": "dock",
+      "tags": ["wood"],
+      "components": {
+        "Transform": {"position": [7.954, 13.05, -91.361], "rotation": [0, 259.99, 0]},
+        "MeshRenderer": {"model": "models/dock"},
+        "Collider3D": {"size": [3.2, 0.2, 3.0], "offset": [0, -0.1, -1.5], "friction": 0.8}
+      }
+    },
+    {
+      "name": "dock",
+      "tags": ["wood"],
+      "components": {
+        "Transform": {"position": [5.246, 13.05, -91.839], "rotation": [0, 79.99, 0]},
+        "MeshRenderer": {"model": "models/dock"},
+        "Collider3D": {"size": [3.2, 0.2, 3.0], "offset": [0, -0.1, -1.5], "friction": 0.8}
+      }
+    },
+    {
+      "name": "sign_5",
+      "prefab": "prefabs/sign",
+      "components": {
+        "Transform": {"position": [37.0, 13.0, -83.2], "rotation": [0, 130, 0]},
+        "Script": {
+          "properties": {"text": "Wind from the mountain! Stand behind a rock\nwhen it howls, and go when it is quiet."}
+        }
+      }
+    },
+    {
+      "name": "wind_rock",
+      "tags": ["shelter"],
+      "components": {
+        "Transform": {"position": [31.6, 12.9, -86.4], "rotation": [0, 259, 0], "scale": [1.0, 1.0, 1.0]},
+        "MeshRenderer": {"model": "models/rock_b"},
+        "Collider3D": {"shape": "convex", "model": "models/rock_b"}
+      }
+    },
+    {
+      "name": "wind_rock",
+      "tags": ["shelter"],
+      "components": {
+        "Transform": {"position": [17.6, 12.9, -91.5], "rotation": [0, 185, 0], "scale": [1.15, 1.15, 1.15]},
+        "MeshRenderer": {"model": "models/rock_b"},
+        "Collider3D": {"shape": "convex", "model": "models/rock_b"}
+      }
+    },
+    {
+      "name": "wind_rock",
+      "tags": ["shelter"],
+      "components": {
+        "Transform": {"position": [12.2, 12.9, -92.5], "rotation": [0, 18, 0], "scale": [1.05, 1.05, 1.05]},
+        "MeshRenderer": {"model": "models/rock_b"},
+        "Collider3D": {"shape": "convex", "model": "models/rock_b"}
+      }
+    },
+    {
+      "name": "wind",
+      "components": {
+        "Transform": {"position": [16.0, 13.0, -89.0]},
+        "Script": {"script": "scripts/wind", "properties": {"x0": 5, "x1": 33.5, "z0": -93.5, "z1": -81, "y0": 11, "y1": 19}}
+      }
+    },
+    {"name": "ember_2", "prefab": "prefabs/ember", "components": {"Transform": {"position": [14.8, 13.8, -89.6]}}},
+    {
+      "name": "ledge_ice",
+      "prefab": "prefabs/ice_block",
+      "components": {"Transform": {"position": [0.4, 12.9, -93.0], "rotation": [0, 20, 0], "scale": [1.2, 1.2, 1.2]}}
+    },
+    {
+      "name": "ledge_ice",
+      "prefab": "prefabs/ice_block",
+      "components": {"Transform": {"position": [0.0, 12.9, -91.2], "rotation": [0, 80, 0], "scale": [0.9, 0.9, 0.9]}}
+    },
+    {"name": "lantern_5", "prefab": "prefabs/lantern", "components": {"Transform": {"position": [-4.7, 14.0, -92.0]}}},
+    {
+      "name": "fence",
+      "components": {
+        "Transform": {"position": [-19.25, 15.0, -95.35], "rotation": [0, -78.7, 0]},
+        "MeshRenderer": {"model": "models/fence"},
+        "Collider3D": {"size": [2.6, 1.6, 0.2], "offset": [0, 0.8, 0], "layer": "thin"}
+      }
+    },
+    {
+      "name": "fence",
+      "components": {
+        "Transform": {"position": [-15.567, 15.0, -94.5], "rotation": [0, -13.7, 0]},
+        "MeshRenderer": {"model": "models/fence"},
+        "Collider3D": {"size": [2.6, 1.6, 0.2], "offset": [0, 0.8, 0], "layer": "thin"}
+      }
+    },
+    {
+      "name": "fence",
+      "components": {
+        "Transform": {"position": [-13.1, 15.0, -93.9], "rotation": [0, -13.7, 0]},
+        "MeshRenderer": {"model": "models/fence"},
+        "Collider3D": {"size": [2.6, 1.6, 0.2], "offset": [0, 0.8, 0], "layer": "thin"}
+      }
+    },
+    {
+      "name": "fence",
+      "components": {
+        "Transform": {"position": [-10.633, 15.0, -93.3], "rotation": [0, -13.7, 0]},
+        "MeshRenderer": {"model": "models/fence"},
+        "Collider3D": {"size": [2.6, 1.6, 0.2], "offset": [0, 0.8, 0], "layer": "thin"}
+      }
+    },
+    {
+      "name": "brazier_4",
+      "prefab": "prefabs/brazier",
+      "components": {"Transform": {"position": [-3.0, 15.0, -100.0]}, "Script": {"properties": {"stage": 4}}}
+    },
+    {
+      "name": "firewood_4",
+      "prefab": "prefabs/firewood",
+      "components": {"Transform": {"position": [-22.0, 15.02, -95.8], "rotation": [0, 50, 0]}}
+    },
+    {
+      "name": "nook_ice",
+      "prefab": "prefabs/ice_block",
+      "components": {"Transform": {"position": [-18.4, 14.9, -98.3], "scale": [1.25, 1.25, 1.25]}}
+    },
+    {
+      "name": "nook_ice",
+      "prefab": "prefabs/ice_block",
+      "components": {"Transform": {"position": [-19.7, 14.9, -96.6], "rotation": [0, 90, 0], "scale": [1.0, 1.0, 1.0]}}
+    },
+    {
+      "name": "sign_6",
+      "prefab": "prefabs/sign",
+      "components": {
+        "Transform": {"position": [-6.2, 15.0, -96.8], "rotation": [0, 160, 0]},
+        "Script": {
+          "properties": {"text": "The big ice laughs at a small breath.\nLead the light of the fire to it, mirror by mirror."}
+        }
+      }
+    },
+    {
+      "name": "mirror_1",
+      "prefab": "prefabs/mirror",
+      "components": {"Transform": {"position": [-17.0, 15.0, -100.0]}, "Script": {"properties": {"turns": 5}}}
+    },
+    {
+      "name": "mirror_2",
+      "prefab": "prefabs/mirror",
+      "components": {"Transform": {"position": [-17.0, 15.0, -108.0]}, "Script": {"properties": {"turns": 2}}}
+    },
+    {
+      "name": "mirror_3",
+      "prefab": "prefabs/mirror",
+      "components": {"Transform": {"position": [-10.0, 15.0, -108.0]}, "Script": {"properties": {"turns": 6}}}
+    },
+    {
+      "name": "ice_wall",
+      "components": {
+        "Transform": {"position": [-10.0, 15.0, -113.4]},
+        "MeshRenderer": {"model": "models/ice_wall"},
+        "Collider3D": {"size": [8.6, 5, 1.6], "offset": [0, 2.5, 0]},
+        "Script": {"script": "scripts/ice_wall"}
+      }
+    },
+    {
+      "name": "beam",
+      "components": {"Transform": {"position": [-3.0, 16.3, -100.0]}, "Script": {"script": "scripts/beam"}}
+    },
+    {
+      "name": "shoveler_3",
+      "prefab": "prefabs/shoveler",
+      "components": {
+        "Transform": {"position": [-12.0, 15.02, -104.0]},
+        "Script": {"properties": {"points": [[-12, -104], [-6, -106], [-5, -103], [-11, -101.5]]}}
+      }
+    },
+    {"name": "ember_3", "prefab": "prefabs/ember", "components": {"Transform": {"position": [-1.6, 15.7, -106.0]}}},
+    {
+      "name": "lantern_6",
+      "prefab": "prefabs/lantern",
+      "components": {"Transform": {"position": [-18.8, 15.0, -105.8]}}
+    },
+    {
+      "name": "lamp_post",
+      "prefab": "prefabs/lamp_post",
+      "tags": ["lamp", "stage_4"],
+      "components": {"Transform": {"position": [-6.6, 15.0, -111.4]}}
+    },
+    {
+      "name": "lamp_post",
+      "prefab": "prefabs/lamp_post",
+      "tags": ["lamp", "stage_4"],
+      "components": {"Transform": {"position": [-13.4, 15.0, -111.4], "rotation": [0, 180, 0]}}
+    },
+    {
+      "name": "clock_tower",
+      "tags": ["window", "stage_5"],
+      "components": {
+        "Transform": {"position": [-10.0, 18.8, -149.5], "rotation": [0, 180, 0]},
+        "MeshRenderer": {"model": "models/clock_tower"},
+        "Collider3D": {"shape": "cylinder", "size": [8.6, 16, 8.6], "offset": [0, 8.0, 0]}
+      }
+    },
+    {
+      "name": "furnace",
+      "tags": ["warm", "use", "furnace"],
+      "components": {
+        "Transform": {"position": [-10.0, 19.0, -141.0], "rotation": [0, 180, 0]},
+        "MeshRenderer": {"model": "models/furnace"},
+        "Collider3D": {"shape": "cylinder", "size": [4.6, 4, 4.6], "offset": [0, 2.0, 0]},
+        "Script": {"script": "scripts/furnace"}
+      }
+    },
+    {
+      "name": "furnace_front",
+      "components": {
+        "Transform": {"position": [-10.0, 19.0, -138.9]},
+        "Collider3D": {"size": [2.1, 2.2, 0.7], "offset": [0, 1.1, 0]}
+      }
+    },
+    {
+      "name": "furnace_light",
+      "components": {
+        "Transform": {"position": [-10.0, 20.8, -137.2]},
+        "PointLight": {"color": [255, 140, 60], "intensity": 0, "range": 26}
+      }
+    },
+    {
+      "name": "house_b",
+      "tags": ["window", "stage_5"],
+      "components": {
+        "Transform": {"position": [-22.2, 19.0, -141.4], "rotation": [0, 236, 0]},
+        "MeshRenderer": {"model": "models/house_b"},
+        "Collider3D": {"size": [4.2, 5.6, 4.6], "offset": [0, 2.8, 0]}
+      }
+    },
+    {
+      "name": "house_a",
+      "tags": ["window", "stage_5"],
+      "components": {
+        "Transform": {"position": [1.6, 19.0, -128.6], "rotation": [0, 60, 0]},
+        "MeshRenderer": {"model": "models/house_a"},
+        "Collider3D": {"size": [5.0, 4.6, 5.4], "offset": [0, 2.3, 0]}
+      }
+    },
+    {
+      "name": "house_c",
+      "tags": ["window", "stage_5"],
+      "components": {
+        "Transform": {"position": [-22.6, 19.0, -128.4], "rotation": [0, 290, 0]},
+        "MeshRenderer": {"model": "models/house_c"},
+        "Collider3D": {"size": [6.4, 4.6, 4.6], "offset": [0, 2.3, 0]}
+      }
+    },
+    {"name": "coal_1", "prefab": "prefabs/coal", "components": {"Transform": {"position": [7.6, 19.02, -143.4]}}},
+    {
+      "name": "alcove_ice",
+      "prefab": "prefabs/ice_block",
+      "components": {"Transform": {"position": [4.4, 18.9, -140.6], "rotation": [0, 10, 0], "scale": [1.2, 1.2, 1.2]}}
+    },
+    {
+      "name": "alcove_ice",
+      "prefab": "prefabs/ice_block",
+      "components": {"Transform": {"position": [3.4, 18.9, -142.8], "rotation": [0, 100, 0], "scale": [1.2, 1.2, 1.2]}}
+    },
+    {"name": "coal_2", "prefab": "prefabs/coal", "components": {"Transform": {"position": [-2.0, 20.84, -147.0]}}},
+    {
+      "name": "scaffold",
+      "tags": ["wood"],
+      "components": {
+        "Transform": {"position": [-2.0, 20.82, -145.4]},
+        "MeshRenderer": {"model": "models/dock"},
+        "Collider3D": {"size": [3.2, 0.2, 3.0], "offset": [0, -0.1, -1.5], "friction": 0.8}
+      }
+    },
+    {
+      "name": "crate_3",
+      "prefab": "prefabs/crate",
+      "components": {"Transform": {"position": [-5.8, 19.02, -128.0], "rotation": [0, 25, 0]}}
+    },
+    {"name": "coal_3", "prefab": "prefabs/coal", "components": {"Transform": {"position": [-23.6, 19.02, -135.2]}}},
+    {
+      "name": "shoveler_4",
+      "prefab": "prefabs/shoveler",
+      "components": {
+        "Transform": {"position": [-21.0, 19.02, -134.0]},
+        "Script": {"properties": {"points": [[-21, -133.5], [-17, -131], [-16.5, -136.5], [-20.5, -137]]}}
+      }
+    },
+    {
+      "name": "shoveler_5",
+      "prefab": "prefabs/shoveler",
+      "components": {
+        "Transform": {"position": [-3.0, 19.02, -134.0]},
+        "Script": {"properties": {"points": [[-2, -137], [-5, -131.5], [0.5, -133.5]]}}
+      }
+    },
+    {
+      "name": "shoveler_6",
+      "prefab": "prefabs/shoveler",
+      "components": {
+        "Transform": {"position": [-12.0, 19.02, -129.0]},
+        "Script": {"properties": {"points": [[-13, -127.5], [-9.5, -131.5], [-14, -133]]}}
+      }
+    },
+    {
+      "name": "sign_7",
+      "prefab": "prefabs/sign",
+      "components": {
+        "Transform": {"position": [-7.0, 19.0, -122.8], "rotation": [0, 160, 0]},
+        "Script": {
+          "properties": {
+            "text": "The great furnace is hungry: three baskets of coal.\nThen one brave breath, and the whole village wakes up."
+          }
+        }
+      }
+    },
+    {"name": "ember_4", "prefab": "prefabs/ember", "components": {"Transform": {"position": [-10.0, 19.7, -125.4]}}},
+    {"name": "ember_5", "prefab": "prefabs/ember", "components": {"Transform": {"position": [0.6, 19.7, -145.2]}}},
+    {
+      "name": "lantern_7",
+      "prefab": "prefabs/lantern",
+      "components": {"Transform": {"position": [-17.4, 19.0, -121.6]}}
+    },
+    {
+      "name": "lantern_8",
+      "prefab": "prefabs/lantern",
+      "components": {"Transform": {"position": [-17.6, 19.0, -146.4]}}
+    },
+    {
+      "name": "lamp_post",
+      "prefab": "prefabs/lamp_post",
+      "tags": ["lamp", "stage_5"],
+      "components": {"Transform": {"position": [-14.6, 19.0, -124.6], "rotation": [0, 180, 0]}}
+    },
+    {
+      "name": "lamp_post",
+      "prefab": "prefabs/lamp_post",
+      "tags": ["lamp", "stage_5"],
+      "components": {"Transform": {"position": [-5.4, 19.0, -124.6]}}
+    },
+    {
+      "name": "lamp_post",
+      "prefab": "prefabs/lamp_post",
+      "tags": ["lamp", "stage_5"],
+      "components": {"Transform": {"position": [-15.0, 19.0, -143.0], "rotation": [0, 180, 0]}}
+    },
+    {
+      "name": "lamp_post",
+      "prefab": "prefabs/lamp_post",
+      "tags": ["lamp", "stage_5"],
+      "components": {"Transform": {"position": [-1.0, 19.0, -140.0]}}
+    },
+    {
+      "name": "pine",
+      "components": {
+        "Transform": {"position": [-7.912, 3.972, -14.483], "rotation": [0, 349, 0], "scale": [0.96, 0.96, 0.96]},
+        "MeshRenderer": {"model": "models/pine_b"}
+      }
+    },
+    {
+      "name": "pine",
+      "components": {
+        "Transform": {"position": [-32.896, 25.085, -102.159], "rotation": [0, 47, 0], "scale": [0.85, 0.85, 0.85]},
+        "MeshRenderer": {"model": "models/pine_a"}
+      }
+    },
+    {
+      "name": "pine",
+      "components": {
+        "Transform": {"position": [-30.11, 6.334, -21.549], "rotation": [0, 164, 0], "scale": [1.01, 1.01, 1.01]},
+        "MeshRenderer": {"model": "models/pine_a"}
+      }
+    },
+    {
+      "name": "pine",
+      "components": {
+        "Transform": {"position": [-27.658, 5.351, -10.628], "rotation": [0, 1, 0], "scale": [1.0, 1.0, 1.0]},
+        "MeshRenderer": {"model": "models/pine_c"}
+      }
+    },
+    {
+      "name": "pine",
+      "components": {
+        "Transform": {"position": [27.154, 1.62, 21.009], "rotation": [0, 38, 0], "scale": [1.01, 1.01, 1.01]},
+        "MeshRenderer": {"model": "models/pine_b"}
+      }
+    },
+    {
+      "name": "pine",
+      "components": {
+        "Transform": {"position": [-32.963, 7.85, -19.302], "rotation": [0, 29, 0], "scale": [0.83, 0.83, 0.83]},
+        "MeshRenderer": {"model": "models/pine_a"}
+      }
+    },
+    {
+      "name": "pine",
+      "components": {
+        "Transform": {"position": [56.692, 11.411, -72.944], "rotation": [0, 180, 0], "scale": [0.87, 0.87, 0.87]},
+        "MeshRenderer": {"model": "models/pine_a"}
+      }
+    },
+    {
+      "name": "pine",
+      "components": {
+        "Transform": {"position": [24.521, 4.085, -0.682], "rotation": [0, 294, 0], "scale": [0.85, 0.85, 0.85]},
+        "MeshRenderer": {"model": "models/pine_b"}
+      }
+    },
+    {
+      "name": "pine",
+      "components": {
+        "Transform": {"position": [40.679, 9.921, -5.93], "rotation": [0, 276, 0], "scale": [1.2, 1.2, 1.2]},
+        "MeshRenderer": {"model": "models/pine_a"}
+      }
+    },
+    {
+      "name": "pine",
+      "components": {
+        "Transform": {"position": [7.786, 6.089, -77.434], "rotation": [0, 113, 0], "scale": [1.19, 1.19, 1.19]},
+        "MeshRenderer": {"model": "models/pine_b"}
+      }
+    },
+    {
+      "name": "pine",
+      "components": {
+        "Transform": {"position": [-6.98, 6.333, -78.95], "rotation": [0, 91, 0], "scale": [1.01, 1.01, 1.01]},
+        "MeshRenderer": {"model": "models/pine_a"}
+      }
+    },
+    {
+      "name": "pine",
+      "components": {
+        "Transform": {"position": [-44.364, 46.043, -162.618], "rotation": [0, 130, 0], "scale": [0.87, 0.87, 0.87]},
+        "MeshRenderer": {"model": "models/pine_b"}
+      }
+    },
+    {
+      "name": "pine",
+      "components": {
+        "Transform": {"position": [-33.28, 29.783, -95.004], "rotation": [0, 146, 0], "scale": [1.09, 1.09, 1.09]},
+        "MeshRenderer": {"model": "models/pine_c"}
+      }
+    },
+    {
+      "name": "pine",
+      "components": {
+        "Transform": {"position": [-33.194, 3.4, 23.351], "rotation": [0, 254, 0], "scale": [1.1, 1.1, 1.1]},
+        "MeshRenderer": {"model": "models/pine_c"}
+      }
+    },
+    {
+      "name": "pine",
+      "components": {
+        "Transform": {"position": [15.389, 0.786, 22.548], "rotation": [0, 233, 0], "scale": [1.13, 1.13, 1.13]},
+        "MeshRenderer": {"model": "models/pine_c"}
+      }
+    },
+    {
+      "name": "pine",
+      "components": {
+        "Transform": {"position": [13.327, 23.223, -103.138], "rotation": [0, 332, 0], "scale": [0.86, 0.86, 0.86]},
+        "MeshRenderer": {"model": "models/pine_c"}
+      }
+    },
+    {
+      "name": "pine",
+      "components": {
+        "Transform": {"position": [4.526, 25.67, -122.326], "rotation": [0, 57, 0], "scale": [1.13, 1.13, 1.13]},
+        "MeshRenderer": {"model": "models/pine_b"}
+      }
+    },
+    {
+      "name": "pine",
+      "components": {
+        "Transform": {"position": [-16.177, 3.616, 8.469], "rotation": [0, 148, 0], "scale": [0.98, 0.98, 0.98]},
+        "MeshRenderer": {"model": "models/pine_b"}
+      }
+    },
+    {
+      "name": "pine",
+      "components": {
+        "Transform": {"position": [31.328, 22.665, -91.181], "rotation": [0, 285, 0], "scale": [0.87, 0.87, 0.87]},
+        "MeshRenderer": {"model": "models/pine_b"}
+      }
+    },
+    {
+      "name": "pine",
+      "components": {
+        "Transform": {"position": [15.196, 4.329, 3.033], "rotation": [0, 285, 0], "scale": [1.19, 1.19, 1.19]},
+        "MeshRenderer": {"model": "models/pine_a"}
+      }
+    },
+    {
+      "name": "pine",
+      "components": {
+        "Transform": {"position": [-14.226, 3.247, -7.791], "rotation": [0, 111, 0], "scale": [0.95, 0.95, 0.95]},
+        "MeshRenderer": {"model": "models/pine_a"}
+      }
+    },
+    {
+      "name": "pine",
+      "components": {
+        "Transform": {"position": [-28.765, 36.104, -155.653], "rotation": [0, 188, 0], "scale": [0.86, 0.86, 0.86]},
+        "MeshRenderer": {"model": "models/pine_c"}
+      }
+    },
+    {
+      "name": "pine",
+      "components": {
+        "Transform": {"position": [-3.351, 41.517, -165.267], "rotation": [0, 354, 0], "scale": [0.91, 0.91, 0.91]},
+        "MeshRenderer": {"model": "models/pine_a"}
+      }
+    },
+    {
+      "name": "pine",
+      "components": {
+        "Transform": {"position": [16.557, 2.573, -7.246], "rotation": [0, 190, 0], "scale": [0.95, 0.95, 0.95]},
+        "MeshRenderer": {"model": "models/pine_c"}
+      }
+    },
+    {
+      "name": "pine",
+      "components": {
+        "Transform": {"position": [-24.917, 24.215, -110.492], "rotation": [0, 287, 0], "scale": [0.95, 0.95, 0.95]},
+        "MeshRenderer": {"model": "models/pine_c"}
+      }
+    },
+    {
+      "name": "pine",
+      "components": {
+        "Transform": {"position": [-11.952, 5.589, -45.914], "rotation": [0, 342, 0], "scale": [1.19, 1.19, 1.19]},
+        "MeshRenderer": {"model": "models/pine_a"}
+      }
+    },
+    {
+      "name": "pine",
+      "components": {
+        "Transform": {"position": [45.689, 8.457, -77.154], "rotation": [0, 63, 0], "scale": [1.11, 1.11, 1.11]},
+        "MeshRenderer": {"model": "models/pine_a"}
+      }
+    },
+    {
+      "name": "pine",
+      "components": {
+        "Transform": {"position": [41.61, 6.024, -69.032], "rotation": [0, 210, 0], "scale": [0.9, 0.9, 0.9]},
+        "MeshRenderer": {"model": "models/pine_a"}
+      }
+    },
+    {
+      "name": "pine",
+      "components": {
+        "Transform": {"position": [25.525, 37.37, -137.322], "rotation": [0, 279, 0], "scale": [1.16, 1.16, 1.16]},
+        "MeshRenderer": {"model": "models/pine_a"}
+      }
+    },
+    {
+      "name": "pine",
+      "components": {
+        "Transform": {"position": [-28.164, 3.387, 21.58], "rotation": [0, 142, 0], "scale": [0.91, 0.91, 0.91]},
+        "MeshRenderer": {"model": "models/pine_c"}
+      }
+    },
+    {
+      "name": "pine",
+      "components": {
+        "Transform": {"position": [-18.198, 2.847, -12.572], "rotation": [0, 303, 0], "scale": [1.2, 1.2, 1.2]},
+        "MeshRenderer": {"model": "models/pine_a"}
+      }
+    },
+    {
+      "name": "pine",
+      "components": {
+        "Transform": {"position": [-23.939, 3.197, -18.933], "rotation": [0, 356, 0], "scale": [1.18, 1.18, 1.18]},
+        "MeshRenderer": {"model": "models/pine_c"}
+      }
+    },
+    {
+      "name": "pine",
+      "components": {
+        "Transform": {"position": [58.382, 13.342, -65.75], "rotation": [0, 54, 0], "scale": [0.94, 0.94, 0.94]},
+        "MeshRenderer": {"model": "models/pine_c"}
+      }
+    },
+    {
+      "name": "pine",
+      "components": {
+        "Transform": {"position": [-38.601, 35.416, -145.588], "rotation": [0, 220, 0], "scale": [1.18, 1.18, 1.18]},
+        "MeshRenderer": {"model": "models/pine_a"}
+      }
+    },
+    {
+      "name": "pine",
+      "components": {
+        "Transform": {"position": [-25.602, 35.843, -153.652], "rotation": [0, 203, 0], "scale": [1.0, 1.0, 1.0]},
+        "MeshRenderer": {"model": "models/pine_a"}
+      }
+    },
+    {
+      "name": "pine",
+      "components": {
+        "Transform": {"position": [-44.261, 29.901, -107.082], "rotation": [0, 286, 0], "scale": [0.95, 0.95, 0.95]},
+        "MeshRenderer": {"model": "models/pine_a"}
+      }
+    },
+    {
+      "name": "pine",
+      "components": {
+        "Transform": {"position": [3.046, 3.439, 15.517], "rotation": [0, 96, 0], "scale": [1.17, 1.17, 1.17]},
+        "MeshRenderer": {"model": "models/pine_c"}
+      }
+    },
+    {
+      "name": "pine",
+      "components": {
+        "Transform": {"position": [25.953, 3.179, -19.19], "rotation": [0, 39, 0], "scale": [1.04, 1.04, 1.04]},
+        "MeshRenderer": {"model": "models/pine_a"}
+      }
+    },
+    {
+      "name": "pine",
+      "components": {
+        "Transform": {"position": [15.402, 3.577, -3.852], "rotation": [0, 296, 0], "scale": [1.17, 1.17, 1.17]},
+        "MeshRenderer": {"model": "models/pine_b"}
+      }
+    },
+    {
+      "name": "pine",
+      "components": {
+        "Transform": {"position": [-18.663, 2.106, -7.675], "rotation": [0, 228, 0], "scale": [1.23, 1.23, 1.23]},
+        "MeshRenderer": {"model": "models/pine_a"}
+      }
+    },
+    {
+      "name": "pine",
+      "components": {
+        "Transform": {"position": [37.142, 38.252, -130.054], "rotation": [0, 59, 0], "scale": [1.14, 1.14, 1.14]},
+        "MeshRenderer": {"model": "models/pine_b"}
+      }
+    },
+    {
+      "name": "pine",
+      "components": {
+        "Transform": {"position": [15.896, 32.764, -145.814], "rotation": [0, 8, 0], "scale": [1.13, 1.13, 1.13]},
+        "MeshRenderer": {"model": "models/pine_a"}
+      }
+    },
+    {
+      "name": "pine",
+      "components": {
+        "Transform": {"position": [13.102, 2.838, 17.735], "rotation": [0, 161, 0], "scale": [1.01, 1.01, 1.01]},
+        "MeshRenderer": {"model": "models/pine_a"}
+      }
+    },
+    {
+      "name": "pine",
+      "components": {
+        "Transform": {"position": [13.821, 30.118, -134.812], "rotation": [0, 239, 0], "scale": [1.02, 1.02, 1.02]},
+        "MeshRenderer": {"model": "models/pine_b"}
+      }
+    },
+    {
+      "name": "pine",
+      "components": {
+        "Transform": {"position": [18.795, 26.412, -104.966], "rotation": [0, 256, 0], "scale": [1.13, 1.13, 1.13]},
+        "MeshRenderer": {"model": "models/pine_a"}
+      }
+    },
+    {
+      "name": "pine",
+      "components": {
+        "Transform": {"position": [60.121, 36.813, -98.201], "rotation": [0, 322, 0], "scale": [0.95, 0.95, 0.95]},
+        "MeshRenderer": {"model": "models/pine_b"}
+      }
+    },
+    {
+      "name": "pine",
+      "components": {
+        "Transform": {"position": [20.261, 36.326, -150.507], "rotation": [0, 14, 0], "scale": [0.92, 0.92, 0.92]},
+        "MeshRenderer": {"model": "models/pine_a"}
+      }
+    },
+    {
+      "name": "pine",
+      "components": {
+        "Transform": {"position": [5.508, 6.649, -86.645], "rotation": [0, 146, 0], "scale": [0.98, 0.98, 0.98]},
+        "MeshRenderer": {"model": "models/pine_b"}
+      }
+    },
+    {
+      "name": "pine",
+      "components": {
+        "Transform": {"position": [14.332, 5.289, -47.048], "rotation": [0, 255, 0], "scale": [1.17, 1.17, 1.17]},
+        "MeshRenderer": {"model": "models/pine_b"}
+      }
+    },
+    {
+      "name": "pine",
+      "components": {
+        "Transform": {"position": [-30.895, 6.145, 1.817], "rotation": [0, 252, 0], "scale": [1.03, 1.03, 1.03]},
+        "MeshRenderer": {"model": "models/pine_b"}
+      }
+    },
+    {
+      "name": "pine",
+      "components": {
+        "Transform": {"position": [-43.79, 31.872, -121.334], "rotation": [0, 155, 0], "scale": [1.11, 1.11, 1.11]},
+        "MeshRenderer": {"model": "models/pine_a"}
+      }
+    },
+    {
+      "name": "pine",
+      "components": {
+        "Transform": {"position": [20.077, 2.554, -15.135], "rotation": [0, 1, 0], "scale": [1.09, 1.09, 1.09]},
+        "MeshRenderer": {"model": "models/pine_b"}
+      }
+    },
+    {
+      "name": "pine",
+      "components": {
+        "Transform": {"position": [-44.616, 23.445, -79.708], "rotation": [0, 51, 0], "scale": [1.03, 1.03, 1.03]},
+        "MeshRenderer": {"model": "models/pine_a"}
+      }
+    },
+    {
+      "name": "pine",
+      "components": {
+        "Transform": {"position": [-36.229, 17.594, -57.946], "rotation": [0, 199, 0], "scale": [0.85, 0.85, 0.85]},
+        "MeshRenderer": {"model": "models/pine_c"}
+      }
+    },
+    {
+      "name": "pine",
+      "components": {
+        "Transform": {"position": [25.352, 3.403, 7.59], "rotation": [0, 69, 0], "scale": [1.16, 1.16, 1.16]},
+        "MeshRenderer": {"model": "models/pine_a"}
+      }
+    },
+    {
+      "name": "pine",
+      "components": {
+        "Transform": {"position": [65.065, 29.487, -49.167], "rotation": [0, 67, 0], "scale": [1.15, 1.15, 1.15]},
+        "MeshRenderer": {"model": "models/pine_a"}
+      }
+    },
+    {
+      "name": "pine",
+      "components": {
+        "Transform": {"position": [42.267, 30.393, -100.713], "rotation": [0, 2, 0], "scale": [0.97, 0.97, 0.97]},
+        "MeshRenderer": {"model": "models/pine_c"}
+      }
+    },
+    {
+      "name": "pine",
+      "components": {
+        "Transform": {"position": [-37.668, 35.73, -151.429], "rotation": [0, 92, 0], "scale": [0.82, 0.82, 0.82]},
+        "MeshRenderer": {"model": "models/pine_b"}
+      }
+    },
+    {
+      "name": "pine",
+      "components": {
+        "Transform": {"position": [12.927, 29.467, -131.905], "rotation": [0, 120, 0], "scale": [1.16, 1.16, 1.16]},
+        "MeshRenderer": {"model": "models/pine_c"}
+      }
+    },
+    {
+      "name": "pine",
+      "components": {
+        "Transform": {"position": [54.544, 33.343, -96.577], "rotation": [0, 153, 0], "scale": [1.16, 1.16, 1.16]},
+        "MeshRenderer": {"model": "models/pine_a"}
+      }
+    },
+    {
+      "name": "pine",
+      "components": {
+        "Transform": {"position": [43.426, 5.309, -64.648], "rotation": [0, 155, 0], "scale": [1.16, 1.16, 1.16]},
+        "MeshRenderer": {"model": "models/pine_a"}
+      }
+    },
+    {
+      "name": "pine",
+      "components": {
+        "Transform": {"position": [51.178, 29.75, -89.768], "rotation": [0, 229, 0], "scale": [1.11, 1.11, 1.11]},
+        "MeshRenderer": {"model": "models/pine_a"}
+      }
+    },
+    {
+      "name": "pine",
+      "components": {
+        "Transform": {"position": [8.659, 7.8, -62.997], "rotation": [0, 97, 0], "scale": [1.08, 1.08, 1.08]},
+        "MeshRenderer": {"model": "models/pine_a"}
+      }
+    },
+    {
+      "name": "pine",
+      "components": {
+        "Transform": {"position": [26.363, 41.784, -154.103], "rotation": [0, 235, 0], "scale": [1.02, 1.02, 1.02]},
+        "MeshRenderer": {"model": "models/pine_c"}
+      }
+    },
+    {
+      "name": "pine",
+      "components": {
+        "Transform": {"position": [16.487, 3.695, -23.193], "rotation": [0, 98, 0], "scale": [0.94, 0.94, 0.94]},
+        "MeshRenderer": {"model": "models/pine_b"}
+      }
+    },
+    {
+      "name": "pine",
+      "components": {
+        "Transform": {"position": [-40.356, 34.349, -140.401], "rotation": [0, 329, 0], "scale": [1.1, 1.1, 1.1]},
+        "MeshRenderer": {"model": "models/pine_a"}
+      }
+    },
+    {
+      "name": "pine",
+      "components": {
+        "Transform": {"position": [34.683, 43.714, -158.642], "rotation": [0, 348, 0], "scale": [1.13, 1.13, 1.13]},
+        "MeshRenderer": {"model": "models/pine_a"}
+      }
+    },
+    {
+      "name": "pine",
+      "components": {
+        "Transform": {"position": [-15.78, 4.172, 5.397], "rotation": [0, 147, 0], "scale": [1.12, 1.12, 1.12]},
+        "MeshRenderer": {"model": "models/pine_c"}
+      }
+    },
+    {
+      "name": "pine",
+      "components": {
+        "Transform": {"position": [45.251, 5.81, -67.79], "rotation": [0, 27, 0], "scale": [0.84, 0.84, 0.84]},
+        "MeshRenderer": {"model": "models/pine_a"}
+      }
+    },
+    {
+      "name": "pine",
+      "components": {
+        "Transform": {"position": [-11.03, 4.02, -11.851], "rotation": [0, 149, 0], "scale": [0.82, 0.82, 0.82]},
+        "MeshRenderer": {"model": "models/pine_b"}
+      }
+    },
+    {
+      "name": "pine",
+      "components": {
+        "Transform": {"position": [28.071, 35.066, -128.329], "rotation": [0, 160, 0], "scale": [0.97, 0.97, 0.97]},
+        "MeshRenderer": {"model": "models/pine_c"}
+      }
+    },
+    {
+      "name": "pine",
+      "components": {
+        "Transform": {"position": [-14.667, 3.132, -12.911], "rotation": [0, 147, 0], "scale": [1.11, 1.11, 1.11]},
+        "MeshRenderer": {"model": "models/pine_b"}
+      }
+    },
+    {
+      "name": "pine",
+      "components": {
+        "Transform": {"position": [59.209, 19.499, -56.653], "rotation": [0, 45, 0], "scale": [1.17, 1.17, 1.17]},
+        "MeshRenderer": {"model": "models/pine_c"}
+      }
+    },
+    {
+      "name": "pine",
+      "components": {
+        "Transform": {"position": [-41.182, 9.326, -1.175], "rotation": [0, 321, 0], "scale": [0.86, 0.86, 0.86]},
+        "MeshRenderer": {"model": "models/pine_b"}
+      }
+    },
+    {
+      "name": "pine",
+      "components": {
+        "Transform": {"position": [-46.675, 33.684, -124.266], "rotation": [0, 107, 0], "scale": [1.13, 1.13, 1.13]},
+        "MeshRenderer": {"model": "models/pine_b"}
+      }
+    },
+    {
+      "name": "pine",
+      "components": {
+        "Transform": {"position": [50.114, 31.455, -96.77], "rotation": [0, 139, 0], "scale": [0.93, 0.93, 0.93]},
+        "MeshRenderer": {"model": "models/pine_a"}
+      }
+    },
+    {
+      "name": "pine",
+      "components": {
+        "Transform": {"position": [-21.049, 2.38, 18.884], "rotation": [0, 213, 0], "scale": [1.17, 1.17, 1.17]},
+        "MeshRenderer": {"model": "models/pine_b"}
+      }
+    },
+    {
+      "name": "pine",
+      "components": {
+        "Transform": {"position": [-19.163, 4.074, 10.721], "rotation": [0, 182, 0], "scale": [1.23, 1.23, 1.23]},
+        "MeshRenderer": {"model": "models/pine_c"}
+      }
+    },
+    {
+      "name": "pine",
+      "components": {
+        "Transform": {"position": [-12.343, 5.346, -27.463], "rotation": [0, 206, 0], "scale": [1.25, 1.25, 1.25]},
+        "MeshRenderer": {"model": "models/pine_a"}
+      }
+    },
+    {
+      "name": "pine",
+      "components": {
+        "Transform": {"position": [-34.888, 27.083, -122.376], "rotation": [0, 49, 0], "scale": [1.19, 1.19, 1.19]},
+        "MeshRenderer": {"model": "models/pine_c"}
+      }
+    },
+    {
+      "name": "pine",
+      "components": {
+        "Transform": {"position": [-24.685, 2.169, 8.034], "rotation": [0, 263, 0], "scale": [0.88, 0.88, 0.88]},
+        "MeshRenderer": {"model": "models/pine_b"}
+      }
+    },
+    {
+      "name": "pine",
+      "components": {
+        "Transform": {"position": [-17.0, 2.7, 17.249], "rotation": [0, 156, 0], "scale": [0.83, 0.83, 0.83]},
+        "MeshRenderer": {"model": "models/pine_a"}
+      }
+    },
+    {
+      "name": "pine",
+      "components": {
+        "Transform": {"position": [42.696, 25.638, -83.955], "rotation": [0, 251, 0], "scale": [0.96, 0.96, 0.96]},
+        "MeshRenderer": {"model": "models/pine_b"}
+      }
+    },
+    {
+      "name": "pine",
+      "components": {
+        "Transform": {"position": [22.654, 5.594, -47.647], "rotation": [0, 180, 0], "scale": [1.01, 1.01, 1.01]},
+        "MeshRenderer": {"model": "models/pine_a"}
+      }
+    },
+    {
+      "name": "pine",
+      "components": {
+        "Transform": {"position": [-34.975, 24.913, -109.123], "rotation": [0, 121, 0], "scale": [1.11, 1.11, 1.11]},
+        "MeshRenderer": {"model": "models/pine_c"}
+      }
+    },
+    {
+      "name": "pine",
+      "components": {
+        "Transform": {"position": [34.741, 24.57, -92.879], "rotation": [0, 181, 0], "scale": [1.0, 1.0, 1.0]},
+        "MeshRenderer": {"model": "models/pine_a"}
+      }
+    },
+    {
+      "name": "pine",
+      "components": {
+        "Transform": {"position": [28.522, 4.963, -22.874], "rotation": [0, 328, 0], "scale": [1.2, 1.2, 1.2]},
+        "MeshRenderer": {"model": "models/pine_c"}
+      }
+    },
+    {
+      "name": "pine",
+      "components": {
+        "Transform": {"position": [-10.558, 6.71, -50.309], "rotation": [0, 126, 0], "scale": [0.83, 0.83, 0.83]},
+        "MeshRenderer": {"model": "models/pine_c"}
+      }
+    },
+    {
+      "name": "pine",
+      "components": {
+        "Transform": {"position": [19.155, 31.805, -130.751], "rotation": [0, 239, 0], "scale": [1.03, 1.03, 1.03]},
+        "MeshRenderer": {"model": "models/pine_a"}
+      }
+    },
+    {
+      "name": "pine",
+      "components": {
+        "Transform": {"position": [-12.905, 8.758, -82.547], "rotation": [0, 222, 0], "scale": [0.87, 0.87, 0.87]},
+        "MeshRenderer": {"model": "models/pine_a"}
+      }
+    },
+    {
+      "name": "pine",
+      "components": {
+        "Transform": {"position": [20.875, 3.28, -20.336], "rotation": [0, 134, 0], "scale": [0.86, 0.86, 0.86]},
+        "MeshRenderer": {"model": "models/pine_a"}
+      }
+    },
+    {
+      "name": "pine",
+      "components": {
+        "Transform": {"position": [-31.795, 23.81, -105.579], "rotation": [0, 326, 0], "scale": [1.13, 1.13, 1.13]},
+        "MeshRenderer": {"model": "models/pine_b"}
+      }
+    },
+    {
+      "name": "pine",
+      "components": {
+        "Transform": {"position": [21.107, 34.226, -137.748], "rotation": [0, 134, 0], "scale": [1.05, 1.05, 1.05]},
+        "MeshRenderer": {"model": "models/pine_b"}
+      }
+    },
+    {
+      "name": "pine",
+      "components": {
+        "Transform": {"position": [7.853, 6.255, -70.29], "rotation": [0, 346, 0], "scale": [0.81, 0.81, 0.81]},
+        "MeshRenderer": {"model": "models/pine_b"}
+      }
+    },
+    {
+      "name": "pine",
+      "components": {
+        "Transform": {"position": [10.399, 6.342, -85.979], "rotation": [0, 162, 0], "scale": [1.13, 1.13, 1.13]},
+        "MeshRenderer": {"model": "models/pine_b"}
+      }
+    },
+    {
+      "name": "pine",
+      "components": {
+        "Transform": {"position": [-25.546, 3.413, 13.619], "rotation": [0, 283, 0], "scale": [1.04, 1.04, 1.04]},
+        "MeshRenderer": {"model": "models/pine_a"}
+      }
+    },
+    {
+      "name": "pine",
+      "components": {
+        "Transform": {"position": [35.29, 9.015, -41.952], "rotation": [0, 298, 0], "scale": [0.94, 0.94, 0.94]},
+        "MeshRenderer": {"model": "models/pine_b"}
+      }
+    },
+    {
+      "name": "pine",
+      "components": {
+        "Transform": {"position": [-22.47, 9.488, -55.184], "rotation": [0, 101, 0], "scale": [1.21, 1.21, 1.21]},
+        "MeshRenderer": {"model": "models/pine_b"}
+      }
+    },
+    {
+      "name": "pine",
+      "components": {
+        "Transform": {"position": [-35.714, 20.859, -82.622], "rotation": [0, 69, 0], "scale": [0.89, 0.89, 0.89]},
+        "MeshRenderer": {"model": "models/pine_b"}
+      }
+    },
+    {
+      "name": "pine",
+      "components": {
+        "Transform": {"position": [-18.912, 6.605, -48.971], "rotation": [0, 33, 0], "scale": [1.24, 1.24, 1.24]},
+        "MeshRenderer": {"model": "models/pine_b"}
+      }
+    },
+    {
+      "name": "pine",
+      "components": {
+        "Transform": {"position": [-29.787, 4.75, 11.079], "rotation": [0, 89, 0], "scale": [0.94, 0.94, 0.94]},
+        "MeshRenderer": {"model": "models/pine_c"}
+      }
+    },
+    {
+      "name": "pine",
+      "components": {
+        "Transform": {"position": [27.87, 4.083, 13.325], "rotation": [0, 323, 0], "scale": [1.18, 1.18, 1.18]},
+        "MeshRenderer": {"model": "models/pine_b"}
+      }
+    },
+    {
+      "name": "pine",
+      "components": {
+        "Transform": {"position": [48.528, 14.573, -54.933], "rotation": [0, 189, 0], "scale": [0.83, 0.83, 0.83]},
+        "MeshRenderer": {"model": "models/pine_a"}
+      }
+    },
+    {
+      "name": "pine",
+      "components": {
+        "Transform": {"position": [-0.52, 5.81, -73.545], "rotation": [0, 241, 0], "scale": [0.91, 0.91, 0.91]},
+        "MeshRenderer": {"model": "models/pine_a"}
+      }
+    },
+    {
+      "name": "pine",
+      "components": {
+        "Transform": {"position": [18.418, 6.273, -84.962], "rotation": [0, 14, 0], "scale": [1.22, 1.22, 1.22]},
+        "MeshRenderer": {"model": "models/pine_c"}
+      }
+    },
+    {
+      "name": "pine",
+      "components": {
+        "Transform": {"position": [19.881, 2.437, -8.736], "rotation": [0, 239, 0], "scale": [0.97, 0.97, 0.97]},
+        "MeshRenderer": {"model": "models/pine_c"}
+      }
+    },
+    {
+      "name": "pine",
+      "components": {
+        "Transform": {"position": [33.842, 26.429, -99.942], "rotation": [0, 114, 0], "scale": [1.05, 1.05, 1.05]},
+        "MeshRenderer": {"model": "models/pine_a"}
+      }
+    },
+    {
+      "name": "pine",
+      "components": {
+        "Transform": {"position": [-38.415, 8.656, 3.472], "rotation": [0, 20, 0], "scale": [1.24, 1.24, 1.24]},
+        "MeshRenderer": {"model": "models/pine_a"}
+      }
+    },
+    {
+      "name": "pine",
+      "components": {
+        "Transform": {"position": [34.653, 37.928, -132.538], "rotation": [0, 239, 0], "scale": [0.87, 0.87, 0.87]},
+        "MeshRenderer": {"model": "models/pine_c"}
+      }
+    },
+    {
+      "name": "pine",
+      "components": {
+        "Transform": {"position": [47.483, 27.142, -88.613], "rotation": [0, 200, 0], "scale": [1.17, 1.17, 1.17]},
+        "MeshRenderer": {"model": "models/pine_b"}
+      }
+    },
+    {
+      "name": "pine",
+      "components": {
+        "Transform": {"position": [-46.417, 34.34, -133.943], "rotation": [0, 264, 0], "scale": [0.96, 0.96, 0.96]},
+        "MeshRenderer": {"model": "models/pine_a"}
+      }
+    },
+    {
+      "name": "pine",
+      "components": {
+        "Transform": {"position": [39.693, 11.51, -46.47], "rotation": [0, 93, 0], "scale": [1.15, 1.15, 1.15]},
+        "MeshRenderer": {"model": "models/pine_c"}
+      }
+    },
+    {
+      "name": "pine",
+      "components": {
+        "Transform": {"position": [-40.305, 28.476, -115.402], "rotation": [0, 37, 0], "scale": [1.21, 1.21, 1.21]},
+        "MeshRenderer": {"model": "models/pine_a"}
+      }
+    },
+    {
+      "name": "pine",
+      "components": {
+        "Transform": {"position": [25.218, 6.261, -45.059], "rotation": [0, 140, 0], "scale": [1.19, 1.19, 1.19]},
+        "MeshRenderer": {"model": "models/pine_a"}
+      }
+    },
+    {
+      "name": "pine",
+      "components": {
+        "Transform": {"position": [6.857, 4.75, -96.062], "rotation": [0, 100, 0], "scale": [1.07, 1.07, 1.07]},
+        "MeshRenderer": {"model": "models/pine_a"}
+      }
+    },
+    {
+      "name": "pine",
+      "components": {
+        "Transform": {"position": [-3.776, 38.092, -158.836], "rotation": [0, 144, 0], "scale": [1.16, 1.16, 1.16]},
+        "MeshRenderer": {"model": "models/pine_c"}
+      }
+    },
+    {
+      "name": "pine",
+      "components": {
+        "Transform": {"position": [23.123, -0.972, 25.679], "rotation": [0, 49, 0], "scale": [1.18, 1.18, 1.18]},
+        "MeshRenderer": {"model": "models/pine_c"}
+      }
+    },
+    {
+      "name": "pine",
+      "components": {
+        "Transform": {"position": [-32.355, 27.256, -126.154], "rotation": [0, 27, 0], "scale": [1.14, 1.14, 1.14]},
+        "MeshRenderer": {"model": "models/pine_b"}
+      }
+    },
+    {
+      "name": "pine",
+      "components": {
+        "Transform": {"position": [36.864, 10.106, -49.984], "rotation": [0, 129, 0], "scale": [0.91, 0.91, 0.91]},
+        "MeshRenderer": {"model": "models/pine_a"}
+      }
+    },
+    {
+      "name": "pine",
+      "components": {
+        "Transform": {"position": [-39.029, 29.624, -125.724], "rotation": [0, 19, 0], "scale": [1.22, 1.22, 1.22]},
+        "MeshRenderer": {"model": "models/pine_a"}
+      }
+    },
+    {
+      "name": "pine",
+      "components": {
+        "Transform": {"position": [-22.736, 14.79, -76.666], "rotation": [0, 46, 0], "scale": [1.13, 1.13, 1.13]},
+        "MeshRenderer": {"model": "models/pine_b"}
+      }
+    },
+    {
+      "name": "pine",
+      "components": {
+        "Transform": {"position": [18.219, 27.383, -113.294], "rotation": [0, 153, 0], "scale": [0.91, 0.91, 0.91]},
+        "MeshRenderer": {"model": "models/pine_a"}
+      }
+    },
+    {
+      "name": "pine",
+      "components": {
+        "Transform": {"position": [-27.425, 38.064, -158.495], "rotation": [0, 167, 0], "scale": [0.82, 0.82, 0.82]},
+        "MeshRenderer": {"model": "models/pine_c"}
+      }
+    },
+    {
+      "name": "pine",
+      "components": {
+        "Transform": {"position": [-38.684, 23.152, -78.815], "rotation": [0, 266, 0], "scale": [1.02, 1.02, 1.02]},
+        "MeshRenderer": {"model": "models/pine_b"}
+      }
+    },
+    {
+      "name": "pine",
+      "components": {
+        "Transform": {"position": [18.426, 37.966, -156.3], "rotation": [0, 282, 0], "scale": [0.89, 0.89, 0.89]},
+        "MeshRenderer": {"model": "models/pine_b"}
+      }
+    },
+    {
+      "name": "pine",
+      "components": {
+        "Transform": {"position": [25.397, 23.456, -99.838], "rotation": [0, 203, 0], "scale": [1.15, 1.15, 1.15]},
+        "MeshRenderer": {"model": "models/pine_a"}
+      }
+    },
+    {
+      "name": "pine",
+      "components": {
+        "Transform": {"position": [-9.932, 10.814, -71.593], "rotation": [0, 344, 0], "scale": [0.81, 0.81, 0.81]},
+        "MeshRenderer": {"model": "models/pine_b"}
+      }
+    },
+    {
+      "name": "pine",
+      "components": {
+        "Transform": {"position": [29.215, 39.765, -141.058], "rotation": [0, 27, 0], "scale": [0.91, 0.91, 0.91]},
+        "MeshRenderer": {"model": "models/pine_b"}
+      }
+    },
+    {
+      "name": "pine",
+      "components": {
+        "Transform": {"position": [-31.343, 25.106, -112.443], "rotation": [0, 8, 0], "scale": [1.0, 1.0, 1.0]},
+        "MeshRenderer": {"model": "models/pine_a"}
+      }
+    },
+    {
+      "name": "pine",
+      "components": {
+        "Transform": {"position": [-23.989, 2.997, -8.304], "rotation": [0, 127, 0], "scale": [1.07, 1.07, 1.07]},
+        "MeshRenderer": {"model": "models/pine_b"}
+      }
+    },
+    {
+      "name": "pine",
+      "components": {
+        "Transform": {"position": [20.845, 3.63, 10.484], "rotation": [0, 181, 0], "scale": [1.11, 1.11, 1.11]},
+        "MeshRenderer": {"model": "models/pine_b"}
+      }
+    },
+    {
+      "name": "pine",
+      "components": {
+        "Transform": {"position": [21.293, 5.085, -40.14], "rotation": [0, 52, 0], "scale": [0.87, 0.87, 0.87]},
+        "MeshRenderer": {"model": "models/pine_a"}
+      }
+    },
+    {
+      "name": "pine",
+      "components": {
+        "Transform": {"position": [9.621, 2.818, 19.668], "rotation": [0, 288, 0], "scale": [1.13, 1.13, 1.13]},
+        "MeshRenderer": {"model": "models/pine_a"}
+      }
+    },
+    {
+      "name": "pine",
+      "components": {
+        "Transform": {"position": [24.159, 39.847, -151.682], "rotation": [0, 302, 0], "scale": [1.06, 1.06, 1.06]},
+        "MeshRenderer": {"model": "models/pine_b"}
+      }
+    },
+    {
+      "name": "pine",
+      "components": {
+        "Transform": {"position": [-11.544, 0.935, 22.16], "rotation": [0, 67, 0], "scale": [0.97, 0.97, 0.97]},
+        "MeshRenderer": {"model": "models/pine_a"}
+      }
+    },
+    {
+      "name": "pine",
+      "components": {
+        "Transform": {"position": [-27.614, 24.041, -108.151], "rotation": [0, 90, 0], "scale": [1.06, 1.06, 1.06]},
+        "MeshRenderer": {"model": "models/pine_c"}
+      }
+    },
+    {
+      "name": "pine",
+      "components": {
+        "Transform": {"position": [7.509, 6.428, -81.979], "rotation": [0, 312, 0], "scale": [0.91, 0.91, 0.91]},
+        "MeshRenderer": {"model": "models/pine_c"}
+      }
+    },
+    {
+      "name": "pine",
+      "components": {
+        "Transform": {"position": [-23.449, 3.707, -25.65], "rotation": [0, 166, 0], "scale": [0.95, 0.95, 0.95]},
+        "MeshRenderer": {"model": "models/pine_a"}
+      }
+    },
+    {
+      "name": "pine",
+      "components": {
+        "Transform": {"position": [-30.175, 19.429, -75.115], "rotation": [0, 118, 0], "scale": [1.23, 1.23, 1.23]},
+        "MeshRenderer": {"model": "models/pine_a"}
+      }
+    },
+    {
+      "name": "pine",
+      "components": {
+        "Transform": {"position": [14.772, 26.409, -119.558], "rotation": [0, 22, 0], "scale": [0.93, 0.93, 0.93]},
+        "MeshRenderer": {"model": "models/pine_a"}
+      }
+    },
+    {
+      "name": "pine",
+      "components": {
+        "Transform": {"position": [12.912, 4.005, -9.473], "rotation": [0, 222, 0], "scale": [0.88, 0.88, 0.88]},
+        "MeshRenderer": {"model": "models/pine_c"}
+      }
+    },
+    {
+      "name": "pine",
+      "components": {
+        "Transform": {"position": [15.064, 31.075, -139.77], "rotation": [0, 305, 0], "scale": [1.22, 1.22, 1.22]},
+        "MeshRenderer": {"model": "models/pine_b"}
+      }
+    },
+    {
+      "name": "pine",
+      "components": {
+        "Transform": {"position": [-44.319, 32.785, -98.923], "rotation": [0, 249, 0], "scale": [0.82, 0.82, 0.82]},
+        "MeshRenderer": {"model": "models/pine_b"}
+      }
+    },
+    {
+      "name": "pine",
+      "components": {
+        "Transform": {"position": [-35.365, 31.441, -138.3], "rotation": [0, 306, 0], "scale": [0.92, 0.92, 0.92]},
+        "MeshRenderer": {"model": "models/pine_b"}
+      }
+    },
+    {
+      "name": "pine",
+      "components": {
+        "Transform": {"position": [-29.86, 17.04, -86.16], "rotation": [0, 116, 0], "scale": [0.87, 0.87, 0.87]},
+        "MeshRenderer": {"model": "models/pine_a"}
+      }
+    },
+    {
+      "name": "pine",
+      "components": {
+        "Transform": {"position": [30.368, 38.043, -134.266], "rotation": [0, 107, 0], "scale": [1.11, 1.11, 1.11]},
+        "MeshRenderer": {"model": "models/pine_b"}
+      }
+    },
+    {
+      "name": "pine",
+      "components": {
+        "Transform": {"position": [53.402, 30.919, -87.886], "rotation": [0, 107, 0], "scale": [0.9, 0.9, 0.9]},
+        "MeshRenderer": {"model": "models/pine_a"}
+      }
+    },
+    {
+      "name": "pine",
+      "components": {
+        "Transform": {"position": [-3.23, 6.395, -66.715], "rotation": [0, 138, 0], "scale": [1.04, 1.04, 1.04]},
+        "MeshRenderer": {"model": "models/pine_b"}
+      }
+    },
+    {
+      "name": "pine",
+      "components": {
+        "Transform": {"position": [55.683, 29.988, -80.798], "rotation": [0, 252, 0], "scale": [1.12, 1.12, 1.12]},
+        "MeshRenderer": {"model": "models/pine_a"}
+      }
+    },
+    {
+      "name": "pine",
+      "components": {
+        "Transform": {"position": [-33.765, 11.325, -48.503], "rotation": [0, 317, 0], "scale": [1.08, 1.08, 1.08]},
+        "MeshRenderer": {"model": "models/pine_a"}
+      }
+    },
+    {
+      "name": "pine",
+      "components": {
+        "Transform": {"position": [64.787, 24.965, -53.264], "scale": [1.03, 1.03, 1.03]},
+        "MeshRenderer": {"model": "models/pine_a"}
+      }
+    },
+    {
+      "name": "pine",
+      "components": {
+        "Transform": {"position": [58.237, 32.368, -85.016], "rotation": [0, 239, 0], "scale": [1.03, 1.03, 1.03]},
+        "MeshRenderer": {"model": "models/pine_c"}
+      }
+    },
+    {
+      "name": "pine",
+      "components": {
+        "Transform": {"position": [1.269, 36.021, -154.141], "rotation": [0, 264, 0], "scale": [1.18, 1.18, 1.18]},
+        "MeshRenderer": {"model": "models/pine_a"}
+      }
+    },
+    {
+      "name": "pine",
+      "components": {
+        "Transform": {"position": [-18.032, 40.39, -165.278], "rotation": [0, 60, 0], "scale": [0.9, 0.9, 0.9]},
+        "MeshRenderer": {"model": "models/pine_a"}
+      }
+    },
+    {
+      "name": "pine",
+      "components": {
+        "Transform": {"position": [-31.933, 6.909, -3.362], "rotation": [0, 149, 0], "scale": [1.24, 1.24, 1.24]},
+        "MeshRenderer": {"model": "models/pine_a"}
+      }
+    },
+    {
+      "name": "pine",
+      "components": {
+        "Transform": {"position": [43.738, 7.103, -74.933], "rotation": [0, 65, 0], "scale": [0.96, 0.96, 0.96]},
+        "MeshRenderer": {"model": "models/pine_a"}
+      }
+    },
+    {
+      "name": "pine",
+      "components": {
+        "Transform": {"position": [-9.321, 3.962, 12.198], "rotation": [0, 170, 0], "scale": [0.83, 0.83, 0.83]},
+        "MeshRenderer": {"model": "models/pine_c"}
+      }
+    },
+    {
+      "name": "pine",
+      "components": {
+        "Transform": {"position": [25.429, 22.065, -95.56], "rotation": [0, 101, 0], "scale": [1.14, 1.14, 1.14]},
+        "MeshRenderer": {"model": "models/pine_a"}
+      }
+    },
+    {
+      "name": "pine",
+      "components": {
+        "Transform": {"position": [33.098, 34.879, -122.93], "rotation": [0, 331, 0], "scale": [0.81, 0.81, 0.81]},
+        "MeshRenderer": {"model": "models/pine_b"}
+      }
+    },
+    {
+      "name": "pine",
+      "components": {
+        "Transform": {"position": [-48.79, 38.13, -93.947], "rotation": [0, 11, 0], "scale": [0.93, 0.93, 0.93]},
+        "MeshRenderer": {"model": "models/pine_a"}
+      }
+    },
+    {
+      "name": "pine",
+      "components": {
+        "Transform": {"position": [46.895, 16.37, -50.28], "rotation": [0, 216, 0], "scale": [1.15, 1.15, 1.15]},
+        "MeshRenderer": {"model": "models/pine_a"}
+      }
+    },
+    {
+      "name": "pine",
+      "components": {
+        "Transform": {"position": [-11.115, 2.976, 18.696], "rotation": [0, 347, 0], "scale": [0.97, 0.97, 0.97]},
+        "MeshRenderer": {"model": "models/pine_c"}
+      }
+    },
+    {
+      "name": "pine",
+      "components": {
+        "Transform": {"position": [37.585, 24.573, -90.22], "rotation": [0, 192, 0], "scale": [1.15, 1.15, 1.15]},
+        "MeshRenderer": {"model": "models/pine_b"}
+      }
+    },
+    {
+      "name": "pine",
+      "components": {
+        "Transform": {"position": [-35.759, 8.856, -26.469], "rotation": [0, 148, 0], "scale": [1.05, 1.05, 1.05]},
+        "MeshRenderer": {"model": "models/pine_b"}
+      }
+    },
+    {
+      "name": "pine",
+      "components": {
+        "Transform": {"position": [12.092, 4.152, 11.564], "rotation": [0, 73, 0], "scale": [0.9, 0.9, 0.9]},
+        "MeshRenderer": {"model": "models/pine_a"}
+      }
+    },
+    {
+      "name": "pine",
+      "components": {
+        "Transform": {"position": [-35.004, 6.473, 16.028], "rotation": [0, 145, 0], "scale": [1.15, 1.15, 1.15]},
+        "MeshRenderer": {"model": "models/pine_c"}
+      }
+    },
+    {
+      "name": "pine",
+      "components": {
+        "Transform": {"position": [-23.722, 26.069, -119.156], "rotation": [0, 236, 0], "scale": [1.11, 1.11, 1.11]},
+        "MeshRenderer": {"model": "models/pine_a"}
+      }
+    },
+    {
+      "name": "pine",
+      "components": {
+        "Transform": {"position": [-18.534, 8.087, -55.779], "rotation": [0, 4, 0], "scale": [0.8, 0.8, 0.8]},
+        "MeshRenderer": {"model": "models/pine_a"}
+      }
+    },
+    {
+      "name": "pine",
+      "components": {
+        "Transform": {"position": [28.744, 28.616, -111.103], "rotation": [0, 7, 0], "scale": [1.0, 1.0, 1.0]},
+        "MeshRenderer": {"model": "models/pine_b"}
+      }
+    },
+    {
+      "name": "pine",
+      "components": {
+        "Transform": {"position": [-31.751, 33.395, -145.308], "rotation": [0, 353, 0], "scale": [0.84, 0.84, 0.84]},
+        "MeshRenderer": {"model": "models/pine_b"}
+      }
+    },
+    {
+      "name": "pine",
+      "components": {
+        "Transform": {"position": [-33.224, 28.784, -133.424], "rotation": [0, 119, 0], "scale": [0.84, 0.84, 0.84]},
+        "MeshRenderer": {"model": "models/pine_b"}
+      }
+    },
+    {
+      "name": "pine",
+      "components": {
+        "Transform": {"position": [-41.957, 9.221, 6.342], "rotation": [0, 76, 0], "scale": [0.94, 0.94, 0.94]},
+        "MeshRenderer": {"model": "models/pine_a"}
+      }
+    },
+    {
+      "name": "pine",
+      "components": {
+        "Transform": {"position": [36.554, 7.846, -20.596], "rotation": [0, 285, 0], "scale": [0.81, 0.81, 0.81]},
+        "MeshRenderer": {"model": "models/pine_b"}
+      }
+    },
+    {
+      "name": "pine",
+      "components": {
+        "Transform": {"position": [-22.45, 12.254, -88.787], "rotation": [0, 218, 0], "scale": [1.12, 1.12, 1.12]},
+        "MeshRenderer": {"model": "models/pine_c"}
+      }
+    },
+    {
+      "name": "pine",
+      "components": {
+        "Transform": {"position": [-33.234, 17.892, -62.345], "rotation": [0, 304, 0], "scale": [0.86, 0.86, 0.86]},
+        "MeshRenderer": {"model": "models/pine_c"}
+      }
+    },
+    {
+      "name": "pine",
+      "components": {
+        "Transform": {"position": [24.189, 2.986, -13.686], "rotation": [0, 168, 0], "scale": [1.07, 1.07, 1.07]},
+        "MeshRenderer": {"model": "models/pine_a"}
+      }
+    },
+    {
+      "name": "pine",
+      "components": {
+        "Transform": {"position": [-7.149, 7.077, -58.023], "rotation": [0, 328, 0], "scale": [1.16, 1.16, 1.16]},
+        "MeshRenderer": {"model": "models/pine_c"}
+      }
+    },
+    {
+      "name": "pine",
+      "components": {
+        "Transform": {"position": [1.872, 5.892, -76.476], "rotation": [0, 212, 0], "scale": [0.91, 0.91, 0.91]},
+        "MeshRenderer": {"model": "models/pine_b"}
+      }
+    },
+    {
+      "name": "pine",
+      "components": {
+        "Transform": {"position": [5.456, 34.355, -152.874], "rotation": [0, 244, 0], "scale": [1.08, 1.08, 1.08]},
+        "MeshRenderer": {"model": "models/pine_a"}
+      }
+    },
+    {
+      "name": "pine",
+      "components": {
+        "Transform": {"position": [23.896, 29.393, -119.917], "rotation": [0, 352, 0], "scale": [0.95, 0.95, 0.95]},
+        "MeshRenderer": {"model": "models/pine_c"}
+      }
+    },
+    {
+      "name": "pine",
+      "components": {
+        "Transform": {"position": [-50.583, 40.525, -90.251], "rotation": [0, 322, 0], "scale": [1.01, 1.01, 1.01]},
+        "MeshRenderer": {"model": "models/pine_b"}
+      }
+    },
+    {
+      "name": "pine",
+      "components": {
+        "Transform": {"position": [-7.711, 38.358, -159.498], "rotation": [0, 231, 0], "scale": [1.12, 1.12, 1.12]},
+        "MeshRenderer": {"model": "models/pine_b"}
+      }
+    },
+    {
+      "name": "pine",
+      "components": {
+        "Transform": {"position": [65.034, 15.815, -65.458], "rotation": [0, 330, 0], "scale": [1.18, 1.18, 1.18]},
+        "MeshRenderer": {"model": "models/pine_a"}
+      }
+    },
+    {
+      "name": "pine",
+      "components": {
+        "Transform": {"position": [-28.347, 17.05, -64.896], "rotation": [0, 174, 0], "scale": [1.1, 1.1, 1.1]},
+        "MeshRenderer": {"model": "models/pine_a"}
+      }
+    },
+    {
+      "name": "pine",
+      "components": {
+        "Transform": {"position": [52.993, 10.421, -74.218], "rotation": [0, 137, 0], "scale": [0.9, 0.9, 0.9]},
+        "MeshRenderer": {"model": "models/pine_a"}
+      }
+    },
+    {
+      "name": "pine",
+      "components": {
+        "Transform": {"position": [17.497, 35.85, -152.833], "rotation": [0, 112, 0], "scale": [0.87, 0.87, 0.87]},
+        "MeshRenderer": {"model": "models/pine_b"}
+      }
+    },
+    {
+      "name": "pine",
+      "components": {
+        "Transform": {"position": [46.441, 15.352, -46.112], "rotation": [0, 92, 0], "scale": [0.97, 0.97, 0.97]},
+        "MeshRenderer": {"model": "models/pine_a"}
+      }
+    },
+    {
+      "name": "pine",
+      "components": {
+        "Transform": {"position": [-31.636, 5.007, 18.122], "rotation": [0, 188, 0], "scale": [1.01, 1.01, 1.01]},
+        "MeshRenderer": {"model": "models/pine_a"}
+      }
+    },
+    {
+      "name": "pine",
+      "components": {
+        "Transform": {"position": [40.506, 44.643, -147.22], "rotation": [0, 53, 0], "scale": [0.86, 0.86, 0.86]},
+        "MeshRenderer": {"model": "models/pine_a"}
+      }
+    },
+    {
+      "name": "pine",
+      "components": {
+        "Transform": {"position": [-47.657, 38.71, -91.047], "rotation": [0, 127, 0], "scale": [0.93, 0.93, 0.93]},
+        "MeshRenderer": {"model": "models/pine_a"}
+      }
+    },
+    {
+      "name": "pine",
+      "components": {
+        "Transform": {"position": [29.867, 33.984, -123.424], "rotation": [0, 150, 0], "scale": [0.84, 0.84, 0.84]},
+        "MeshRenderer": {"model": "models/pine_a"}
+      }
+    },
+    {
+      "name": "pine",
+      "components": {
+        "Transform": {"position": [-35.27, 28.934, -130.359], "rotation": [0, 192, 0], "scale": [1.09, 1.09, 1.09]},
+        "MeshRenderer": {"model": "models/pine_b"}
+      }
+    },
+    {
+      "name": "pine",
+      "components": {
+        "Transform": {"position": [-15.432, 4.123, -25.444], "rotation": [0, 230, 0], "scale": [1.09, 1.09, 1.09]},
+        "MeshRenderer": {"model": "models/pine_a"}
+      }
+    },
+    {
+      "name": "pine",
+      "components": {
+        "Transform": {"position": [21.037, 27.928, -112.174], "rotation": [0, 213, 0], "scale": [0.94, 0.94, 0.94]},
+        "MeshRenderer": {"model": "models/pine_a"}
+      }
+    },
+    {
+      "name": "pine",
+      "components": {
+        "Transform": {"position": [-5.483, 42.899, -167.24], "rotation": [0, 95, 0], "scale": [1.09, 1.09, 1.09]},
+        "MeshRenderer": {"model": "models/pine_a"}
+      }
+    },
+    {
+      "name": "pine",
+      "components": {
+        "Transform": {"position": [36.832, 8.701, -11.844], "rotation": [0, 19, 0], "scale": [0.89, 0.89, 0.89]},
+        "MeshRenderer": {"model": "models/pine_b"}
+      }
+    },
+    {
+      "name": "pine",
+      "components": {
+        "Transform": {"position": [-19.076, 3.329, -4.491], "rotation": [0, 124, 0], "scale": [0.93, 0.93, 0.93]},
+        "MeshRenderer": {"model": "models/pine_a"}
+      }
+    },
+    {
+      "name": "pine",
+      "components": {
+        "Transform": {"position": [-11.537, 7.499, -54.88], "rotation": [0, 10, 0], "scale": [0.93, 0.93, 0.93]},
+        "MeshRenderer": {"model": "models/pine_a"}
+      }
+    },
+    {
+      "name": "pine",
+      "components": {
+        "Transform": {"position": [-16.239, 3.323, 13.994], "rotation": [0, 287, 0], "scale": [0.89, 0.89, 0.89]},
+        "MeshRenderer": {"model": "models/pine_b"}
+      }
+    },
+    {
+      "name": "pine",
+      "components": {
+        "Transform": {"position": [12.549, 24.774, -113.448], "rotation": [0, 290, 0], "scale": [0.87, 0.87, 0.87]},
+        "MeshRenderer": {"model": "models/pine_c"}
+      }
+    },
+    {
+      "name": "pine",
+      "components": {
+        "Transform": {"position": [34.498, 6.091, 19.654], "rotation": [0, 343, 0], "scale": [0.89, 0.89, 0.89]},
+        "MeshRenderer": {"model": "models/pine_c"}
+      }
+    },
+    {
+      "name": "pine",
+      "components": {
+        "Transform": {"position": [28.191, 5.632, -5.488], "rotation": [0, 298, 0], "scale": [0.89, 0.89, 0.89]},
+        "MeshRenderer": {"model": "models/pine_c"}
+      }
+    },
+    {
+      "name": "pine",
+      "components": {
+        "Transform": {"position": [-47.26, 43.451, -155.742], "rotation": [0, 11, 0], "scale": [0.94, 0.94, 0.94]},
+        "MeshRenderer": {"model": "models/pine_b"}
+      }
+    },
+    {
+      "name": "pine",
+      "components": {
+        "Transform": {"position": [-12.344, 39.848, -163.37], "rotation": [0, 69, 0], "scale": [1.14, 1.14, 1.14]},
+        "MeshRenderer": {"model": "models/pine_b"}
+      }
+    },
+    {
+      "name": "pine",
+      "components": {
+        "Transform": {"position": [59.829, 12.845, -71.793], "rotation": [0, 7, 0], "scale": [1.06, 1.06, 1.06]},
+        "MeshRenderer": {"model": "models/pine_a"}
+      }
+    },
+    {
+      "name": "pine",
+      "components": {
+        "Transform": {"position": [17.696, 4.191, 11.276], "rotation": [0, 26, 0], "scale": [0.89, 0.89, 0.89]},
+        "MeshRenderer": {"model": "models/pine_b"}
+      }
+    },
+    {
+      "name": "pine",
+      "components": {
+        "Transform": {"position": [-40.347, 29.609, -122.043], "rotation": [0, 251, 0], "scale": [0.84, 0.84, 0.84]},
+        "MeshRenderer": {"model": "models/pine_b"}
+      }
+    },
+    {
+      "name": "pine",
+      "components": {
+        "Transform": {"position": [2.632, 40.367, -163.157], "rotation": [0, 212, 0], "scale": [1.0, 1.0, 1.0]},
+        "MeshRenderer": {"model": "models/pine_a"}
+      }
+    },
+    {
+      "name": "pine",
+      "components": {
+        "Transform": {"position": [21.554, 31.474, -126.873], "rotation": [0, 231, 0], "scale": [0.87, 0.87, 0.87]},
+        "MeshRenderer": {"model": "models/pine_a"}
+      }
+    },
+    {
+      "name": "pine",
+      "components": {
+        "Transform": {"position": [-33.633, 18.512, -87.112], "rotation": [0, 171, 0], "scale": [1.14, 1.14, 1.14]},
+        "MeshRenderer": {"model": "models/pine_a"}
+      }
+    },
+    {
+      "name": "pine",
+      "components": {
+        "Transform": {"position": [-33.73, 7.578, -11.079], "rotation": [0, 83, 0], "scale": [1.12, 1.12, 1.12]},
+        "MeshRenderer": {"model": "models/pine_c"}
+      }
+    },
+    {
+      "name": "pine",
+      "components": {
+        "Transform": {"position": [18.344, 5.706, -49.678], "rotation": [0, 290, 0], "scale": [1.14, 1.14, 1.14]},
+        "MeshRenderer": {"model": "models/pine_a"}
+      }
+    },
+    {
+      "name": "pine",
+      "components": {
+        "Transform": {"position": [-20.007, 36.551, -155.718], "rotation": [0, 331, 0], "scale": [1.0, 1.0, 1.0]},
+        "MeshRenderer": {"model": "models/pine_a"}
+      }
+    },
+    {
+      "name": "pine",
+      "components": {
+        "Transform": {"position": [-27.208, 25.987, -120.696], "rotation": [0, 244, 0], "scale": [1.12, 1.12, 1.12]},
+        "MeshRenderer": {"model": "models/pine_b"}
+      }
+    },
+    {
+      "name": "pine",
+      "components": {
+        "Transform": {"position": [11.955, 23.288, -100.264], "rotation": [0, 167, 0], "scale": [0.92, 0.92, 0.92]},
+        "MeshRenderer": {"model": "models/pine_b"}
+      }
+    },
+    {
+      "name": "pine",
+      "components": {
+        "Transform": {"position": [-29.44, 39.286, -160.789], "rotation": [0, 42, 0], "scale": [1.12, 1.12, 1.12]},
+        "MeshRenderer": {"model": "models/pine_a"}
+      }
+    },
+    {
+      "name": "pine",
+      "components": {
+        "Transform": {"position": [-35.995, 8.396, -3.452], "rotation": [0, 208, 0], "scale": [0.8, 0.8, 0.8]},
+        "MeshRenderer": {"model": "models/pine_a"}
+      }
+    },
+    {
+      "name": "pine",
+      "components": {
+        "Transform": {"position": [-27.931, 23.419, -103.742], "rotation": [0, 279, 0], "scale": [1.22, 1.22, 1.22]},
+        "MeshRenderer": {"model": "models/pine_b"}
+      }
+    },
+    {
+      "name": "pine",
+      "components": {
+        "Transform": {"position": [49.665, 18.77, -47.467], "rotation": [0, 344, 0], "scale": [0.91, 0.91, 0.91]},
+        "MeshRenderer": {"model": "models/pine_b"}
+      }
+    },
+    {
+      "name": "pine",
+      "components": {
+        "Transform": {"position": [38.067, 6.784, -78.693], "rotation": [0, 129, 0], "scale": [0.89, 0.89, 0.89]},
+        "MeshRenderer": {"model": "models/pine_b"}
+      }
+    },
+    {
+      "name": "pine",
+      "components": {
+        "Transform": {"position": [7.604, 22.881, -108.25], "rotation": [0, 168, 0], "scale": [0.88, 0.88, 0.88]},
+        "MeshRenderer": {"model": "models/pine_a"}
+      }
+    },
+    {
+      "name": "pine",
+      "components": {
+        "Transform": {"position": [-25.298, 15.653, -79.753], "rotation": [0, 134, 0], "scale": [0.9, 0.9, 0.9]},
+        "MeshRenderer": {"model": "models/pine_b"}
+      }
+    },
+    {
+      "name": "pine",
+      "components": {
+        "Transform": {"position": [23.361, 44.388, -165.451], "scale": [0.9, 0.9, 0.9]},
+        "MeshRenderer": {"model": "models/pine_b"}
+      }
+    },
+    {
+      "name": "pine",
+      "components": {
+        "Transform": {"position": [5.171, 24.435, -114.167], "rotation": [0, 151, 0], "scale": [1.06, 1.06, 1.06]},
+        "MeshRenderer": {"model": "models/pine_b"}
+      }
+    },
+    {
+      "name": "pine",
+      "components": {
+        "Transform": {"position": [-49.764, 42.636, -151.164], "rotation": [0, 277, 0], "scale": [0.89, 0.89, 0.89]},
+        "MeshRenderer": {"model": "models/pine_c"}
+      }
+    },
+    {
+      "name": "pine",
+      "components": {
+        "Transform": {"position": [45.469, 7.076, -72.457], "rotation": [0, 308, 0], "scale": [1.23, 1.23, 1.23]},
+        "MeshRenderer": {"model": "models/pine_b"}
+      }
+    },
+    {
+      "name": "pine",
+      "components": {
+        "Transform": {"position": [30.681, 5.352, -16.735], "rotation": [0, 210, 0], "scale": [1.21, 1.21, 1.21]},
+        "MeshRenderer": {"model": "models/pine_a"}
+      }
+    },
+    {
+      "name": "pine",
+      "components": {
+        "Transform": {"position": [24.028, 41.343, -157.141], "rotation": [0, 43, 0], "scale": [1.15, 1.15, 1.15]},
+        "MeshRenderer": {"model": "models/pine_b"}
+      }
+    },
+    {
+      "name": "pine",
+      "components": {
+        "Transform": {"position": [-26.045, 9.233, -50.448], "rotation": [0, 346, 0], "scale": [0.84, 0.84, 0.84]},
+        "MeshRenderer": {"model": "models/pine_b"}
+      }
+    },
+    {
+      "name": "pine",
+      "components": {
+        "Transform": {"position": [15.241, 5.857, -53.438], "rotation": [0, 52, 0], "scale": [1.02, 1.02, 1.02]},
+        "MeshRenderer": {"model": "models/pine_b"}
+      }
+    },
+    {
+      "name": "rock",
+      "components": {
+        "Transform": {"position": [-10.197, -0.1, -23.346], "rotation": [0, 34, 0], "scale": [0.7, 0.7, 0.7]},
+        "MeshRenderer": {"model": "models/rock_a"},
+        "Collider3D": {"shape": "convex", "model": "models/rock_a"}
+      }
+    },
+    {
+      "name": "rock",
+      "components": {
+        "Transform": {"position": [28.954, 2.9, -54.332], "rotation": [0, 77, 0], "scale": [0.68, 0.68, 0.68]},
+        "MeshRenderer": {"model": "models/rock_b"},
+        "Collider3D": {"shape": "convex", "model": "models/rock_b"}
+      }
+    },
+    {
+      "name": "rock",
+      "components": {
+        "Transform": {"position": [-13.187, -0.1, -1.71], "rotation": [0, 7, 0], "scale": [0.7, 0.7, 0.7]},
+        "MeshRenderer": {"model": "models/rock_a"},
+        "Collider3D": {"shape": "convex", "model": "models/rock_a"}
+      }
+    },
+    {
+      "name": "pine",
+      "components": {
+        "Transform": {"position": [5.275, 18.9, -135.213], "rotation": [0, 314, 0], "scale": [0.86, 0.86, 0.86]},
+        "MeshRenderer": {"model": "models/pine_c"},
+        "Collider3D": {"shape": "cylinder", "size": [0.6, 3, 0.6], "offset": [0, 1.5, 0], "layer": "thin"}
+      }
+    },
+    {
+      "name": "pine",
+      "components": {
+        "Transform": {"position": [12.497, -0.1, -2.622], "rotation": [0, 314, 0], "scale": [0.73, 0.73, 0.73]},
+        "MeshRenderer": {"model": "models/pine_c"},
+        "Collider3D": {"shape": "cylinder", "size": [0.6, 3, 0.6], "offset": [0, 1.5, 0], "layer": "thin"}
+      }
+    },
+    {
+      "name": "pine",
+      "components": {
+        "Transform": {"position": [5.002, 18.9, -131.03], "rotation": [0, 62, 0], "scale": [0.63, 0.63, 0.63]},
+        "MeshRenderer": {"model": "models/pine_c"},
+        "Collider3D": {"shape": "cylinder", "size": [0.6, 3, 0.6], "offset": [0, 1.5, 0], "layer": "thin"}
+      }
+    },
+    {
+      "name": "pine",
+      "components": {
+        "Transform": {"position": [-4.285, 18.9, -149.681], "rotation": [0, 359, 0], "scale": [0.84, 0.84, 0.84]},
+        "MeshRenderer": {"model": "models/pine_c"},
+        "Collider3D": {"shape": "cylinder", "size": [0.6, 3, 0.6], "offset": [0, 1.5, 0], "layer": "thin"}
+      }
+    },
+    {
+      "name": "rock",
+      "components": {
+        "Transform": {"position": [11.539, -0.1, -44.966], "rotation": [0, 248, 0], "scale": [0.69, 0.69, 0.69]},
+        "MeshRenderer": {"model": "models/rock_b"},
+        "Collider3D": {"shape": "convex", "model": "models/rock_b"}
+      }
+    },
+    {
+      "name": "pine",
+      "components": {
+        "Transform": {"position": [-1.555, 14.9, -96.544], "rotation": [0, 219, 0], "scale": [0.62, 0.62, 0.62]},
+        "MeshRenderer": {"model": "models/pine_c"},
+        "Collider3D": {"shape": "cylinder", "size": [0.6, 3, 0.6], "offset": [0, 1.5, 0], "layer": "thin"}
+      }
+    },
+    {
+      "name": "rock",
+      "components": {
+        "Transform": {"position": [-6.362, -0.1, -21.226], "rotation": [0, 15, 0], "scale": [0.77, 0.77, 0.77]},
+        "MeshRenderer": {"model": "models/rock_b"},
+        "Collider3D": {"shape": "convex", "model": "models/rock_b"}
+      }
+    },
+    {
+      "name": "rock",
+      "components": {
+        "Transform": {"position": [9.269, -0.1, -49.864], "rotation": [0, 34, 0], "scale": [0.69, 0.69, 0.69]},
+        "MeshRenderer": {"model": "models/rock_c"},
+        "Collider3D": {"shape": "convex", "model": "models/rock_c"}
+      }
+    },
+    {
+      "name": "rock",
+      "components": {
+        "Transform": {"position": [10.037, 18.9, -145.936], "rotation": [0, 325, 0], "scale": [0.57, 0.57, 0.57]},
+        "MeshRenderer": {"model": "models/rock_b"},
+        "Collider3D": {"shape": "convex", "model": "models/rock_b"}
+      }
+    },
+    {
+      "name": "pine",
+      "components": {
+        "Transform": {"position": [39.705, 2.9, -66.505], "rotation": [0, 78, 0], "scale": [0.8, 0.8, 0.8]},
+        "MeshRenderer": {"model": "models/pine_c"},
+        "Collider3D": {"shape": "cylinder", "size": [0.6, 3, 0.6], "offset": [0, 1.5, 0], "layer": "thin"}
+      }
+    },
+    {
+      "name": "pine",
+      "components": {
+        "Transform": {"position": [13.161, -0.1, 0.651], "scale": [0.68, 0.68, 0.68]},
+        "MeshRenderer": {"model": "models/pine_c"},
+        "Collider3D": {"shape": "cylinder", "size": [0.6, 3, 0.6], "offset": [0, 1.5, 0], "layer": "thin"}
+      }
+    },
+    {
+      "name": "rock",
+      "components": {
+        "Transform": {"position": [-0.025, 18.9, -123.549], "rotation": [0, 6, 0], "scale": [0.47, 0.47, 0.47]},
+        "MeshRenderer": {"model": "models/rock_b"},
+        "Collider3D": {"shape": "convex", "model": "models/rock_b"}
+      }
+    },
+    {
+      "name": "rock",
+      "components": {
+        "Transform": {"position": [4.485, -0.1, 12.495], "rotation": [0, 313, 0], "scale": [0.57, 0.57, 0.57]},
+        "MeshRenderer": {"model": "models/rock_b"},
+        "Collider3D": {"shape": "convex", "model": "models/rock_b"}
+      }
+    },
+    {
+      "name": "pine",
+      "components": {
+        "Transform": {"position": [-15.51, 18.9, -149.136], "rotation": [0, 276, 0], "scale": [0.89, 0.89, 0.89]},
+        "MeshRenderer": {"model": "models/pine_c"},
+        "Collider3D": {"shape": "cylinder", "size": [0.6, 3, 0.6], "offset": [0, 1.5, 0], "layer": "thin"}
+      }
+    },
+    {
+      "name": "pine",
+      "components": {
+        "Transform": {"position": [9.937, -0.1, 8.785], "rotation": [0, 325, 0], "scale": [0.76, 0.76, 0.76]},
+        "MeshRenderer": {"model": "models/pine_c"},
+        "Collider3D": {"shape": "cylinder", "size": [0.6, 3, 0.6], "offset": [0, 1.5, 0], "layer": "thin"}
+      }
+    },
+    {
+      "name": "pine",
+      "components": {
+        "Transform": {"position": [-10.787, -0.1, -6.776], "rotation": [0, 205, 0], "scale": [0.84, 0.84, 0.84]},
+        "MeshRenderer": {"model": "models/pine_c"},
+        "Collider3D": {"shape": "cylinder", "size": [0.6, 3, 0.6], "offset": [0, 1.5, 0], "layer": "thin"}
+      }
+    },
+    {
+      "name": "rock",
+      "components": {
+        "Transform": {"position": [-6.951, -0.1, -11.394], "rotation": [0, 352, 0], "scale": [0.67, 0.67, 0.67]},
+        "MeshRenderer": {"model": "models/rock_a"},
+        "Collider3D": {"shape": "convex", "model": "models/rock_a"}
+      }
+    },
+    {
+      "name": "rock",
+      "components": {
+        "Transform": {"position": [-20.547, 14.9, -102.038], "rotation": [0, 182, 0], "scale": [0.46, 0.46, 0.46]},
+        "MeshRenderer": {"model": "models/rock_b"},
+        "Collider3D": {"shape": "convex", "model": "models/rock_b"}
+      }
+    },
+    {
+      "name": "pine",
+      "components": {
+        "Transform": {"position": [-2.554, 14.9, -109.919], "rotation": [0, 180, 0], "scale": [0.68, 0.68, 0.68]},
+        "MeshRenderer": {"model": "models/pine_c"},
+        "Collider3D": {"shape": "cylinder", "size": [0.6, 3, 0.6], "offset": [0, 1.5, 0], "layer": "thin"}
+      }
+    },
+    {
+      "name": "rock",
+      "components": {
+        "Transform": {"position": [20.976, 2.9, -53.867], "rotation": [0, 127, 0], "scale": [0.65, 0.65, 0.65]},
+        "MeshRenderer": {"model": "models/rock_b"},
+        "Collider3D": {"shape": "convex", "model": "models/rock_b"}
+      }
+    },
+    {
+      "name": "rock",
+      "components": {
+        "Transform": {"position": [-4.68, -0.1, 12.402], "rotation": [0, 188, 0], "scale": [0.72, 0.72, 0.72]},
+        "MeshRenderer": {"model": "models/rock_c"},
+        "Collider3D": {"shape": "convex", "model": "models/rock_c"}
+      }
+    },
+    {
+      "name": "rock",
+      "components": {
+        "Transform": {"position": [-2.842, -0.1, -17.1], "rotation": [0, 210, 0], "scale": [0.65, 0.65, 0.65]},
+        "MeshRenderer": {"model": "models/rock_a"},
+        "Collider3D": {"shape": "convex", "model": "models/rock_a"}
+      }
+    },
+    {
+      "name": "rock",
+      "components": {
+        "Transform": {"position": [-12.759, -0.1, 2.539], "rotation": [0, 50, 0], "scale": [0.65, 0.65, 0.65]},
+        "MeshRenderer": {"model": "models/rock_b"},
+        "Collider3D": {"shape": "convex", "model": "models/rock_b"}
+      }
+    },
+    {
+      "name": "pine",
+      "components": {
+        "Transform": {"position": [10.3, -0.1, -7.75], "rotation": [0, 119, 0], "scale": [0.8, 0.8, 0.8]},
+        "MeshRenderer": {"model": "models/pine_c"},
+        "Collider3D": {"shape": "cylinder", "size": [0.6, 3, 0.6], "offset": [0, 1.5, 0], "layer": "thin"}
+      }
+    },
+    {
+      "name": "rock",
+      "components": {
+        "Transform": {"position": [0.32, 14.9, -101.128], "rotation": [0, 305, 0], "scale": [0.51, 0.51, 0.51]},
+        "MeshRenderer": {"model": "models/rock_a"},
+        "Collider3D": {"shape": "convex", "model": "models/rock_a"}
+      }
+    },
+    {
+      "name": "far_house",
+      "tags": ["window", "stage_5"],
+      "components": {
+        "Transform": {"position": [36.6, -36.316, 134.635], "rotation": [0, 168, 0], "scale": [1.3, 1.3, 1.3]},
+        "MeshRenderer": {"model": "models/house_a", "cast_shadows": false}
+      }
+    },
+    {
+      "name": "far_house",
+      "tags": ["window", "stage_5"],
+      "components": {
+        "Transform": {"position": [-25.704, -22.207, 74.314], "rotation": [0, 185, 0], "scale": [1.3, 1.3, 1.3]},
+        "MeshRenderer": {"model": "models/house_b", "cast_shadows": false}
+      }
+    },
+    {
+      "name": "far_house",
+      "tags": ["window", "stage_5"],
+      "components": {
+        "Transform": {"position": [-13.996, -30.106, 102.678], "rotation": [0, 47, 0], "scale": [1.3, 1.3, 1.3]},
+        "MeshRenderer": {"model": "models/house_c", "cast_shadows": false}
+      }
+    },
+    {
+      "name": "far_house",
+      "tags": ["window", "stage_5"],
+      "components": {
+        "Transform": {"position": [-54.149, -36.178, 149.934], "rotation": [0, 16, 0], "scale": [1.3, 1.3, 1.3]},
+        "MeshRenderer": {"model": "models/house_a", "cast_shadows": false}
+      }
+    },
+    {
+      "name": "far_house",
+      "tags": ["window", "stage_5"],
+      "components": {
+        "Transform": {"position": [18.284, -26.009, 88.761], "rotation": [0, 101, 0], "scale": [1.3, 1.3, 1.3]},
+        "MeshRenderer": {"model": "models/house_b", "cast_shadows": false}
+      }
+    },
+    {
+      "name": "far_house",
+      "tags": ["window", "stage_5"],
+      "components": {
+        "Transform": {"position": [56.902, -35.903, 141.814], "rotation": [0, 156, 0], "scale": [1.3, 1.3, 1.3]},
+        "MeshRenderer": {"model": "models/house_c", "cast_shadows": false}
+      }
+    },
+    {
+      "name": "far_house",
+      "tags": ["window", "stage_5"],
+      "components": {
+        "Transform": {"position": [41.308, -24.433, 101.392], "rotation": [0, 226, 0], "scale": [1.3, 1.3, 1.3]},
+        "MeshRenderer": {"model": "models/house_a", "cast_shadows": false}
+      }
+    },
+    {
+      "name": "far_house",
+      "tags": ["window", "stage_5"],
+      "components": {
+        "Transform": {"position": [21.203, -22.101, 74.864], "rotation": [0, 177, 0], "scale": [1.3, 1.3, 1.3]},
+        "MeshRenderer": {"model": "models/house_b", "cast_shadows": false}
+      }
+    },
+    {
+      "name": "far_house",
+      "tags": ["window", "stage_5"],
+      "components": {
+        "Transform": {"position": [6.672, -27.51, 91.716], "rotation": [0, 130, 0], "scale": [1.3, 1.3, 1.3]},
+        "MeshRenderer": {"model": "models/house_c", "cast_shadows": false}
+      }
+    },
+    {
+      "name": "far_house",
+      "tags": ["window", "stage_5"],
+      "components": {
+        "Transform": {"position": [-52.294, -28.475, 124.335], "rotation": [0, 316, 0], "scale": [1.3, 1.3, 1.3]},
+        "MeshRenderer": {"model": "models/house_a", "cast_shadows": false}
+      }
+    },
+    {
+      "name": "far_house",
+      "tags": ["window", "stage_5"],
+      "components": {
+        "Transform": {"position": [44.411, -20.203, 88.185], "rotation": [0, 196, 0], "scale": [1.3, 1.3, 1.3]},
+        "MeshRenderer": {"model": "models/house_b", "cast_shadows": false}
+      }
+    },
+    {
+      "name": "far_house",
+      "tags": ["window", "stage_5"],
+      "components": {
+        "Transform": {"position": [44.663, -14.811, 71.481], "rotation": [0, 322, 0], "scale": [1.3, 1.3, 1.3]},
+        "MeshRenderer": {"model": "models/house_c", "cast_shadows": false}
+      }
+    },
+    {
+      "name": "far_house",
+      "tags": ["window", "stage_5"],
+      "components": {
+        "Transform": {"position": [24.899, -19.855, 70.096], "rotation": [0, 13, 0], "scale": [1.3, 1.3, 1.3]},
+        "MeshRenderer": {"model": "models/house_a", "cast_shadows": false}
+      }
+    },
+    {
+      "name": "far_house",
+      "tags": ["window", "stage_5"],
+      "components": {
+        "Transform": {"position": [-7.6, -27.198, 86.26], "rotation": [0, 181, 0], "scale": [1.3, 1.3, 1.3]},
+        "MeshRenderer": {"model": "models/house_b", "cast_shadows": false}
+      }
+    },
+    {
+      "name": "far_house",
+      "tags": ["window", "stage_5"],
+      "components": {
+        "Transform": {"position": [-21.007, -37.802, 134.497], "rotation": [0, 55, 0], "scale": [1.3, 1.3, 1.3]},
+        "MeshRenderer": {"model": "models/house_c", "cast_shadows": false}
+      }
+    },
+    {
+      "name": "far_house",
+      "tags": ["window", "stage_5"],
+      "components": {
+        "Transform": {"position": [-42.115, -32.009, 125.881], "rotation": [0, 113, 0], "scale": [1.3, 1.3, 1.3]},
+        "MeshRenderer": {"model": "models/house_a", "cast_shadows": false}
+      }
+    }
+  ]
+}

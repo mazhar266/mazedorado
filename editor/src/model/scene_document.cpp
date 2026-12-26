@@ -283,6 +283,9 @@ Result<void> SceneDocument::load(const Json& scene, AssetId id) {
         return loaded;
     }
     ++document_;
+    parts_.clear();
+    part_keys_.clear();
+    made_ids_.clear();  // an ID that is written in the file stays, also when nothing refers to it
     next.revision = next_revision_++;
     saved_revision_ = next.revision;
     state_ = std::move(next);

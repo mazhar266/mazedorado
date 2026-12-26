@@ -152,6 +152,7 @@ private:
         Icon3D kind = Icon3D::None;
         Vec2 place;  // pixels of the view
         float distance = 0.0f;
+        float radius = 0.0f;  // before the scale of the display
     };
     std::vector<Icon> icons() const;
     // The entity at this place: things on the screen, then icons, then meshes.

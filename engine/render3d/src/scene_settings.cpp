@@ -98,6 +98,7 @@ Result<void> read_field(const std::string& key, const Json& value, RenderSetting
     if (key == "bloom") return read(value, s.bloom, 0, 1);
     if (key == "anisotropy") return read(value, s.anisotropy, 1, 16);
     if (key == "lod_pixels") return read(value, s.lod_pixels, 0, 100);
+    if (key == "gpu_culling") return read(value, s.gpu_culling);
     if (key == "min_pixels") return read(value, s.min_pixels, 0, 100);
     if (key == "max_particles") return read(value, s.max_particles, 0, 200000);
     if (key == "max_lights") return read(value, s.max_lights, 0, 4096);

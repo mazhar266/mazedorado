@@ -17,3 +17,4 @@ maze_add_shaders(maze_render3d "${scene_shaders}/post.slang"
 maze_add_shaders(maze_render3d "${scene_shaders}/lines.slang" ENTRIES lineVertex:vertex lineFragment:fragment)
 maze_add_shaders(maze_render3d "${scene_shaders}/particles.slang"
     ENTRIES particleVertex:vertex particleFragment:fragment)
+maze_add_shaders(maze_render3d "${scene_shaders}/cull.slang" ENTRIES cullMain:compute)

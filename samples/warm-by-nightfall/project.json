@@ -1,0 +1,38 @@
+{
+  "version": 2,
+  "dimension": "3d",
+  "name": "Warm by Nightfall",
+  "id": "warm-by-nightfall",
+  "organization": "mazedorado",
+  "window": { "width": 1280, "height": 720, "resizable": true },
+  "clear_color": [6, 8, 18],
+  "start_scene": "scenes/mountain",
+  "physics_3d": { "gravity": [0, -19, 0] },
+  "graphics": { "quality": "high", "shadow_distance": 70 },
+  "input": {
+    "dead_zone": 0.18,
+    "actions": {
+      "jump": ["key:space", "pad:south"],
+      "breath": ["key:f", "mouse:left", "pad:west"],
+      "use": ["key:e", "mouse:right", "pad:east"],
+      "pause": ["key:escape", "key:p", "pad:start"],
+      "confirm": ["key:return", "key:space", "pad:south"],
+      "back": ["key:escape", "pad:east"],
+      "click": ["mouse:left"],
+      "menu_up": ["key:up", "key:w", "pad:dpad_up"],
+      "menu_down": ["key:down", "key:s", "pad:dpad_down"],
+      "menu_left": ["key:left", "key:a", "pad:dpad_left"],
+      "menu_right": ["key:right", "key:d", "pad:dpad_right"],
+      "any_key": ["key:w", "key:a", "key:s", "key:d", "key:up", "key:down", "key:left", "key:right", "key:space", "key:e", "key:f", "key:return"],
+      "any_button": ["pad:south", "pad:east", "pad:west", "pad:north", "pad:start", "pad:dpad_up", "pad:dpad_down", "pad:dpad_left", "pad:dpad_right"]
+    },
+    "axes": {
+      "move_x": { "negative": ["key:left", "key:a", "pad:dpad_left"], "positive": ["key:right", "key:d", "pad:dpad_right"], "analog": ["pad:left_x"] },
+      "move_z": { "negative": ["key:up", "key:w", "pad:dpad_up"], "positive": ["key:down", "key:s", "pad:dpad_down"], "analog": ["pad:left_y"] },
+      "look_x": { "analog": ["pad:right_x"] },
+      "look_y": { "analog": ["pad:right_y"] },
+      "stick_x": { "analog": ["pad:left_x"] },
+      "stick_z": { "analog": ["pad:left_y"] }
+    }
+  }
+}

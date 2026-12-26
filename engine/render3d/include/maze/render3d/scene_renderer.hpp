@@ -50,11 +50,14 @@ struct RenderSettings3D {
     bool ambient_occlusion = true;
     float ambient_occlusion_radius = 0.8f;  // metres
     float bloom = 0.04f;              // part of the light that spreads around bright places; 0: none
-    int anisotropy = 8;               // 1 to 16; sharpness of textures seen from the side
-    float lod_pixels = 1.0f;          // a simpler mesh is used when its error is smaller than this
-    float min_pixels = 1.0f;          // things that look smaller than this are not drawn; 0: all are
-    int max_particles = 50000;        // in one picture; the closest emitters come first
-    int max_lights = 1024;            // point and spot lights in one picture; the least important ones are left out
+    // Objects that stand still are kept on the graphics card, which decides by itself what is seen. For scenes with many
+    // thousands of objects. The picture is the same.
+    bool gpu_culling = false;
+    int anisotropy = 8;  // 1 to 16; sharpness of textures seen from the side
+    float lod_pixels = 1.0f;  // a simpler mesh is used when its error is smaller than this
+    float min_pixels = 1.0f;  // things that look smaller than this are not drawn; 0: all are
+    int max_particles = 50000;  // in one picture; the closest emitters come first
+    int max_lights = 1024;  // point and spot lights in one picture; the least important ones are left out
 
     static RenderSettings3D preset(Quality3D quality);
     bool operator==(const RenderSettings3D&) const = default;
@@ -65,12 +68,13 @@ Result<RenderSettings3D> parse_render_settings_3d(const Json& json);
 
 struct RenderStats3D {
     int draw_calls = 0;  // of all passes, shadows included
-    int objects = 0;     // mesh parts in the picture
-    int culled = 0;      // mesh parts outside of the picture
+    int objects = 0;  // mesh parts in the picture
+    int culled = 0;  // mesh parts outside of the picture
     int lights = 0;
     int shadow_maps = 0;
     int shadow_maps_drawn = 0;  // the others did not change since the last picture
     int particles = 0;
+    int gpu_objects = 0;  // of gpu_culling; not in `objects`, `culled` and `triangles`, which only the card knows
     std::uint64_t triangles = 0;  // of all passes
     double gpu_ms = 0.0;  // some frames old; 0 unless gpu::Device::set_timing is on
 };
@@ -80,7 +84,7 @@ struct SceneTarget3D {
     gpu::CommandList& commands;
     gpu::Texture
         texture;  // color target. 8 bit formats without sRGB get encoded colours, formats with sRGB linear ones
-    Rect area;             // pixels; the rest is left as it is. Empty: everything
+    Rect area;  // pixels; the rest is left as it is. Empty: everything
 };
 
 class SceneRenderer3D {

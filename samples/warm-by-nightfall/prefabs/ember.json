@@ -1,0 +1,10 @@
+{
+  "version": 2,
+  "name": "ember",
+  "components": {
+    "Transform": {},
+    "MeshRenderer": {"model": "models/ember", "cast_shadows": false},
+    "PointLight": {"color": [255, 130, 50], "intensity": 1.2, "range": 3},
+    "Script": {"script": "scripts/ember"}
+  }
+}

@@ -1,0 +1,5 @@
+{
+  "version": 2,
+  "name": "spark",
+  "components": {"Transform": {}, "MeshRenderer": {"model": "models/spark", "cast_shadows": false}}
+}

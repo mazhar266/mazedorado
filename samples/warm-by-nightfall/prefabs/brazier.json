@@ -1,0 +1,59 @@
+{
+  "version": 2,
+  "name": "brazier",
+  "tags": ["warm", "use", "brazier"],
+  "components": {
+    "Transform": {},
+    "MeshRenderer": {"model": "models/brazier"},
+    "Collider3D": {"shape": "cylinder", "size": [1.5, 1.25, 1.5], "offset": [0, 0.625, 0]},
+    "Script": {"script": "scripts/brazier"}
+  },
+  "children": [
+    {
+      "id": "wood",
+      "name": "wood",
+      "components": {
+        "Transform": {"position": [0, 0.86, 0], "scale": [0.8, 0.8, 0.8]},
+        "MeshRenderer": {"model": "models/firewood", "visible": false}
+      }
+    },
+    {
+      "id": "flame_1",
+      "name": "flame_1",
+      "components": {
+        "Transform": {"position": [0, 0.95, 0], "scale": [0.01, 0.01, 0.01]},
+        "MeshRenderer": {"model": "models/flame", "visible": false, "cast_shadows": false}
+      }
+    },
+    {
+      "id": "flame_2",
+      "name": "flame_2",
+      "components": {
+        "Transform": {"position": [0.22, 0.95, 0.14], "scale": [0.01, 0.01, 0.01]},
+        "MeshRenderer": {"model": "models/flame", "visible": false, "cast_shadows": false}
+      }
+    },
+    {
+      "id": "flame_3",
+      "name": "flame_3",
+      "components": {
+        "Transform": {"position": [-0.2, 0.95, 0.16], "scale": [0.01, 0.01, 0.01]},
+        "MeshRenderer": {"model": "models/flame", "visible": false, "cast_shadows": false}
+      }
+    },
+    {
+      "id": "light",
+      "name": "light",
+      "components": {"Transform": {"position": [0, 2.0, 0]}, "PointLight": {"color": [255, 156, 74], "intensity": 0, "range": 17}}
+    },
+    {
+      "id": "sound",
+      "name": "sound",
+      "components": {
+        "Transform": {"position": [0, 1, 0]},
+        "AudioSource": {"sound": "sounds/fire", "volume": 0, "loop": true},
+        "SpatialSound": {"min_distance": 2.5, "max_distance": 26}
+      }
+    }
+  ]
+}

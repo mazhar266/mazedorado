@@ -323,6 +323,10 @@ Result<EntityKey> EditorSession::place_asset(AssetId asset, Vec3 position) {
 }
 
 Result<EntityKey> EditorSession::place_sky(AssetId image) {
+    const std::string usage = engine_->assets().info(image)->options.value("usage", "color");
+    if (usage != "hdr")
+        return Error{"Only .hdr pictures become the sky this way. Use " + image.str() +
+                     " in a material, or choose it as sky_texture of an Environment."};
     const Json sky = {{"sky", "texture"}, {"sky_texture", image.str()}};
     for (std::size_t i = 0; i < document_->size(); ++i) {
         const EntityKey key = document_->at(i).key;

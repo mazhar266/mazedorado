@@ -10,7 +10,7 @@ endforeach()
 if(MAZE_ENABLE_3D)
     maze_add_tests(gpu maze_gpu)
     maze_add_tests(render3d maze_render3d)
-    set_tests_properties(render3d PROPERTIES LABELS gpu)
+    set_tests_properties(render3d PROPERTIES LABELS gpu TIMEOUT 900)
     maze_add_tests(model maze_model)
     maze_add_tests(animation3d maze_animation3d)
     target_link_libraries(maze_test_animation3d PRIVATE maze::physics3d) # colliders on animated nodes

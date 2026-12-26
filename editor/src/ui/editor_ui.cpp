@@ -29,7 +29,10 @@ EditorUi::EditorUi(EditorSession& session) : session_(&session) {
     previews_ = Previews3D::create(session.engine());
 }
 
-EditorUi::~EditorUi() { session_->engine().set_scene_target(nullptr); }
+EditorUi::~EditorUi() {
+    save_material();
+    session_->engine().set_scene_target(nullptr);
+}
 
 // --- Queues ---
 
@@ -129,6 +132,8 @@ void EditorUi::draw() {
     draw_inspector_panel();  // after the others: a click in them ends text input here
     draw_dialogs();
     draw_toasts();
+
+    if (selected_asset_ != material_id_) save_material();  // its editor is not shown any more
 
     // Changes queued by a change run in the next frame.
     for (const auto& change : std::exchange(edits_, {}))

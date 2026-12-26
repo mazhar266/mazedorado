@@ -1,0 +1,12 @@
+{
+  "version": 2,
+  "name": "coal",
+  "tags": ["carry"],
+  "components": {
+    "Transform": {},
+    "MeshRenderer": {"model": "models/coal_basket"},
+    "RigidBody3D": {"mass": 45, "lock_rotation_x": true, "lock_rotation_y": true, "lock_rotation_z": true, "linear_damping": 0.4},
+    "Collider3D": {"shape": "cylinder", "size": [0.7, 0.6, 0.7], "offset": [0, 0.3, 0], "friction": 0.8, "layer": "prop"},
+    "Script": {"script": "scripts/carry", "properties": {"kind": "coal"}}
+  }
+}

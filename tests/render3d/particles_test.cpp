@@ -14,7 +14,6 @@ constexpr float kStep = 1.0f / 60.0f;
 struct Fixture {
     Registry registry;
     JobSystem jobs{3};
-    WorldPoses poses;
     scene::Particles particles;
     View3D view = View3D::perspective({{0, 0, 10}, {}, {1, 1, 1}}, 60, 0.1f, {160, 120});
     Entity e = registry.create();
@@ -24,8 +23,7 @@ struct Fixture {
             particles.step(registry, kStep);
     }
     const scene::Particles::Drawing& collect(float alpha = 1, int limit = 100000) {
-        poses.update(registry, alpha);
-        return particles.collect(registry, poses, view, {0, 0, -1}, alpha, limit, jobs);
+        return particles.collect(registry, view, {0, 0, -1}, alpha, limit, jobs);
     }
     std::size_t alive() { return collect().data.size(); }
 };

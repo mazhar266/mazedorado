@@ -117,27 +117,28 @@ void Particles::step(const Registry& registry, float dt) {
     }
 }
 
-const Particles::Drawing& Particles::collect(const Registry& registry, const WorldPoses& poses, const View3D& view,
-                                             Vec3 forward, float alpha, int limit, JobSystem& jobs) {
+const Particles::Drawing& Particles::collect(const Registry& registry, const View3D& view, Vec3 forward, float alpha,
+                                             int limit, JobSystem& jobs) {
     drawing_.batches.clear();
     drawing_.data.clear();
     drawing_.left_out = 0;
     struct Source {
         const Pool* pool;
         const ParticleEmitter3D* emitter;
+        Pose pose;
         ParticleBatch batch;
     };
     std::vector<Source> sources;
     for (const Pool& pool : pools_) {
         const ParticleEmitter3D* e = pool.seen == steps_ ? registry.try_get<ParticleEmitter3D>(pool.entity) : nullptr;
         if (!e || pool.particles.empty() || pool.local != e->local_space) continue;
-        Source s{&pool, e, {}};
+        Source s{&pool, e, interpolated_pose(registry, pool.entity, alpha), {}};
         s.batch.texture = e->texture;
         s.batch.blend = e->blend;
         s.batch.lit = e->lit;
         s.batch.softness = std::max(e->softness, 0.0f);
         s.batch.intensity = std::max(e->intensity, 0.0f);
-        s.batch.distance = dot(poses.get(pool.entity).position - view.position, forward);
+        s.batch.distance = dot(s.pose.position - view.position, forward);
         sources.push_back(s);
     }
     // The closest ones get what there is.
@@ -158,7 +159,7 @@ const Particles::Drawing& Particles::collect(const Registry& registry, const Wor
         for (std::size_t n = begin; n < end; ++n) {
             Source& s = sources[n];
             const ParticleEmitter3D& e = *s.emitter;
-            const Pose& pose = poses.get(s.pool->entity);
+            const Pose& pose = s.pose;
             const Vec3 start = linear(e.color_start), stop = linear(e.color_end);
             const auto opacity = [](Color c) { return static_cast<float>(c.a) / 255.0f; };
             sorted.clear();

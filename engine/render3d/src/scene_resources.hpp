@@ -50,6 +50,7 @@ struct GpuMaterial {
     std::array<bool, 5> failed{};
     std::uint64_t checked = 0;                 // in this frame already
     bool ready = false;
+    bool fade = false;
 };
 
 class Resources {
@@ -71,6 +72,10 @@ public:
     const GpuMaterial* material(const std::shared_ptr<const MaterialData>& data, bool fade);
     const GpuMaterial* default_material(bool fade) { return material(default_, fade); }
     const GpuMaterial* missing_material(bool fade) { return material(missing_, fade); }
+    // Changes whenever something that was given out is gone or replaced. Pointers from before may not be used then.
+    std::uint64_t epoch() const { return epoch_; }
+    // For a material that is used without asking for it in every picture: sees whether its pictures are new.
+    void refresh(const GpuMaterial& material);
     enum class Upload { Done, Failed, Later };
     Upload image(const std::shared_ptr<const ImageData>& data, gpu::Texture& texture);
 
@@ -101,6 +106,7 @@ private:
     std::uint32_t next_material_ = 1;
     std::uint64_t frame_ = 0;
     static constexpr std::uint64_t kBytesPerFrame = 24u << 20;  // about 3 ms on a common card
+    std::uint64_t epoch_ = 1;
     std::uint64_t uploaded_ = 0;
     bool everything_ = true;
 };
