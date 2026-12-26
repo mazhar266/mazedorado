@@ -25,7 +25,8 @@ set(maze_slang_spirv_options
     -target spirv -profile spirv_1_5
     -fvk-use-dx-layout -fvk-use-entrypoint-name -fvk-use-dx-position-w
     -fvk-s-shift 0 all -fvk-b-shift 32 all -fvk-u-shift 64 all -fvk-t-shift 128 all)
-set(maze_slang_dxil_options -target dxil -profile sm_6_5)
+# Shader model 6.2 runs on every card with Direct3D 12 that is still in use. Only mesh shaders need 6.5.
+set(maze_slang_dxil_options -target dxil)
 
 function(maze_add_shaders target source)
     cmake_parse_arguments(PARSE_ARGV 2 arg "" "" "ENTRIES;INCLUDES")
@@ -70,10 +71,14 @@ function(maze_add_shaders target source)
         set(dxil "{}")
 
         if(maze_gpu_d3d12)
+            set(profile sm_6_2)
+            if(stage MATCHES "^(amplification|mesh)$")
+                set(profile sm_6_5)
+            endif()
             set(output "${directory}/${name}.${function}.dxil.h")
             add_custom_command(OUTPUT "${output}"
                 COMMAND "${maze_slangc}" "${source}" -entry ${function} -stage ${stage}
-                    ${maze_slang_options} ${maze_slang_dxil_options} ${includes}
+                    ${maze_slang_options} ${maze_slang_dxil_options} -profile ${profile} ${includes}
                     -dxc-path "${MAZE_DXC_DIRECTORY}"
                     -source-embed-style u8 -source-embed-name ${name}_${function}_dxil
                     -depfile "${output}.d" -o "${output}"

@@ -416,7 +416,12 @@ bool Device::supports(Format format, TextureUsage usage) const {
     const auto missing = [&](TextureUsage wanted, nri::FormatSupportBits bit) {
         return has(usage, wanted) && !(bits & bit);
     };
-    return format != Format::Unknown && !missing(TextureUsage::ShaderRead, nri::FormatSupportBits::TEXTURE) &&
+    // Direct3D 12 reads a depth texture through a colour format, so it does not list reading for the depth format itself.
+    // Every card can do it.
+    const bool readable_depth =
+        impl_->capabilities.backend == Backend::Direct3D12 && bits & nri::FormatSupportBits::DEPTH_STENCIL_ATTACHMENT;
+    return format != Format::Unknown &&
+           (readable_depth || !missing(TextureUsage::ShaderRead, nri::FormatSupportBits::TEXTURE)) &&
            !missing(TextureUsage::ShaderWrite, nri::FormatSupportBits::STORAGE_TEXTURE) &&
            !missing(TextureUsage::ColorTarget, nri::FormatSupportBits::COLOR_ATTACHMENT) &&
            !missing(TextureUsage::DepthTarget, nri::FormatSupportBits::DEPTH_STENCIL_ATTACHMENT);

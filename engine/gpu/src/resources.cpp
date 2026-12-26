@@ -252,6 +252,12 @@ Result<Texture> Device::create_texture(const TextureDesc& wanted, std::span<cons
     if (desc.mips < 1 || desc.mips > most_mips) return wrong("too many mip levels");
     if (desc.samples > 1 && (desc.mips > 1 || !data.empty()))
         return wrong("multisampled textures have no mips and no data");
+    // Direct3D 12 demands it, so the same picture must not work on one system only. Smaller mip levels may have any size.
+    const int block = static_cast<int>(format_info(desc.format).block_size);
+    if (desc.width % block != 0 || desc.height % block != 0) {
+        return wrong(std::format("the size {} x {} of a compressed texture must be a multiple of {}", desc.width,
+                                 desc.height, block));
+    }
     if (!supports(desc.format, desc.usage)) return wrong("the graphics card does not support this format for this use");
     if (!data.empty() && data.size() != static_cast<std::size_t>(desc.mips) * static_cast<std::size_t>(desc.layers)) {
         return wrong("data needs one element for each mip level of each layer");

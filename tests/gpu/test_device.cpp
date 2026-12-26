@@ -132,14 +132,15 @@ TEST_CASE("volumes and compressed textures can be filled") {
         {.type = TextureType::Texture3D, .width = 5, .height = 3, .depth = 4, .name = "volume"}, {&volume_data, 1}));
     d->destroy(cloud);
     if (d->capabilities().texture_compression_bc) {
-        // 6 x 6 pixels are 2 x 2 blocks; the smaller levels are one block.
+        // 8 x 8 pixels are 2 x 2 blocks; the smaller levels are one block.
         const std::vector<std::byte> blocks(4 * 16, std::byte{3});
         const std::span<const std::byte> all(blocks);
         const std::array<std::span<const std::byte>, 3> levels{all, all.first(16), all.first(16)};
         const Texture packed = must(d->create_texture(
-            {.format = Format::BC7Srgb, .width = 6, .height = 6, .mips = 3, .name = "packed"}, levels));
+            {.format = Format::BC7Srgb, .width = 8, .height = 8, .mips = 3, .name = "packed"}, levels));
         CHECK(must(d->read_texture(packed)).data == blocks);
         d->destroy(packed);
+        CHECK_FALSE(d->create_texture({.format = Format::BC7Srgb, .width = 6, .height = 8}));
     }
     d->wait_idle();
     expect_no_messages(*d);
