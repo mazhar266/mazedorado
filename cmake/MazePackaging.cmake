@@ -11,7 +11,10 @@ if(APPLE AND MAZE_ENABLE_3D)
     install(FILES "${maze_moltenvk_directory}/libMoltenVK.dylib" DESTINATION .)
 endif()
 if(IS_DIRECTORY "${PROJECT_SOURCE_DIR}/samples")
-    install(DIRECTORY samples DESTINATION . PATTERN "smoke.json" EXCLUDE PATTERN "tests" EXCLUDE)
+    # Without the recorded input for tests. Only at the top of a game: it may have files with the same names further down.
+    install(DIRECTORY samples DESTINATION .
+        REGEX "/samples/[^/]+/smoke\\.json$" EXCLUDE
+        REGEX "/samples/[^/]+/tests$" EXCLUDE)
 endif()
 install(DIRECTORY docs/ DESTINATION docs PATTERN "plan.md" EXCLUDE)
 install(FILES README.md LICENSE DESTINATION .)

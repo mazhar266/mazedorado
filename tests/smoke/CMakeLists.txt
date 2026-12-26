@@ -35,6 +35,17 @@ foreach(project IN LISTS projects)
     if(dimension STREQUAL "3d")
         set(drawing --window 320x180 --draw-every 20)
     endif()
+    if(dimension STREQUAL "3d" AND NOT MAZE_ENABLE_3D)
+        # This program cannot play it, and must say so instead of crashing.
+        if(TARGET maze_player)
+            add_test(NAME smoke_refused_${name}
+                COMMAND maze_player "${directory}" --frames 30 ${player_options})
+            set_tests_properties(smoke_refused_${name} PROPERTIES LABELS smoke TIMEOUT 60
+                ENVIRONMENT "SDL_VIDEODRIVER=dummy;SDL_AUDIODRIVER=dummy"
+                PASS_REGULAR_EXPRESSION "this program was built without 3D")
+        endif()
+        continue()
+    endif()
     if(TARGET maze_player)
         maze_add_run_test(smoke_${name} smoke "" maze_player "${directory}" --frames 300 ${player_options} ${drawing})
         if("${directory}/smoke.json" IN_LIST inputs)
@@ -82,7 +93,7 @@ foreach(i RANGE ${last})
 
     set(file "${PROJECT_SOURCE_DIR}/samples/${game}/tests/${name}.json")
     list(APPEND listed "${file}")
-    if(TARGET maze_player)
+    if(TARGET maze_player AND (MAZE_ENABLE_3D OR NOT dimension STREQUAL "3d"))
         maze_add_run_test(replay_${game}_${name} replay "${expect}"
             maze_player "${PROJECT_SOURCE_DIR}/samples/${game}" ${scene}
             --frames ${frames} ${player_options} ${drawing} --input "${file}")
