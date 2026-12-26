@@ -1,0 +1,25 @@
+{
+  "assets": "assets.json",
+  "audio": { "master_volume": 1.0, "max_voices": 32, "music_volume": 1.0, "sfx_volume": 1.0 },
+  "clear_color": [0, 0, 0, 255],
+  "id": "minimal",
+  "input": { "actions": {}, "axes": {}, "dead_zone": 0.2 },
+  "name": "Minimal",
+  "organization": "mazedorado",
+  "physics": {
+    "gravity": [0.0, 0.0],
+    "substeps": 4,
+    "units_per_meter": 32.0
+  },
+  "start_scene": "scenes/main",
+  "steps_per_second": 60.0,
+  "version": 1,
+  "window": {
+    "fullscreen": false,
+    "height": 720,
+    "resizable": true,
+    "scale": 1.0,
+    "vsync": true,
+    "width": 1280
+  }
+}

@@ -1,0 +1,262 @@
+#include "maze/runtime/systems3d.hpp"
+
+#include <SDL3/SDL.h>
+
+#ifdef MAZE_ENABLE_3D
+#include <cstdlib>
+#include <format>
+#include <string_view>
+
+#include "maze/animation3d/animation_system.hpp"
+#include "maze/animation3d/components.hpp"
+#include "maze/assets/asset_manager.hpp"
+#include "maze/core/event_bus.hpp"
+#include "maze/core/log.hpp"
+#include "maze/model/model.hpp"
+#include "maze/physics3d/components.hpp"
+#include "maze/physics3d/physics_world.hpp"
+#include "maze/platform/window.hpp"
+#include "maze/render3d/camera.hpp"
+#include "maze/render3d/components.hpp"
+#include "maze/render3d/gpu_renderer_2d.hpp"
+#include "maze/render3d/scene_renderer.hpp"
+#include "maze/runtime/project.hpp"
+#include "maze/scene/scene_manager.hpp"
+#include "maze/script/script_system.hpp"
+#endif
+
+namespace maze {
+
+namespace {
+
+GraphicsInfo sdl_info(const Renderer2D& renderer) {
+    GraphicsInfo info;
+    auto* sdl = static_cast<SDL_Renderer*>(renderer.native());
+    const char* name = sdl ? SDL_GetRendererName(sdl) : nullptr;
+    if (!name) return info;
+    info.backend = name;
+    info.software = info.backend == SDL_SOFTWARE_RENDERER;
+    SDL_GetRenderOutputSize(sdl, &info.width, &info.height);
+    return info;
+}
+
+}  // namespace
+
+#ifdef MAZE_ENABLE_3D
+
+// This file is the only place in the runtime that knows the 3D modules.
+namespace {
+
+std::string environment(const char* name) {
+    const char* value = std::getenv(name);
+    return value ? value : "";
+}
+
+class World final : public World3D {
+public:
+    // `screen` is null when nothing is shown. `vsync`: false when the program wants none, whatever the settings say.
+    World(const World3DServices& services, Renderer2D& target, gpu::SwapChain* screen, bool vsync)
+        : on_loaded_(services.events.subscribe<SceneLoaded>([this](const SceneLoaded&) { scene_->reset_history(); })),
+          registry_(services.registry), project_(services.project), target_(target), screen_(screen), vsync_(vsync),
+          physics_(services.registry, services.assets, services.jobs, services.project.gravity_3d),
+          animations_(services.registry, services.assets, services.jobs, [](const Registry& registry, Entity e) {
+              const MeshRenderer* mesh = registry.try_get<MeshRenderer>(e);
+              return mesh && mesh->shape == MeshShape::Model ? mesh->model : AssetId{};
+          }) {}
+
+    Result<void> init(gpu::Device& device, const World3DServices& services) {
+        Result<std::unique_ptr<SceneRenderer3D>> scene = SceneRenderer3D::create(
+            device, services.assets, services.jobs,
+            [this](Entity e, float alpha) { return animations_.node_matrices(e, alpha); }, RenderSettings3D{});
+        if (!scene) return Error{scene.error()};
+        scene_ = std::move(scene).value();
+        return set_graphics_settings(project_.graphics_3d);
+    }
+
+    void reset() override {
+        physics_.set_gravity(project_.gravity_3d);
+        if (const Result<void> r = set_graphics_settings(project_.graphics_3d); !r)
+            log::error("graphics: {}", r.error());
+    }
+
+    Json graphics_settings() const override { return settings_; }
+    Result<void> set_graphics_settings(const Json& settings) override {
+        const Result<RenderSettings3D> parsed = parse_render_settings_3d(settings);
+        if (!parsed) return Error{parsed.error()};
+        settings_ = settings;
+        scene_->set_settings(parsed.value());
+        if (screen_) screen_->set_vsync(vsync_ && parsed.value().vsync);
+        return {};
+    }
+
+    void step_physics(float dt) override { physics_.step(dt); }
+    void dispatch_contacts(ScriptSystem& scripts) override { scripts.dispatch_contacts_3d(physics_.contacts()); }
+    void step_animations(float dt) override { animations_.step(dt); }
+    void dispatch_animations(ScriptSystem& scripts) override {
+        scripts.dispatch_animations_3d(animations_.events(), animations_.finished());
+    }
+
+    std::optional<View3D> camera_view(Vec2 viewport, float alpha) const override {
+        return active_camera_view_3d(registry_, viewport, alpha);
+    }
+
+    void draw(const Draw3D& draw) override {
+        if (!draw.view || !graphics_working(target_)) return;  // without a camera only the clear colour stays
+        animations_.prepare_matrices(draw.alpha);
+        if (draw.show_colliders) {
+            physics_.debug_lines([this](Vec3 from, Vec3 to, Color color) { scene_->debug_line(from, to, color); });
+        }
+        scene_->draw(registry_, *draw.view, draw.alpha, target_);
+    }
+
+    PhysicsWorld3D* physics() override { return &physics_; }
+    AnimationSystem3D* animations() override { return &animations_; }
+
+private:
+    Subscription on_loaded_;
+    Registry& registry_;
+    const Project& project_;
+    Renderer2D& target_;
+    gpu::SwapChain* screen_;
+    bool vsync_ = true;
+    Json settings_ = Json::object();
+    PhysicsWorld3D physics_;
+    AnimationSystem3D animations_;
+    std::unique_ptr<SceneRenderer3D> scene_;
+};
+
+class Graphics final : public Graphics3D {
+public:
+    ~Graphics() override {
+        renderer_.reset();
+        screen_.reset();
+        if (!device_) return;
+        // Tests look for errors in the log.
+        const std::size_t mistakes = device_->validation_messages().size();
+        if (mistakes > 0) log::error("the validation of the graphics card reported {} mistakes", mistakes);
+    }
+
+    Result<void> init(const Graphics3DConfig& config) {
+        vsync_ = config.renderer.vsync;
+        gpu::DeviceConfig device_config;
+        const std::string validation = environment("MAZE_GPU_VALIDATION");
+        device_config.validation = !validation.empty() && validation != "0";
+        device_config.adapter = environment("MAZE_GPU_ADAPTER");
+        const std::string backend = environment("MAZE_GPU_BACKEND");
+        if (backend == "vulkan") {
+            device_config.backend = gpu::Backend::Vulkan;
+        } else if (backend == "d3d12") {
+            device_config.backend = gpu::Backend::Direct3D12;
+        } else if (!backend.empty()) {
+            return Error{std::format("MAZE_GPU_BACKEND is \"{}\", but must be \"vulkan\" or \"d3d12\"", backend)};
+        }
+        Result<std::unique_ptr<gpu::Device>> device = gpu::Device::create(device_config);
+        if (!device) return Error{device.error()};
+        device_ = std::move(device).value();
+        if (device_->capabilities().adapter_kind == gpu::AdapterKind::Software)
+            log::warn("no graphics card with a driver for 3D was found; the processor draws, which is slow");
+
+        const char* driver = SDL_GetCurrentVideoDriver();
+        const std::string_view video = driver ? driver : "";
+        if (!config.hidden_window && video != "dummy" && video != "offscreen") {
+            Result<std::unique_ptr<gpu::SwapChain>> screen =
+                device_->create_swap_chain(config.window, {.vsync = config.renderer.vsync});
+            if (!screen) return Error{screen.error()};
+            screen_ = std::move(screen).value();
+        }
+        Result<std::unique_ptr<Renderer2D>> renderer =
+            create_gpu_renderer_2d(*device_, screen_.get(), config.renderer, &config.window);
+        if (!renderer) return Error{renderer.error()};
+        renderer_ = std::move(renderer).value();
+        return {};
+    }
+
+    Renderer2D& renderer_2d() override { return *renderer_; }
+
+    void register_components(ComponentRegistry& components) override {
+        register_render3d_components(components);
+        register_physics3d_components(components);
+        register_animation3d_components(components);
+    }
+    void register_assets(AssetManager& assets) override { register_model_assets(assets); }
+
+    Result<std::unique_ptr<World3D>> create_world(const World3DServices& services) override {
+        auto world = std::make_unique<World>(services, *renderer_, screen_.get(), vsync_);
+        if (const Result<void> result = world->init(*device_, services); !result) return Error{result.error()};
+        return std::unique_ptr<World3D>(std::move(world));
+    }
+
+private:
+    std::unique_ptr<gpu::Device> device_;
+    std::unique_ptr<gpu::SwapChain> screen_;  // none while nothing is shown
+    std::unique_ptr<Renderer2D> renderer_;
+    bool vsync_ = true;
+};
+
+const GpuRenderer2D* gpu_renderer(const Renderer2D& renderer) { return dynamic_cast<const GpuRenderer2D*>(&renderer); }
+
+}  // namespace
+
+Result<std::unique_ptr<Graphics3D>> create_graphics_3d(const Graphics3DConfig& config) {
+    auto graphics = std::make_unique<Graphics>();
+    if (const Result<void> result = graphics->init(config); !result) return Error{result.error()};
+    return std::unique_ptr<Graphics3D>(std::move(graphics));
+}
+
+Result<void> check_graphics_settings(const Json& settings) {
+    const Result<RenderSettings3D> parsed = parse_render_settings_3d(settings);
+    if (!parsed) return Error{parsed.error()};
+    return {};
+}
+
+bool graphics_working(const Renderer2D& renderer) {
+    const GpuRenderer2D* gpu = gpu_renderer(renderer);
+    return !gpu || gpu->working();
+}
+
+GraphicsInfo graphics_info(const Renderer2D& renderer) {
+    const GpuRenderer2D* gpu = gpu_renderer(renderer);
+    if (!gpu) return sdl_info(renderer);
+    const gpu::Capabilities& card = gpu->device().capabilities();
+    const Vec2 size = gpu->picture_size();
+    return {card.adapter,
+            gpu::to_string(card.backend),
+            card.video_memory,
+            card.adapter_kind == gpu::AdapterKind::Software,
+            static_cast<int>(size.x),
+            static_cast<int>(size.y)};
+}
+
+bool measure_graphics(Renderer2D& renderer, bool on) {
+    const GpuRenderer2D* gpu = gpu_renderer(renderer);
+    return gpu && gpu->device().set_timing(on);
+}
+
+GraphicsTimings graphics_timings(const Renderer2D& renderer) {
+    GraphicsTimings result;
+    const GpuRenderer2D* gpu = gpu_renderer(renderer);
+    if (!gpu) return result;
+    const gpu::FrameTimings& timings = gpu->device().timings();
+    result.frame = timings.frame;
+    for (const gpu::Timing& t : timings.labels)
+        result.passes.push_back({t.name, t.depth, t.gpu_ms, t.cpu_ms});
+    return result;
+}
+
+#else
+
+Result<std::unique_ptr<Graphics3D>> create_graphics_3d(const Graphics3DConfig&) {
+    return Error{"this program was built without 3D (MAZE_ENABLE_3D=OFF)"};
+}
+Result<void> check_graphics_settings(const Json& settings) {
+    if (!settings.is_object()) return Error{"must be an object"};
+    return {};
+}
+bool graphics_working(const Renderer2D&) { return true; }
+GraphicsInfo graphics_info(const Renderer2D& renderer) { return sdl_info(renderer); }
+bool measure_graphics(Renderer2D&, bool) { return false; }
+GraphicsTimings graphics_timings(const Renderer2D&) { return {}; }
+
+#endif
+
+}  // namespace maze

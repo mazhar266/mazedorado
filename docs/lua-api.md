@@ -2,6 +2,8 @@
 
 Scripts are Lua 5.4. All engine functions are in the global table `maze`. Positions, sizes and velocities are passed and returned as separate numbers, not as tables. Units and component fields are in [components.md](components.md).
 
+All functions work in 2D and 3D scenes unless it says otherwise. **The scene decides how many numbers belong to a position**: two in a 2D scene, three in a 3D scene. [3D scenes](#3d-scenes) lists the differences and has a complete example.
+
 `name?` marks an argument that may be left out. A wrong argument raises an error that names the function and the argument. That includes an asset ID that is not in the manifest or has another type, numbers that are infinite or not a number, and text that is not valid UTF-8.
 
 ## Script files
@@ -47,8 +49,9 @@ return Player
 | `on_late_update(dt)` | every step, after physics, contacts and animation. For things that follow others, such as health bars |
 | `on_contact_begin(other, contact)` | two colliders touch. `other` is always valid here |
 | `on_contact_end(other, contact)` | they part. `other:valid()` is false if it was destroyed |
-| `on_animation_end(clip)` | a clip that does not loop has played for its full duration, including its last frame |
-| `on_destroy()` | inside `entity:destroy()`, while the entity still exists: all its functions work. Also called when `on_start` has not run yet. Not called when the scene changes or the game ends |
+| `on_animation_end(clip)` | a clip that does not loop has played for its full duration, including its last frame. In 3D also for an overlay |
+| `on_animation_event(name, animation)` | 3D: the animation has reached a moment with a name, such as a footstep. The names are in the [manifest](architecture.md#asset-manifest) |
+| `on_destroy()` | inside `entity:destroy()` of this entity or of one above it, while the entity still exists: all its functions work. Also called when `on_start` has not run yet. Not called when the scene changes or the game ends |
 | `on_reload()` | after the file was changed and loaded again |
 | `runs_when_paused` | set to `true` to get `on_update` and `on_late_update` while the game is paused |
 
@@ -56,24 +59,38 @@ A contact or animation end that comes before `on_start` is delivered right after
 
 In every function, `self.entity` is the entity and `self.properties` its own copy of the properties. Other fields of `self` are free to use. Functions of the script are found through `self`, as in `self:take_damage(10)`.
 
-`contact` is a table: `sensor` (bool), and for contacts between two colliders that are not sensors, at the begin, `x`, `y` (world position) and `normal_x`, `normal_y`. The normal points from `other` to this entity: standing on the ground gives `normal_y = -1`.
+`contact` is a table: `sensor` (bool), and for contacts between two colliders that are not sensors, at the begin, `x`, `y` (world position) and `normal_x`, `normal_y`. The normal points from `other` to this entity: standing on the ground gives `normal_y = -1`. In 3D scenes there are also `z`, `normal_z` and `speed`, the metres per second at which they met; y points up there, so standing on the ground gives `normal_y = 1`.
+
+`other` is the entity with the collider, and callbacks go to the scripts of the two entities with colliders. If the collider of a body is on a child, the script for its contacts belongs on that child.
 
 ## maze
 
 | Function | Returns | Notes |
 |---|---|---|
 | `maze.spawn(prefab, options?)` | entity | see below |
-| `maze.create(definition)` | entity | an entity in scene file form, for example `{ name = "bar", components = { Transform = {}, Shape = { size = {32, 4} } } }` |
+| `maze.create(definition)` | entity | an entity in scene file form, for example `{ name = "bar", components = { Transform = {}, Shape = { size = {32, 4} } } }`. Keys: `name`, `tags`, `prefab`, `components`, `id`, `parent`, `overrides` |
 | `maze.find(name)` | entity or `nil` | the first with this name |
 | `maze.find_all(tag)` | list of entities | empty when there are none |
 | `maze.quit()` | | ends the program after this frame |
 | `maze.state` | table | a free table that survives scene changes, for score, inventory and the like |
 
-`options` of `maze.spawn`, all optional: `x`, `y`, `rotation`, `velocity_x`, `velocity_y`, `name`, `tags` (list), `properties` (table, merged with the prefab's script properties) and `components` (table by component name, replaces single fields). An unknown key is an error.
+`options` of `maze.spawn`, all optional: `x`, `y`, `rotation`, `velocity_x`, `velocity_y`, `name`, `tags` (list), `properties` (table, merged with the prefab's script properties), `components` (table by component name, replaces single fields), `id`, `parent` and `overrides`. In 3D scenes the numbers are `x`, `y`, `z`, `rotation_x`, `rotation_y`, `rotation_z`, `velocity_x`, `velocity_y` and `velocity_z`. An unknown key is an error.
+
+- `parent` is an entity, or the `id` of one as in a scene file, such as `"robot1/head"`. The position is then relative to it.
+- `id` gives the entity a name that `parent` can use. No living entity may have it already.
+- `overrides` changes the parts of a prefab: a table by the path of the part, with `name`, `tags` and `components`, or `false` to leave the part out.
+
+```lua
+local robot = maze.spawn("prefabs/robot", { x = 5, overrides = {
+    head = { components = { PointLight = { intensity = 5 } } },
+    ["arm/finger"] = false,
+} })
+maze.create({ name = "hat", parent = robot:find("head"), components = { Transform = { position = {0, 0.3, 0} } } })
+```
 
 Once `destroy` was called on an entity, `find`, `find_all` and physics queries no longer return it, and its script gets no more callbacks.
 
-The new entity and its script instance exist at once, so `maze.spawn(...):script().owner = self.entity` works. `on_start` follows in the next step.
+The new entity, its parts and their script instances exist at once, so `maze.spawn(...):script().owner = self.entity` works. `on_start` follows in the next step.
 
 ## Entities
 
@@ -82,12 +99,12 @@ Call with a colon: `entity:destroy()`. Handles can be compared with `==` and use
 | Function | Returns | Notes |
 |---|---|---|
 | `valid()` | bool | false as soon as `destroy` was called |
-| `destroy()` | | runs `on_destroy`; the entity disappears before the next physics step or at the end of this step. Calling it again on the same handle from `on_destroy` is ignored |
+| `destroy()` | | runs `on_destroy`, also of everything below it; they disappear before the next physics step or at the end of this step. Calling it again on the same handle from `on_destroy` is ignored |
 | `name()` | string | `""` when it has none |
 | `set_name(name)` | | |
 | `has_tag(tag)` | bool | |
 | `add_tag(tag)`, `remove_tag(tag)` | | |
-| `position()` | x, y | |
+| `position()` | x, y | relative to the parent, if there is one. So are the next six |
 | `set_position(x, y)` | | drawn as a movement |
 | `teleport(x, y)` | | drawn as a jump |
 | `rotation()` | degrees | |
@@ -105,8 +122,26 @@ Call with a colon: `entity:destroy()`. Handles can be compared with `==` and use
 | `set(component, fields)` | | sets the given fields. Error if the component is missing. New `properties` of `Script` also reach the script's `self.properties`; another `script` makes a new instance |
 | `add(component, fields?)` | | adds it, or sets the fields if it exists |
 | `remove(component)` | | |
+| `parent()` | entity or `nil` | |
+| `set_parent(parent, keep_world?)` | | `nil`: no parent. The entity stays where it is in the world; with `false` as second argument it keeps its numbers, now relative to the new parent. A circle is an error |
+| `children()` | list of entities | directly below it |
+| `find(name)` | entity or `nil` | the nearest one anywhere below it with this name. If there is none, the part of its prefab with this `id`, such as `"arm/hand"` |
+| `world_position()`, `world_scale()` | x, y | in the world, whatever the parent |
+| `world_rotation()` | degrees | |
+| `set_world_position(x, y)` | | |
+| `set_world_rotation(degrees)` | | |
 | `script()` | table or `nil` | the entity's script instance, the `self` of its functions |
 | `call(name, ...)` | what the function returns | calls a function of the entity's script; does nothing and returns `nil` if there is no script or no such function |
+
+`play`, `velocity` and the other functions for physics and animation do more in 3D: see [entities in 3D](#entities-in-3d).
+
+`destroy` calls `on_destroy` of the entity first and then of its children, each after its parent. What a script moves to another parent in its `on_destroy` stays alive:
+
+```lua
+function Knight:on_destroy()
+    self.entity:find("sword"):set_parent(nil)   -- drops it
+end
+```
 
 In `get`, `set`, `add` and `maze.create`, field values have the JSON form as Lua tables: `entity:set("Sprite", { color = {255, 0, 0}, flip_x = true })`.
 
@@ -120,12 +155,24 @@ Actions and axes are defined in `project.json`.
 | `pressed(action)` | bool | went down in this step |
 | `released(action)` | bool | went up in this step |
 | `axis(axis)` | -1 to 1 | |
-| `mouse()` | x, y | world position |
+| `mouse()` | x, y | world position. In 3D scenes the same as `mouse_screen` |
 | `mouse_screen()` | x, y | screen units |
 | `wheel()` | number | steps scrolled in this step, up is positive |
+| `mouse_motion()` | x, y | movement in this step in counts of the mouse, about one per pixel; y points down |
+| `capture_mouse(captured)` | | `true` hides the pointer and keeps it in the window, so that `mouse_motion` has no limit. `mouse` stands still |
+| `mouse_captured()` | bool | |
 | `gamepad_connected()` | bool | |
 
+The mouse is free again when the window loses the focus or the game ends. A game captures it again, best with a click, so that the player decides:
+
+```lua
+if maze.input.pressed("look") then maze.input.capture_mouse(true) end
+if maze.input.pressed("menu") then maze.input.capture_mouse(false) end
+```
+
 ## maze.physics
+
+In 3D scenes these functions have other arguments: see [physics in 3D](#physics-in-3d).
 
 `filter` is an optional table: `layers` (list of collision layers, default all), `ignore` (an entity), `sensors` (`true` to include sensors).
 
@@ -148,13 +195,21 @@ local on_ground = #maze.physics.overlap_box(x, y + 17, 20, 4, { ignore = self.en
 
 | Function | Returns | Notes |
 |---|---|---|
-| `play(sound, options?)` | voice | options: `volume` (1), `pitch` (1), `loop` (false). Very low pitches are raised to a minimum between 0.02 and 0.1, depending on the file |
+| `play(sound, options?)` | voice | options: `volume` (1), `pitch` (1), `loop` (false). Very low pitches are raised to a minimum between 0.02 and 0.1, depending on the file. In 3D scenes also `x`, `y`, `z`, `min_distance` (1) and `max_distance` (50) |
+| `set_position(voice, x, y, z)` | | 3D only |
 | `stop(voice)` | | |
 | `set_volume(voice, volume)` | | |
 | `playing(voice)` | bool | |
 | `play_music(sound, options?)` | | options: `volume` (1), `fade` (0 seconds), `loop` (true). Continues across scenes |
 | `stop_music(fade?)` | | |
 | `set_master_volume(volume)`, `set_sfx_volume(volume)`, `set_music_volume(volume)` | | 0 to 1 |
+
+In a 3D scene, a sound with `x`, `y` and `z` is heard from that place by the active camera: louder on one side, and quieter with the distance. Up to `min_distance` metres it has its full volume, at twice that distance half of it, and from `max_distance` on it is silent. An [`AudioSource`](components.md#audiosource) with a `SpatialSound` on the same entity follows the entity:
+
+```lua
+local x, y, z = self.entity:world_position()
+maze.audio.play("sounds/explosion", { x = x, y = y, z = z, min_distance = 5, max_distance = 200 })
+```
 
 ## maze.scene
 
@@ -170,10 +225,18 @@ local on_ground = #maze.physics.overlap_box(x, y + 17, 20, 4, { ignore = self.en
 
 | Function | Returns | Notes |
 |---|---|---|
-| `to_world(x, y)` | x, y | from screen units |
-| `to_screen(x, y)` | x, y | from world units |
-| `bounds()` | x, y, width, height | the visible part of the world |
+| `to_world(x, y)` | x, y | 2D only: from screen units |
+| `to_screen(x, y)` | x, y | from world units. In 3D `to_screen(x, y, z)`, and `nil` for a point behind the camera |
+| `to_ray(x, y)` | x, y, z, dx, dy, dz | 3D only: where the line through this point of the screen starts, and its direction with length 1. `nil` without a camera |
+| `bounds()` | x, y, width, height | 2D only: the visible part of the world |
 | `screen_size()` | width, height | |
+
+They use the camera as it was after the last step. What is under the mouse in a 3D scene:
+
+```lua
+local x, y, z, dx, dy, dz = maze.camera.to_ray(maze.input.mouse_screen())
+local hit = maze.physics.raycast(x, y, z, x + dx * 100, y + dy * 100, z + dz * 100)
+```
 
 Change the camera itself through its entity: `maze.find("camera"):set("Camera", { zoom = 2 })`.
 
@@ -281,9 +344,213 @@ return Dialogue
 | `maze.math.normalize(x, y)` | x, y | 0, 0 stays 0, 0 |
 | `maze.math.angle(x, y)` | degrees | direction of the vector: 0 is right, 90 is down |
 | `maze.math.direction(degrees)` | x, y | the opposite, length 1 |
+| `maze.math.approach(value, target, step)` | number | `value` moved towards `target` by at most `step` |
+| `maze.math.approach_angle(value, target, step)` | degrees | the same by the shorter way round |
+| `maze.math.lerp_angle(a, b, t)` | degrees | the same as `lerp`, by the shorter way round |
+| `maze.math.damp(a, b, rate, dt)` | number | moves a towards b, fast at first and then slower. A `rate` of 10 covers most of the way in 0.2 seconds. The same with every length of a step |
 | `maze.log.debug(...)`, `info(...)`, `warn(...)`, `error(...)` | | arguments are joined with spaces; bytes that are not UTF-8 are shown as `�`. `print` is the same as `info` |
 | `maze.debug.show_colliders(show)` | | |
 | `maze.debug.colliders_shown()` | bool | |
+
+More functions for vectors and rotations are in [maths in 3D](#maths-in-3d).
+
+## 3D scenes
+
+A scene is 3D when its file says `"dimension": "3d"`. x points right, y **up**, and forward is **-z**. Lengths are metres. Angles are degrees, counter-clockwise when you look against the axis: a positive turn about y goes to the left.
+
+| Functions | In a 3D scene |
+|---|---|
+| `position`, `set_position`, `teleport`, `scale`, `set_scale`, `world_position` and so on | three numbers. A missing one is an error |
+| `rotation`, `set_rotation`, `world_rotation`, `set_world_rotation` | three angles x, y, z as in `Transform`: first roll about z, then pitch about x, then yaw about y |
+| `velocity`, `set_velocity`, `apply_impulse`, `apply_force`, `mass` | three numbers, for `RigidBody3D` and `CharacterController3D` |
+| `maze.physics` | other arguments, see below |
+| `maze.math.length`, `distance`, `normalize` | in every scene of a 3D **project**: two or three numbers per vector |
+| `maze.camera.to_world`, `bounds`, `maze.physics.overlap_circle` | an error that names the function to use |
+
+`Sprite`, `Shape` and `Text` are placed in screen units there. They have three numbers too: `set_position(x, y, 0)`. In a 2D scene, further numbers are ignored, and functions that are only for 3D scenes raise an error.
+
+`self.entity:set_position(other:position())` works in both kinds of scene.
+
+### Entities in 3D
+
+| Function | Returns | Notes |
+|---|---|---|
+| `forward()`, `right()`, `up()` | x, y, z | direction in the world, length 1 |
+| `look_at(x, y, z, max_degrees?)` | degrees left | turns forward to a place in the world, without tilting to the side. With `max_degrees` at most so far: call it in each step for a smooth turn. 0: it looks there |
+| `face(x, y, z, max_degrees?)` | degrees left | the same for a direction. 0, 0, 0 changes nothing |
+| `turn(x, y, z, degrees)` | | turns about an axis of the world: `turn(0, 1, 0, 90 * dt)` |
+| `turn_local(x, y, z, degrees)` | | turns about an axis of the entity |
+| `to_world(x, y, z)` | x, y, z | the place in the world of a point relative to the entity |
+| `to_local(x, y, z)` | x, y, z | the opposite |
+| `apply_impulse(x, y, z, point_x?, point_y?, point_z?)` | | newton seconds; at a point in the world it also turns the body |
+| `apply_torque(x, y, z)` | | newton metres, for this step; needs a `RigidBody3D`, like the next two |
+| `angular_velocity()` | x, y, z | degrees per second |
+| `set_angular_velocity(x, y, z)` | | |
+| `on_ground()` | bool | needs a `CharacterController3D`: did it stand on something after the last step? |
+
+Three angles are good for reading and for cameras. To turn step by step, use `turn`, `look_at` or `face`, not additions to all three angles.
+
+A turret that turns to its target, and shoots when it looks there:
+
+```lua
+function Turret:on_update(dt)
+    local target = maze.find("player")
+    if not target then return end
+    local x, y, z = target:world_position()
+    if self.entity:look_at(x, y, z, 90 * dt) < 1 and maze.input.pressed("fire") then
+        local mx, my, mz = self.entity:to_world(0, 0, -1.5)
+        local fx, fy, fz = self.entity:forward()
+        maze.spawn("prefabs/shell", { x = mx, y = my, z = mz,
+            velocity_x = fx * 40, velocity_y = fy * 40, velocity_z = fz * 40 })
+    end
+end
+```
+
+A `CharacterController3D` walks with `set_velocity`. Keep its y, which gravity changes, and set y only to jump:
+
+```lua
+local _, y = self.entity:velocity()
+if self.entity:on_ground() and maze.input.pressed("jump") then y = 5 end
+self.entity:set_velocity(x * 4, y, z * 4)
+```
+
+### Animation in 3D
+
+For entities with an [`Animator`](components.md#animator). If the entity has a `SpriteAnimation`, `play` is that of 2D.
+
+| Function | Returns | Notes |
+|---|---|---|
+| `play(animation, options?)` | | does nothing if it already plays, except setting the options. One that reached its end starts again. Options: `loop` (true), `speed` (1), `blend_with` (list, empty), `fade` (seconds to change over; default: `blend_seconds` of the component), `restart` (false). `true` instead of the table is the same as `restart = true` |
+| `set_blend(blend)` | | place in `blend_with`: 0 is the animation itself, 1 the first of the list |
+| `play_overlay(animation, options?)` | | plays it on top for a part of the body. Options: `node` (default: `overlay_node` of the component), `loop` (false), `speed`, `fade`, `restart` |
+| `stop_overlay()` | | |
+| `animation_length(animation)` | seconds or `nil` | at speed 1. `nil` if the model is not loaded or has no such animation |
+| `node_position(node)` | x, y, z or `nil` | place of a node of the model in the world after the last step. `nil` if the model is not loaded or has no such node |
+| `node_rotation(node)` | x, y, z or `nil` | |
+| `attach(parent, node, options?)` | | puts this entity into the hand of another one: makes `parent` its parent and lets it follow the node with a [`NodeAttachment`](components.md). Options: `x`, `y`, `z`, `rotation_x`, `rotation_y`, `rotation_z`, relative to the node |
+| `detach()` | | lets go: no parent, and it stays where it is |
+
+An option that is left out has its default, not the value from the last `play`. An animation that the model does not have is an error.
+
+```lua
+function Soldier:on_update()
+    if maze.input.pressed("attack") then self.entity:play_overlay("attack", { node = "spine" }) end
+end
+
+function Soldier:on_animation_event(name)
+    if name ~= "hit" then return end
+    local x, y, z = self.entity:node_position("hand")
+    for _, other in ipairs(maze.physics.overlap_sphere(x, y, z, 0.5, { layers = { "enemy" } })) do
+        other:call("take_damage", 10)
+    end
+end
+
+function Soldier:on_animation_end(animation)
+    if animation == "attack" then self.entity:stop_overlay() end
+end
+```
+
+### Physics in 3D
+
+`filter` is the same as in 2D.
+
+| Function | Returns | Notes |
+|---|---|---|
+| `raycast(x1, y1, z1, x2, y2, z2, filter?)` | hit or `nil` | the closest: `entity`, `x`, `y`, `z`, `normal_x`, `normal_y`, `normal_z`, `distance` |
+| `sphere_cast(x1, y1, z1, x2, y2, z2, radius, filter?)` | hit or `nil` | moves a ball along the line. `distance` is the way of its centre |
+| `overlap_box(x, y, z, width, height, depth, filter?)` | list of entities | x, y, z is the centre. `filter` can also have `rotation_x`, `rotation_y` and `rotation_z` |
+| `overlap_sphere(x, y, z, radius, filter?)` | list of entities | |
+| `set_gravity(x, y, z)` | | metres per second squared. Stays until changed, also in the next 3D scene |
+| `gravity()` | x, y, z | |
+
+The `entity` of a hit is the one with the `Collider3D` or `CharacterController3D`. A ray does not hit what it starts in. The functions see the world as it was after the last physics step.
+
+### Maths in 3D
+
+Nothing here makes tables, so it is fast enough for every step. Rotations are three angles in the order of `Transform`.
+
+| Function | Returns | Notes |
+|---|---|---|
+| `maze.math.length(x, y, z)`, `distance(x1, y1, z1, x2, y2, z2)`, `normalize(x, y, z)` | | as in 2D |
+| `maze.math.dot(x1, y1, z1, x2, y2, z2)` | number | |
+| `maze.math.cross(x1, y1, z1, x2, y2, z2)` | x, y, z | |
+| `maze.math.rotate(x, y, z, rx, ry, rz)` | x, y, z | the vector, turned by a rotation |
+| `maze.math.combine_rotations(ax, ay, az, bx, by, bz)` | x, y, z | a rotation: first b, then a, as for a child b below a parent a |
+| `maze.math.slerp(ax, ay, az, bx, by, bz, t)` | x, y, z | a rotation between a and b, on the shortest way |
+| `maze.math.look_rotation(x, y, z)` | x, y, z | the rotation that turns forward to this direction |
+| `maze.math.axis_rotation(x, y, z, degrees)` | x, y, z | the rotation about this axis |
+| `maze.math.yaw_pitch(x, y, z)` | yaw, pitch | of a direction. Yaw 0 is -z, 90 is -x; pitch 90 is up. As a rotation: `pitch, yaw, 0` |
+| `maze.math.forward(yaw, pitch)` | x, y, z | the opposite, length 1 |
+| `maze.math.orbit(x, y, z, yaw, pitch, distance)` | x, y, z | place of a camera with this yaw and pitch that sees the given place from this distance |
+| `maze.math.ground_move(right, forward, yaw)` | x, z | a movement as a camera with this yaw sees it, on the ground. At most 1 long, so that diagonal is not faster |
+
+### A third person game
+
+A character that walks where the camera looks, runs, jumps and turns smoothly, and a camera that the mouse moves around it and that does not go through walls. The scene has three entities: `hero` with a `CharacterController3D` and the first script, its child `body` with `MeshRenderer` and `Animator`, and `camera` with `Camera3D` and the second script. `project.json` needs the actions `jump`, `look` and `menu` and the axes `move_x` and `move_z`, where forward is negative.
+
+```lua
+-- scripts/hero.lua
+local Hero = { properties = { speed = 5, jump = 5, turn = 540 } }
+
+function Hero:on_start()
+    self.body = self.entity:find("body")
+    self.camera = maze.find("camera"):script()
+end
+
+function Hero:on_update(dt)
+    local p, input = self.properties, maze.input
+    local x, z = maze.math.ground_move(input.axis("move_x"), -input.axis("move_z"), self.camera.yaw)
+    local _, y = self.entity:velocity()
+    if self.entity:on_ground() then
+        if input.pressed("jump") then
+            y = p.jump
+            self.body:play("jump", { loop = false })
+        else
+            self.body:play("idle", { blend_with = { "walk", "run" } })
+        end
+    end
+    self.entity:set_velocity(x * p.speed, y, z * p.speed)
+    self.body:face(x, 0, z, p.turn * dt)
+
+    self.pace = maze.math.damp(self.pace or 0, maze.math.length(x, z) * 2, 10, dt)
+    self.body:set_blend(self.pace)
+end
+
+return Hero
+```
+
+```lua
+-- scripts/camera.lua
+local Camera = { properties = { target = "hero", height = 1.5, distance = 4, speed = 0.15 } }
+
+function Camera:on_start()
+    self.yaw, self.pitch = 0, -15
+    maze.input.capture_mouse(true)
+end
+
+function Camera:on_update()
+    if maze.input.pressed("look") then maze.input.capture_mouse(true) end
+    if maze.input.pressed("menu") then maze.input.capture_mouse(false) end
+    if not maze.input.mouse_captured() then return end
+    local x, y = maze.input.mouse_motion()
+    self.yaw = self.yaw - x * self.properties.speed
+    self.pitch = maze.math.clamp(self.pitch - y * self.properties.speed, -80, 60)
+end
+
+function Camera:on_late_update()
+    local p, target = self.properties, maze.find(self.properties.target)
+    if not target then return end
+    local x, y, z = target:world_position()
+    y = y + p.height
+    local cx, cy, cz = maze.math.orbit(x, y, z, self.yaw, self.pitch, p.distance)
+    local wall = maze.physics.sphere_cast(x, y, z, cx, cy, cz, 0.2, { ignore = target })
+    if wall then cx, cy, cz = maze.math.orbit(x, y, z, self.yaw, self.pitch, wall.distance) end
+    self.entity:set_position(cx, cy, cz)
+    self.entity:set_rotation(self.pitch, self.yaw, 0)
+end
+
+return Camera
+```
 
 ## Lua libraries and modules
 

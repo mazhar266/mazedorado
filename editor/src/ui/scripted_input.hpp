@@ -29,7 +29,7 @@ private:
     Result<void> run(const Json& step, EditorSession* session, EditorUi* ui);
     Result<void> run_in_project(const Json& step, EditorSession& session, EditorUi& ui);
     Result<void> run_command(const std::string& name, const Json& step, EditorSession& session, EditorUi& ui);
-    Result<void> check(const Json& expected, EditorSession& session);
+    Result<void> check(const Json& expected, EditorSession& session, const EditorUi& ui);
 
     Json steps_;
     std::size_t next_ = 0;

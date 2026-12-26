@@ -1,0 +1,123 @@
+{
+  "layers": [
+    {
+      "collision": false,
+      "layer": 0,
+      "name": "ground",
+      "offset": [0.0, 0.0],
+      "opacity": 1.0,
+      "tiles": [" 1 2 3 4 5 6", " 9 10 11 12 0 0", " 0 0 0 0 0 0", " 8 8 8 8 8 8"],
+      "visible": true
+    },
+    {
+      "collision": false,
+      "layer": 0,
+      "name": "flips",
+      "offset": [0.0, 0.0],
+      "opacity": 1.0,
+      "tiles": [" 0 0 1x 1y 1d 1xy", " 0 0 0 0 0 0", " 0 0 0 0 0 0", " 0 0 0 0 0 0"],
+      "visible": true
+    },
+    {
+      "collision": true,
+      "layer": 2,
+      "name": "walls",
+      "offset": [0.0, 0.0],
+      "opacity": 0.5,
+      "tiles": [" 0 0 0 0 0 0", " 0 0 0 0 0 0", " 3 0 0 0 0 3", " 0 0 0 0 0 0"],
+      "visible": true
+    },
+    {
+      "collision": false,
+      "layer": 0,
+      "name": "inside",
+      "offset": [4.0, 2.0],
+      "opacity": 1.0,
+      "tiles": [" 0 0 0 0 0 0", " 0 0 0 0 0 0", " 0 0 7 0 0 0", " 0 0 0 0 0 0"],
+      "visible": true
+    },
+    {
+      "collision": false,
+      "layer": 0,
+      "name": "hidden",
+      "offset": [0.0, 0.0],
+      "opacity": 1.0,
+      "tiles": [" 4 4 4 4 4 4", " 4 4 4 4 4 4", " 4 4 4 4 4 4", " 4 4 4 4 4 4"],
+      "visible": false
+    }
+  ],
+  "objects": [
+    {
+      "id": 1,
+      "layer": "things",
+      "name": "door",
+      "position": [12.0, 18.0],
+      "properties": { "count": 3, "open": true, "to": "scenes/second", "weight": 1.5 },
+      "rotation": 0.0,
+      "size": [8.0, 4.0],
+      "type": "exit"
+    },
+    {
+      "id": 2,
+      "layer": "things",
+      "name": "slope",
+      "position": [22.0, 20.0],
+      "properties": {},
+      "rotation": 90.0,
+      "size": [8.0, 4.0],
+      "type": "ramp"
+    },
+    {
+      "id": 3,
+      "layer": "things",
+      "name": "spot",
+      "position": [40.0, 10.0],
+      "properties": {},
+      "rotation": 0.0,
+      "size": [0.0, 0.0],
+      "type": ""
+    }
+  ],
+  "properties": { "title": "Room" },
+  "size": [6, 4, 8.0, 8.0],
+  "solid": [
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    true,
+    false,
+    false,
+    true,
+    false,
+    false,
+    false,
+    false,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true
+  ],
+  "tilesets": [
+    {
+      "first": 1,
+      "last region": [24.0, 8.0, 8.0, 8.0],
+      "solid": [false, false, false, false, false, false, false, true],
+      "texture": "textures/sheet"
+    },
+    {
+      "first": 9,
+      "last region": [10.0, 10.0, 8.0, 8.0],
+      "solid": [false, false, false, true],
+      "texture": "textures/spaced"
+    }
+  ]
+}

@@ -15,6 +15,7 @@
 #include <string>
 #include <string_view>
 #include <unordered_map>
+#include <unordered_set>
 #include <vector>
 
 #include <sol/sol.hpp>
@@ -42,13 +43,16 @@ struct Context {
 
 // A contact or animation callback.
 struct Notice {
-    enum class Kind { ContactBegin, ContactEnd, AnimationEnd };
+    enum class Kind { ContactBegin, ContactEnd, AnimationEvent, AnimationEnd };
     Kind kind = Kind::ContactBegin;
     Entity other;
     bool sensor = false;
-    Vec2 point;
-    Vec2 normal;   // from `other` to the receiver
+    bool three = false;  // from a 3D world: with z and speed
+    Vec3 point;
+    Vec3 normal;   // from `other` to the receiver
+    float speed = 0.0f;
     std::string clip;
+    std::string event;
 };
 
 struct Instance {
@@ -109,14 +113,19 @@ public:
     void late_update(float dt);
     void dispatch_contacts(std::span<const ContactEvent> contacts);
     void dispatch_animations(std::span<const AnimationFinished> finished);
+    void dispatch_contacts_3d(std::span<const ContactEvent3D> contacts);
+    void dispatch_animations_3d(std::span<const AnimationEvent3D> events,
+                                std::span<const AnimationFinished3D> finished);
     Result<void> reload(AssetId script);
     Result<Json> script_properties(AssetId script);
 
     // --- Used by the API functions ---
+    bool in_3d() const { return services.scenes.dimension() == Dimension::Three; }
+    bool project_3d() const { return services.physics_3d != nullptr || in_3d(); }
     Registry& registry() const { return services.scenes.registry(); }
     bool alive(Entity e) const { return registry().valid(e) && !registry().destroy_queued(e); }
     bool findable(Entity e) const;   // alive and not inside entity:destroy()
-    void destroy_entity(Entity e);
+    void destroy_entity(Entity e);   // and everything below it
     std::string label(Entity e) const;
 
     // Pushes the one userdata of this entity, so handles work as table keys.
@@ -191,6 +200,7 @@ private:
     bool runs_when_paused(Entity e);
     void start(Entity e);
     void call_reload(Entity e);
+    void notify_both(Entity a, Entity b, Notice notice);   // a contact, with the normal from a to b
     void notify(Entity e, Notice notice);
     void deliver(Entity e, const Notice& notice);
     void run_timers();
@@ -205,7 +215,7 @@ private:
     std::unordered_map<Entity, Instance> instances_;
     std::unordered_map<AssetId, ScriptClass> classes_;
     std::uint64_t next_serial_ = 1;
-    std::vector<Entity> destroying_;
+    std::unordered_set<Entity> destroying_;
 
     std::map<std::int64_t, Timer> timers_;
     std::map<std::int64_t, Handler> handlers_;
@@ -244,6 +254,11 @@ public:
     double finite(int i, const char* argument) const;   // not infinite or NaN
     float number(int i, const char* argument) const;    // finite, also as float
     Vec2 vec2(int i, const char* x, const char* y) const { return {number(i, x), number(i + 1, y)}; }
+    Vec3 vec3(int i, const char* x, const char* y, const char* z) const {
+        return {number(i, x), number(i + 1, y), number(i + 2, z)};
+    }
+    void need_3d() const;                                    // fails in 2D scenes
+    void need_2d(const std::string& instead) const;          // fails in 3D scenes, `instead` says what to use
     bool boolean(int i, const char* argument) const;
     std::string_view text(int i, const char* argument) const;
     std::int64_t integer(int i, const char* argument, const char* expected) const;
@@ -275,6 +290,12 @@ public:
         return 2;
     }
     int push(Vec2 v) const { return push2(static_cast<double>(v.x), static_cast<double>(v.y)); }
+    int push(Vec3 v) const {
+        push(v.x);
+        push(v.y);
+        push(v.z);
+        return 3;
+    }
     int push(std::int64_t v) const {
         lua_pushinteger(L, static_cast<lua_Integer>(v));
         return 1;
@@ -309,7 +330,9 @@ public:
 class Options {
 public:
     // A missing table counts as empty.
-    Options(const Args& args, int index, const char* argument, std::initializer_list<std::string_view> known);
+    Options(const Args& args, int index, const char* argument, std::span<const std::string_view> known);
+    Options(const Args& args, int index, const char* argument, std::initializer_list<std::string_view> known)
+        : Options(args, index, argument, std::span(known.begin(), known.size())) {}
 
     bool has(const char* key) const;
     float number(const char* key, float fallback) const;
@@ -317,6 +340,7 @@ public:
     std::string text(const char* key) const;
     std::vector<std::string> text_list(const char* key) const;
     Entity entity(const char* key) const;
+    bool is_text(const char* key) const;
     // Pushes the value, which must be a table.
     void push_table(const char* key) const;
 
@@ -350,9 +374,13 @@ void open_sandbox(sol::state& lua);
 // sol2 keeps pointers to C++ functions and objects in global variables. Nothing here needs them.
 void hide_internal_globals(lua_State* L);
 
+// Lua fields of the table on top of the stack.
+void set_field(lua_State* L, const char* key, float value);
+
 // The API tables.
 void add_entity_type(sol::state& lua);
 void add_world_api(sol::state& lua, sol::table& maze);     // maze, scene, camera, physics, tilemap
 void add_service_api(sol::state& lua, sol::table& maze);   // everything else
+void add_math_api(sol::table& maze);
 
 }  // namespace maze::script

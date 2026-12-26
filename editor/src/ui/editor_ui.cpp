@@ -24,6 +24,9 @@ EditorUi::EditorUi(EditorSession& session) : session_(&session) {
     script_reloaded_ = session.engine().events().subscribe<AssetReloaded>([this](const AssetReloaded& event) {
         if (event.type == "script") script_defaults_.clear();
     });
+    if (!session.project_is_3d()) return;
+    queries_ = SceneQueries3D::create(session.engine().assets());
+    previews_ = Previews3D::create(session.engine());
 }
 
 EditorUi::~EditorUi() { session_->engine().set_scene_target(nullptr); }
@@ -78,6 +81,7 @@ void EditorUi::toggle_play() {
         live_selection_ = kNullEntity;
         session_->engine().input().clear();
         Result<void> started = session_->play();
+        recapture_mouse_ = false;
         if (started) focus_panel_ = "Scene";
         return started;
     });
@@ -131,7 +135,7 @@ void EditorUi::draw() {
         check(change());
     for (const auto& command : std::exchange(actions_, {}))
         check(command());
-    if (!ImGui::IsAnyItemActive() && drag_ != Drag::Move) doc().end_merge();
+    if (!ImGui::IsAnyItemActive() && drag_ != Drag::Move && drag_ != Drag::Gizmo) doc().end_merge();
     session_->show_animation_frames(true);  // for the picture; App switches it off after the frame
 
     const std::string title = (doc().dirty() ? "* " : "") + session_->scene_title() + " - " +
@@ -140,18 +144,67 @@ void EditorUi::draw() {
     if (title != shown) session_->engine().window().set_title(shown = title);
 }
 
+void EditorUi::render_previews() {
+    if (previews_) previews_->render();
+}
+
+void EditorUi::ask_new_scene(Dimension dimension) {
+    action([this, dimension]() -> Result<void> {
+        if_saved([this, dimension] {
+            check(session_->new_scene(dimension));
+            frame_scene_ = true;
+        });
+        return {};
+    });
+}
+
+void EditorUi::new_scene_menu(bool editing) {
+    const std::string shortcut = shortcut_label("Ctrl+N");
+    if (!session_->project_is_3d()) {
+        if (ImGui::MenuItem("New scene", shortcut.c_str(), false, editing)) ask_new_scene(Dimension::Two);
+        return;
+    }
+    const bool is_3d = session_->is_3d();
+    if (ImGui::MenuItem("New 3D scene", is_3d ? shortcut.c_str() : nullptr, false, editing))
+        ask_new_scene(Dimension::Three);
+    if (ImGui::MenuItem("New 2D scene", is_3d ? nullptr : shortcut.c_str(), false, editing))
+        ask_new_scene(Dimension::Two);
+    ImGui::SetItemTooltip("For menus, title screens and 2D levels");
+}
+
+// The game hides the pointer when it asks for it. It gets it back only while it runs and has the keyboard, so that the
+// editor can always be used.
+void EditorUi::update_mouse_capture() {
+    Input& input = session_->engine().input();
+    const bool running = session_->playing() && !session_->paused();
+    if (!session_->playing()) recapture_mouse_ = false;
+    if (input.mouse_captured() && !(running && game_has_input_)) {
+        recapture_mouse_ = game_has_input_ && session_->playing();  // paused
+        input.capture_mouse(false);
+    } else if (recapture_mouse_ && running && game_has_input_) {
+        recapture_mouse_ = false;
+        input.capture_mouse(true);
+    }
+    ImGuiIO& io = ImGui::GetIO();
+    constexpr ImGuiConfigFlags kNoMouse = ImGuiConfigFlags_NoMouse | ImGuiConfigFlags_NoMouseCursorChange;
+    // A game may ask again in each step, so what counts is what is left of it here, before the window hears of it.
+    game_has_mouse_ = input.mouse_captured();
+    if (game_has_mouse_)
+        io.ConfigFlags |= kNoMouse;
+    else
+        io.ConfigFlags &= ~kNoMouse;
+}
+
+Vec3 EditorUi::paste_offset() const {
+    if (session_->is_3d()) return {snap_3d_.move, 0.0f, snap_3d_.move};
+    return {grid_.size, grid_.size, 0.0f};
+}
+
 void EditorUi::draw_menu_bar() {
     if (!ImGui::BeginMainMenuBar()) return;
     const bool editing = !session_->playing();
     if (ImGui::BeginMenu("File")) {
-        if (ImGui::MenuItem("New scene", shortcut_label("Ctrl+N").c_str(), false, editing))
-            action([this]() -> Result<void> {
-                if_saved([this] {
-                    check(session_->new_scene());
-                    frame_scene_ = true;
-                });
-                return {};
-            });
+        new_scene_menu(editing);
         if (ImGui::MenuItem("Open scene...", shortcut_label("Ctrl+O").c_str(), false, editing))
             open_dialog(Dialog::OpenScene);
         if (ImGui::MenuItem("Save scene", shortcut_label("Ctrl+S").c_str(), false, editing))
@@ -187,9 +240,9 @@ void EditorUi::draw_menu_bar() {
         ImGui::Separator();
         if (ImGui::MenuItem("Copy", shortcut_label("Ctrl+C").c_str(), false, selected)) session_->copy_selection();
         if (ImGui::MenuItem("Paste", shortcut_label("Ctrl+V").c_str(), false, editing && session_->can_paste()))
-            action([this] { return session_->paste({grid_.size, grid_.size}); });
+            action([this] { return session_->paste(paste_offset()); });
         if (ImGui::MenuItem("Duplicate", shortcut_label("Ctrl+D").c_str(), false, selected))
-            action([this] { return doc().duplicate(doc().selection(), {grid_.size, grid_.size}); });
+            action([this] { return doc().duplicate(doc().selection(), paste_offset()); });
         if (ImGui::MenuItem("Delete", "Del", false, selected))
             action([this] { return doc().remove(doc().selection()); });
         ImGui::Separator();
@@ -216,6 +269,7 @@ void EditorUi::draw_menu_bar() {
         if (ImGui::MenuItem("Focus selection", "F", false, editing)) focus_selection();
         ImGui::MenuItem("Grid", "G", &grid_.visible);
         ImGui::MenuItem("Colliders", nullptr, &show_colliders_);
+        if (session_->is_3d()) ImGui::MenuItem("Camera preview", nullptr, &show_camera_preview_);
         ImGui::Separator();
         for (const char* panel : {"Scene", "Entities", "Inspector", "Assets", "Log", "Profiler"})
             if (ImGui::MenuItem(panel)) focus_panel_ = panel;
@@ -243,6 +297,10 @@ void EditorUi::handle_shortcuts() {
     if (pressed(ImGuiKey_F10)) session_->step();
     if (pressed(ImGuiKey_F1)) open_dialog(Dialog::Shortcuts);
     if (pressed(ImGuiMod_Ctrl | ImGuiKey_Q)) request_quit();
+    if (game_has_mouse_ && pressed(ImGuiKey_Escape)) {
+        ImGui::SetWindowFocus(nullptr);  // the game loses the mouse and the keyboard
+        escape_used_ = true;
+    }
     if (session_->playing()) return;
 
     // Saving also works while a text field is active: its text is stored first.
@@ -258,15 +316,8 @@ void EditorUi::handle_shortcuts() {
         open_dialog(Dialog::SaveSceneAs);
     }
     if (ImGui::GetIO().WantTextInput || ImGui::IsPopupOpen("", ImGuiPopupFlags_AnyPopup)) return;
-    if (drag_ == Drag::Move) return;
-    if (pressed(ImGuiMod_Ctrl | ImGuiKey_N))
-        action([this]() -> Result<void> {
-            if_saved([this] {
-                check(session_->new_scene());
-                frame_scene_ = true;
-            });
-            return {};
-        });
+    if (drag_ == Drag::Move || drag_ == Drag::Gizmo || drag_ == Drag::Look) return;
+    if (pressed(ImGuiMod_Ctrl | ImGuiKey_N)) ask_new_scene(doc().dimension());
     if (pressed(ImGuiMod_Ctrl | ImGuiKey_O)) open_dialog(Dialog::OpenScene);
     if (pressed(ImGuiMod_Ctrl | ImGuiKey_Z)) action([this] { return doc().undo(); });
     if (pressed(ImGuiMod_Ctrl | ImGuiKey_Y) || pressed(ImGuiMod_Ctrl | ImGuiMod_Shift | ImGuiKey_Z))
@@ -276,9 +327,9 @@ void EditorUi::handle_shortcuts() {
         session_->copy_selection();
         action([this] { return doc().remove(doc().selection()); });
     }
-    if (pressed(ImGuiMod_Ctrl | ImGuiKey_V)) action([this] { return session_->paste({grid_.size, grid_.size}); });
+    if (pressed(ImGuiMod_Ctrl | ImGuiKey_V)) action([this] { return session_->paste(paste_offset()); });
     if (pressed(ImGuiMod_Ctrl | ImGuiKey_D))
-        action([this] { return doc().duplicate(doc().selection(), {grid_.size, grid_.size}); });
+        action([this] { return doc().duplicate(doc().selection(), paste_offset()); });
     if (pressed(ImGuiMod_Ctrl | ImGuiKey_A)) {
         std::vector<EntityKey> all;
         for (std::size_t i = 0; i < doc().size(); ++i)
@@ -294,7 +345,35 @@ void EditorUi::handle_shortcuts() {
         renaming_ = doc().primary();
         rename_text_ = doc().name(renaming_);
         rename_focus_ = true;
+        reveal(renaming_);
         focus_panel_ = "Entities";
+    }
+    if (session_->is_3d()) {
+        if (pressed(ImGuiKey_W)) gizmo_mode_ = GizmoMode::Move;
+        if (pressed(ImGuiKey_E)) gizmo_mode_ = GizmoMode::Rotate;
+        if (pressed(ImGuiKey_R)) gizmo_mode_ = GizmoMode::Scale;
+        if (pressed(ImGuiKey_X)) gizmo_local_ = !gizmo_local_;
+        if (!scene_focused_ || doc().selection().empty()) return;
+        const float distance = snap_3d_.on && !ImGui::GetIO().KeyShift ? snap_3d_.move : 0.1f;
+        const auto nudge = [&](ImGuiKey key, Vec3 direction) {
+            if (!ImGui::IsKeyPressed(key)) return;
+            action([this, way = direction * distance] {
+                std::vector<std::pair<EntityKey, Transform>> places;
+                for (const EntityKey k : doc().top_level(doc().selection())) {
+                    Transform place = doc().world(k);
+                    place.position = tidy(place.position + way);
+                    places.emplace_back(k, place);
+                }
+                return doc().set_world(places, {}, "Move");
+            });
+        };
+        nudge(ImGuiKey_LeftArrow, {-1, 0, 0});
+        nudge(ImGuiKey_RightArrow, {1, 0, 0});
+        nudge(ImGuiKey_UpArrow, {0, 0, -1});
+        nudge(ImGuiKey_DownArrow, {0, 0, 1});
+        nudge(ImGuiKey_PageUp, {0, 1, 0});
+        nudge(ImGuiKey_PageDown, {0, -1, 0});
+        return;
     }
     if (scene_focused_ && !doc().selection().empty()) {
         const float distance = grid_.snap && !ImGui::GetIO().KeyShift ? grid_.size : 1.0f;

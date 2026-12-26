@@ -1,7 +1,6 @@
-// maze.input, audio, timer, events, save, text, time, math, log, debug, and `require`.
+// maze.input, audio, timer, events, save, text, time, log, debug, and `require`.
 #include <algorithm>
-#include <cmath>
-#include <numbers>
+#include <iterator>
 
 #include "convert.hpp"
 #include "maze/audio/audio.hpp"
@@ -22,19 +21,40 @@ int axis(Args& a) { return a.push(a.host.services.input.axis(a.text(1, "axis")))
 int mouse(Args& a) { return a.push(a.host.services.state.view.screen_to_world(a.host.services.input.mouse())); }
 int mouse_screen(Args& a) { return a.push(a.host.services.input.mouse()); }
 int wheel(Args& a) { return a.push(a.host.services.input.wheel()); }
+int mouse_motion(Args& a) { return a.push(a.host.services.input.mouse_motion()); }
+int capture_mouse(Args& a) {
+    a.host.services.input.capture_mouse(a.boolean(1, "captured"));
+    return a.none();
+}
+int mouse_captured(Args& a) { return a.push(a.host.services.input.mouse_captured()); }
 int gamepad_connected(Args& a) { return a.push(a.host.services.input.gamepad_connected()); }
 
 // --- maze.audio ---
 
 int play(Args& a) {
     const AssetId sound = a.asset(1, "sound", "sound");
-    const Options options(a, 2, "options", {"volume", "pitch", "loop"});
+    constexpr std::string_view kKnown[] = {"volume", "pitch", "loop", "x", "y", "z", "min_distance", "max_distance"};
+    const bool three = a.host.in_3d();   // only then is there a listener
+    const Options options(a, 2, "options", std::span(kKnown).first(three ? std::size(kKnown) : 3));
     PlayOptions play_options;
     play_options.volume = options.number("volume", 1.0f);
     play_options.pitch = options.number("pitch", 1.0f);
     play_options.loop = options.boolean("loop", false);
     if (play_options.volume < 0.0f) a.fail("options.volume must not be negative");
     if (play_options.pitch <= 0.0f) a.fail("options.pitch must be more than 0");
+    const bool x = options.has("x");
+    if (three && (x || options.has("y") || options.has("z"))) {
+        if (!x || !options.has("y") || !options.has("z")) a.fail("options.x, y and z belong together");
+        play_options.position = Vec3{options.number("x", 0.0f), options.number("y", 0.0f), options.number("z", 0.0f)};
+    }
+    if (three && (options.has("min_distance") || options.has("max_distance"))) {
+        if (!x) a.fail("options.min_distance and max_distance need x, y and z");
+        SoundRange& range = play_options.range;
+        range.min_distance = options.number("min_distance", range.min_distance);
+        range.max_distance = options.number("max_distance", std::max(range.max_distance, range.min_distance));
+        if (range.min_distance <= 0.0f) a.fail("options.min_distance must be more than 0");
+        if (range.max_distance < range.min_distance) a.fail("options.max_distance must not be less than min_distance");
+    }
     return a.push(static_cast<std::int64_t>(a.host.services.audio.play(sound, play_options)));
 }
 
@@ -54,6 +74,13 @@ int stop(Args& a) {
 int set_volume(Args& a) {
     const VoiceId id = voice(a);
     a.host.services.audio.set_volume(id, volume(a, 2));
+    return a.none();
+}
+
+int set_position(Args& a) {
+    a.need_3d();
+    const VoiceId id = voice(a);
+    a.host.services.audio.set_position(id, a.vec3(2, "x", "y", "z"));
     return a.none();
 }
 
@@ -209,60 +236,11 @@ int text_sub(Args& a) {
     return a.push(text.substr(begin, ends[static_cast<std::size_t>(last - 1)] - begin));
 }
 
-// --- maze.time and maze.math ---
+// --- maze.time ---
 
 int now(Args& a) { return a.push(a.host.services.state.time); }
 int step(Args& a) { return a.push(a.host.services.state.step_seconds); }
 int fps(Args& a) { return a.push(a.host.services.state.fps); }
-
-int clamp(Args& a) {
-    const double v = a.real(1, "v");
-    const double low = a.real(2, "min");
-    const double high = a.real(3, "max");
-    if (low > high) a.fail("min must not be more than max");
-    lua_pushvalue(a.L, v < low ? 2 : v > high ? 3 : 1);   // integers stay integers
-    return 1;
-}
-
-int lerp_(Args& a) {
-    const double from = a.real(1, "a");
-    const double to = a.real(2, "b");
-    return a.push(from + (to - from) * a.real(3, "t"));
-}
-
-int length_(Args& a) { return a.push(std::hypot(a.real(1, "x"), a.real(2, "y"))); }
-
-int distance(Args& a) {
-    const double x1 = a.real(1, "x1");
-    const double y1 = a.real(2, "y1");
-    return a.push(std::hypot(a.real(3, "x2") - x1, a.real(4, "y2") - y1));
-}
-
-int normalize(Args& a) {
-    const double x = a.real(1, "x");
-    const double y = a.real(2, "y");
-    const double l = std::hypot(x, y);
-    return l > 0.0 ? a.push2(x / l, y / l) : a.push2(0.0, 0.0);
-}
-
-constexpr double kDegrees = 180.0 / std::numbers::pi;
-
-int angle(Args& a) {
-    const double x = a.real(1, "x");
-    return a.push(std::atan2(a.real(2, "y"), x) * kDegrees);
-}
-
-int direction(Args& a) {
-    const double degrees = std::fmod(a.finite(1, "degrees"), 360.0);
-    // Exact for the four main directions, where cos and sin give values such as 6e-17.
-    if (std::fmod(degrees, 90.0) == 0.0) {
-        constexpr double kX[] = {1.0, 0.0, -1.0, 0.0};
-        constexpr double kY[] = {0.0, 1.0, 0.0, -1.0};
-        const int quarter = (static_cast<int>(degrees / 90.0) + 4) % 4;
-        return a.push2(kX[quarter], kY[quarter]);
-    }
-    return a.push2(std::cos(degrees / kDegrees), std::sin(degrees / kDegrees));
-}
 
 // --- maze.debug ---
 
@@ -360,15 +338,23 @@ int require(lua_State* L) {
 }
 
 constexpr Binding kInput[] = {
-    {"maze.input.down", down},         {"maze.input.pressed", pressed},
-    {"maze.input.released", released}, {"maze.input.axis", axis},
-    {"maze.input.mouse", mouse},       {"maze.input.mouse_screen", mouse_screen},
-    {"maze.input.wheel", wheel},       {"maze.input.gamepad_connected", gamepad_connected},
+    {"maze.input.down", down},
+    {"maze.input.pressed", pressed},
+    {"maze.input.released", released},
+    {"maze.input.axis", axis},
+    {"maze.input.mouse", mouse},
+    {"maze.input.mouse_screen", mouse_screen},
+    {"maze.input.wheel", wheel},
+    {"maze.input.gamepad_connected", gamepad_connected},
+    {"maze.input.mouse_motion", mouse_motion},
+    {"maze.input.capture_mouse", capture_mouse},
+    {"maze.input.mouse_captured", mouse_captured},
 };
 constexpr Binding kAudio[] = {
     {"maze.audio.play", play},
     {"maze.audio.stop", stop},
     {"maze.audio.set_volume", set_volume},
+    {"maze.audio.set_position", set_position},
     {"maze.audio.playing", playing},
     {"maze.audio.play_music", play_music},
     {"maze.audio.stop_music", stop_music},
@@ -399,11 +385,6 @@ constexpr Binding kTime[] = {
     {"maze.time.step", step},
     {"maze.time.fps", fps},
 };
-constexpr Binding kMath[] = {
-    {"maze.math.clamp", clamp},         {"maze.math.lerp", lerp_},          {"maze.math.length", length_},
-    {"maze.math.distance", distance},   {"maze.math.normalize", normalize}, {"maze.math.angle", angle},
-    {"maze.math.direction", direction},
-};
 constexpr Binding kDebug[] = {
     {"maze.debug.show_colliders", show_colliders},
     {"maze.debug.colliders_shown", colliders_shown},
@@ -423,7 +404,7 @@ void add_service_api(sol::state& lua, sol::table& maze) {
     add("save", kSave);
     add("text", kText);
     add("time", kTime);
-    add("math", kMath);
+    add_math_api(maze);
     add("debug", kDebug);
 
     lua_State* L = lua.lua_state();

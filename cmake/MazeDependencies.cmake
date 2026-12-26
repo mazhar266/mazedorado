@@ -6,6 +6,7 @@
 #   SDL3::SDL3  SDL3_image::SDL3_image  SDL3_ttf::SDL3_ttf  SDL3_mixer::SDL3_mixer
 #   maze::harfbuzz  maze::sheenbidi  maze::unibreak
 #   box2d::box2d  maze::json  maze::sol2  maze::imgui  maze::doctest
+#   maze::nri (only with MAZE_ENABLE_3D, see MazeGpu.cmake)
 
 include(FetchContent)
 
@@ -224,6 +225,16 @@ target_compile_definitions(maze_sol2 INTERFACE
     SOL_ALL_SAFETIES_ON=1
     SOL_PRINT_ERRORS=0) # errors are reported through our own log
 target_link_libraries(maze_sol2 INTERFACE maze_lua)
+
+# --- 3D ----------------------------------------------------------------------
+
+if(MAZE_ENABLE_3D)
+    include(MazeGpu)
+    include(MazeShaders)
+    include(MazeModel)
+    include(MazeTextures)
+    include(MazePhysics3D)
+endif()
 
 # --- Dear ImGui --------------------------------------------------------------
 

@@ -10,6 +10,9 @@ if(MSVC)
     target_compile_definitions(maze_compile_options INTERFACE
         NOMINMAX WIN32_LEAN_AND_MEAN _CRT_SECURE_NO_WARNINGS)
 else()
+    # No fused multiply-add, which ARM64 compilers use on their own: it rounds differently, and a recorded game must give
+    # the same result on every system.
+    target_compile_options(maze_compile_options INTERFACE -ffp-contract=off)
     target_compile_options(maze_compile_options INTERFACE -Wall -Wextra)
     if(MINGW)
         target_compile_options(maze_compile_options INTERFACE -Wa,-mbig-obj)

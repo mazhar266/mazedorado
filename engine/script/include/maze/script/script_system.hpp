@@ -2,12 +2,14 @@
 // Lua 5.4 scripts. The Lua API is described in docs/lua-api.md. Main thread only.
 #include <cstdint>
 #include <memory>
+#include <optional>
 #include <span>
 #include <string>
 #include <vector>
 
 #include "maze/core/asset_id.hpp"
 #include "maze/core/json.hpp"
+#include "maze/core/math3d.hpp"
 #include "maze/ecs/entity.hpp"
 #include "maze/render2d/animation.hpp"
 #include "maze/render2d/renderer.hpp"
@@ -16,15 +18,20 @@ struct lua_State;
 
 namespace maze {
 
+class AnimationSystem3D;
 class AssetManager;
 class AudioSystem;
 class ComponentRegistry;
 class EventBus;
 class Input;
 class PhysicsWorld;
+class PhysicsWorld3D;
 class SaveStore;
 class SceneManager;
+struct AnimationEvent3D;
+struct AnimationFinished3D;
 struct ContactEvent;
+struct ContactEvent3D;
 
 struct Script {
     AssetId script;
@@ -48,7 +55,8 @@ struct RuntimeState {
     double time = 0.0;                    // seconds of steps since the scene started, without paused time
     double step_seconds = 1.0 / 60.0;
     double fps = 0.0;
-    CameraView view;                      // of the last step
+    CameraView view;                      // of the last step; in 3D scenes, world and screen are the same here
+    std::optional<View3D> view_3d;        // of the last step; empty in 2D scenes and without an active Camera3D
 };
 
 struct ScriptServices {
@@ -62,6 +70,8 @@ struct ScriptServices {
     Renderer2D& renderer;
     EventBus& events;                     // the script system listens to AssetReloaded, SceneUnloading, SceneLoaded
     RuntimeState& state;
+    PhysicsWorld3D* physics_3d = nullptr;  // both only in 3D projects
+    AnimationSystem3D* animations_3d = nullptr;
 };
 
 struct ScriptError {
@@ -88,6 +98,10 @@ public:
     void update(float dt);                // new on_start calls, timers, on_update
     void dispatch_contacts(std::span<const ContactEvent> contacts);
     void dispatch_animations(std::span<const AnimationFinished> finished);
+    // In 3D scenes instead of dispatch_contacts, and after dispatch_animations. Not in programs without 3D.
+    void dispatch_contacts_3d(std::span<const ContactEvent3D> contacts);
+    void dispatch_animations_3d(std::span<const AnimationEvent3D> events,
+                                std::span<const AnimationFinished3D> finished);
     void late_update(float dt);
 
     // An error is logged and kept here. The entity's script stops until the file is reloaded; the game goes on.

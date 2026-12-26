@@ -9,6 +9,7 @@
 #include <optional>
 #include <string_view>
 
+#include "benchmark.hpp"
 #include "maze/core/log.hpp"
 #include "maze/core/path.hpp"
 #include "maze/platform/files.hpp"
@@ -19,7 +20,7 @@
 namespace maze {
 namespace {
 
-enum ExitCode { kOk = 0, kNotStarted = 1, kUsage = 2, kScriptError = 3 };
+enum ExitCode { kOk = 0, kNotStarted = 1, kUsage = 2, kScriptError = 3, kGraphicsLost = 4 };
 
 constexpr std::string_view kHelp = "maze_player <project folder> [options]\n"
                                    "  --scene <id>          start with another scene\n"
@@ -28,6 +29,9 @@ constexpr std::string_view kHelp = "maze_player <project folder> [options]\n"
                                    "  --hidden              do not show the window\n"
                                    "  --input <file>        replay input from a JSON file\n"
                                    "  --screenshot <file>   write the last frame as PNG (needs --frames)\n"
+                                   "  --window <w>x<h>      size of the window, instead of the project's\n"
+                                   "  --benchmark <file>    measure 1000 frames, or --frames, as fast as possible and\n"
+                                   "                        write the times as JSON; switches --fixed on\n"
                                    "  --strict              stop with exit code 3 at the first script error\n"
                                    "  --log <level>         trace, debug, info, warn, error\n"
                                    "  --no-hot-reload\n";
@@ -37,17 +41,33 @@ struct Options {
     std::uint64_t frames = 0;  // 0: no limit
     std::string input_file;
     std::string screenshot;
+    std::string benchmark;
     bool strict = false;
     bool help = false;
     log::Level log_level = log::Level::Info;
 };
+
+constexpr std::uint64_t kBenchmarkFrames = 1000;
+
+Result<Vec2> parse_size(std::string_view text) {
+    int width = 0, height = 0;
+    const char* end = text.data() + text.size();
+    const auto w = std::from_chars(text.data(), end, width);
+    if (w.ec == std::errc() && w.ptr != end && *w.ptr == 'x') {
+        const auto h = std::from_chars(w.ptr + 1, end, height);
+        if (h.ec == std::errc() && h.ptr == end && width > 0 && height > 0 && width <= 16384 && height <= 16384)
+            return Vec2{static_cast<float>(width), static_cast<float>(height)};
+    }
+    return Error{"--window needs a size such as 1920x1080"};
+}
 
 Result<Options> parse(const std::vector<std::string>& arguments) {
     Options o;
     for (std::size_t i = 0; i < arguments.size(); ++i) {
         const std::string& name = arguments[i];
         std::string value;
-        for (std::string_view with_value : {"--scene", "--frames", "--input", "--screenshot", "--log"}) {
+        for (std::string_view with_value :
+             {"--scene", "--frames", "--input", "--screenshot", "--log", "--window", "--benchmark"}) {
             if (name != with_value) continue;
             if (i + 1 >= arguments.size() || arguments[i + 1].empty()) return Error{name + " needs a value"};
             value = arguments[++i];
@@ -68,6 +88,13 @@ Result<Options> parse(const std::vector<std::string>& arguments) {
             o.input_file = value;
         } else if (name == "--screenshot") {
             o.screenshot = value;
+        } else if (name == "--window") {
+            const Result<Vec2> size = parse_size(value);
+            if (!size) return Error{size.error()};
+            o.engine.window_size = size.value();
+        } else if (name == "--benchmark") {
+            o.benchmark = value;
+            o.engine.one_step_per_frame = true;
         } else if (name == "--strict") {
             o.strict = true;
         } else if (name == "--no-hot-reload") {
@@ -97,6 +124,7 @@ Result<Options> parse(const std::vector<std::string>& arguments) {
     }
     if (o.help) return o;
     if (o.engine.project_dir.empty()) return Error{"the project folder is missing"};
+    if (!o.benchmark.empty() && o.frames == 0) o.frames = kBenchmarkFrames;
     if (!o.screenshot.empty() && o.frames == 0) return Error{"--screenshot needs --frames"};
     return o;
 }
@@ -197,6 +225,9 @@ int run_player(const std::vector<std::string>& arguments) {
     // Real devices must not disturb a replay.
     if (!options.input_file.empty()) engine.set_event_hook(is_device_event);
 
+    std::optional<Benchmark> benchmark;
+    if (!options.benchmark.empty()) benchmark.emplace(engine, options.frames);
+
     std::size_t next_entry = 0;
     bool screenshot_taken = false;
     while (true) {
@@ -214,6 +245,11 @@ int run_player(const std::vector<std::string>& arguments) {
             screenshot_taken = true;
         }
         const bool go_on = engine.frame();
+        if (!graphics_working(engine.renderer())) {
+            log::error("the game cannot go on without the graphics card");
+            return kGraphicsLost;
+        }
+        if (benchmark) benchmark->frame_done();
         if (options.strict && engine.scripts().error_count() > 0) {
             log::error("stopped after a script error because of --strict");
             return kScriptError;
@@ -222,6 +258,12 @@ int run_player(const std::vector<std::string>& arguments) {
     }
     if (!options.screenshot.empty() && !screenshot_taken)
         log::error("no screenshot: the game ended before frame {}", options.frames);
+    if (benchmark) {
+        if (Result<void> r = benchmark->write(path_from_utf8(options.benchmark)); !r) {
+            log::error("cannot write the benchmark: {}", r.error());
+            return kNotStarted;
+        }
+    }
     return kOk;
 }
 

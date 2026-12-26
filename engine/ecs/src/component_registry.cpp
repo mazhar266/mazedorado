@@ -80,6 +80,12 @@ Result<void> detail::check_field(const FieldInfo& field, const Json& value) {
         return Error{
             std::format("{}: expected {}, got {}", field.name, expected_form(field.type), describe_json(value))};
     }
+    if (field.type == FieldType::StringList && !field.options.asset_type.empty()) {
+        for (const Json& id : value)
+            if (!has_form(FieldType::Asset, id))
+                return Error{std::format("{}: expected {}, got {}", field.name, expected_form(FieldType::Asset),
+                                         describe_json(id))};
+    }
     if (field.type == FieldType::Enum) {
         const auto& text = value.get_ref<const std::string&>();
         if (std::find(field.enum_values.begin(), field.enum_values.end(), text) == field.enum_values.end()) {

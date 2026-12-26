@@ -1,0 +1,9 @@
+{
+  "version": 2,
+  "dimension": "3d",
+  "name": "Cube",
+  "id": "test-cube",
+  "window": { "width": 320, "height": 180, "scale": 1 },
+  "clear_color": [30, 40, 70],
+  "start_scene": "scenes/cube"
+}

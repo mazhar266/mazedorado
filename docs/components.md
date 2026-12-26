@@ -9,8 +9,9 @@ These are the components that scene and prefab files can use under `components`,
 | rect | `[x, y, width, height]` |
 | color | `[r, g, b]` or `[r, g, b, a]`, integers from 0 to 255 |
 | asset | an asset ID, or `""` for none |
+| asset list | a list of asset IDs |
 
-Units: lengths are world units, which are pixels at zoom 1. y points down. Angles are degrees, clockwise. Times are seconds. With `"space": "screen"`, positions are screen units: 0, 0 is the top left corner and the size is the project's `window.width` and `window.height`.
+Units in 2D scenes: lengths are world units, which are pixels at zoom 1. y points down. Angles are degrees, clockwise. Times are seconds. With `"space": "screen"`, positions are screen units: 0, 0 is the top left corner and the size is the project's `window.width` and `window.height`.
 
 A *pivot* is the point of the picture that is placed at the entity's position: `[0, 0]` is the top left corner, `[0.5, 0.5]` the centre, `[1, 1]` the bottom right corner.
 
@@ -20,9 +21,11 @@ Draw order: everything in world space, then everything in screen space. Inside e
 
 | Field | Type | Default | Meaning |
 |---|---|---|---|
-| `position` | vec3 | `[0, 0, 0]` | z is only used for the draw order inside a layer |
-| `rotation` | vec3 | `[0, 0, 0]` | 2D uses only z: write `"rotation": 90` |
+| `position` | vec3 | `[0, 0, 0]` | 2D: z is only used for the draw order inside a layer. 3D: metres |
+| `rotation` | vec3 | `[0, 0, 0]` | 2D uses only z: write `"rotation": 90`. 3D: first about z, then x, then y |
 | `scale` | vec3 | `[1, 1, 1]` | also scales colliders |
+
+If the entity has a parent, all three are relative to it: see [parents and children](architecture.md#parents-and-children).
 
 ## Sprite
 
@@ -186,6 +189,15 @@ Sensors detect every collider that is not a sensor. Two sensors do not detect ea
 
 The sound stops when the entity is destroyed. For single sounds, use `maze.audio.play`.
 
+## SpatialSound
+
+Only for 3D scenes, next to an `AudioSource`: the sound is heard from the place of the entity, by the active camera. It is louder on one side and quieter with the distance.
+
+| Field | Type | Default | Meaning |
+|---|---|---|---|
+| `min_distance` | float | `1` | metres, at least 0.01; full volume up to here, and half of it at twice the distance |
+| `max_distance` | float | `50` | metres, at least 0.01; silent from here on |
+
 ## Script
 
 | Field | Type | Default | Meaning |
@@ -194,3 +206,186 @@ The sound stops when the entity is destroyed. For single sounds, use `maze.audio
 | `properties` | object | `{}` | replaces values of the script's `properties` table |
 
 One script per entity. Share code between scripts with `require`.
+
+# Components for 3D scenes
+
+These work only in scenes with `"dimension": "3d"`, in a project with `"dimension": "3d"`. How they are drawn is described in [architecture.md](architecture.md#render3d).
+
+Units: lengths are metres, angles degrees. y points up. *Forward* is the direction of the entity's -z axis; with rotation 0 it points away from a viewer who sees x to the right.
+
+Light: directional light is in lux, point and spot light in candela, as in glTF. 1 candela gives 1 lux at a distance of 1 metre. At `exposure` 0, a white surface that faces a light of about 3 lux is white. So small numbers work without thinking about units; for real values, such as 100000 lux for the sun, use an exposure of about -15. Colours are sRGB.
+
+If several cameras are active or several environments exist, the first one is used.
+
+## Camera3D
+
+Looks forward. To let it follow something, give it a parent.
+
+| Field | Type | Default | Meaning |
+|---|---|---|---|
+| `active` | bool | `true` | |
+| `projection` | `"perspective"`, `"orthographic"` | `"perspective"` | |
+| `fov` | float | `60` | 1 to 170; perspective: full vertical angle |
+| `height` | float | `10` | more than 0; orthographic: height of what is visible |
+| `near` | float | `0.1` | at least 0.001; nothing closer is drawn |
+| `far` | float | `1000` | orthographic only: nothing further is drawn. A perspective camera sees infinitely far |
+
+## MeshRenderer
+
+| Field | Type | Default | Meaning |
+|---|---|---|---|
+| `shape` | `"model"`, `"box"`, `"sphere"`, `"plane"`, `"cylinder"`, `"capsule"` | `"model"` | the others need no file: 1 metre in size, the capsule 2 metres high, the plane faces up |
+| `model` | asset `model` | `""` | for the shape `model` |
+| `node` | string | `""` | only this node of the model and what is below it; empty: all |
+| `materials` | asset list `material` | `[]` | replace the model's materials, in the order of the file; `""` keeps one. Other shapes use the first |
+| `color` | color | white | multiplied with the base colour. With an alpha below 255 the object is transparent |
+| `visible` | bool | `true` | |
+| `cast_shadows`, `receive_shadows` | bool | `true` | |
+
+## Animator
+
+Plays the animations of the model of the `MeshRenderer` on the same entity. Names are those in the model file; `maze_model_info <file>` lists them.
+
+| Field | Type | Default | Meaning |
+|---|---|---|---|
+| `animation` | string | `""` | empty: rest pose. A change mixes both for `blend_seconds` |
+| `blend_with` | list of strings | `[]` | more animations to mix in, see below |
+| `blend` | float | `0` | at least 0; 0: only `animation`, 1: only the first of `blend_with`, 1.5: half of the first and half of the second |
+| `speed` | float | `1` | at least 0 |
+| `playing` | bool | `true` | false: time stands still |
+| `loop` | bool | `true` | false: stays at the end |
+| `blend_seconds` | float | `0.2` | at least 0; how long a change of `animation` or `overlay` takes |
+| `overlay` | string | `""` | animation on top of the others, for a part of the body |
+| `overlay_node` | string | `""` | this node and everything below it; empty: the whole model |
+| `overlay_speed` | float | `1` | at least 0 |
+| `overlay_loop` | bool | `false` | |
+
+A character that stands, walks and runs, and can wave while it does so:
+
+```json
+"Animator": { "animation": "idle", "blend_with": ["walk", "run"], "blend": 0, "overlay_node": "spine" }
+```
+
+The script sets `blend` from the speed: 0 when it stands, 1 at walking speed, 2 at running speed. The animations run in step, so their cycles should begin with the same foot. For the wave it sets `overlay` to `"wave"`, and back to `""` when the animation has ended.
+
+## NodeAttachment
+
+Holds the entity at a node of its parent's model, such as a sword in a hand. The entity needs a `Transform` and a parent with a `MeshRenderer`; if the parent has an `Animator`, the entity follows the animation.
+
+| Field | Type | Default | Meaning |
+|---|---|---|---|
+| `node` | string | `""` | name in the parent's model; empty: not attached |
+| `position` | vec3 | `[0, 0, 0]` | relative to the node, along its axes; metres |
+| `rotation` | vec3 | `[0, 0, 0]` | relative to the node |
+| `scale` | vec3 | `[1, 1, 1]` | the scale of the node itself does not count |
+
+`Transform` is set in each step, so changes of it are lost: change the fields here instead. Entities below this one follow it. To let go, remove the component; `Transform` stays as it was.
+
+To let it touch things, give the entity a `Collider3D`; if the parent has a `RigidBody3D`, also a `RigidBody3D` of the type `"kinematic"`.
+
+## DirectionalLight
+
+Light from far away, such as the sun. It shines forward; the position does not matter.
+
+| Field | Type | Default | Meaning |
+|---|---|---|---|
+| `color` | color | white | |
+| `intensity` | float | `3` | lux, at least 0 |
+| `cast_shadows` | bool | `true` | |
+
+## PointLight
+
+| Field | Type | Default | Meaning |
+|---|---|---|---|
+| `color` | color | white | |
+| `intensity` | float | `10` | candela, at least 0 |
+| `range` | float | `10` | more than 0; no light beyond |
+| `cast_shadows` | bool | `false` | |
+
+## SpotLight
+
+Shines forward in a cone. The fields of `PointLight`, with an `intensity` of `20`, and:
+
+| Field | Type | Default | Meaning |
+|---|---|---|---|
+| `inner_angle` | float | `20` | 0 to 89; full light inside. From the middle of the cone |
+| `outer_angle` | float | `30` | 0.1 to 89; no light outside. If `inner_angle` is larger, it counts as this |
+
+## Environment
+
+Settings of the whole scene. Needs no `Transform`.
+
+| Field | Type | Default | Meaning |
+|---|---|---|---|
+| `sky` | `"color"`, `"gradient"`, `"texture"` | `"gradient"` | |
+| `sky_color` | color | `[110, 160, 220]` | everywhere, or above in a gradient |
+| `horizon_color`, `ground_color` | color | `[200, 215, 230]`, `[90, 85, 80]` | gradient: at eye level and below |
+| `sky_texture` | asset `image` | `""` | a picture of 360 by 180 degrees |
+| `sky_rotation` | float | `0` | turns the texture about y. The middle of the picture is forward, -z |
+| `sky_intensity` | float | `1` | at least 0; brightness of the sky and of its light |
+| `ambient_color` | color | white | multiplied with the light that the sky gives from all sides |
+| `ambient_intensity` | float | `1` | at least 0 |
+| `fog_color` | color | `[200, 215, 230]` | as bright as a sky of this colour: also multiplied with `sky_intensity`. Fog covers the sky at the horizon, and less above |
+| `fog_density` | float | `0` | at least 0, per metre; 0: no fog |
+| `fog_start` | float | `0` | at least 0; no fog up to this distance |
+| `exposure` | float | `0` | -24 to 24; +1 is twice as bright |
+| `tone_mapping` | `"none"`, `"aces"`, `"agx"` | `"aces"` | how bright light is fitted into the colours of a screen |
+
+## RigidBody3D
+
+Moves the entity by physics. Its form is that of the `Collider3D` on the same entity and of all entities below it, up to the next `RigidBody3D`. Without any `Collider3D` nothing happens. A `Collider3D` that belongs to no `RigidBody3D` is static.
+
+| Field | Type | Default | Meaning |
+|---|---|---|---|
+| `type` | `"static"`, `"kinematic"`, `"dynamic"` | `"dynamic"` | kinematic bodies move with their velocity, push dynamic ones and are not pushed |
+| `mass` | float | `0` | kilograms; 0: from the size and `density` of the colliders |
+| `velocity` | vec3 | `[0, 0, 0]` | metres per second, in the world |
+| `angular_velocity` | vec3 | `[0, 0, 0]` | degrees per second about the axes of the world |
+| `linear_damping`, `angular_damping` | float | `0`, `0.05` | at least 0; slows down over time |
+| `gravity_scale` | float | `1` | |
+| `lock_rotation_x`, `lock_rotation_y`, `lock_rotation_z` | bool | `false` | does not turn about this axis of the world |
+| `continuous` | bool | `false` | for small and fast bodies, which could pass through others |
+
+A kinematic body does not collide with static or other kinematic bodies. Move it with `velocity`: when a script sets its position instead, that is a teleport, and it does not take along what stands on it.
+
+## Collider3D
+
+| Field | Type | Default | Meaning |
+|---|---|---|---|
+| `shape` | `"box"`, `"sphere"`, `"capsule"`, `"cylinder"`, `"convex"`, `"mesh"` | `"box"` | the last two take their form from `model` |
+| `size` | vec3 | `[1, 1, 1]` | full size. sphere: the first number is the diameter. capsule, cylinder: the first is the diameter, the second the whole height; upright. Not used by convex and mesh |
+| `offset` | vec3 | `[0, 0, 0]` | centre of the shape relative to the entity |
+| `model` | asset `model` | `""` | for convex and mesh |
+| `node` | string | `""` | only this node of the model and what is below it; empty: all |
+| `density` | float | `1000` | at least 0; kilograms per cubic metre. Water has 1000, wood about 600 |
+| `friction` | float | `0.5` | at least 0 |
+| `restitution` | float | `0` | 0 to 1; 1 bounces back fully |
+| `sensor` | bool | `false` | reports contacts, blocks nothing |
+| `layer` | string | `"default"` | collision layer, any name; at most 64 in a game |
+| `collides_with` | list of strings | `[]` | layers to collide with; empty: all. Two colliders touch only if each accepts the other |
+
+- `convex` is the tightest form around the model without dents, with at most 256 corners. It is fast and works for all bodies.
+- `mesh` is every triangle of the model, for levels. It has only a front side for bodies, and no inside: something completely inside it does not touch it. It is for static and kinematic bodies; a dynamic body uses the convex form instead, with a warning. A sensor does the same, without one.
+- The scale of the `Transform` multiplies `size` and `offset`. A sphere uses the x of the scale, capsule and cylinder x and y.
+
+Sensors detect every collider that is not a sensor, and characters. They do not detect each other, nor the body or character that they are below.
+
+## CharacterController3D
+
+A person or animal that a script moves: an upright capsule that walks on slopes and steps, goes with moving platforms and slides along walls. The position of the entity is the point between its feet. Its rotation does not matter. Do not put a `RigidBody3D` or `Collider3D` on the same entity.
+
+| Field | Type | Default | Meaning |
+|---|---|---|---|
+| `radius` | float | `0.3` | at least 0.01 metres |
+| `height` | float | `1.8` | whole height in metres. When it grows, it does so only when there is room |
+| `max_slope` | float | `50` | 0 to 89 degrees; on steeper ground it slides down |
+| `step_height` | float | `0.3` | at least 0; walks up steps of this height |
+| `gravity_scale` | float | `1` | |
+| `mass` | float | `70` | kilograms; presses on what it stands on |
+| `push_force` | float | `300` | newton, against dynamic bodies in its way; 0: pushes nothing |
+| `layer`, `collides_with` | | as in Collider3D | |
+| `velocity` | vec3 | `[0, 0, 0]` | metres per second, see below |
+
+Set x and z of `velocity` to walk and leave y alone. Physics adds gravity to y while the character is in the air; on the ground y is 0. To jump, set y to more than 0. After each step, `velocity` is what was left of it, for example 0 when it walked against a wall. It is relative to the ground: on a moving platform, 0 means that it stands on it. After a jump from a platform, the speed of the platform is kept in the air.
+
+The result `on_ground` is not a field of the file. Colliders without `RigidBody3D` below a character, such as a shield, do not block it. Gravity works only along y for characters.

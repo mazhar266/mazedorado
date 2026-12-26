@@ -24,17 +24,24 @@
 
 namespace maze {
 
+// A scene is either 2D or 3D.
+enum class Dimension { Two, Three };
+
 enum class FieldType { Bool, Int, Float, String, Vec2, Vec3, Rect, Color, Asset, Enum, StringList, Json };
 
 struct FieldOptions {
-    std::string asset_type = {};       // for Asset fields: the manifest type that is accepted
+    // For Asset fields: the manifest type that is accepted. A StringList field with a type is a list of asset IDs.
+    std::string asset_type = {};
     std::string help = {};             // one sentence, shown in the editor
     std::optional<double> min = {};    // checked for Int and Float
     std::optional<double> max = {};
+    // Scene file version that brought the field. A field that is newer than 1 is written only when its value is not
+    // the default, and the file then gets that version: files without new features stay readable for older programs.
+    int since = 1;
 };
 
 struct FieldInfo {
-    std::string name;                  // JSON and Lua name, snake_case
+    std::string name;  // JSON and Lua name, snake_case
     FieldType type = FieldType::Json;
     FieldOptions options;
     std::vector<std::string> enum_values;
@@ -44,24 +51,26 @@ struct FieldInfo {
 };
 
 struct ComponentInfo {
-    std::string name;                  // JSON, Lua and editor name, PascalCase
+    std::string name;  // JSON, Lua and editor name, PascalCase
     std::type_index type = typeid(void);
     std::vector<FieldInfo> fields;
+    std::optional<Dimension> only_in = {};  // set: a scene of the other kind refuses the component
+    int since = 1;  // scene file version that brought the component, as for fields
 
     std::function<bool(const Registry&, Entity)> has;
-    std::function<void(Registry&, Entity)> add_default;       // replaces an existing one
+    std::function<void(Registry&, Entity)> add_default;  // replaces an existing one
     std::function<void(Registry&, Entity)> remove;
-    std::function<void*(Registry&, Entity)> data;             // nullptr when missing
+    std::function<void*(Registry&, Entity)> data;  // nullptr when missing
     std::function<const void*(const Registry&, Entity)> const_data;
 
     // Work on a component outside a registry, so all values can be checked before anything changes.
-    std::function<std::shared_ptr<void>(const void* source)> copy;    // nullptr: a new one with defaults
+    std::function<std::shared_ptr<void>(const void* source)> copy;  // nullptr: a new one with defaults
     std::function<void(Registry&, Entity, void* component)> move_in;  // adds or replaces, leaves `component` empty
 
     const FieldInfo* find_field(std::string_view field) const;
 };
 
-template <class T> struct FieldTypeOf;     // no definition: the member type is not supported
+template <class T> struct FieldTypeOf;  // no definition: the member type is not supported
 template <> struct FieldTypeOf<bool> {
     static constexpr FieldType value = FieldType::Bool;
 };
@@ -92,6 +101,9 @@ template <> struct FieldTypeOf<AssetId> {
 template <> struct FieldTypeOf<std::vector<std::string>> {
     static constexpr FieldType value = FieldType::StringList;
 };
+template <> struct FieldTypeOf<std::vector<AssetId>> {
+    static constexpr FieldType value = FieldType::StringList;
+};
 template <> struct FieldTypeOf<Json> {
     static constexpr FieldType value = FieldType::Json;
 };
@@ -106,6 +118,14 @@ public:
     ComponentBuilder& enum_field(std::string name, E T::*member,
                                  std::vector<std::pair<std::string, std::type_identity_t<E>>> values,
                                  FieldOptions options = {});
+    ComponentBuilder& only_in(Dimension dimension) {
+        info_->only_in = dimension;
+        return *this;
+    }
+    ComponentBuilder& since(int version) {  // needed for every component that Mazedorado 2.0 does not have
+        info_->since = version;
+        return *this;
+    }
 
 private:
     ComponentInfo* info_;
@@ -123,7 +143,7 @@ public:
     template <class T> ComponentBuilder<T> add(std::string name);
 
     const ComponentInfo* find(std::string_view name) const;
-    std::vector<const ComponentInfo*> all() const;             // sorted by name
+    std::vector<const ComponentInfo*> all() const;  // sorted by name
 
     // All fields of one component. The entity must have it.
     Json save(const Registry& registry, Entity e, const ComponentInfo& info) const;
@@ -134,7 +154,7 @@ public:
 private:
     ComponentInfo& insert(std::string name);
 
-    std::vector<std::unique_ptr<ComponentInfo>> infos_;     // sorted by name
+    std::vector<std::unique_ptr<ComponentInfo>> infos_;  // sorted by name
     std::vector<std::unique_ptr<ComponentInfo>> rejected_;  // registered twice; keeps their builders valid
 };
 

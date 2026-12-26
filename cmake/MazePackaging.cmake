@@ -1,11 +1,15 @@
 # cpack makes one archive with the player, the editor and the samples. Nothing has
 # to be installed on the player's machine: all libraries are linked statically.
 
-foreach(program IN ITEMS maze_player maze_editor)
+foreach(program IN ITEMS maze_player maze_editor maze_gpu_demo)
     if(TARGET ${program})
         install(TARGETS ${program} RUNTIME DESTINATION .)
     endif()
 endforeach()
+if(APPLE AND MAZE_ENABLE_3D)
+    # Loaded at run time from the directory of the program; only 3D games use it.
+    install(FILES "${maze_moltenvk_directory}/libMoltenVK.dylib" DESTINATION .)
+endif()
 if(IS_DIRECTORY "${PROJECT_SOURCE_DIR}/samples")
     install(DIRECTORY samples DESTINATION . PATTERN "smoke.json" EXCLUDE PATTERN "tests" EXCLUDE)
 endif()

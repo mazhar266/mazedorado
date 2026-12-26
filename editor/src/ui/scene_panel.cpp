@@ -7,11 +7,13 @@
 
 #include "maze/assets/asset_manager.hpp"
 #include "maze/ecs/components.hpp"
+#include "maze/ecs/hierarchy.hpp"
 #include "maze/ecs/registry.hpp"
 #include "maze/physics2d/components.hpp"
 #include "maze/platform/input.hpp"
 #include "maze/render2d/components.hpp"
 #include "maze/render2d/scene_renderer.hpp"
+#include "maze/scene/scene_manager.hpp"
 #include "maze/script/script_system.hpp"
 #include "ui/editor_ui.hpp"
 #include "ui/imgui_layer.hpp"
@@ -20,18 +22,20 @@ namespace maze::editor {
 
 namespace {
 
-constexpr ImU32 kSelectedColor = IM_COL32(255, 170, 60, 255);
 constexpr ImU32 kColliderColor = IM_COL32(90, 220, 130, 220);
 constexpr ImU32 kSensorColor = IM_COL32(240, 220, 90, 220);
 constexpr ImU32 kCameraColor = IM_COL32(120, 170, 255, 200);
 
-// Text that can be read on any background.
-void label(ImDrawList* list, ImVec2 at, ImU32 color, const char* text) {
+ImVec2 im(Vec2 v) { return {v.x, v.y}; }
+
+}  // namespace
+
+void label(ImDrawList* list, Vec2 at, std::uint32_t color, const char* text) {
     if (!*text) return;
     const ImVec2 size = ImGui::CalcTextSize(text);
     list->AddRectFilled({at.x - 3.0f, at.y - 1.0f}, {at.x + size.x + 3.0f, at.y + size.y + 1.0f},
                         IM_COL32(20, 23, 29, 170), 3.0f);
-    list->AddText(at, color, text);
+    list->AddText(im(at), color, text);
 }
 
 bool tool_button(const char* label, bool active, const char* tip) {
@@ -42,15 +46,47 @@ bool tool_button(const char* label, bool active, const char* tip) {
     return clicked;
 }
 
-}  // namespace
-
 Vec2 EditorUi::panel_to_window(Vec2 panel) const { return view_origin_ + panel / view_pixels_; }
 
-Vec2 EditorUi::placing_position() const {
-    return grid_.snap ? snap(camera_.view().center, grid_.size) : camera_.view().center;
+Vec3 EditorUi::placing_position() {
+    if (session_->is_3d()) {
+        Surface surface = surface_at(camera_3d_.viewport() * 0.5f);
+        if (snap_3d_.on) {
+            surface.point.x = snap(surface.point.x, snap_3d_.move);
+            surface.point.z = snap(surface.point.z, snap_3d_.move);
+        }
+        return surface.point;
+    }
+    const Vec2 place = grid_.snap ? snap(camera_.view().center, grid_.size) : camera_.view().center;
+    return {place.x, place.y, 0.0f};
+}
+
+EntityKey EditorUi::clicked_key(Entity e) const {
+    const EntityKey key = doc().key_of(e);
+    if (!doc().is_part(key)) return key;
+    const EntityKey whole = doc().owner(key);
+    const auto& selection = doc().selection();
+    const bool known =
+        std::any_of(selection.begin(), selection.end(), [&](EntityKey k) { return doc().owner(k) == whole; });
+    return known ? key : whole;
+}
+
+// Dear ImGui's textures are what native() returns, with both renderers.
+void EditorUi::draw_picture(ImDrawList* list, const Texture& texture, Vec2 low, Vec2 high, bool pixel_art) {
+    const ImGuiPlatformIO& platform = ImGui::GetPlatformIO();
+    if (session_->project_is_3d()) {
+        if (pixel_art) list->AddCallback(platform.DrawCallback_SetSamplerNearest, nullptr);
+    } else {
+        SDL_SetTextureScaleMode(static_cast<SDL_Texture*>(texture.native()),
+                                pixel_art ? SDL_SCALEMODE_PIXELART : SDL_SCALEMODE_LINEAR);
+        list->AddCallback(platform.DrawCallback_SetSamplerFromTex, nullptr);
+    }
+    list->AddImage(reinterpret_cast<ImTextureID>(texture.native()), im(low), im(high));
+    list->AddCallback(platform.DrawCallback_SetSamplerLinear, nullptr);
 }
 
 void EditorUi::focus_selection() {
+    if (session_->is_3d()) return focus_selection_3d();
     AssetManager& assets = session_->engine().assets();
     const Registry& registry = session_->engine().registry();
     Rect all;
@@ -103,6 +139,7 @@ void EditorUi::draw_scene_panel() {
     const bool had_input = game_has_input_;
     game_has_input_ = session_->playing() && open && scene_focused_ && dialog_ == Dialog::None;
     if (had_input && !game_has_input_) session_->engine().input().clear();
+    update_mouse_capture();
     if (open) {
         draw_scene_toolbar();
         const ImVec2 origin = ImGui::GetCursorScreenPos();
@@ -114,6 +151,8 @@ void EditorUi::draw_scene_panel() {
             view_pixels_ = std::max(ImGui::GetIO().DisplayFramebufferScale.x, 0.1f);
             if (session_->playing())
                 draw_game_view(view_origin_, view_size_);
+            else if (session_->is_3d())
+                draw_edit_view_3d(view_origin_, view_size_, view_pixels_);
             else
                 draw_edit_view(view_origin_, view_size_, view_pixels_);
         }
@@ -136,12 +175,15 @@ void EditorUi::draw_scene_toolbar() {
         ImGui::AlignTextToFramePadding();
         ImGui::TextColored({0.55f, 0.85f, 0.6f, 1.0f}, "%s", session_->paused() ? "Paused" : "Running");
         ImGui::SameLine();
-        ImGui::TextDisabled(game_has_input_ ? "" : "Click the picture to control the game.");
+        ImGui::TextDisabled("%s", !game_has_input_  ? "Click the picture to control the game."
+                                  : game_has_mouse_ ? "The game has the mouse. Esc gives it back."
+                                                    : "");
         bool colliders = session_->engine().state().show_colliders;
         ImGui::SameLine();
         if (ImGui::Checkbox("Colliders", &colliders)) session_->engine().state().show_colliders = colliders;
         return;
     }
+    if (session_->is_3d()) return draw_toolbar_3d();
     ImGui::Checkbox("Snap", &grid_.snap);
     ImGui::SetItemTooltip("Place things on the grid. Hold Alt for the opposite.");
     ImGui::SameLine();
@@ -167,6 +209,7 @@ void EditorUi::draw_game_view(Vec2 origin, Vec2 size) {
     const ProjectWindow& window = engine.project().window;
     if (!resize_target(window.width, window.height)) return;
     engine.set_view_override(std::nullopt);
+    engine.set_view_override_3d(std::nullopt);
     // The game always sees its own screen size, enlarged to fit.
     const Vec2 screen{static_cast<float>(window.width), static_cast<float>(window.height)};
     const float scale = std::min(size.x / screen.x, size.y / screen.y);
@@ -176,12 +219,8 @@ void EditorUi::draw_game_view(Vec2 origin, Vec2 size) {
 
     ImDrawList* list = ImGui::GetWindowDrawList();
     list->AddRectFilled({origin.x, origin.y}, {origin.x + size.x, origin.y + size.y}, IM_COL32(12, 13, 16, 255));
-    SDL_Texture* texture = static_cast<SDL_Texture*>(target_->texture().native());
-    SDL_SetTextureScaleMode(texture, scale >= 1.0f ? SDL_SCALEMODE_PIXELART : SDL_SCALEMODE_LINEAR);
-    list->AddCallback(ImGui::GetPlatformIO().DrawCallback_SetSamplerFromTex, nullptr);
-    list->AddImage(reinterpret_cast<ImTextureID>(texture), {corner.x, corner.y},
-                   {corner.x + shown.x, corner.y + shown.y});
-    list->AddCallback(ImGui::GetPlatformIO().DrawCallback_SetSamplerLinear, nullptr);
+    const bool drawn_in_3d = engine.scenes().dimension() == Dimension::Three;
+    draw_picture(list, target_->texture(), corner, corner + shown, scale >= 1.0f && !drawn_in_3d);
     if (game_has_input_)
         list->AddRect({corner.x, corner.y}, {corner.x + shown.x, corner.y + shown.y}, IM_COL32(106, 165, 245, 160));
     ImGui::InvisibleButton("##game", {size.x, size.y});
@@ -209,38 +248,13 @@ void EditorUi::draw_edit_view(Vec2 origin, Vec2 size, float pixels) {
                                ImGuiButtonFlags_MouseButtonMiddle);
     ImGui::SetItemKeyOwner(ImGuiKey_MouseWheelY);
     handle_scene_mouse(origin, pixels);
-    if (ImGui::BeginDragDropTarget()) {
-        const ImVec2 mouse = ImGui::GetMousePos();
-        const Vec2 panel = (Vec2{mouse.x, mouse.y} - origin) * pixels;
-        const Vec2 world = camera_.to_world(panel);
-        // The selected entity goes first, so that something in front of it can be avoided.
-        Entity target = doc().entity(doc().primary());
-        if (!engine.registry().valid(target) ||
-            !pick_bounds(engine.assets(), engine.registry(), target, marker_size(engine.registry(), target, camera_))
-                 .contains(in_screen_space(engine.registry(), target) ? panel : world))
-            target = pick(engine.assets(), engine.registry(), camera_, panel);
-        accept_dropped_asset(grid_.snap ? snap(world, grid_.size) : world, target);
-        ImGui::EndDragDropTarget();
-    }
-    if (ImGui::BeginPopup("##scene_menu")) {
-        if (doc().primary() != kNoEntity) {
-            draw_entity_menu(doc().primary());
-            ImGui::Separator();
-        }
-        if (ImGui::BeginMenu("Create here")) {
-            draw_create_menu(menu_position_);
-            ImGui::EndMenu();
-        }
-        if (ImGui::MenuItem("Paste", shortcut_label("Ctrl+V").c_str(), false, session_->can_paste()))
-            action([this] { return session_->paste({grid_.size, grid_.size}); });
-        ImGui::EndPopup();
-    }
+    draw_drop_target(origin, pixels);
+    draw_scene_menu();
 
     engine.set_view_override(camera_.view());
     ImDrawList* list = ImGui::GetWindowDrawList();
     const ImVec2 low{origin.x, origin.y}, high{origin.x + size.x, origin.y + size.y};
-    SDL_Texture* texture = static_cast<SDL_Texture*>(target_->texture().native());
-    list->AddImage(reinterpret_cast<ImTextureID>(texture), low, high);
+    list->AddImage(reinterpret_cast<ImTextureID>(target_->texture().native()), low, high);
     list->PushClipRect(low, high, true);
     draw_grid(list, origin, size, pixels);
     draw_scene_overlay(list, origin, size, pixels);
@@ -250,6 +264,48 @@ void EditorUi::draw_edit_view(Vec2 origin, Vec2 size, float pixels) {
         list->AddText({origin.x + (size.x - extent.x) / 2, origin.y + size.y / 2}, IM_COL32(200, 205, 215, 255), text);
     }
     list->PopClipRect();
+}
+
+void EditorUi::draw_drop_target(Vec2 origin, float pixels) {
+    if (!ImGui::BeginDragDropTarget()) return;
+    Engine& engine = session_->engine();
+    const ImVec2 mouse = ImGui::GetMousePos();
+    const Vec2 panel = (Vec2{mouse.x, mouse.y} - origin) * pixels;
+    if (session_->is_3d()) {
+        const ImGuiPayload* payload = ImGui::GetDragDropPayload();
+        Json components = Json::object();
+        if (payload && payload->IsDataType(kAssetPayload))
+            components = components_of(AssetId(std::string_view(static_cast<const char*>(payload->Data),
+                                                                static_cast<std::size_t>(payload->DataSize))));
+        accept_dropped_asset(standing_on(surface_at(panel), components), pick_3d(panel));
+        ImGui::EndDragDropTarget();
+        return;
+    }
+    const Vec2 world = camera_.to_world(panel);
+    // The selected entity goes first, so that something in front of it can be avoided.
+    Entity target = doc().entity(doc().primary());
+    if (!engine.registry().valid(target) ||
+        !pick_bounds(engine.assets(), engine.registry(), target, marker_size(engine.registry(), target, camera_))
+             .contains(in_screen_space(engine.registry(), target) ? panel : world))
+        target = pick(engine.assets(), engine.registry(), camera_, panel);
+    const Vec2 place = grid_.snap ? snap(world, grid_.size) : world;
+    accept_dropped_asset({place.x, place.y, 0.0f}, target);
+    ImGui::EndDragDropTarget();
+}
+
+void EditorUi::draw_scene_menu() {
+    if (!ImGui::BeginPopup("##scene_menu")) return;
+    if (doc().primary() != kNoEntity) {
+        draw_entity_menu(doc().primary());
+        ImGui::Separator();
+    }
+    if (ImGui::BeginMenu("Create here")) {
+        draw_create_menu(menu_position_);
+        ImGui::EndMenu();
+    }
+    if (ImGui::MenuItem("Paste", shortcut_label("Ctrl+V").c_str(), false, session_->can_paste()))
+        action([this] { return session_->paste(paste_offset()); });
+    ImGui::EndPopup();
 }
 
 void EditorUi::handle_scene_mouse(Vec2 origin, float pixels) {
@@ -271,7 +327,7 @@ void EditorUi::handle_scene_mouse(Vec2 origin, float pixels) {
         drag_start_ = mouse;
         drag_click_selects_ = false;
         if (ImGui::IsMouseClicked(ImGuiMouseButton_Left) && !io.KeyShift && !ImGui::IsKeyDown(ImGuiKey_Space)) {
-            const EntityKey hit = doc().key_of(pick(assets, registry, camera_, mouse));
+            const EntityKey hit = clicked_key(pick(assets, registry, camera_, mouse));
             const auto under_mouse = [&](EntityKey key) {
                 const Entity e = doc().entity(key);
                 const Vec2 point = in_screen_space(registry, e) ? mouse : camera_.to_world(mouse);
@@ -300,7 +356,9 @@ void EditorUi::handle_scene_mouse(Vec2 origin, float pixels) {
             drag_positions_.clear();
             // The primary entity first: it is the one that snaps to the grid.
             drag_positions_.emplace_back(doc().primary(), doc().position(doc().primary()));
-            for (const EntityKey key : doc().selection())
+            const std::vector<EntityKey> top = doc().top_level(doc().selection());
+            if (std::find(top.begin(), top.end(), doc().primary()) == top.end()) drag_positions_.clear();
+            for (const EntityKey key : top)
                 if (key != doc().primary()) drag_positions_.emplace_back(key, doc().position(key));
         }
     }
@@ -323,30 +381,31 @@ void EditorUi::handle_scene_mouse(Vec2 origin, float pixels) {
 
     if (ImGui::IsItemDeactivated()) {
         if (drag_ == Drag::Pending && drag_click_selects_) {
-            const EntityKey hit = doc().key_of(pick(assets, registry, camera_, mouse));
+            const EntityKey hit = clicked_key(pick(assets, registry, camera_, mouse));
             if (hit != kNoEntity) doc().select(hit);
         }
         if (drag_ == Drag::Select && length(mouse - drag_start_) > click_distance) {
             std::vector<EntityKey> keys = io.KeyCtrl || io.KeyShift ? doc().selection() : std::vector<EntityKey>{};
             for (const Entity e : pick_rect(assets, registry, camera_, drag_start_, mouse)) {
-                const EntityKey key = doc().key_of(e);
+                const EntityKey key = doc().owner(doc().key_of(e));  // whole prefab instances
                 if (std::find(keys.begin(), keys.end(), key) == keys.end()) keys.push_back(key);
             }
             doc().set_selection(std::move(keys));
         }
         if (drag_ == Drag::Pan && ImGui::IsMouseReleased(ImGuiMouseButton_Right) &&
             length(mouse - drag_start_) <= click_distance) {
-            const EntityKey hit = doc().key_of(pick(assets, registry, camera_, mouse));
+            const EntityKey hit = clicked_key(pick(assets, registry, camera_, mouse));
             if (!doc().selected(hit)) doc().select(hit);
             const Vec2 world = camera_.to_world(mouse);
-            menu_position_ = grid_.snap ? snap(world, grid_.size) : world;
+            const Vec2 place = grid_.snap ? snap(world, grid_.size) : world;
+            menu_position_ = {place.x, place.y, 0.0f};
             ImGui::OpenPopup("##scene_menu");
         }
         drag_ = Drag::None;
     }
 }
 
-void EditorUi::accept_dropped_asset(Vec2 position, Entity target) {
+void EditorUi::accept_dropped_asset(Vec3 position, Entity target) {
     const ImGuiPayload* payload = ImGui::AcceptDragDropPayload(kAssetPayload);
     if (!payload) return;
     const AssetId id(
@@ -360,6 +419,12 @@ void EditorUi::accept_dropped_asset(Vec2 position, Entity target) {
     const EntityKey key = doc().key_of(target);
     if (info->type == "script" && key != kNoEntity) {
         edit([this, key, id] { return doc().set_field({key}, "Script", "script", id.str()); });
+        doc().select(key);
+        return;
+    }
+    if (info->type == "material" && session_->is_3d()) {
+        if (key == kNoEntity) return notify("Drop a material onto an entity", true);
+        edit([this, key, id] { return session_->set_material(key, id); });
         doc().select(key);
         return;
     }
@@ -400,11 +465,10 @@ void EditorUi::draw_scene_overlay(ImDrawList* list, Vec2 origin, Vec2 size, floa
     const auto at = [&](Vec2 world) { return to_window(camera_.to_panel(world)); };
     bool screen_things = false;
 
-    for (std::size_t i = 0; i < doc().size(); ++i) {
-        const EntityKey key = doc().at(i).key;
-        const Entity e = doc().entity(key);
-        const Transform* transform = registry.try_get<Transform>(e);
-        if (!transform) continue;
+    for (const Entity e : registry.view<Transform>().entities()) {
+        const EntityKey key = doc().key_of(e);
+        const Transform place = world_transform(registry, e);
+        const Transform* transform = &place;
         const bool selected = doc().selected(key);
         const bool on_screen = in_screen_space(registry, e);
         screen_things |= on_screen;
@@ -466,29 +530,60 @@ void EditorUi::draw_scene_overlay(ImDrawList* list, Vec2 origin, Vec2 size, floa
 
 // --- Menus shared with the entity list ---
 
-void EditorUi::draw_create_menu(Vec2 position) {
-    for (const EntityTemplate& entity : entity_templates()) {
+namespace {
+
+// Calls draw for each template, inside of its submenu.
+void for_each_template(const std::vector<EntityTemplate>& templates,
+                       const std::function<void(const EntityTemplate&)>& draw) {
+    for (std::size_t i = 0; i < templates.size();) {
+        const std::string& group = templates[i].group;
+        std::size_t end = i + 1;
+        while (!group.empty() && end < templates.size() && templates[end].group == group)
+            ++end;
+        const bool open = group.empty() || ImGui::BeginMenu(group.c_str());
+        for (; i < end; ++i)
+            if (open) draw(templates[i]);
+        if (open && !group.empty()) ImGui::EndMenu();
+    }
+}
+
+}  // namespace
+
+// `position` is relative to the parent. In 3D it is a place on a surface.
+void EditorUi::draw_create_menu(Vec3 position, EntityKey parent) {
+    const bool stands = session_->is_3d() && parent == kNoEntity;
+    for_each_template(entity_templates(doc().dimension()), [&](const EntityTemplate& entity) {
         if (ImGui::MenuItem(entity.label.c_str()))
-            action([this, &entity, position]() -> Result<void> {
-                Result<EntityKey> created = session_->create_from_template(entity, position);
+            action([this, &entity, position, parent, stands]() -> Result<void> {
+                const Vec3 place = stands ? standing_on({position}, entity.entity["components"]) : position;
+                Result<EntityKey> created = session_->create_from_template(entity, place, parent);
                 if (!created) return Error{created.error()};
                 scroll_to_ = created.value();
+                reveal(created.value());
                 return {};
             });
         ImGui::SetItemTooltip("%s", entity.help.c_str());
-    }
+    });
+    if (parent != kNoEntity) return;
     const std::vector<AssetInfo> prefabs = session_->engine().assets().entries("prefab");
     if (prefabs.empty()) return;
     ImGui::Separator();
     if (ImGui::BeginMenu("Prefab")) {
         for (const AssetInfo& prefab : prefabs)
-            if (ImGui::MenuItem(prefab.id.str().c_str()))
-                action([this, id = prefab.id, position]() -> Result<void> {
-                    if (Result<EntityKey> r = session_->place_asset(id, position); !r) return Error{r.error()};
-                    return {};
-                });
+            if (ImGui::MenuItem(prefab.id.str().c_str())) place_in_scene(prefab.id, position);
         ImGui::EndMenu();
     }
+}
+
+// `surface`: a place in the scene; in 3D the new entity stands on it.
+void EditorUi::place_in_scene(AssetId asset, Vec3 surface) {
+    action([this, asset, surface]() -> Result<void> {
+        const Vec3 position = session_->is_3d() ? standing_on({surface}, components_of(asset)) : surface;
+        Result<EntityKey> placed = session_->place_asset(asset, position);
+        if (!placed) return Error{placed.error()};
+        scroll_to_ = placed.value();
+        return {};
+    });
 }
 
 void EditorUi::draw_entity_menu(EntityKey key) {
@@ -496,13 +591,28 @@ void EditorUi::draw_entity_menu(EntityKey key) {
         renaming_ = key;
         rename_text_ = doc().name(key);
         rename_focus_ = true;
+        reveal(key);
         focus_panel_ = "Entities";
     }
     if (ImGui::MenuItem("Copy", shortcut_label("Ctrl+C").c_str())) session_->copy_selection();
     if (ImGui::MenuItem("Duplicate", shortcut_label("Ctrl+D").c_str()))
-        action([this] { return doc().duplicate(doc().selection(), {grid_.size, grid_.size}); });
+        action([this] { return doc().duplicate(doc().selection(), paste_offset()); });
     if (ImGui::MenuItem("Delete", "Del")) action([this] { return doc().remove(doc().selection()); });
     ImGui::Separator();
+    const auto family = [&] {
+        ImGui::Separator();
+        if (ImGui::BeginMenu("Create below it")) {
+            draw_create_menu({}, key);
+            ImGui::EndMenu();
+        }
+        const bool child = doc().parent(key) != kNoEntity && !doc().is_part(key);
+        if (child && ImGui::MenuItem("Take out of its parent"))
+            action([this] { return doc().move_in_tree(doc().selection(), kNoEntity); });
+    };
+    if (doc().is_part(key)) {
+        if (ImGui::MenuItem("Select the prefab instance")) doc().select(doc().owner(key));
+        return family();
+    }
     if (ImGui::MenuItem("Save as prefab...")) {
         dialog_entity_ = key;
         open_dialog(Dialog::SavePrefab);
@@ -516,6 +626,7 @@ void EditorUi::draw_entity_menu(EntityKey key) {
         });
     if (ImGui::MenuItem("Unlink from prefab", nullptr, false, instance))
         action([this, key] { return session_->unlink_prefab(key); });
+    family();
 }
 
 }  // namespace maze::editor

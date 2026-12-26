@@ -30,10 +30,11 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { name: Linux GCC, os: ubuntu-24.04, preset: debug, flags: "-DMAZE_WARNINGS_AS_ERRORS=ON" }
-          - { name: Linux Clang, os: ubuntu-24.04, preset: release, flags: "-DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++" }
-          - { name: Windows MSVC, os: windows-2022, preset: release, flags: "-DCMAKE_C_COMPILER=cl -DCMAKE_CXX_COMPILER=cl" }
-          - { name: macOS, os: macos-15, preset: release, flags: "" }
+          - { name: Linux GCC, os: ubuntu-24.04, preset: debug, jobs: 4, flags: "-DMAZE_WARNINGS_AS_ERRORS=ON" }
+          - { name: Linux Clang, os: ubuntu-24.04, preset: release, jobs: 4, flags: "-DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++" }
+          - { name: Linux without 3D, os: ubuntu-24.04, preset: release-2d, jobs: 4, flags: "" }
+          - { name: Windows MSVC, os: windows-2022, preset: release, jobs: 4, flags: "-DCMAKE_C_COMPILER=cl -DCMAKE_CXX_COMPILER=cl" }
+          - { name: macOS, os: macos-15, preset: release, jobs: 3, flags: "" }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 60
     steps:
@@ -45,8 +46,19 @@ jobs:
         run: cmake --preset ${{ matrix.preset }} ${{ matrix.flags }}
       - name: Build
         run: cmake --build --preset ${{ matrix.preset }}
+      # Labels: compat, smoke and replay prove that version 2 projects work as before (preset "compat").
       - name: Test
-        run: ctest --preset ${{ matrix.preset }} --parallel 3
+        run: ctest --preset ${{ matrix.preset }} --parallel ${{ matrix.jobs }}
+      - name: Did the GPU tests run?
+        if: success() || failure()
+        run: cmake -DBUILD_DIR=build/${{ matrix.preset }} -P tests/smoke/check_gpu_tests.cmake
+      - name: Keep pictures that are wrong
+        if: failure()
+        uses: actions/upload-artifact@v6
+        with:
+          name: pictures-${{ matrix.name }}
+          path: build/*/tests/**/data/**/*.png
+          if-no-files-found: ignore
       - name: Compiler cache statistics
         if: always()
         run: ccache --show-stats

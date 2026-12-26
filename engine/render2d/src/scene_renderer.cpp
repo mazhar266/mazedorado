@@ -9,6 +9,7 @@
 #include "maze/assets/asset_manager.hpp"
 #include "maze/core/profiler.hpp"
 #include "maze/ecs/components.hpp"
+#include "maze/ecs/hierarchy.hpp"
 #include "maze/ecs/registry.hpp"
 #include "maze/render2d/tilemap.hpp"
 
@@ -207,31 +208,51 @@ struct Item {
 
 // --- Camera ------------------------------------------------------------------
 
+// Both are the component itself for an entity without a parent.
+static Transform previous_place(const Registry& registry, Entity e, const Transform& before) {
+    return registry.parent(e) ? interpolated_transform(registry, e, 0.0f) : before;
+}
+
+static bool is_below(const Registry& registry, Entity e, Entity above) {
+    for (Entity up = registry.parent(e); up; up = registry.parent(up)) {
+        if (up == above) return true;
+    }
+    return false;
+}
+
 void update_cameras(Registry& registry, Vec2 viewport, float dt) {
     for (const Entity e : registry.view<Camera, Transform>().entities()) {
         const Camera& camera = registry.get<Camera>(e);
         if (camera.follow.empty()) continue;
         const Entity target = find_by_name(registry, camera.follow);
         if (!target || target == e || !registry.has<Transform>(target)) continue;
-        Transform& own = registry.get<Transform>(e);
-        const Vec2 goal = registry.get<Transform>(target).position.xy();
+        if (is_below(registry, target, e)) continue;  // it moves with the camera, which would never arrive
+        Transform own = world_transform(registry, e);
+        const Vec2 goal = world_transform(registry, target).position.xy();
         if (camera.smoothing > 0.0f) {
             const float part = 1.0f - std::exp(-dt / camera.smoothing);
             const Vec2 p = inside_bounds(camera, lerp(own.position.xy(), goal, part), viewport);
             own.position.x = p.x;
             own.position.y = p.y;
+            set_world_transform(registry, e, own);
             continue;
         }
         const Vec2 p = inside_bounds(camera, goal, viewport);
         own.position.x = p.x;
         own.position.y = p.y;
+        set_world_transform(registry, e, own);
         // Copy the target's whole movement, so that it does not shake against the view between two steps.
         const PreviousTransform* before = registry.try_get<PreviousTransform>(target);
         PreviousTransform* own_before = registry.try_get<PreviousTransform>(e);
         if (own_before) {
-            const Vec2 q = before ? inside_bounds(camera, before->value.position.xy(), viewport) : p;
-            own_before->value.position.x = q.x;
-            own_before->value.position.y = q.y;
+            const Vec2 q =
+                before ? inside_bounds(camera, previous_place(registry, target, before->value).position.xy(), viewport)
+                       : p;
+            const Entity parent = registry.parent(e);
+            Transform place = previous_place(registry, e, own_before->value);
+            place.position.x = q.x;
+            place.position.y = q.y;
+            own_before->value = parent ? relative(interpolated_transform(registry, parent, 0.0f), place) : place;
         }
     }
 }
@@ -356,8 +377,8 @@ void render_scene(Renderer2D& renderer, AssetManager& assets, const Registry& re
 }
 
 Rect entity_bounds(AssetManager& assets, const Registry& registry, Entity e) {
-    const Transform* t = registry.try_get<Transform>(e);
-    if (!t) return {};
+    if (!registry.has<Transform>(e)) return {};
+    const Transform t = world_transform(registry, e);
     Rect out;
     const auto include = [&](const Rect& r) {
         if (r.empty()) return;
@@ -370,21 +391,21 @@ Rect entity_bounds(AssetManager& assets, const Registry& registry, Entity e) {
     };
     if (const Sprite* s = registry.try_get<Sprite>(e)) {
         SpriteDraw d;
-        if (make_sprite(assets, *s, *t, d)) include(turned_bounds(d.position, d.size, d.pivot, d.rotation));
+        if (make_sprite(assets, *s, t, d)) include(turned_bounds(d.position, d.size, d.pivot, d.rotation));
     }
     if (const Shape* s = registry.try_get<Shape>(e)) {
         ShapeDraw d;
-        if (make_shape(*s, *t, d)) include(shape_bounds(d));
+        if (make_shape(*s, t, d)) include(shape_bounds(d));
     }
     if (const Text* s = registry.try_get<Text>(e)) {
         TextDraw d;
         Vec2 size;
-        if (make_text(assets, *s, *t, d, size)) include(turned_bounds(d.position, size * d.scale, d.pivot, d.rotation));
+        if (make_text(assets, *s, t, d, size)) include(turned_bounds(d.position, size * d.scale, d.pivot, d.rotation));
     }
     if (const Tilemap* s = registry.try_get<Tilemap>(e); s && s->visible && !s->map.empty()) {
         if (const AssetHandle<TilemapData> map = assets.load<TilemapData>(s->map)) {
             const Vec2 size = map->size();
-            include(to_world(map_place(*t), {0.0f, 0.0f, size.x, size.y}));
+            include(to_world(map_place(t), {0.0f, 0.0f, size.x, size.y}));
         }
     }
     return out;

@@ -7,6 +7,33 @@ set(maze_headless_environment
 foreach(module IN ITEMS core platform ecs assets render2d physics2d audio script scene runtime)
     maze_add_tests(${module} maze_${module})
 endforeach()
+if(MAZE_ENABLE_3D)
+    maze_add_tests(gpu maze_gpu)
+    maze_add_tests(render3d maze_render3d)
+    set_tests_properties(render3d PROPERTIES LABELS gpu)
+    maze_add_tests(model maze_model)
+    maze_add_tests(animation3d maze_animation3d)
+    target_link_libraries(maze_test_animation3d PRIVATE maze::physics3d) # colliders on animated nodes
+    maze_add_tests(physics3d maze_physics3d)
+    target_link_libraries(maze_test_script PRIVATE maze::physics3d maze::animation3d maze::model)
+    target_compile_definitions(maze_test_script PRIVATE MAZE_ENABLE_3D)
+    maze_add_shaders(maze_test_gpu gpu/test.slang
+        ENTRIES vertexMain:vertex fragmentMain:fragment texturedMain:fragment bindlessMain:fragment
+                meshMain:mesh meshFragmentMain:fragment)
+    maze_add_shaders(maze_test_gpu gpu/compute.slang
+        ENTRIES layoutMain:compute computeMain:compute drawsMain:compute)
+    set_tests_properties(gpu PROPERTIES LABELS gpu)
+    # The other tests have no real window. Xvfb is a display that only exists in memory.
+    find_program(MAZE_XVFB_RUN xvfb-run)
+    mark_as_advanced(MAZE_XVFB_RUN)
+    if(MAZE_XVFB_RUN AND CMAKE_SYSTEM_NAME STREQUAL "Linux")
+        add_test(NAME gpu_window
+            COMMAND "${MAZE_XVFB_RUN}" -a "$<TARGET_FILE:maze_test_gpu>" "-tc=window*"
+            WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/work/gpu")
+        set_tests_properties(gpu_window PROPERTIES LABELS gpu TIMEOUT 300
+            ENVIRONMENT "SDL_VIDEODRIVER=x11;SDL_AUDIODRIVER=dummy")
+    endif()
+endif()
 if(MAZE_BUILD_EDITOR)
     maze_add_tests(editor maze_editor_lib)
     if(TARGET maze_test_editor AND TARGET maze_player)
@@ -18,3 +45,7 @@ if(MAZE_BUILD_EDITOR)
 endif()
 
 add_subdirectory(smoke)
+if(MAZE_ENABLE_3D)
+    add_subdirectory(renderer2d_gpu)
+    target_compile_definitions(maze_test_runtime PRIVATE MAZE_ENABLE_3D)
+endif()

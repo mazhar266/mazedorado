@@ -1,0 +1,6 @@
+{
+  "version": 1,
+  "entities": [
+    { "name": "second", "components": { "Transform": {}, "Script": { "script": "scripts/second" } } }
+  ]
+}

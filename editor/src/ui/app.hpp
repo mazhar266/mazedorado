@@ -51,7 +51,8 @@ public:
     App(const App&) = delete;
     App& operator=(const App&) = delete;
 
-    // Returns the exit code: 0 normal end, 1 the project could not be opened, 3 a scripted step failed.
+    // Returns the exit code: 0 normal end, 1 the project could not be opened, 3 a scripted step failed,
+    // 4 the graphics card stopped working.
     int run();
 
 private:
@@ -62,6 +63,7 @@ private:
     void draw_start_screen();
     void run_script_step();
     bool project_frame();  // false: the program ends
+    bool graphics_lost();
     bool start_frame();
     bool scripted() const { return options_.frames.has_value() || script_ != nullptr; }
     std::filesystem::path settings_dir() const;

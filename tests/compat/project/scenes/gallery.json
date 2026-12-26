@@ -1,0 +1,25 @@
+{
+  "version": 1,
+  "entities": [
+    { "name": "camera", "components": {
+      "Transform": { "position": [100, 60] },
+      "Camera": { "zoom": 1.5, "offset": [4, -2], "bounds": [0, 0, 200, 200] } } },
+    { "name": "map", "components": { "Transform": { "position": [30, 20], "scale": [1.5, 1.5] }, "Tilemap": { "map": "maps/room" } } },
+    { "name": "sprite", "components": { "Transform": { "position": [100, 30] }, "Sprite": { "texture": "textures/sheet", "region": [0, 0, 8, 8], "size": [16, 16] } } },
+    { "name": "flipped", "components": { "Transform": { "position": [120, 30] }, "Sprite": { "texture": "textures/sheet", "region": [8, 0, 8, 8], "size": [16, 16], "flip_x": true, "flip_y": true } } },
+    { "name": "tinted", "components": { "Transform": { "position": [140, 30] }, "Sprite": { "texture": "textures/sheet", "region": [0, 0, 32, 16], "color": [255, 128, 128, 180] } } },
+    { "name": "turned", "components": { "Transform": { "position": [100, 55], "rotation": 90 }, "Sprite": { "texture": "textures/sheet", "region": [16, 0, 16, 8] } } },
+    { "name": "photo", "components": { "Transform": { "position": [118, 47] }, "Sprite": { "texture": "textures/photo", "pivot": [0, 0], "size": [20, 20] } } },
+    { "name": "below", "components": { "Transform": { "position": [150, 60, 1] }, "Shape": { "size": [20, 12], "color": [220, 40, 40] } } },
+    { "name": "above by z", "components": { "Transform": { "position": [156, 64, 2] }, "Shape": { "size": [20, 12], "color": [40, 220, 40] } } },
+    { "name": "above by layer", "components": { "Transform": { "position": [162, 60, 0] }, "Shape": { "shape": "circle", "size": [14, 14], "layer": 1, "color": [40, 40, 220, 200] } } },
+    { "name": "outlines", "components": { "Transform": { "position": [150, 85] }, "Shape": { "size": [24, 14], "filled": false } } },
+    { "name": "animated", "components": { "Transform": { "position": [100, 80], "scale": [2, 2] }, "Sprite": { "texture": "textures/sheet" }, "SpriteAnimation": { "animation": "animations/walk", "clip": "walk" } } },
+    { "prefab": "prefabs/crate", "components": { "Transform": { "position": [45, 50] } } },
+    { "name": "floor", "components": { "Transform": { "position": [60, 90] }, "Shape": { "size": [70, 6], "color": [120, 90, 60] }, "Collider": { "size": [70, 6] } } },
+    { "name": "title", "components": { "Transform": { "position": [6, 4] }, "Text": { "text": "Version 1 data", "font": "fonts/main", "size": 13, "space": "screen" } } },
+    { "name": "mixed", "components": { "Transform": { "position": [234, 120] }, "Text": { "text": "right to left שלום", "font": "fonts/main", "size": 13, "pivot": [1, 1], "align": "right", "color": [255, 220, 100], "space": "screen" } } },
+    { "name": "wrapped", "components": { "Transform": { "position": [6, 128] }, "Text": { "text": "wrapped at sixty units", "font": "fonts/main", "size": 13, "pivot": [0, 1], "wrap_width": 60, "align": "center", "space": "screen" } } },
+    { "name": "hidden", "components": { "Transform": { "position": [100, 60] }, "Shape": { "size": [500, 500], "visible": false, "layer": 9 } } }
+  ]
+}

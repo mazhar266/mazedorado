@@ -19,7 +19,28 @@ runs:
           libx11-dev libxext-dev libxrandr-dev libxcursor-dev libxfixes-dev libxi-dev libxss-dev libxtst-dev \
           libwayland-dev wayland-protocols libdecor-0-dev libxkbcommon-dev libdrm-dev libgbm-dev \
           libgl1-mesa-dev libgles2-mesa-dev libegl1-mesa-dev \
-          libasound2-dev libpulse-dev libpipewire-0.3-dev libdbus-1-dev libudev-dev
+          libasound2-dev libpulse-dev libpipewire-0.3-dev libdbus-1-dev libudev-dev \
+          mesa-vulkan-drivers vulkan-validationlayers vulkan-tools xvfb xauth
+
+    # The machines have no graphics card. Linux draws with Mesa's lavapipe, Windows with WARP, which is part of the
+    # system. MAZE_GPU_TESTS=require makes GPU tests fail when they find no device; without it they are skipped.
+    - name: Set up software rendering (Linux)
+      if: runner.os == 'Linux'
+      shell: bash
+      run: |
+        driver=/usr/share/vulkan/icd.d/lvp_icd.json
+        test -f "$driver" || driver=$(ls /usr/share/vulkan/icd.d/lvp_icd.*.json | head -n 1)
+        VK_DRIVER_FILES="$driver" vulkaninfo --summary | tee vulkan.txt
+        grep -q llvmpipe vulkan.txt || { echo "::error::lavapipe does not work on this machine"; exit 1; }
+        grep -q VK_LAYER_KHRONOS_validation vulkan.txt || { echo "::error::the Vulkan validation layer is missing"; exit 1; }
+        rm vulkan.txt
+        echo "VK_DRIVER_FILES=$driver" >> "$GITHUB_ENV"
+        echo "MAZE_GPU_TESTS=require" >> "$GITHUB_ENV"
+
+    - name: Require GPU tests (Windows)
+      if: runner.os == 'Windows'
+      shell: bash
+      run: echo "MAZE_GPU_TESTS=require" >> "$GITHUB_ENV"
 
     - name: Install macOS packages
       if: runner.os == 'macOS'
@@ -70,3 +91,16 @@ runs:
         path: ${{ runner.temp }}/ccache
         key: ccache-${{ inputs.cache-key }}-${{ github.sha }}
         restore-keys: ccache-${{ inputs.cache-key }}-
+
+    # Only the archives. CMake checks their SHA256 again and unpacks them itself. Before version 3.30 it keeps them
+    # in <name>-subbuild, later in <name>-tmp.
+    - name: Restore the downloads
+      uses: actions/cache@v5
+      with:
+        path: |
+          build/*/_deps/*-subbuild/*-populate-prefix/src/*.tar*
+          build/*/_deps/*-subbuild/*-populate-prefix/src/*.zip
+          build/*/_deps/*-tmp/*.tar*
+          build/*/_deps/*-tmp/*.zip
+        key: downloads-${{ inputs.cache-key }}-${{ hashFiles('cmake/*.cmake') }}
+        restore-keys: downloads-${{ inputs.cache-key }}-

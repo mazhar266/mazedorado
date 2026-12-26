@@ -13,6 +13,7 @@
 #include <vector>
 
 #include "maze/core/event_bus.hpp"
+#include "maze/core/result.hpp"
 #include "maze/ecs/entity.hpp"
 
 namespace maze {
@@ -50,11 +51,21 @@ public:
     std::size_t size() const;
     std::vector<Entity> entities() const;  // sorted by index
 
+    // Destroying an entity destroys everything below it too, children before their parent.
     void destroy(Entity e);                // at once; ignored when not valid. Not for use inside a step
     void queue_destroy(Entity e);          // at the next flush_destroyed; used by scripts and systems
     bool destroy_queued(Entity e) const;
     void flush_destroyed();                // called by the runtime at fixed points of a step
     void clear();                          // destroys everything; old handles stay invalid
+
+    // Hierarchy. An entity's Transform is relative to its parent; hierarchy.hpp has the functions for that.
+    // Fails, and changes nothing, when an entity is not valid or `parent` is below `child`. kNullEntity: no parent.
+    // Only the relation changes, not the Transform.
+    Result<void> set_parent(Entity child, Entity parent);
+    Entity parent(Entity e) const;  // kNullEntity when there is none
+    const std::vector<Entity>& children(Entity e) const;  // sorted by index; valid until the hierarchy changes
+    bool has_hierarchy() const { return parented_ > 0; }  // does any entity have a parent?
+    std::vector<Entity> hierarchy() const;  // all entities with a parent, each one after its parent
 
     template <class T> T& add(Entity e, T value = {});  // replaces an existing component without calling on_remove
     template <class T> void remove(Entity e);  // ignored when missing
@@ -77,6 +88,14 @@ private:
     struct PoolBase;
     template <class T> struct Pool;
 
+    struct Links {
+        Entity parent;
+        std::vector<Entity> children;
+    };
+    void destroy_one(Entity e);
+    void unlink(Entity e);
+    std::vector<Entity> below(Entity e) const;  // everything below e, each one after its parent
+
     // The pool of T, or nullptr when no T was ever added and nothing listens to its removal.
     template <class T> Pool<T>* find_pool() const;
     template <class T> Pool<T>& ensure_pool();
@@ -88,6 +107,8 @@ private:
     std::vector<std::uint32_t> free_;  // min-heap, so the lowest index is reused first
     std::vector<Entity> destroy_queue_;
     std::size_t size_ = 0;
+    std::vector<Links> links_;  // by entity index; empty as long as nothing ever had a parent
+    std::size_t parented_ = 0;
 };
 
 }  // namespace maze

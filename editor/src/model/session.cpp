@@ -11,6 +11,8 @@
 #include "maze/platform/files.hpp"
 #include "maze/render2d/animation.hpp"
 #include "maze/render2d/components.hpp"
+#include "maze/runtime/project.hpp"
+#include "maze/scene/scene.hpp"
 #include "maze/scene/scene_manager.hpp"
 #include "maze/script/script_system.hpp"
 #include "model/project_files.hpp"
@@ -43,6 +45,74 @@ const std::vector<EntityTemplate>& entity_templates() {
     }();
     return templates;
 }
+
+const std::vector<EntityTemplate>& entity_templates(Dimension dimension) {
+    if (dimension == Dimension::Two) return entity_templates();
+    static const std::vector<EntityTemplate> templates = [] {
+        const Json empty = Json::object();
+        const auto make = [&](const char* name, Json components, Json transform = Json::object()) {
+            components["Transform"] = std::move(transform);
+            return Json{{"name", name}, {"components", std::move(components)}};
+        };
+        const auto shape = [](const char* kind) { return Json{{"shape", kind}}; };
+        return std::vector<EntityTemplate>{
+            {"Empty", "Only a position. Holds other entities together, or runs a script.", make("entity", empty)},
+            {"Box", "A cube of 1 metre.", make("box", {{"MeshRenderer", shape("box")}}), "Shape"},
+            {"Sphere", "A ball of 1 metre.", make("sphere", {{"MeshRenderer", shape("sphere")}}), "Shape"},
+            {"Plane", "A flat square of 1 metre that faces up.", make("plane", {{"MeshRenderer", shape("plane")}}),
+             "Shape"},
+            {"Cylinder", "Stands upright, 1 metre high.", make("cylinder", {{"MeshRenderer", shape("cylinder")}}),
+             "Shape"},
+            {"Capsule", "Stands upright, 2 metres high.", make("capsule", {{"MeshRenderer", shape("capsule")}}),
+             "Shape"},
+            {"Model", "Shows a glTF model of the project.", make("model", {{"MeshRenderer", empty}})},
+            {"Solid block", "A box that other things collide with.",
+             make("block", {{"MeshRenderer", shape("box")}, {"Collider3D", empty}}), "Physics"},
+            {"Physics body", "A box that falls and collides.",
+             make("body", {{"MeshRenderer", shape("box")}, {"Collider3D", empty}, {"RigidBody3D", empty}}), "Physics"},
+            {"Character", "A capsule that a script moves. It walks on slopes and steps.",
+             make("character", {{"CharacterController3D", empty}}), "Physics"},
+            {"Trigger area", "Invisible. Tells scripts when something enters.",
+             make("trigger", {{"Collider3D", {{"sensor", true}}}}), "Physics"},
+            {"Sun", "Light from far away. Only its direction matters.",
+             make("sun", {{"DirectionalLight", empty}}, {{"rotation", {-50, 30, 0}}}), "Light and sky"},
+            {"Point light", "Shines in all directions, like a bulb.", make("light", {{"PointLight", empty}}),
+             "Light and sky"},
+            {"Spot light", "Shines in a cone.", make("spot light", {{"SpotLight", empty}}, {{"rotation", {-90, 0, 0}}}),
+             "Light and sky"},
+            {"Camera", "Decides what the game shows. It looks along the blue axis, away from the arrow.",
+             make("camera", {{"Camera3D", empty}})},
+            {"Environment", "Sky, light from the sky, fog and brightness. A scene uses one.",
+             Json{{"name", "environment"}, {"components", {{"Environment", empty}}}}, "Light and sky"},
+            {"Sound", "Heard from its place in the scene.",
+             make("sound", {{"AudioSource", empty}, {"SpatialSound", empty}})},
+            {"Screen text", "Text on top of the picture, such as a score. Needs a font asset.",
+             make("text", {{"Text", {{"text", "Text"}, {"space", "screen"}}}}, {{"position", {40, 40, 0}}}),
+             "On the screen"},
+            {"Screen picture", "A picture on top of the 3D picture, such as a heart.",
+             make("picture", {{"Sprite", {{"space", "screen"}}}}, {{"position", {40, 40, 0}}}), "On the screen"},
+        };
+    }();
+    return templates;
+}
+
+namespace {
+
+// A 2D position keeps the z of a prefab.
+Json position_json(Vec3 position, bool is_3d) { return is_3d ? Json(position) : Json(position.xy()); }
+
+Json new_scene_json(Dimension dimension, const ProjectWindow& window) {
+    if (dimension == Dimension::Three) return start_scene_3d();
+    const Json camera = {
+        {"name", "camera"},
+        {"components",
+         {{"Transform",
+           {{"position", {static_cast<float>(window.width) / 2.0f, static_cast<float>(window.height) / 2.0f}}}},
+          {"Camera", Json::object()}}}};
+    return {{"version", kSceneVersion}, {"entities", Json::array({camera})}};
+}
+
+}  // namespace
 
 std::vector<AssetId> font_fallbacks(const AssetInfo& font) {
     std::vector<AssetId> fallbacks;
@@ -101,7 +171,7 @@ Result<std::unique_ptr<EditorSession>> EditorSession::open(const Config& config)
     // Instances follow their prefab when its file changes.
     EditorSession* self = session.get();
     session->reloaded_ = e.events().subscribe<AssetReloaded>([self](const AssetReloaded& event) {
-        if (event.type != "prefab" || self->playing()) return;
+        if (event.type != "prefab" || self->playing() || self->applying_) return;
         if (Result<void> done = self->document_->rebuild(); !done)
             log::error("prefab {}: {}", event.id.str(), done.error());
     });
@@ -117,16 +187,11 @@ Result<void> EditorSession::need_edit_mode() const {
 
 std::string EditorSession::scene_title() const { return scene_has_file() ? document_->id().str() : untitled_; }
 
-Result<void> EditorSession::new_scene() {
+Result<void> EditorSession::new_scene() { return new_scene(document_->dimension()); }
+
+Result<void> EditorSession::new_scene(Dimension dimension) {
     if (Result<void> ok = need_edit_mode(); !ok) return ok;
-    const ProjectWindow& window = engine_->project().window;
-    const Json camera = {
-        {"name", "camera"},
-        {"components",
-         {{"Transform",
-           {{"position", {static_cast<float>(window.width) / 2.0f, static_cast<float>(window.height) / 2.0f}}}},
-          {"Camera", Json::object()}}}};
-    return document_->load({{"version", kSceneVersion}, {"entities", Json::array({camera})}}, {});
+    return document_->load(new_scene_json(dimension, engine_->project().window), {});
 }
 
 Result<void> EditorSession::open_scene(AssetId scene) {
@@ -207,43 +272,86 @@ void EditorSession::step() {
 
 // --- Entities ---
 
-Result<EntityKey> EditorSession::create_from_template(const EntityTemplate& entity, Vec2 position) {
+Result<EntityKey> EditorSession::create_from_template(const EntityTemplate& entity, Vec3 position, EntityKey parent) {
     Json json = entity.entity;
-    json["components"]["Transform"]["position"] = position;
-    return document_->create(std::move(json), "Create " + entity.label);
+    Json& components = json["components"];
+    // Things on the screen start in its corner, not where the view looks.
+    if (components.contains("Transform") && !components["Transform"].contains("position"))
+        components["Transform"]["position"] = position_json(position, is_3d());
+    return document_->create(std::move(json), "Create " + entity.label, parent);
 }
 
-Result<EntityKey> EditorSession::place_asset(AssetId asset, Vec2 position) {
+Result<EntityKey> EditorSession::place_asset(AssetId asset, Vec3 position) {
     const AssetInfo* info = engine_->assets().info(asset);
     if (!info) return Error{"there is no asset \"" + asset.str() + "\""};
     const std::string& text = asset.str();
     const std::string name = text.substr(text.find_last_of('/') + 1);
-    Json components = {{"Transform", {{"position", position}}}};
+    const bool in_3d = is_3d();
     const std::string& type = info->type;
+    if (in_3d && type == "image") return place_sky(asset);
+    Json components = {{"Transform", {{"position", position_json(position, in_3d)}}}};
     if (type == "prefab")
         return document_->create({{"prefab", text}, {"components", std::move(components)}}, "Place " + name);
-    if (type == "texture")
+    if (type == "texture") {
         components["Sprite"] = {{"texture", text}};
-    else if (type == "tilemap")
+    } else if (type == "tilemap" && !in_3d) {
         components["Tilemap"] = {{"map", text}};
-    else if (type == "sound")
+    } else if (type == "sound") {
         components["AudioSource"] = {{"sound", text}};
-    else if (type == "script")
+        if (in_3d) components["SpatialSound"] = Json::object();
+    } else if (type == "script") {
         components["Script"] = {{"script", text}};
-    else if (type == "font")
+    } else if (type == "font") {
         components["Text"] = {{"text", "Text"}, {"font", text}};
-    else
-        return Error{"an asset of the type " + type + " cannot be placed in a scene"};
+    } else if (type == "model" && in_3d) {
+        components["MeshRenderer"] = {{"model", text}};
+    } else if (type == "material" && in_3d) {
+        return Error{"drop a material onto an entity with a MeshRenderer"};
+    } else {
+        return Error{
+            "an asset of the type " + type + " cannot be placed in " +
+            (engine_->project().dimension == Dimension::Three ? in_3d ? "a 3D scene" : "a 2D scene" : "a scene")};
+    }
+    if (in_3d)
+        for (const char* flat : {"Sprite", "Text"})
+            if (components.contains(flat)) {
+                components[flat]["space"] = "screen";
+                components["Transform"]["position"] = {40, 40, 0};
+            }
     return document_->create({{"name", name}, {"components", std::move(components)}}, "Place " + name);
 }
 
-void EditorSession::copy_selection() {
-    clipboard_.clear();
-    for (std::size_t i = 0; i < document_->size(); ++i)
-        if (document_->selected(document_->at(i).key)) clipboard_.push_back(document_->at(i).json);
+Result<EntityKey> EditorSession::place_sky(AssetId image) {
+    const Json sky = {{"sky", "texture"}, {"sky_texture", image.str()}};
+    for (std::size_t i = 0; i < document_->size(); ++i) {
+        const EntityKey key = document_->at(i).key;
+        if (!document_->has_component(key, "Environment")) continue;
+        if (Result<void> set = document_->set_fields({key}, "Environment", sky, "Change the sky"); !set)
+            return Error{set.error()};
+        document_->select(key);
+        return key;
+    }
+    return document_->create({{"name", "environment"}, {"components", {{"Environment", sky}}}}, "Change the sky");
 }
 
-Result<void> EditorSession::paste(Vec2 offset) {
+Result<void> EditorSession::set_material(EntityKey entity, AssetId material, std::size_t slot) {
+    const ComponentInfo* info = engine_->components().find("MeshRenderer");
+    const Registry& registry = engine_->registry();
+    const Entity e = document_->entity(entity);
+    if (!info || !registry.valid(e) || !info->has(registry, e))
+        return Error{"a material needs an entity with a MeshRenderer"};
+    Json materials = info->find_field("materials")->get(info->const_data(registry, e));
+    while (materials.size() <= slot)
+        materials.push_back("");
+    materials[slot] = material.str();
+    while (!materials.empty() && materials.back() == "")
+        materials.erase(materials.size() - 1);
+    return document_->set_field({entity}, "MeshRenderer", "materials", materials);
+}
+
+void EditorSession::copy_selection() { clipboard_ = document_->copy(document_->selection()); }
+
+Result<void> EditorSession::paste(Vec3 offset) {
     if (Result<std::vector<EntityKey>> done = document_->paste(clipboard_, offset); !done) return Error{done.error()};
     return {};
 }
@@ -269,6 +377,7 @@ Result<AssetId> EditorSession::save_as_prefab(EntityKey entity, std::string_view
     Registry& registry = engine_->registry();
     const Entity e = document_->entity(entity);
     if (!registry.valid(e)) return Error{"select an entity first"};
+    if (document_->is_part(entity)) return Error{"select the whole prefab instance, not a part of it"};
     if (name.empty()) return Error{"give the prefab a name"};
     Json prefab = engine_->scenes().serializer().make_prefab(registry, e);
     if (registry.has<Transform>(e)) prefab["components"]["Transform"].erase("position");  // belongs to the instance
@@ -282,6 +391,64 @@ Result<AssetId> EditorSession::save_as_prefab(EntityKey entity, std::string_view
     return id;
 }
 
+void EditorSession::reload_prefab(AssetId prefab) {
+    applying_ = true;
+    engine_->assets().reload(prefab);
+    engine_->assets().wait_all();
+    engine_->assets().update();
+    applying_ = false;
+}
+
+std::vector<std::string> EditorSession::part_paths(AssetId prefab) const {
+    std::vector<std::string> paths;
+    Registry alone;
+    if (engine_->scenes().serializer().spawn_prefab(alone, prefab, Json::object()))
+        alone.view<PrefabPart>().each([&](Entity, const PrefabPart& part) { paths.push_back(part.path); });
+    return paths;
+}
+
+std::optional<std::string> EditorSession::user_of_parts(AssetId prefab, const std::vector<std::string>& paths,
+                                                        EntityKey instance) const {
+    const auto listed = [&](const std::string& path) {
+        return std::find(paths.begin(), paths.end(), path) != paths.end();
+    };
+    const auto uses = [&](const Json& entities) {
+        if (!entities.is_array()) return false;
+        std::vector<std::string> ids;  // of the instances
+        for (const Json& entity : entities) {
+            if (!entity.is_object() || entity.value("prefab", Json()) != prefab.str()) continue;
+            if (entity.contains("id")) ids.push_back(entity["id"].dump());
+            if (const auto changes = entity.find("overrides"); changes != entity.end() && changes->is_object())
+                for (const auto& [path, change] : changes->items())
+                    if (listed(path)) return true;
+        }
+        for (const Json& entity : entities) {
+            if (!entity.is_object() || !entity.contains("parent") || !entity["parent"].is_string()) continue;
+            const std::string parent = entity["parent"].get<std::string>();
+            const std::size_t slash = parent.find('/');
+            if (slash == std::string::npos || !listed(parent.substr(slash + 1))) continue;
+            if (std::find(ids.begin(), ids.end(), Json(parent.substr(0, slash)).dump()) != ids.end()) return true;
+        }
+        return false;
+    };
+    Json open = Json::array();
+    for (std::size_t i = 0; i < document_->size(); ++i) {
+        const EntityRecord& record = document_->at(i);
+        if (record.key != instance && !document_->is_below(record.key, instance)) open.push_back(record.json);
+    }
+    if (uses(open)) return "another instance in this scene";
+    for (const char* type : {"scene", "prefab"})
+        for (const AssetInfo& info : engine_->assets().entries(type)) {
+            if (info.id == document_->id() || info.id == prefab) continue;
+            const Result<std::string> text = read_text(engine_->assets().root() / path_from_utf8(info.path));
+            const Result<Json> json = text ? parse_json(text.value(), info.path) : Result<Json>(Error{text.error()});
+            if (!json || !json.value().is_object()) continue;
+            if (uses(json.value().value(type == std::string_view("scene") ? "entities" : "children", Json())))
+                return info.id.str();
+        }
+    return std::nullopt;
+}
+
 Result<void> EditorSession::apply_to_prefab(EntityKey instance) {
     if (Result<void> ok = need_edit_mode(); !ok) return ok;
     Registry& registry = engine_->registry();
@@ -289,7 +456,11 @@ Result<void> EditorSession::apply_to_prefab(EntityKey instance) {
     const AssetId id = document_->prefab(instance);
     const AssetInfo* info = engine_->assets().info(id);
     if (!registry.valid(e) || !info) return Error{"this entity was not made from a prefab"};
-    Json prefab = engine_->scenes().serializer().make_prefab(registry, e);
+    const SceneSerializer& serializer = engine_->scenes().serializer();
+    Json prefab = serializer.make_prefab(registry, e);
+    const std::vector<AssetId> inside = serializer.collect_assets(prefab);
+    if (std::find(inside.begin(), inside.end(), id) != inside.end())
+        return Error{"the prefab would contain itself: there is another instance of it below this entity"};
     // The place in the scene and the name belong to the instance.
     const std::optional<Transform> transform =
         registry.has<Transform>(e) ? std::optional(registry.get<Transform>(e)) : std::nullopt;
@@ -303,23 +474,33 @@ Result<void> EditorSession::apply_to_prefab(EntityKey instance) {
         const Json& components = old->document.value("components", Json::object());
         if (components.contains("Transform")) prefab["components"]["Transform"] = components["Transform"];
     }
-    if (Result<void> written = write_text(engine_->assets().root() / path_from_utf8(info->path), prefab.dump(2) + "\n");
-        !written)
-        return written;
-    engine_->assets().reload(id);
-    engine_->assets().wait_all();
-    engine_->assets().update();
-    return document_->replace(instance, instance_of(id, name, transform ? &*transform : nullptr), "Apply to prefab");
+    const std::filesystem::path file = engine_->assets().root() / path_from_utf8(info->path);
+    const Result<std::string> old_text = read_text(file);
+    if (!old_text) return Error{old_text.error()};
+    std::vector<std::string> lost = part_paths(id);
+    if (Result<void> written = write_text(file, prefab.dump(2) + "\n"); !written) return written;
+    reload_prefab(id);
+    Result<void> done;
+    const std::vector<std::string> parts = part_paths(id);
+    std::erase_if(lost,
+                  [&](const std::string& path) { return std::find(parts.begin(), parts.end(), path) != parts.end(); });
+    if (const auto user = lost.empty() ? std::nullopt : user_of_parts(id, lost, instance))
+        done = Error{*user + " still changes a part of the prefab that would be gone (\"" + lost.front() + "\")"};
+    if (done)
+        done =
+            document_->replace(instance, instance_of(id, name, transform ? &*transform : nullptr), "Apply to prefab");
+    // The other instances are made again from the new file. Or from the old one, if something did not work.
+    if (!done) {
+        if (Result<void> restored = write_text(file, old_text.value()); !restored) return restored;
+        reload_prefab(id);
+    }
+    if (Result<void> rebuilt = document_->rebuild(); !rebuilt) return rebuilt;
+    return done;
 }
 
 Result<void> EditorSession::unlink_prefab(EntityKey instance) {
-    Registry& registry = engine_->registry();
-    const Entity e = document_->entity(instance);
-    if (!registry.valid(e) || document_->prefab(instance).empty())
-        return Error{"this entity was not made from a prefab"};
-    Json entity = engine_->scenes().serializer().make_prefab(registry, e);
-    entity.erase("version");
-    return document_->replace(instance, std::move(entity), "Unlink prefab");
+    if (Result<void> ok = need_edit_mode(); !ok) return ok;
+    return document_->unlink(instance);
 }
 
 void EditorSession::show_animation_frames(bool show) {
@@ -335,9 +516,14 @@ void EditorSession::show_animation_frames(bool show) {
 // --- Assets ---
 
 Result<AssetId> EditorSession::import_file(const std::filesystem::path& file) {
-    Result<AssetId> id = import_asset(engine_->assets(), file);
+    Result<AssetId> id = import_asset(engine_->assets(), file, {}, engine_->project().dimension);
     if (id) log::info("imported {} as {}", path_to_utf8(file.filename()), id.value().str());
     return id;
+}
+
+Result<AssetId> EditorSession::create_material(std::string_view name) {
+    if (name.empty()) return Error{"give the material a name"};
+    return create_text_asset(engine_->assets(), "material", name, ".json", material_template());
 }
 
 Result<AssetId> EditorSession::create_script(std::string_view name) {
@@ -381,6 +567,22 @@ Result<void> EditorSession::set_asset_option(AssetId asset, const std::string& n
     if (done) done = assets.save_manifest();
     if (!done) (void)replace(before);
     return done;
+}
+
+Result<void> EditorSession::set_asset_type(AssetId asset, const std::string& type) {
+    if (Result<void> ok = need_edit_mode(); !ok) return ok;
+    AssetManager& assets = engine_->assets();
+    const AssetInfo* found = assets.info(asset);
+    if (!found) return Error{"there is no asset " + asset.str()};
+    if (scene_uses(asset)) return Error{"the open scene uses " + asset.str()};
+    const AssetInfo before = *found;
+    AssetInfo after = before;
+    after.type = type;
+    after.options = Json::object();  // they mean something else for the other type
+    if (Result<void> removed = assets.remove_entry(asset); !removed) return removed;
+    Result<void> done = assets.add_entry(after);
+    if (!done) (void)assets.add_entry(before);
+    return done ? assets.save_manifest() : done;
 }
 
 Result<void> EditorSession::save_project(const Project& project) {

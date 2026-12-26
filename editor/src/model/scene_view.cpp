@@ -6,6 +6,7 @@
 
 #include "maze/assets/asset_manager.hpp"
 #include "maze/ecs/components.hpp"
+#include "maze/ecs/hierarchy.hpp"
 #include "maze/ecs/registry.hpp"
 #include "maze/physics2d/components.hpp"
 #include "maze/render2d/components.hpp"
@@ -88,7 +89,8 @@ Rect pick_bounds(AssetManager& assets, const Registry& registry, Entity e, float
         }
         if (high.x > low.x && high.y > low.y) return {low.x, low.y, high.x - low.x, high.y - low.y};
     }
-    return {transform->position.x - marker / 2.0f, transform->position.y - marker / 2.0f, marker, marker};
+    const Vec2 place = world_transform(registry, e).position.xy();
+    return {place.x - marker / 2.0f, place.y - marker / 2.0f, marker, marker};
 }
 
 Entity pick(AssetManager& assets, const Registry& registry, const ViewCamera& camera, Vec2 panel) {
@@ -102,7 +104,7 @@ Entity pick(AssetManager& assets, const Registry& registry, const ViewCamera& ca
         if (!pick_bounds(assets, registry, e, marker_size(registry, e, camera)).contains(screen ? panel : world))
             continue;
         const bool map_only = !key.drawn && registry.has<Tilemap>(e);
-        const Order order{!map_only, screen, key.layer, registry.get<Transform>(e).position.z, e.index};
+        const Order order{!map_only, screen, key.layer, world_transform(registry, e).position.z, e.index};
         if (best && order <= best_order) continue;
         best = e;
         best_order = order;
@@ -130,10 +132,10 @@ std::vector<Entity> pick_rect(AssetManager& assets, const Registry& registry, co
 }
 
 std::vector<Vec2> collider_outline(const Registry& registry, Entity e) {
-    const Transform* transform = registry.try_get<Transform>(e);
     const Collider* collider = registry.try_get<Collider>(e);
-    if (!transform || !collider) return {};
-    const Vec2 scale{transform->scale.x, transform->scale.y};
+    if (!registry.has<Transform>(e) || !collider) return {};
+    const Transform transform = world_transform(registry, e);
+    const Vec2 scale{transform.scale.x, transform.scale.y};
     const Vec2 size{std::abs(collider->size.x * scale.x), std::abs(collider->size.y * scale.y)};
     const Vec2 half = size * 0.5f;
     std::vector<Vec2> points;
@@ -158,19 +160,19 @@ std::vector<Vec2> collider_outline(const Registry& registry, Entity e) {
     }
     }
     for (Vec2& p : points)
-        p = rotate(p + collider->offset * scale, transform->rotation.z) + transform->position.xy();
+        p = rotate(p + collider->offset * scale, transform.rotation.z) + transform.position.xy();
     return points;
 }
 
 std::vector<Rect> solid_tiles(AssetManager& assets, const Registry& registry, Entity e, const Rect& area) {
-    const Transform* transform = registry.try_get<Transform>(e);
     const Tilemap* tilemap = registry.try_get<Tilemap>(e);
-    if (!transform || !tilemap || !tilemap->collision || tilemap->map.empty()) return {};
+    if (!registry.has<Transform>(e) || !tilemap || !tilemap->collision || tilemap->map.empty()) return {};
     const AssetHandle<TilemapData> map = assets.load<TilemapData>(tilemap->map);
     if (!map) return {};
-    const Vec2 tile = map->tile_size * Vec2{transform->scale.x, transform->scale.y};
+    const Transform place = world_transform(registry, e);
+    const Vec2 tile = map->tile_size * Vec2{place.scale.x, place.scale.y};
     if (tile.x <= 0.0f || tile.y <= 0.0f) return {};
-    const Vec2 origin = transform->position.xy();
+    const Vec2 origin = place.position.xy();
     const auto range = [](float from, float to, float size, int count) {
         return std::pair{std::clamp(static_cast<int>(std::floor(from / size)), 0, count),
                          std::clamp(static_cast<int>(std::ceil(to / size)), 0, count)};

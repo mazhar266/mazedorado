@@ -136,6 +136,9 @@ struct Input::Impl {
     Vec2 mouse_scale{1.0f, 1.0f};
     float wheel_waiting = 0.0f;
     float wheel = 0.0f;
+    Vec2 motion_waiting;
+    Vec2 motion;
+    bool captured = false;
     mutable std::set<std::string, std::less<>> warned;
 
     float pad_axis(int code) const {
@@ -352,13 +355,18 @@ void Input::handle_event(const SDL_Event& event) {
         break;
     case SDL_EVENT_MOUSE_BUTTON_DOWN:
     case SDL_EVENT_MOUSE_BUTTON_UP:
-        in.mouse_window = {event.button.x, event.button.y};
-        in.mouse_simulated.reset();
+        if (!in.captured) {
+            in.mouse_window = {event.button.x, event.button.y};
+            in.mouse_simulated.reset();
+        }
         in.set_mouse_button(event.button.button, event.button.down);
         break;
     case SDL_EVENT_MOUSE_MOTION:
-        in.mouse_window = {event.motion.x, event.motion.y};
-        in.mouse_simulated.reset();
+        in.motion_waiting += {event.motion.xrel, event.motion.yrel};
+        if (!in.captured) {
+            in.mouse_window = {event.motion.x, event.motion.y};
+            in.mouse_simulated.reset();
+        }
         break;
     case SDL_EVENT_MOUSE_WHEEL:
         in.wheel_waiting += event.wheel.direction == SDL_MOUSEWHEEL_FLIPPED ? -event.wheel.y : event.wheel.y;
@@ -419,6 +427,7 @@ void Input::begin_step() {
     in.mouse_tapped.reset();
     in.pad_tapped.reset();
     in.wheel = std::exchange(in.wheel_waiting, 0.0f);
+    in.motion = std::exchange(in.motion_waiting, Vec2{});
 }
 
 void Input::clear() {
@@ -433,6 +442,8 @@ void Input::clear() {
         pad.axes.fill(0.0f);
     }
     in.wheel_waiting = 0.0f;
+    in.motion_waiting = {};
+    in.captured = false;
     in.update_actions();
 }
 
@@ -459,6 +470,10 @@ Vec2 Input::mouse() const {
 }
 float Input::wheel() const { return impl_->wheel; }
 
+Vec2 Input::mouse_motion() const { return impl_->motion; }
+void Input::capture_mouse(bool captured) { impl_->captured = captured; }
+bool Input::mouse_captured() const { return impl_->captured; }
+
 void Input::set_mouse_mapping(Vec2 offset, Vec2 scale) {
     impl_->mouse_offset = offset;
     impl_->mouse_scale = scale;
@@ -470,6 +485,10 @@ bool Input::gamepad_connected() const {
 }
 
 Result<void> Input::simulate(std::string_view binding, float value) {
+    if (binding == "mouse:motion_x" || binding == "mouse:motion_y") {
+        (binding.ends_with('x') ? impl_->motion_waiting.x : impl_->motion_waiting.y) += value;
+        return {};
+    }
     Result<Binding> parsed = parse_binding(binding);
     if (!parsed) return Error{parsed.error()};
     const Binding b = parsed.value();

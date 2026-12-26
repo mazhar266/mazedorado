@@ -40,6 +40,7 @@ jobs:
           cmake --preset release ${{ matrix.flags }}
           cmake --build --preset release
           ctest --preset release --parallel 3
+          cmake -DBUILD_DIR=build/release -P tests/smoke/check_gpu_tests.cmake
       - name: Package
         run: cpack --config build/release/CPackConfig.cmake -B packages
       - name: Run every sample from the package
