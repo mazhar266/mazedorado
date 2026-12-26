@@ -3,7 +3,6 @@
 #include <SDL3/SDL.h>
 
 #ifdef MAZE_ENABLE_3D
-#include <cstdlib>
 #include <filesystem>
 #include <format>
 #include <string_view>
@@ -50,7 +49,8 @@ GraphicsInfo sdl_info(const Renderer2D& renderer) {
 namespace {
 
 std::string environment(const char* name) {
-    const char* value = std::getenv(name);
+    // Not std::getenv: on Windows it does not see what was set through SDL.
+    const char* value = SDL_getenv_unsafe(name);
     return value ? value : "";
 }
 
