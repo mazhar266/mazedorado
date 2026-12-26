@@ -6,7 +6,7 @@ Last updated: 26 December 2026. This is a proposal; change anything that does no
 |---|---|---|
 | Mazedorado 1 | 2D engine in C++17, SDL2 and Lua | Done, branch `v1` |
 | Mazedorado 2 | General purpose **2D** engine | Works and is tested by hand; not released yet. Branch `main` |
-| Mazedorado 3 | General purpose **2D and 3D** engine. Extends version 2, does not replace it | Later |
+| Mazedorado 3 | General purpose **2D and 3D** engine. Extends version 2, does not replace it | In progress, branch `v3` |
 
 "General purpose" here means that one engine can make a shooter, a platformer, an RPG or a puzzle game **without changing C++ code**.
 
@@ -103,8 +103,6 @@ Networking, mobile and console builds, visual scripting and 3D.
 
 ## Mazedorado 3
 
-Start after version 2.0 is released.
-
 Version 3 is an **extension** of version 2: the same C++20 code base, ECS and Lua scripting. It is not a rewrite. A game can be 2D, 3D, or 3D with a 2D interface on top.
 
 ### Scope
@@ -143,7 +141,7 @@ Version 3 is an **extension** of version 2: the same C++20 code base, ECS and Lu
 | Rotation inside the engine | Angle about z | Quaternion |
 | Gravity | Pixels per second², `units_per_meter` converts | Metres per second² |
 
-- A scene is either 2D or 3D and says so in its file. Files without that field are 2D.
+- A scene is either 2D or 3D and says so in its file. Version 1 files are 2D.
 - `Transform` already has three axes for position, rotation and scale, so both kinds use it. The order in which the three angles are applied must be fixed and written down.
 - Conversion happens in as few places as possible: at model import, and where a 3D position is turned into screen coordinates for 2D interface elements. No other module converts.
 - Physics, scripts, scene files and the editor all use the units of the scene. Tests check each boundary.
@@ -232,7 +230,12 @@ N0 to N2 are checkpoints: the work after them starts only when they are met.
 | Version 3 approach | Extend version 2; no rewrite and no new ECS | Decided |
 | Version 3 scope | General purpose 2D and 3D game engine, desktop only; no film or industrial tools | Decided |
 | 2D in version 3 | Keep `render2d` and Box2D beside the 3D modules | Decided |
-| 3D coordinates | Right-handed, y up, metres | Proposed, settle in N2 |
+| 3D coordinates | Right-handed, y up, metres; rotation `Ry * Rx * Rz` in degrees; reversed depth | Decided |
+| Where version 3 lives | Branch `v3`, until it is released | Decided |
+| 3D projects | `project.json` says `"dimension": "3d"`; then the 3D renderer draws everything, also 2D scenes and elements. 2D projects keep `SDL_Renderer` | Decided |
+| File versions | A file is version 2 only when it uses something new; version 2 names its dimension | Decided |
+| Vendor SDKs (DLSS, XeSS) | Not included: their terms have to be accepted by the person who publishes a game | Decided |
+| Reference PC for speed | NVIDIA RTX 3060: the sample game of 3.0 runs at 60 frames per second in 1920 x 1080 | Decided |
 | 3D rendering | Own renderer on NRI, shaders in Slang | Proposed, settle in N1 |
 | Lua version and binding | Lua 5.4 with sol2 at first; check sol2 support before 5.5 | Decided |
 | 2D renderer | `SDL_Renderer` behind the interface | Decided |

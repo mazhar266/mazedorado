@@ -1,0 +1,55 @@
+{
+  "components": {
+    "Collider": {
+      "collides_with": [],
+      "density": 1.0,
+      "friction": 0.3,
+      "layer": "default",
+      "offset": [0.0, 0.0],
+      "restitution": 0.0,
+      "sensor": false,
+      "shape": "box",
+      "size": [8.0, 8.0]
+    },
+    "RigidBody": {
+      "angular_damping": 0.0,
+      "angular_velocity": 0.0,
+      "bullet": false,
+      "fixed_rotation": false,
+      "gravity_scale": 0.0,
+      "linear_damping": 0.0,
+      "type": "dynamic",
+      "velocity": [0.0, 0.0]
+    },
+    "Script": {
+      "properties": { "speed": 3 },
+      "script": "scripts/probe"
+    },
+    "Sprite": {
+      "color": [255, 255, 255, 255],
+      "flip_x": false,
+      "flip_y": false,
+      "layer": 0,
+      "pivot": [0.5, 0.5],
+      "region": [0.0, 0.0, 0.0, 0.0],
+      "size": [0.0, 0.0],
+      "space": "world",
+      "texture": "textures/sheet",
+      "visible": true
+    },
+    "SpriteAnimation": {
+      "animation": "animations/walk",
+      "clip": "walk",
+      "playing": true,
+      "speed": 1.0
+    },
+    "Transform": {
+      "position": [0.0, 0.0, 4.0],
+      "rotation": [0.0, 0.0, 0.0],
+      "scale": [1.0, 1.0, 1.0]
+    }
+  },
+  "name": "probe",
+  "tags": ["probe"],
+  "version": 1
+}

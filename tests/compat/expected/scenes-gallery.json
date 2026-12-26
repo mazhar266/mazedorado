@@ -1,0 +1,386 @@
+{
+  "entities": [
+    {
+      "components": {
+        "Camera": {
+          "active": true,
+          "bounds": [0.0, 0.0, 200.0, 200.0],
+          "follow": "",
+          "offset": [4.0, -2.0],
+          "smoothing": 0.0,
+          "zoom": 1.5
+        },
+        "Transform": {
+          "position": [100.0, 60.0, 0.0],
+          "rotation": [0.0, 0.0, 0.0],
+          "scale": [1.0, 1.0, 1.0]
+        }
+      },
+      "name": "camera"
+    },
+    {
+      "components": {
+        "Tilemap": {
+          "collision": true,
+          "collision_layer": "default",
+          "layer": 0,
+          "map": "maps/room",
+          "visible": true
+        },
+        "Transform": {
+          "position": [30.0, 20.0, 0.0],
+          "rotation": [0.0, 0.0, 0.0],
+          "scale": [1.5, 1.5, 1.0]
+        }
+      },
+      "name": "map"
+    },
+    {
+      "components": {
+        "Sprite": {
+          "color": [255, 255, 255, 255],
+          "flip_x": false,
+          "flip_y": false,
+          "layer": 0,
+          "pivot": [0.5, 0.5],
+          "region": [0.0, 0.0, 8.0, 8.0],
+          "size": [16.0, 16.0],
+          "space": "world",
+          "texture": "textures/sheet",
+          "visible": true
+        },
+        "Transform": {
+          "position": [100.0, 30.0, 0.0],
+          "rotation": [0.0, 0.0, 0.0],
+          "scale": [1.0, 1.0, 1.0]
+        }
+      },
+      "name": "sprite"
+    },
+    {
+      "components": {
+        "Sprite": {
+          "color": [255, 255, 255, 255],
+          "flip_x": true,
+          "flip_y": true,
+          "layer": 0,
+          "pivot": [0.5, 0.5],
+          "region": [8.0, 0.0, 8.0, 8.0],
+          "size": [16.0, 16.0],
+          "space": "world",
+          "texture": "textures/sheet",
+          "visible": true
+        },
+        "Transform": {
+          "position": [120.0, 30.0, 0.0],
+          "rotation": [0.0, 0.0, 0.0],
+          "scale": [1.0, 1.0, 1.0]
+        }
+      },
+      "name": "flipped"
+    },
+    {
+      "components": {
+        "Sprite": {
+          "color": [255, 128, 128, 180],
+          "flip_x": false,
+          "flip_y": false,
+          "layer": 0,
+          "pivot": [0.5, 0.5],
+          "region": [0.0, 0.0, 32.0, 16.0],
+          "size": [0.0, 0.0],
+          "space": "world",
+          "texture": "textures/sheet",
+          "visible": true
+        },
+        "Transform": {
+          "position": [140.0, 30.0, 0.0],
+          "rotation": [0.0, 0.0, 0.0],
+          "scale": [1.0, 1.0, 1.0]
+        }
+      },
+      "name": "tinted"
+    },
+    {
+      "components": {
+        "Sprite": {
+          "color": [255, 255, 255, 255],
+          "flip_x": false,
+          "flip_y": false,
+          "layer": 0,
+          "pivot": [0.5, 0.5],
+          "region": [16.0, 0.0, 16.0, 8.0],
+          "size": [0.0, 0.0],
+          "space": "world",
+          "texture": "textures/sheet",
+          "visible": true
+        },
+        "Transform": {
+          "position": [100.0, 55.0, 0.0],
+          "rotation": [0.0, 0.0, 90.0],
+          "scale": [1.0, 1.0, 1.0]
+        }
+      },
+      "name": "turned"
+    },
+    {
+      "components": {
+        "Sprite": {
+          "color": [255, 255, 255, 255],
+          "flip_x": false,
+          "flip_y": false,
+          "layer": 0,
+          "pivot": [0.0, 0.0],
+          "region": [0.0, 0.0, 0.0, 0.0],
+          "size": [20.0, 20.0],
+          "space": "world",
+          "texture": "textures/photo",
+          "visible": true
+        },
+        "Transform": {
+          "position": [118.0, 47.0, 0.0],
+          "rotation": [0.0, 0.0, 0.0],
+          "scale": [1.0, 1.0, 1.0]
+        }
+      },
+      "name": "photo"
+    },
+    {
+      "components": {
+        "Shape": {
+          "color": [220, 40, 40, 255],
+          "filled": true,
+          "layer": 0,
+          "pivot": [0.5, 0.5],
+          "shape": "rect",
+          "size": [20.0, 12.0],
+          "space": "world",
+          "visible": true
+        },
+        "Transform": {
+          "position": [150.0, 60.0, 1.0],
+          "rotation": [0.0, 0.0, 0.0],
+          "scale": [1.0, 1.0, 1.0]
+        }
+      },
+      "name": "below"
+    },
+    {
+      "components": {
+        "Shape": {
+          "color": [40, 220, 40, 255],
+          "filled": true,
+          "layer": 0,
+          "pivot": [0.5, 0.5],
+          "shape": "rect",
+          "size": [20.0, 12.0],
+          "space": "world",
+          "visible": true
+        },
+        "Transform": {
+          "position": [156.0, 64.0, 2.0],
+          "rotation": [0.0, 0.0, 0.0],
+          "scale": [1.0, 1.0, 1.0]
+        }
+      },
+      "name": "above by z"
+    },
+    {
+      "components": {
+        "Shape": {
+          "color": [40, 40, 220, 200],
+          "filled": true,
+          "layer": 1,
+          "pivot": [0.5, 0.5],
+          "shape": "circle",
+          "size": [14.0, 14.0],
+          "space": "world",
+          "visible": true
+        },
+        "Transform": {
+          "position": [162.0, 60.0, 0.0],
+          "rotation": [0.0, 0.0, 0.0],
+          "scale": [1.0, 1.0, 1.0]
+        }
+      },
+      "name": "above by layer"
+    },
+    {
+      "components": {
+        "Shape": {
+          "color": [255, 255, 255, 255],
+          "filled": false,
+          "layer": 0,
+          "pivot": [0.5, 0.5],
+          "shape": "rect",
+          "size": [24.0, 14.0],
+          "space": "world",
+          "visible": true
+        },
+        "Transform": {
+          "position": [150.0, 85.0, 0.0],
+          "rotation": [0.0, 0.0, 0.0],
+          "scale": [1.0, 1.0, 1.0]
+        }
+      },
+      "name": "outlines"
+    },
+    {
+      "components": {
+        "Sprite": {
+          "color": [255, 255, 255, 255],
+          "flip_x": false,
+          "flip_y": false,
+          "layer": 0,
+          "pivot": [0.5, 0.5],
+          "region": [0.0, 0.0, 0.0, 0.0],
+          "size": [0.0, 0.0],
+          "space": "world",
+          "texture": "textures/sheet",
+          "visible": true
+        },
+        "SpriteAnimation": {
+          "animation": "animations/walk",
+          "clip": "walk",
+          "playing": true,
+          "speed": 1.0
+        },
+        "Transform": {
+          "position": [100.0, 80.0, 0.0],
+          "rotation": [0.0, 0.0, 0.0],
+          "scale": [2.0, 2.0, 1.0]
+        }
+      },
+      "name": "animated"
+    },
+    {
+      "components": {
+        "Transform": {
+          "position": [45.0, 50.0, 5.0]
+        }
+      },
+      "prefab": "prefabs/crate"
+    },
+    {
+      "components": {
+        "Collider": {
+          "collides_with": [],
+          "density": 1.0,
+          "friction": 0.3,
+          "layer": "default",
+          "offset": [0.0, 0.0],
+          "restitution": 0.0,
+          "sensor": false,
+          "shape": "box",
+          "size": [70.0, 6.0]
+        },
+        "Shape": {
+          "color": [120, 90, 60, 255],
+          "filled": true,
+          "layer": 0,
+          "pivot": [0.5, 0.5],
+          "shape": "rect",
+          "size": [70.0, 6.0],
+          "space": "world",
+          "visible": true
+        },
+        "Transform": {
+          "position": [60.0, 90.0, 0.0],
+          "rotation": [0.0, 0.0, 0.0],
+          "scale": [1.0, 1.0, 1.0]
+        }
+      },
+      "name": "floor"
+    },
+    {
+      "components": {
+        "Text": {
+          "align": "start",
+          "color": [255, 255, 255, 255],
+          "direction": "auto",
+          "font": "fonts/main",
+          "layer": 0,
+          "pivot": [0.0, 0.0],
+          "size": 13.0,
+          "space": "screen",
+          "text": "Version 1 data",
+          "visible": true,
+          "wrap_width": 0.0
+        },
+        "Transform": {
+          "position": [6.0, 4.0, 0.0],
+          "rotation": [0.0, 0.0, 0.0],
+          "scale": [1.0, 1.0, 1.0]
+        }
+      },
+      "name": "title"
+    },
+    {
+      "components": {
+        "Text": {
+          "align": "right",
+          "color": [255, 220, 100, 255],
+          "direction": "auto",
+          "font": "fonts/main",
+          "layer": 0,
+          "pivot": [1.0, 1.0],
+          "size": 13.0,
+          "space": "screen",
+          "text": "right to left שלום",
+          "visible": true,
+          "wrap_width": 0.0
+        },
+        "Transform": {
+          "position": [234.0, 120.0, 0.0],
+          "rotation": [0.0, 0.0, 0.0],
+          "scale": [1.0, 1.0, 1.0]
+        }
+      },
+      "name": "mixed"
+    },
+    {
+      "components": {
+        "Text": {
+          "align": "center",
+          "color": [255, 255, 255, 255],
+          "direction": "auto",
+          "font": "fonts/main",
+          "layer": 0,
+          "pivot": [0.0, 1.0],
+          "size": 13.0,
+          "space": "screen",
+          "text": "wrapped at sixty units",
+          "visible": true,
+          "wrap_width": 60.0
+        },
+        "Transform": {
+          "position": [6.0, 128.0, 0.0],
+          "rotation": [0.0, 0.0, 0.0],
+          "scale": [1.0, 1.0, 1.0]
+        }
+      },
+      "name": "wrapped"
+    },
+    {
+      "components": {
+        "Shape": {
+          "color": [255, 255, 255, 255],
+          "filled": true,
+          "layer": 9,
+          "pivot": [0.5, 0.5],
+          "shape": "rect",
+          "size": [500.0, 500.0],
+          "space": "world",
+          "visible": false
+        },
+        "Transform": {
+          "position": [100.0, 60.0, 0.0],
+          "rotation": [0.0, 0.0, 0.0],
+          "scale": [1.0, 1.0, 1.0]
+        }
+      },
+      "name": "hidden"
+    }
+  ],
+  "version": 1
+}

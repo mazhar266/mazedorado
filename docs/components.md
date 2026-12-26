@@ -9,8 +9,9 @@ These are the components that scene and prefab files can use under `components`,
 | rect | `[x, y, width, height]` |
 | color | `[r, g, b]` or `[r, g, b, a]`, integers from 0 to 255 |
 | asset | an asset ID, or `""` for none |
+| asset list | a list of asset IDs |
 
-Units: lengths are world units, which are pixels at zoom 1. y points down. Angles are degrees, clockwise. Times are seconds. With `"space": "screen"`, positions are screen units: 0, 0 is the top left corner and the size is the project's `window.width` and `window.height`.
+Units in 2D scenes: lengths are world units, which are pixels at zoom 1. y points down. Angles are degrees, clockwise. Times are seconds. With `"space": "screen"`, positions are screen units: 0, 0 is the top left corner and the size is the project's `window.width` and `window.height`.
 
 A *pivot* is the point of the picture that is placed at the entity's position: `[0, 0]` is the top left corner, `[0.5, 0.5]` the centre, `[1, 1]` the bottom right corner.
 
@@ -20,9 +21,11 @@ Draw order: everything in world space, then everything in screen space. Inside e
 
 | Field | Type | Default | Meaning |
 |---|---|---|---|
-| `position` | vec3 | `[0, 0, 0]` | z is only used for the draw order inside a layer |
-| `rotation` | vec3 | `[0, 0, 0]` | 2D uses only z: write `"rotation": 90` |
+| `position` | vec3 | `[0, 0, 0]` | 2D: z is only used for the draw order inside a layer. 3D: metres |
+| `rotation` | vec3 | `[0, 0, 0]` | 2D uses only z: write `"rotation": 90`. 3D: first about z, then x, then y |
 | `scale` | vec3 | `[1, 1, 1]` | also scales colliders |
+
+If the entity has a parent, all three are relative to it: see [parents and children](architecture.md#parents-and-children).
 
 ## Sprite
 
@@ -194,3 +197,86 @@ The sound stops when the entity is destroyed. For single sounds, use `maze.audio
 | `properties` | object | `{}` | replaces values of the script's `properties` table |
 
 One script per entity. Share code between scripts with `require`.
+
+# Components for 3D scenes
+
+These work only in scenes with `"dimension": "3d"`, in a project with `"dimension": "3d"`. The formats and the camera are done; the renderer that draws them is not part of this version yet.
+
+Units: lengths are metres, angles degrees. y points up. *Forward* is the direction of the entity's -z axis; with rotation 0 it points away from a viewer who sees x to the right.
+
+Light: directional light is in lux, point and spot light in candela, as in glTF. 1 candela gives 1 lux at a distance of 1 metre. At `exposure` 0, a white surface that faces a light of about 3 lux is white. So small numbers work without thinking about units; for real values, such as 100000 lux for the sun, use an exposure of about -15. Colours are sRGB.
+
+If several cameras are active or several environments exist, the first one is used.
+
+## Camera3D
+
+Looks forward. To let it follow something, give it a parent.
+
+| Field | Type | Default | Meaning |
+|---|---|---|---|
+| `active` | bool | `true` | |
+| `projection` | `"perspective"`, `"orthographic"` | `"perspective"` | |
+| `fov` | float | `60` | 1 to 170; perspective: full vertical angle |
+| `height` | float | `10` | more than 0; orthographic: height of what is visible |
+| `near` | float | `0.1` | at least 0.001; nothing closer is drawn |
+| `far` | float | `1000` | orthographic only: nothing further is drawn. A perspective camera sees infinitely far |
+
+## MeshRenderer
+
+| Field | Type | Default | Meaning |
+|---|---|---|---|
+| `shape` | `"model"`, `"box"`, `"sphere"`, `"plane"`, `"cylinder"`, `"capsule"` | `"model"` | the others need no file: 1 metre in size, the capsule 2 metres high, the plane faces up |
+| `model` | asset `model` | `""` | for the shape `model` |
+| `node` | string | `""` | only this node of the model and what is below it; empty: all |
+| `materials` | asset list `material` | `[]` | replace the model's materials, in the order of the file; `""` keeps one. Other shapes use the first |
+| `color` | color | white | multiplied with the base colour |
+| `visible` | bool | `true` | |
+| `cast_shadows`, `receive_shadows` | bool | `true` | |
+
+## DirectionalLight
+
+Light from far away, such as the sun. It shines forward; the position does not matter.
+
+| Field | Type | Default | Meaning |
+|---|---|---|---|
+| `color` | color | white | |
+| `intensity` | float | `3` | lux, at least 0 |
+| `cast_shadows` | bool | `true` | |
+
+## PointLight
+
+| Field | Type | Default | Meaning |
+|---|---|---|---|
+| `color` | color | white | |
+| `intensity` | float | `10` | candela, at least 0 |
+| `range` | float | `10` | more than 0; no light beyond |
+| `cast_shadows` | bool | `false` | |
+
+## SpotLight
+
+Shines forward in a cone. The fields of `PointLight`, with an `intensity` of `20`, and:
+
+| Field | Type | Default | Meaning |
+|---|---|---|---|
+| `inner_angle` | float | `20` | 0 to 89; full light inside. From the middle of the cone |
+| `outer_angle` | float | `30` | 0.1 to 89; no light outside. If `inner_angle` is larger, it counts as this |
+
+## Environment
+
+Settings of the whole scene. Needs no `Transform`.
+
+| Field | Type | Default | Meaning |
+|---|---|---|---|
+| `sky` | `"color"`, `"gradient"`, `"texture"` | `"gradient"` | |
+| `sky_color` | color | `[110, 160, 220]` | everywhere, or above in a gradient |
+| `horizon_color`, `ground_color` | color | `[200, 215, 230]`, `[90, 85, 80]` | gradient: at eye level and below |
+| `sky_texture` | asset `image` | `""` | a picture of 360 by 180 degrees |
+| `sky_rotation` | float | `0` | turns the texture about y |
+| `sky_intensity` | float | `1` | at least 0; brightness of the sky and of its light |
+| `ambient_color` | color | white | multiplied with the light that the sky gives from all sides |
+| `ambient_intensity` | float | `1` | at least 0 |
+| `fog_color` | color | `[200, 215, 230]` | |
+| `fog_density` | float | `0` | at least 0, per metre; 0: no fog |
+| `fog_start` | float | `0` | at least 0; no fog up to this distance |
+| `exposure` | float | `0` | -24 to 24; +1 is twice as bright |
+| `tone_mapping` | `"none"`, `"aces"`, `"agx"` | `"aces"` | how bright light is fitted into the colours of a screen |

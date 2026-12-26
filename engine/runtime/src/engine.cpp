@@ -56,7 +56,9 @@ struct Engine::Impl {
     std::unique_ptr<JobSystem> jobs;
     std::unique_ptr<Window> window;
     std::unique_ptr<Input> input;
-    std::unique_ptr<Renderer2D> renderer;
+    std::unique_ptr<Graphics3D> graphics_3d;  // in 3D projects; otherwise sdl_renderer
+    std::unique_ptr<Renderer2D> sdl_renderer;
+    Renderer2D* renderer = nullptr;  // the one of the two that is used
     std::unique_ptr<AudioSystem> audio;
     std::unique_ptr<AssetManager> assets;
     ComponentRegistry components;
@@ -64,6 +66,7 @@ struct Engine::Impl {
     RuntimeState state;
     std::unique_ptr<SceneManager> scenes;
     std::unique_ptr<PhysicsWorld> physics;
+    std::unique_ptr<World3D> world_3d;
     std::unique_ptr<ScriptSystem> scripts;
     Subscription on_unloading;
     Subscription on_loaded;
@@ -84,17 +87,42 @@ struct Engine::Impl {
     std::function<void()> overlay;
     RenderTarget* scene_target = nullptr;
     std::optional<CameraView> view_override;
+    std::optional<View3D> view_override_3d;
     std::filesystem::path screenshot;
 
     Registry& registry() { return scenes->registry(); }
+    bool in_3d() const { return world_3d && scenes->dimension() == Dimension::Three; }
+
+    // Can this project run scenes of that kind? Whether the computer can do 3D is known since Engine::create.
+    Result<void> check_dimension(Dimension dimension) const {
+        if (dimension == Dimension::Two || world_3d) return {};
+        return Error{"the scene is 3D, but the project is not: project.json needs \"version\": 2 and "
+                     "\"dimension\": \"3d\""};
+    }
+
+    // For scripts: the view after the last step.
+    void update_views() {
+        const Vec2 size = renderer->virtual_size();
+        state.view = scene_view(size, 1.0f);
+        state.view_3d = in_3d() ? world_3d->camera_view(size, 1.0f) : std::nullopt;
+    }
+
+    // The 2D camera. In 3D scenes there is none, and 2D elements are placed in screen units.
+    CameraView scene_view(Vec2 viewport, float alpha) {
+        if (!in_3d()) return active_camera_view(registry(), viewport, alpha);
+        CameraView view;
+        view.viewport = viewport;
+        view.center = viewport * 0.5f;
+        return view;
+    }
 
     void scene_loaded() {
         state.time = 0.0;
         state.paused = false;
         timestep.reset();
         // The camera starts at its target instead of sliding there. In edit mode nothing in the scene may move.
-        if (mode == EngineMode::Play) update_cameras(registry(), renderer->virtual_size(), 1e6f);
-        state.view = active_camera_view(registry(), renderer->virtual_size(), 1.0f);
+        if (mode == EngineMode::Play && !in_3d()) update_cameras(registry(), renderer->virtual_size(), 1e6f);
+        update_views();
     }
 
     // Puts everything that scripts can change outside the scene back to the project's values.
@@ -106,6 +134,7 @@ struct Engine::Impl {
         audio->set_bus_volume(AudioBus::Sfx, project.audio.sfx_volume);
         audio->set_bus_volume(AudioBus::Music, project.audio.music_volume);
         physics->set_gravity(project.physics.gravity);
+        if (world_3d) world_3d->reset();
         scripts->reset();
         input->clear();
         state.paused = false;
@@ -161,26 +190,35 @@ struct Engine::Impl {
         if (!paused && !state.paused) {
             registry().flush_destroyed();
             run_systems(StepPhase::BeforePhysics, dt);
-            physics->step(dt);
+            const bool is_3d = in_3d();  // stays the same during a step
+            if (is_3d)
+                world_3d->step_physics(dt);
+            else
+                physics->step(dt);
             {
                 MAZE_PROFILE_SCOPE("contacts");
-                scripts->dispatch_contacts(physics->contacts());
+                if (is_3d)
+                    world_3d->dispatch_contacts(*scripts);
+                else
+                    scripts->dispatch_contacts(physics->contacts());
             }
             run_systems(StepPhase::AfterPhysics, dt);
             MAZE_PROFILE_SCOPE("animations");
             const std::vector<AnimationFinished> finished = update_animations(registry(), *assets, dt);
+            if (is_3d) world_3d->step_animations(dt);
             scripts->dispatch_animations(finished);
+            if (is_3d) world_3d->dispatch_animations(*scripts);
         }
         {
             MAZE_PROFILE_SCOPE("late scripts");
             scripts->late_update(dt);
         }
         if (!paused) {
-            update_cameras(registry(), renderer->virtual_size(), dt);
+            if (!in_3d()) update_cameras(registry(), renderer->virtual_size(), dt);
             state.time += timestep.step();
         }
         registry().flush_destroyed();
-        state.view = active_camera_view(registry(), renderer->virtual_size(), 1.0f);
+        update_views();
     }
 
     void run_steps(double seconds) {
@@ -216,9 +254,15 @@ struct Engine::Impl {
         // While nothing moves, show the last step itself.
         const bool moving = mode == EngineMode::Play && !state.paused && !one_step_per_frame;
         const float alpha = moving ? timestep.alpha() : 1.0f;
-        const CameraView view = view_override ? *view_override : active_camera_view(registry(), viewport, alpha);
+        const bool is_3d = in_3d();
+        if (is_3d) {
+            MAZE_PROFILE_SCOPE("draw 3D");
+            world_3d->draw({view_override_3d ? view_override_3d : world_3d->camera_view(viewport, alpha), alpha,
+                            state.show_colliders});
+        }
+        const CameraView view = view_override && !is_3d ? *view_override : scene_view(viewport, alpha);
         render_scene(*renderer, *assets, registry(), view, alpha);
-        if (state.show_colliders) {
+        if (state.show_colliders && !is_3d) {
             renderer->set_view(view);
             physics->debug_draw(*renderer);
         }
@@ -294,9 +338,19 @@ Result<std::unique_ptr<Engine>> Engine::create(const EngineConfig& config, const
     if (Result<void> r = e.input->set_map(p.input); !r) return Error{r.error()};
 
     RendererConfig renderer_config{p.window.width, p.window.height, p.window.vsync && !config.one_step_per_frame};
-    Result<std::unique_ptr<Renderer2D>> renderer = create_renderer(*e.window, renderer_config);
-    if (!renderer) return Error{renderer.error()};
-    e.renderer = std::move(renderer).value();
+    if (p.dimension == Dimension::Three) {
+        const Graphics3DConfig graphics_config{*e.window, *e.jobs, renderer_config, config.hidden_window};
+        Result<std::unique_ptr<Graphics3D>> graphics =
+            config.graphics_3d ? config.graphics_3d(graphics_config) : create_graphics_3d(graphics_config);
+        if (!graphics) return Error{"the project is 3D, and 3D graphics could not be started: " + graphics.error()};
+        e.graphics_3d = std::move(graphics).value();
+        e.renderer = &e.graphics_3d->renderer_2d();
+    } else {
+        Result<std::unique_ptr<Renderer2D>> renderer = create_renderer(*e.window, renderer_config);
+        if (!renderer) return Error{renderer.error()};
+        e.sdl_renderer = std::move(renderer).value();
+        e.renderer = e.sdl_renderer.get();
+    }
 
     e.audio = AudioSystem::create(p.audio);
     e.assets = std::make_unique<AssetManager>(*e.jobs, e.events);
@@ -304,12 +358,14 @@ Result<std::unique_ptr<Engine>> Engine::create(const EngineConfig& config, const
     e.audio->register_assets(*e.assets);
     register_script_assets(*e.assets);
     register_scene_assets(*e.assets);
+    if (e.graphics_3d) e.graphics_3d->register_assets(*e.assets);
 
     register_ecs_components(e.components);
     register_render_components(e.components);
     register_physics_components(e.components);
     register_audio_components(e.components);
     register_script_components(e.components);
+    if (e.graphics_3d) e.graphics_3d->register_components(e.components);
 
     std::filesystem::path save_dir;
     if (Result<std::filesystem::path> dir = preference_dir(p.organization, p.id); dir) {
@@ -322,10 +378,18 @@ Result<std::unique_ptr<Engine>> Engine::create(const EngineConfig& config, const
     e.saves = std::make_unique<SaveStore>(save_dir);
 
     e.scenes = std::make_unique<SceneManager>(*e.assets, e.components, e.events);
+    e.scenes->set_dimension_check([&e](Dimension dimension) { return e.check_dimension(dimension); });
     e.on_unloading = e.events.subscribe<SceneUnloading>([&e](const SceneUnloading&) { e.audio->stop_effects(); });
     e.physics = std::make_unique<PhysicsWorld>(e.registry(), *e.assets, p.physics);
+    if (e.graphics_3d) {
+        Result<std::unique_ptr<World3D>> world =
+            e.graphics_3d->create_world({e.registry(), *e.assets, *e.jobs, e.events, p});
+        if (!world) return Error{"the 3D world could not be started: " + world.error()};
+        e.world_3d = std::move(world).value();
+    }
     e.scripts = std::make_unique<ScriptSystem>(ScriptServices{*e.scenes, e.components, *e.assets, *e.input, *e.physics,
-                                                              *e.audio, *e.saves, *e.renderer, e.events, e.state});
+                                                              *e.audio, *e.saves, *e.renderer, e.events, e.state,
+                                                              e.world_3d ? e.world_3d->physics() : nullptr});
     e.on_loaded = e.events.subscribe<SceneLoaded>([&e](const SceneLoaded&) { e.scene_loaded(); });
 
     if (setup) setup(*engine);
@@ -409,6 +473,7 @@ void Engine::set_event_hook(std::function<bool(const SDL_Event&)> hook) { impl_-
 void Engine::set_overlay(std::function<void()> overlay) { impl_->overlay = std::move(overlay); }
 void Engine::set_scene_target(RenderTarget* target) { impl_->scene_target = target; }
 void Engine::set_view_override(std::optional<CameraView> view) { impl_->view_override = view; }
+void Engine::set_view_override_3d(std::optional<View3D> view) { impl_->view_override_3d = view; }
 void Engine::request_screenshot(std::filesystem::path file) { impl_->screenshot = std::move(file); }
 
 Project& Engine::project() { return impl_->project; }
@@ -422,6 +487,7 @@ ComponentRegistry& Engine::components() { return impl_->components; }
 SceneManager& Engine::scenes() { return *impl_->scenes; }
 Registry& Engine::registry() { return impl_->scenes->registry(); }
 PhysicsWorld& Engine::physics() { return *impl_->physics; }
+World3D* Engine::world_3d() { return impl_->world_3d.get(); }
 AudioSystem& Engine::audio() { return *impl_->audio; }
 ScriptSystem& Engine::scripts() { return *impl_->scripts; }
 RuntimeState& Engine::state() { return impl_->state; }

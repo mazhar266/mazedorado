@@ -2,12 +2,14 @@
 // Lua 5.4 scripts. The Lua API is described in docs/lua-api.md. Main thread only.
 #include <cstdint>
 #include <memory>
+#include <optional>
 #include <span>
 #include <string>
 #include <vector>
 
 #include "maze/core/asset_id.hpp"
 #include "maze/core/json.hpp"
+#include "maze/core/math3d.hpp"
 #include "maze/ecs/entity.hpp"
 #include "maze/render2d/animation.hpp"
 #include "maze/render2d/renderer.hpp"
@@ -22,6 +24,7 @@ class ComponentRegistry;
 class EventBus;
 class Input;
 class PhysicsWorld;
+class PhysicsWorld3D;
 class SaveStore;
 class SceneManager;
 struct ContactEvent;
@@ -48,7 +51,8 @@ struct RuntimeState {
     double time = 0.0;                    // seconds of steps since the scene started, without paused time
     double step_seconds = 1.0 / 60.0;
     double fps = 0.0;
-    CameraView view;                      // of the last step
+    CameraView view;                      // of the last step; in 3D scenes, world and screen are the same here
+    std::optional<View3D> view_3d;        // of the last step; empty in 2D scenes and without an active Camera3D
 };
 
 struct ScriptServices {
@@ -62,6 +66,7 @@ struct ScriptServices {
     Renderer2D& renderer;
     EventBus& events;                     // the script system listens to AssetReloaded, SceneUnloading, SceneLoaded
     RuntimeState& state;
+    PhysicsWorld3D* physics_3d = nullptr;  // only in 3D projects
 };
 
 struct ScriptError {

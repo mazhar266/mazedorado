@@ -11,6 +11,7 @@ endif()
 
 option(MAZE_BUILD_EDITOR "Build the editor" ON)
 option(MAZE_BUILD_TESTS "Build the tests" ON)
+option(MAZE_ENABLE_3D "Build the 3D modules; needs a larger download" ON)
 option(MAZE_WARNINGS_AS_ERRORS "Treat warnings in our own code as errors" OFF)
 
 get_property(maze_multi_config GLOBAL PROPERTY GENERATOR_IS_MULTI_CONFIG)
@@ -48,6 +49,9 @@ include(MazeTargets)
 add_subdirectory(engine)
 if(MAZE_BUILD_EDITOR)
     add_subdirectory(editor)
+endif()
+if(MAZE_ENABLE_3D AND MAZE_BUILD_EDITOR) # needs Dear ImGui
+    add_subdirectory(tools/gpu_demo)
 endif()
 if(MAZE_BUILD_TESTS)
     enable_testing()

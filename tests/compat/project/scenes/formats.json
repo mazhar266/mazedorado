@@ -1,0 +1,23 @@
+{
+  "version": 1,
+  "preload": ["sounds/flac", "prefabs/probe"],
+  "entities": [
+    { "name": "every default", "components": {
+      "Transform": {}, "Sprite": {}, "SpriteAnimation": {}, "Shape": {}, "Text": {}, "Camera": {}, "Tilemap": {},
+      "RigidBody": {}, "Collider": {}, "AudioSource": {}, "Script": {} } },
+    {},
+    { "name": "tags only", "tags": ["ä", "খ"] },
+    { "name": "short forms", "components": {
+      "Transform": { "position": [1.5, -2.25], "rotation": 90, "scale": [2, 3] }, "Shape": { "color": [1, 2, 3, 4] } } },
+    { "prefab": "prefabs/everything" },
+    { "prefab": "prefabs/everything", "name": "renamed", "tags": [], "components": {
+      "Transform": { "position": [50, 60] },
+      "Sprite": { "color": [255, 0, 0] },
+      "Camera": null,
+      "AudioSource": null,
+      "Script": { "properties": { "number": 8, "extra": "x" } } } },
+    { "prefab": "prefabs/crate", "components": {
+      "Transform": { "position": [70, 80, 6] }, "Text": { "text": "added", "font": "fonts/main" } } },
+    { "prefab": "prefabs/empty", "tags": ["was empty"] }
+  ]
+}

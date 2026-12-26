@@ -7,11 +7,14 @@
 #include <string_view>
 
 #include "maze/platform/files.hpp"
+#include "maze/scene/scene.hpp"
 
 namespace maze {
 namespace {
 
+// Version 2 adds "dimension" and "physics_3d". A 2D project is written as version 1.
 constexpr int kProjectVersion = 1;
+constexpr int kProjectVersionLatest = 2;
 constexpr const char* kFileName = "project.json";
 
 // Reads the keys of one JSON object. Keeps the first error; finish() also finds unknown keys.
@@ -124,8 +127,25 @@ Result<Project> Project::load(const std::filesystem::path& dir) {
     ObjectReader r(parsed.value(), "");
     for (const char* key : {"version", "name", "id", "start_scene"})
         r.required(key);
-    if (const Json* version = r.find("version"); version && *version != kProjectVersion)
-        r.fail("version", std::format("must be {}", kProjectVersion));
+    const Json* version = r.find("version");
+    if (version && *version == kProjectVersionLatest) {
+        r.required("dimension");
+        if (const Json* dimension = r.find("dimension")) {
+            if (*dimension == to_string(Dimension::Three))
+                p.dimension = Dimension::Three;
+            else if (*dimension != to_string(Dimension::Two))
+                r.fail("dimension", "expected \"2d\" or \"3d\"");
+        }
+        if (p.dimension == Dimension::Three)
+            r.object("physics_3d", [&](ObjectReader& o) { o.value("gravity", p.gravity_3d); });
+        else if (r.find("physics_3d"))
+            r.fail("physics_3d", "needs \"dimension\": \"3d\"");
+    } else if (version && *version != kProjectVersion) {
+        r.fail("version", std::format("must be {} or {}", kProjectVersion, kProjectVersionLatest));
+    } else {
+        for (const char* key : {"dimension", "physics_3d"})
+            if (r.find(key)) r.fail(key, "needs \"version\": 2");
+    }
     r.string("name", p.name);
     r.string("id", p.id);
     if (!is_id(p.id)) r.fail("id", "must have 1 to 64 characters from a-z 0-9 _ -");
@@ -193,6 +213,11 @@ Json Project::to_json() const {
           {"max_voices", audio.max_voices}}},
         {"input", input.to_json()},
     };
+    if (dimension == Dimension::Three) {
+        j["version"] = kProjectVersionLatest;
+        j["dimension"] = to_string(dimension);
+        j["physics_3d"] = {{"gravity", gravity_3d}};
+    }
     if (!startup_script.empty()) j["startup_script"] = startup_script;
     return j;
 }
