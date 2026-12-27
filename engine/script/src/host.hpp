@@ -224,6 +224,7 @@ private:
     std::int64_t next_id_ = 1;
     double clock_ = 0.0;   // game time, without pauses
     bool step_paused_ = false;
+    bool focused_ = true;   // what the scripts know about the window
 
     int depth_ = 0;   // nested protected calls
     int loading_ = 0;   // nested `uncounted` calls

@@ -158,14 +158,14 @@ end
 function Hero:step()
     if not self.on_ground or self.pace < 0.2 then return end
     local hit = maze.physics.raycast(self.x, self.y + 0.3, self.z, self.x, self.y - 0.4, self.z, { ignore = self.entity })
-    local volume = 0.25 + 0.2 * self.pace
+    local volume = 0.32 + 0.24 * self.pace
     if hit and hit.entity:has_tag("wood") then
         Game.sound_here("wood_step", volume * 1.2, Game.random(0.9, 1.1))
     else
         self.foot = (self.foot or 0) % 4 + 1
         Game.sound_here("step_" .. self.foot, volume, Game.random(0.92, 1.08))
         if self.pace > 1.5 then
-            Effects.add("puff", self.x, self.y + 0.08, self.z, Game.random(-0.4, 0.4), 0.5, Game.random(-0.4, 0.4), 0.24, 0.4)
+            Effects.steam(self.x, self.y + 0.08, self.z, 2, 0.24, 0, 1, 0, 0.7, 0.45, 60)
         end
     end
 end
@@ -274,6 +274,19 @@ function Hero:choose_target()
     elseif not best then
         best_text, best_action = "Put down", "use"
     end
+    if not best_text then
+        -- Cold things in front of him show the key for the warm breath.
+        for _, entity in ipairs(Game.world.warmable) do
+            if entity:valid() and entity:call("is_cold", self) then
+                local x, y, z = entity:position()
+                local dx, dz = x - self.x, z - self.z
+                if dx * dx + dz * dz < 7 and dx * fx + dz * fz > 0 and math.abs(y - self.y) < 1.6 then
+                    best_text, best_action = entity:has_tag("lantern") and "Light the lantern" or "Warm it up", "breath"
+                    break
+                end
+            end
+        end
+    end
     self.target = best
     Game.hud:prompt(best_text, best_action or "use")
 end
@@ -366,14 +379,9 @@ function Hero:breathe()
     if not self.carried then self.body:play_overlay("breath", { fade = 0.05, restart = true }) end
     Game.sound_here("breath", 0.8, Game.random(0.93, 1.07))
     local fx, fz = Exact.forward(self.yaw)
-    for i = 1, 6 do
-        local s = Game.random(4, 9)
-        Effects.add("puff", self.x + fx * 0.5, self.y + 0.55, self.z + fz * 0.5, fx * s + Game.random(-1.2, 1.2), Game.random(-0.2, 1.0), fz * s + Game.random(-1.2, 1.2),
-            Game.random(0.45, 0.85), Game.random(0.35, 0.6), 0.5)
-        if i <= 4 then
-            Effects.add("spark", self.x + fx * 0.5, self.y + 0.55, self.z + fz * 0.5, fx * s + Game.random(-1, 1), Game.random(0, 1.5), fz * s + Game.random(-1, 1), 0.8, 0.5, 1)
-        end
-    end
+    local bx, by, bz = self.x + fx * 0.5, self.y + 0.55, self.z + fz * 0.5
+    Effects.steam(bx, by, bz, 24, 0.5, fx, 0.05, fz, 11, 0.65, 13)
+    Effects.sparks(bx, by, bz, 9, 6, fx, 0.12, fz, 14)
     for _, entity in ipairs(Game.world.warmable) do
         if entity:valid() then
             local x, y, z = entity:position()

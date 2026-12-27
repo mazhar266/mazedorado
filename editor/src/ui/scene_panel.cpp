@@ -98,7 +98,7 @@ void EditorUi::focus_selection() {
     const auto add = [&](EntityKey key) {
         const Entity e = doc().entity(key);
         if (in_screen_space(registry, e)) return;
-        const Rect r = pick_bounds(assets, registry, e, 32.0f);
+        const Rect r = pick_bounds(assets, registry, e, 32.0f, session_->engine().default_font());
         if (r.empty()) return;
         if (all.empty()) {
             all = r;
@@ -140,6 +140,8 @@ void EditorUi::draw_scene_panel() {
     ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, {6.0f, 6.0f});
     const bool open = ImGui::Begin("Scene", nullptr, ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse);
     ImGui::PopStyleVar();
+    if (std::exchange(game_clicked_, false)) ImGui::SetWindowFocus();
+    game_hovered_ = false;
     scene_focused_ = ImGui::IsWindowFocused();
     const bool had_input = game_has_input_;
     game_has_input_ = session_->playing() && open && scene_focused_ && dialog_ == Dialog::None;
@@ -229,6 +231,7 @@ void EditorUi::draw_game_view(Vec2 origin, Vec2 size) {
     if (game_has_input_)
         list->AddRect({corner.x, corner.y}, {corner.x + shown.x, corner.y + shown.y}, IM_COL32(106, 165, 245, 160));
     ImGui::InvisibleButton("##game", {size.x, size.y});
+    game_hovered_ = ImGui::IsItemHovered();
 }
 
 // --- Edit mode ---
@@ -290,9 +293,10 @@ void EditorUi::draw_drop_target(Vec2 origin, float pixels) {
     // The selected entity goes first, so that something in front of it can be avoided.
     Entity target = doc().entity(doc().primary());
     if (!engine.registry().valid(target) ||
-        !pick_bounds(engine.assets(), engine.registry(), target, marker_size(engine.registry(), target, camera_))
+        !pick_bounds(engine.assets(), engine.registry(), target, marker_size(engine.registry(), target, camera_),
+                     session_->engine().default_font())
              .contains(in_screen_space(engine.registry(), target) ? panel : world))
-        target = pick(engine.assets(), engine.registry(), camera_, panel);
+        target = pick(engine.assets(), engine.registry(), camera_, panel, session_->engine().default_font());
     const Vec2 place = grid_.snap ? snap(world, grid_.size) : world;
     accept_dropped_asset({place.x, place.y, 0.0f}, target);
     ImGui::EndDragDropTarget();
@@ -332,11 +336,14 @@ void EditorUi::handle_scene_mouse(Vec2 origin, float pixels) {
         drag_start_ = mouse;
         drag_click_selects_ = false;
         if (ImGui::IsMouseClicked(ImGuiMouseButton_Left) && !io.KeyShift && !ImGui::IsKeyDown(ImGuiKey_Space)) {
-            const EntityKey hit = clicked_key(pick(assets, registry, camera_, mouse));
+            const EntityKey hit =
+                clicked_key(pick(assets, registry, camera_, mouse, session_->engine().default_font()));
             const auto under_mouse = [&](EntityKey key) {
                 const Entity e = doc().entity(key);
                 const Vec2 point = in_screen_space(registry, e) ? mouse : camera_.to_world(mouse);
-                return pick_bounds(assets, registry, e, marker_size(registry, e, camera_)).contains(point);
+                return pick_bounds(assets, registry, e, marker_size(registry, e, camera_),
+                                   session_->engine().default_font())
+                    .contains(point);
             };
             if (io.KeyCtrl) {
                 if (hit != kNoEntity) doc().toggle(hit);
@@ -386,12 +393,14 @@ void EditorUi::handle_scene_mouse(Vec2 origin, float pixels) {
 
     if (ImGui::IsItemDeactivated()) {
         if (drag_ == Drag::Pending && drag_click_selects_) {
-            const EntityKey hit = clicked_key(pick(assets, registry, camera_, mouse));
+            const EntityKey hit =
+                clicked_key(pick(assets, registry, camera_, mouse, session_->engine().default_font()));
             if (hit != kNoEntity) doc().select(hit);
         }
         if (drag_ == Drag::Select && length(mouse - drag_start_) > click_distance) {
             std::vector<EntityKey> keys = io.KeyCtrl || io.KeyShift ? doc().selection() : std::vector<EntityKey>{};
-            for (const Entity e : pick_rect(assets, registry, camera_, drag_start_, mouse)) {
+            for (const Entity e :
+                 pick_rect(assets, registry, camera_, drag_start_, mouse, session_->engine().default_font())) {
                 const EntityKey key = doc().owner(doc().key_of(e));  // whole prefab instances
                 if (std::find(keys.begin(), keys.end(), key) == keys.end()) keys.push_back(key);
             }
@@ -399,7 +408,8 @@ void EditorUi::handle_scene_mouse(Vec2 origin, float pixels) {
         }
         if (drag_ == Drag::Pan && ImGui::IsMouseReleased(ImGuiMouseButton_Right) &&
             length(mouse - drag_start_) <= click_distance) {
-            const EntityKey hit = clicked_key(pick(assets, registry, camera_, mouse));
+            const EntityKey hit =
+                clicked_key(pick(assets, registry, camera_, mouse, session_->engine().default_font()));
             if (!doc().selected(hit)) doc().select(hit);
             const Vec2 world = camera_.to_world(mouse);
             const Vec2 place = grid_.snap ? snap(world, grid_.size) : world;
@@ -496,8 +506,10 @@ void EditorUi::draw_scene_overlay(ImDrawList* list, Vec2 origin, Vec2 size, floa
                 list->AddRect(at({r.x, r.y}), at({r.x + r.w, r.y + r.h}), IM_COL32(90, 220, 130, 110));
         }
 
-        const bool visible_thing = !entity_bounds(assets, registry, e).empty() || registry.has<Collider>(e);
-        const Rect bounds = pick_bounds(assets, registry, e, marker_size(registry, e, camera_));
+        const bool visible_thing =
+            !entity_bounds(assets, registry, e, session_->engine().default_font()).empty() || registry.has<Collider>(e);
+        const Rect bounds =
+            pick_bounds(assets, registry, e, marker_size(registry, e, camera_), session_->engine().default_font());
         if (!visible_thing) {
             const ImVec2 c = on_screen ? to_window(transform->position.xy()) : at(transform->position.xy());
             const float r = 7.0f;

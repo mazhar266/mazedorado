@@ -283,8 +283,12 @@ def things():
         ball(0.15, (70, 66, 78), (0.28 * math.sin(i * 2.1), 0.94, 0.28 * math.cos(i * 2.1)), "paint", brazier, 0, seed=i, wobble=0.2)
     save("brazier", Node("brazier", brazier.shade(0, 0.8, 0.75)))
 
-    flame = lathe([(0.0, 0.0), (0.30, 0.16), (0.36, 0.36), (0.22, 0.72), (0.08, 1.02), (0.0, 1.2)], (255, 190, 90), 6, material="fire", wobble=0.10, seed=5)
-    lathe([(0.0, 0.02), (0.19, 0.16), (0.21, 0.32), (0.10, 0.60), (0.0, 0.82)], (255, 225, 150), 5, (0, 0, -0.13), material="flame", mesh=flame)
+    # Dark colours: the light of the fire itself would make them pale. A yellow heart between orange tongues.
+    flame = lathe([(0.0, 0.0), (0.20, 0.14), (0.23, 0.32), (0.13, 0.66), (0.0, 1.0)], (40, 24, 8), 6, material="heart", wobble=0.10, seed=5)
+    for i in range(5):
+        a, h = 72 * i + 20, (0.62, 0.80, 0.54, 0.74, 0.66)[i]
+        lathe([(0.0, 0.0), (0.13, 0.10), (0.15, h * 0.36), (0.07, h * 0.72), (0.0, h)], (30, 9, 3), 5, (0.21 * math.sin(math.radians(a)), 0.0, 0.21 * math.cos(math.radians(a))),
+              (9, a, 0), "tongue", flame, wobble=0.12, seed=i)
     save("flame", Node("flame", flame))
 
     wheel = Mesh()
@@ -603,19 +607,25 @@ def nature():
     save("bird", Node("bird", Mesh().add("paint", wing, (54, 58, 76)).add("paint", wing[::-1], (54, 58, 76))))
 
 
-# --- Air: snow, steam, sparks, stars, northern light -------------------------------
+# --- Air: splinters, light, stars, northern light -------------------------------
 
 def air():
-    for index, (count, size) in enumerate(((420, 0.017), (300, 0.026))):
-        rng = np.random.default_rng(50 + index)
-        m = Mesh()
-        for p in rng.uniform(-8, 8, (count, 3)):  # a cube of 16 m that fits to itself on all sides
-            s = size * rng.uniform(0.7, 1.3)
-            a, b, c, d = p + (0, s, 0), p + (s, -s * 0.5, s * 0.6), p + (-s, -s * 0.5, s * 0.6), p + (0, -s * 0.5, -s)
-            m.add("flake", [a, c, b, a, b, d, a, d, c, b, c, d], (255, 255, 255))
-        save("snowfall_" + "ab"[index], Node("snowfall", m))
-    save("puff", Node("puff", ball(0.5, (246, 248, 252), detail=1, wobble=0.10, seed=2)))
-    save("spark", Node("spark", ball(0.05, (255, 200, 110), material="flame", detail=0)))
+    # The brook: lines of foam that repeat after 12 m, and a ring around a stone. Both lie flat.
+    rng = np.random.default_rng(31)
+    lines = [(rng.uniform(0, 12), rng.uniform(-6.5, 6.5), rng.uniform(0.5, 2.1), rng.uniform(0.03, 0.075)) for _ in range(34)]
+    m = Mesh()
+    for tile in range(-3, 3):
+        for x, z, long, wide in lines:
+            a, b, c, d = (x + tile * 12 - long / 2, 0, z), (x + tile * 12, 0, z - wide), (x + tile * 12 + long / 2, 0, z + wide * 0.4), (x + tile * 12, 0, z + wide)
+            m.add("foam", [a, d, c, a, c, b], (176, 208, 232))
+    save("ripples", Node("ripples", m))
+    ring, n = Mesh(), 14
+    inner, outer = rng.uniform(0.92, 1.0, n), rng.uniform(1.14, 1.34, n)
+    at = lambda r, i: (r[i % n] * math.cos(TAU * i / n), 0, r[i % n] * math.sin(TAU * i / n))
+    for i in range(n):
+        a, b, c, d = at(inner, i), at(outer, i), at(outer, i + 1), at(inner, i + 1)
+        ring.add("foam", [a, c, b, a, d, c], (214, 232, 246))
+    save("foam_ring", Node("foam_ring", ring))
     save("shard", Node("shard", lathe([(0.0, -0.2), (0.12, 0.0), (0.0, 0.26)], ICE, 4, material="ice")))
     save("beam", Node("beam", box((0.16, 0.16, 1.0), (255, 214, 140), (0, 0, -0.5), material="flame")))
 

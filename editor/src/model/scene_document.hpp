@@ -106,7 +106,9 @@ public:
 
     // Commands. Each one is one undo step. A command with the same non-empty merge key as the one before it is
     // joined with it, until end_merge(): dragging an entity gives one step.
-    Result<EntityKey> create(Json entity, std::string label = "Create entity", EntityKey parent = kNoEntity);
+    // `below`: more entities, which become its children.
+    Result<EntityKey> create(Json entity, std::string label = "Create entity", EntityKey parent = kNoEntity,
+                             const std::vector<Json>& below = {});
     Clipboard copy(const std::vector<EntityKey>& keys) const;  // with everything below
     Result<std::vector<EntityKey>> paste(const Clipboard& copied, Vec3 offset, std::string label = "Paste");
     Result<void> duplicate(const std::vector<EntityKey>& keys, Vec3 offset);

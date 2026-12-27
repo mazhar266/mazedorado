@@ -13,8 +13,17 @@ TEST_CASE("the console shows UTF-8 and gets its old setting back") {
     }
     CHECK(GetConsoleOutputCP() == before);
 }
+
+TEST_CASE("the console of another program stays") {
+    const HWND before = GetConsoleWindow();
+    DWORD processes[2];
+    if (GetConsoleProcessList(processes, 2) == 1) return;  // started by itself
+    maze::close_own_console();
+    CHECK(GetConsoleWindow() == before);
+}
 #else
 TEST_CASE("the console setting is only for Windows") {
     const maze::Utf8Console console;  // does nothing
+    maze::close_own_console();
 }
 #endif

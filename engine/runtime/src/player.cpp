@@ -15,6 +15,7 @@
 #include "maze/platform/files.hpp"
 #include "maze/platform/input.hpp"
 #include "maze/runtime/engine.hpp"
+#include "maze/runtime/version.hpp"
 #include "maze/script/script_system.hpp"
 
 namespace maze {
@@ -24,6 +25,7 @@ enum ExitCode { kOk = 0, kNotStarted = 1, kUsage = 2, kScriptError = 3, kGraphic
 
 constexpr std::string_view kHelp =
     "maze_player <project folder> [options]\n"
+    "Without a folder: the project beside maze_player, or in the folder \"game\" beside it.\n"
     "  --scene <id>          start with another scene\n"
     "  --frames <n>          stop after n frames\n"
     "  --fixed               one step per frame, without waiting for real time\n"
@@ -32,11 +34,16 @@ constexpr std::string_view kHelp =
     "  --screenshot <file>   write the last frame as PNG (needs --frames)\n"
     "  --draw-every <n>      draw only every n-th frame, 0: none; the game runs the same\n"
     "  --window <w>x<h>      size of the window, instead of the project's\n"
+    "  --fullscreen          fill the screen, instead of the project's setting\n"
+    "  --windowed            do not fill the screen\n"
+    "  --graphics <key>=<v>  a graphics setting that wins over the project and its\n"
+    "                        scripts; can be repeated; only for 3D projects\n"
     "  --benchmark <file>    measure 1000 frames, or --frames, as fast as possible and\n"
     "                        write the times as JSON; switches --fixed on\n"
     "  --strict              stop with exit code 3 at the first script error\n"
     "  --log <level>         trace, debug, info, warn, error\n"
-    "  --no-hot-reload\n";
+    "  --no-hot-reload\n"
+    "  --version\n";
 
 struct Options {
     EngineConfig engine;
@@ -46,6 +53,7 @@ struct Options {
     std::string benchmark;
     bool strict = false;
     bool help = false;
+    bool version = false;
     log::Level log_level = log::Level::Info;
 };
 
@@ -63,13 +71,24 @@ Result<Vec2> parse_size(std::string_view text) {
     return Error{"--window needs a size such as 1920x1080"};
 }
 
+// "bloom=false", "quality=low"
+Result<void> parse_graphics(std::string_view text, Json& out) {
+    const std::size_t equals = text.find('=');
+    if (equals == 0 || equals == std::string_view::npos || equals + 1 == text.size())
+        return Error{"--graphics needs a setting such as quality=low or bloom=false"};
+    const std::string value(text.substr(equals + 1));
+    Result<Json> parsed = parse_json(value, "--graphics");
+    out[std::string(text.substr(0, equals))] = parsed ? parsed.value() : Json(value);
+    return {};
+}
+
 Result<Options> parse(const std::vector<std::string>& arguments) {
     Options o;
     for (std::size_t i = 0; i < arguments.size(); ++i) {
         const std::string& name = arguments[i];
         std::string value;
-        for (std::string_view with_value :
-             {"--scene", "--frames", "--input", "--screenshot", "--log", "--window", "--benchmark", "--draw-every"}) {
+        for (std::string_view with_value : {"--scene", "--frames", "--input", "--screenshot", "--log", "--window",
+                                            "--benchmark", "--draw-every", "--graphics"}) {
             if (name != with_value) continue;
             if (i + 1 >= arguments.size() || arguments[i + 1].empty()) return Error{name + " needs a value"};
             value = arguments[++i];
@@ -98,6 +117,11 @@ Result<Options> parse(const std::vector<std::string>& arguments) {
             const Result<Vec2> size = parse_size(value);
             if (!size) return Error{size.error()};
             o.engine.window_size = size.value();
+        } else if (name == "--fullscreen" || name == "--windowed") {
+            o.engine.fullscreen = name == "--fullscreen";
+        } else if (name == "--graphics") {
+            if (const Result<void> valid = parse_graphics(value, o.engine.graphics); !valid)
+                return Error{valid.error()};
         } else if (name == "--benchmark") {
             o.benchmark = value;
             o.engine.one_step_per_frame = true;
@@ -120,6 +144,8 @@ Result<Options> parse(const std::vector<std::string>& arguments) {
                 return Error{std::format("unknown log level \"{}\"", value)};
         } else if (name == "--help" || name == "-h") {
             o.help = true;
+        } else if (name == "--version") {
+            o.version = true;
         } else if (name.starts_with("-")) {
             return Error{std::format("unknown option {}", name)};
         } else if (name.empty() || !o.engine.project_dir.empty()) {
@@ -128,8 +154,7 @@ Result<Options> parse(const std::vector<std::string>& arguments) {
             o.engine.project_dir = path_from_utf8(name);
         }
     }
-    if (o.help) return o;
-    if (o.engine.project_dir.empty()) return Error{"the project folder is missing"};
+    if (o.help || o.version) return o;
     if (!o.benchmark.empty() && o.engine.draw_every != 1)
         return Error{"--draw-every and --benchmark do not go together: a benchmark measures drawing"};
     if (!o.benchmark.empty() && o.frames == 0) o.frames = kBenchmarkFrames;
@@ -189,7 +214,63 @@ bool is_device_event(const SDL_Event& event) {
            event.type == SDL_EVENT_WINDOW_FOCUS_LOST;
 }
 
-void configure_log(const Options& options) {
+// A box is for a person who started a game with a double click and sees no terminal. A test must never wait for one.
+bool boxes_allowed(const Options& options) {
+    if (options.engine.hidden_window || options.strict || options.frames != 0) return false;
+    if (!SDL_InitSubSystem(SDL_INIT_VIDEO)) return false;
+    const char* name = SDL_GetCurrentVideoDriver();
+    const std::string_view driver = name ? name : "";
+    const bool real = !driver.empty() && driver != "dummy" && driver != "offscreen";
+    if (!real) SDL_QuitSubSystem(SDL_INIT_VIDEO);
+    return real;  // video stays on for the box
+}
+
+void show_error(const Options& options, const std::filesystem::path& log_file, std::string text) {
+    if (!boxes_allowed(options)) return;
+    if (!log_file.empty()) text += "\n\nMore is in the log file:\n" + path_to_utf8(log_file);
+    if (!SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "Mazedorado", text.c_str(), nullptr))
+        log::debug("cannot show a message box: {}", SDL_GetError());
+    SDL_QuitSubSystem(SDL_INIT_VIDEO);
+}
+
+bool has_project(const std::filesystem::path& dir) {
+    std::error_code error;
+    return std::filesystem::is_regular_file(dir / "project.json", error);
+}
+
+// Nobody said which game to run. Explains it, and offers the sample game of the package. Empty: nothing to run.
+std::filesystem::path ask_for_game(const Options& options) {
+    if (!boxes_allowed(options)) return {};
+    std::filesystem::path sample = executable_dir() / "samples" / "warm-by-nightfall";
+    std::string sample_name;
+    if (has_project(sample)) {
+        if (const Result<Project> project = Project::load(sample)) sample_name = "Play " + project.value().name;
+    }
+    std::string text = "There is no game beside this program.\n\n"
+                       "To start a game, write in a terminal:\n"
+                       "    maze_player <folder of the game>\n"
+                       "On Windows you can also drag the folder onto maze_player.\n\n"
+                       "Or put the game in a folder with the name \"game\" beside maze_player.\n"
+                       "Then a double click on maze_player starts it.\n\n"
+                       "The folder of a game has a file project.json.";
+    const SDL_MessageBoxButtonData buttons[] = {
+        {SDL_MESSAGEBOX_BUTTON_ESCAPEKEY_DEFAULT, 0, "Close"},
+        {SDL_MESSAGEBOX_BUTTON_RETURNKEY_DEFAULT, 1, sample_name.c_str()},
+    };
+    SDL_MessageBoxData box = {};
+    box.flags = SDL_MESSAGEBOX_INFORMATION;
+    box.title = "Mazedorado";
+    box.message = text.c_str();
+    box.numbuttons = sample_name.empty() ? 1 : 2;
+    box.buttons = buttons;
+    int button = 0;
+    if (!SDL_ShowMessageBox(&box, &button)) button = 0;
+    SDL_QuitSubSystem(SDL_INIT_VIDEO);
+    return button == 1 ? sample : std::filesystem::path();
+}
+
+// Returns the log file, or nothing if there is none.
+std::filesystem::path configure_log(const Options& options) {
     log::Config config;
     config.level = options.log_level;
     // A broken project is reported by Engine::create; until then there is no folder for the log.
@@ -197,10 +278,19 @@ void configure_log(const Options& options) {
         if (auto dir = preference_dir(project.value().organization, project.value().id); dir)
             config.file = dir.value() / "log.txt";
     }
-    if (Result<void> r = log::configure(config); !r) log::warn("{}", r.error());
+    Result<void> done = log::configure(config);
+    if (!done) log::warn("{}", done.error());
+    log::info("{}", engine_version_text());
+    return done ? config.file : std::filesystem::path();
 }
 
 }  // namespace
+
+std::filesystem::path game_beside(const std::filesystem::path& program_dir) {
+    for (const std::filesystem::path& dir : {program_dir, program_dir / "game"})
+        if (has_project(dir)) return dir;
+    return {};
+}
 
 int run_player(const std::vector<std::string>& arguments) {
     Result<Options> parsed = parse(arguments);
@@ -208,10 +298,20 @@ int run_player(const std::vector<std::string>& arguments) {
         std::fprintf(stderr, "maze_player: %s\n\n%s", parsed.error().c_str(), kHelp.data());
         return kUsage;
     }
-    const Options& options = parsed.value();
+    Options& options = parsed.value();
     if (options.help) {
         std::fputs(kHelp.data(), stdout);
         return kOk;
+    }
+    if (options.version) {
+        std::puts(engine_version_text().c_str());
+        return kOk;
+    }
+    if (options.engine.project_dir.empty()) options.engine.project_dir = game_beside(executable_dir());
+    if (options.engine.project_dir.empty()) {
+        std::fprintf(stderr, "maze_player: the project folder is missing\n\n%s", kHelp.data());
+        options.engine.project_dir = ask_for_game(options);
+        if (options.engine.project_dir.empty()) return kUsage;
     }
     std::vector<ReplayEntry> replay;
     if (!options.input_file.empty()) {
@@ -222,11 +322,12 @@ int run_player(const std::vector<std::string>& arguments) {
         }
         replay = std::move(loaded).value();
     }
-    configure_log(options);
+    const std::filesystem::path log_file = configure_log(options);
 
     Result<std::unique_ptr<Engine>> created = Engine::create(options.engine);
     if (!created) {
         log::error("cannot start the project: {}", created.error());
+        show_error(options, log_file, "The game cannot start.\n\n" + created.error());
         return kNotStarted;
     }
     Engine& engine = *created.value();
@@ -255,6 +356,11 @@ int run_player(const std::vector<std::string>& arguments) {
         const bool go_on = engine.frame();
         if (!graphics_working(engine.renderer())) {
             log::error("the game cannot go on without the graphics card");
+            benchmark.reset();
+            created.value().reset();  // the box must not lie behind the window
+            show_error(options, log_file,
+                       "The graphics card stopped working, for example because its driver was replaced or crashed. "
+                       "Please start the game again.");
             return kGraphicsLost;
         }
         if (benchmark) benchmark->frame_done();

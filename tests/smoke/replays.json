@@ -9,6 +9,6 @@
   { "game": "rpg", "name": "faint", "frames": 900, "scene": "scenes/cave", "expect": ["player fainted"] },
   { "game": "beat-them-up", "name": "win", "frames": 10374, "expect": ["stage clear"] },
   { "game": "beat-them-up", "name": "continue", "frames": 4182, "expect": ["hero defeated", "continued"] },
-  { "game": "warm-by-nightfall", "name": "win", "frames": 14430, "expect": ["the bridge comes down", "the mill is open", "the ice wall is gone", "the evening is over"] },
+  { "game": "warm-by-nightfall", "name": "win", "frames": 14700, "expect": ["the bridge comes down", "the mill is open", "the ice wall is gone", "lantern 8 of 8", "the evening is over"] },
   { "game": "warm-by-nightfall", "name": "continue", "frames": 2150, "expect": ["fenn fell", "fenn went cold", "continued"] }
 ]

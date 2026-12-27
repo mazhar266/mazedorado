@@ -101,6 +101,8 @@ void write_robot(const std::filesystem::path& file) {
 std::filesystem::path new_game(const TempDir& dir) {
     const std::filesystem::path game = dir.path() / "game";
     REQUIRE_OK(create_project({game, "Three", 640, 360, Dimension::Three}));
+    // Most tests want an empty scene, not the playground of a new project.
+    REQUIRE_OK(write_text(game / "scenes/main.json", start_scene_3d().dump(2)));
     return game;
 }
 

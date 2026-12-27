@@ -14,7 +14,8 @@
 
 namespace maze {
 class AssetManager;
-}
+struct Project;
+}  // namespace maze
 
 namespace maze::editor {
 
@@ -29,10 +30,11 @@ struct NewProject {
     Dimension dimension = Dimension::Two;
 };
 
-// A new 3D scene: camera, sun, ground and environment.
+// An empty 3D scene: camera, sun, ground and environment.
 Json start_scene_3d();
 
-// project.json, assets.json and a start scene with a camera; in 3D also with light and a ground.
+// project.json, assets.json and a start scene with a camera. A 3D project starts with a small playground instead: a hero
+// who walks and jumps, a camera that follows, and boxes to push.
 Result<void> create_project(const NewProject& project);
 bool is_project(const std::filesystem::path& dir);
 
@@ -61,7 +63,9 @@ Result<AssetId> import_asset(AssetManager& assets, const std::filesystem::path& 
 // Writes a new text file into the project and registers it.
 Result<AssetId> create_text_asset(AssetManager& assets, const std::string& type, std::string_view name,
                                   std::string_view extension, std::string_view text);
-std::string script_template(std::string_view name);
+std::string script_template(std::string_view name, Dimension dimension = Dimension::Two);
+// The script "scripts/character", and actions and axes for it in project.json. What exists already stays as it is.
+Result<AssetId> need_character_script(AssetManager& assets, Project& project);
 std::string material_template();
 bool is_material(const Json& json);  // or another JSON file, such as an animation
 // "color", "data" or "normal", guessed from words in a file name such as "bark_normal".

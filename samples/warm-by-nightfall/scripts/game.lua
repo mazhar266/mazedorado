@@ -1,7 +1,7 @@
 -- What all scripts share: settings, the state of this game, and small helpers.
 local Game = {
     embers = 5,
-    settings = { look = 5, music = 7, sound = 8, shake = true, invert = false, quality = "high" },
+    settings = { look = 5, music = 6, sound = 8, shake = true, invert = false, quality = "high", vsync = true },
 }
 
 function Game.reset()
@@ -20,6 +20,10 @@ function Game.load_settings()
             if type(saved[key]) == type(default) then Game.settings[key] = saved[key] end
         end
     end
+    if type(saved) == "table" and type(saved.fullscreen) == "boolean" and Game.fullscreen_chosen == nil then
+        Game.fullscreen_chosen = saved.fullscreen
+        if maze.window and maze.window.set_fullscreen then maze.window.set_fullscreen(saved.fullscreen) end
+    end
     Game.settings.look = maze.math.clamp(Game.settings.look, 1, 10)
     Game.apply_settings()
 end
@@ -29,12 +33,20 @@ function Game.apply_settings()
     maze.audio.set_sfx_volume(maze.math.clamp(Game.settings.sound, 0, 10) / 10)
     local shadows = { low = 45, medium = 60, high = 70 }
     if not shadows[Game.settings.quality] then Game.settings.quality = "high" end
-    maze.graphics.set({ quality = Game.settings.quality, shadow_distance = shadows[Game.settings.quality] })
+    maze.graphics.set({ quality = Game.settings.quality, shadow_distance = shadows[Game.settings.quality], vsync = Game.settings.vsync })
+end
+
+-- Only what the player chose here is saved and used at the next start; F11 and the options of the player stay as they are.
+function Game.set_fullscreen(on)
+    maze.window.set_fullscreen(on)
+    Game.fullscreen_chosen = on
 end
 
 function Game.save_settings()
     Game.apply_settings()
-    maze.save.write("settings", Game.settings)
+    local all = { fullscreen = Game.fullscreen_chosen }
+    for key, value in pairs(Game.settings) do all[key] = value end
+    maze.save.write("settings", all)
 end
 
 -- Numbers that look random and are the same in every run.

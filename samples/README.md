@@ -1,10 +1,12 @@
 # Samples
 
-Six small games. Each is a folder of data and Lua scripts and runs with the same `maze_player`:
+Six small games, five in 2D and one in 3D. Each is a folder of data and Lua scripts and runs with the same `maze_player`:
 
 ```
 maze_player samples/platformer
 ```
+
+In a package, `maze_player` is beside the folder `samples`: write `./maze_player`, on Windows `.\maze_player.exe`. If you built it from source, it is `./build/release/bin/maze_player`. `maze_editor` opens the same folders. To learn how such a game is made, start with the [2D tutorial](../docs/tutorial.md) or the [3D tutorial](../docs/tutorial-3d.md).
 
 | Folder | Game | Shows |
 |---|---|---|
@@ -17,7 +19,7 @@ maze_player samples/platformer
 
 ## Controls
 
-All games also work with a gamepad.
+All games also work with a gamepad. Alt+Enter or F11 switches to full screen and back.
 
 | Game | Keyboard and mouse |
 |---|---|
@@ -41,7 +43,7 @@ The positions, pictures, speeds, damage and shooting intervals come from the lev
 
 ## Tests
 
-Input replays play the games without a person. `smoke.json` in each game plays the first 900 frames, starting at the title. The `tests` folders have longer ones:
+Input replays play the games without a person. They are in the repository; packages leave out most of them. `smoke.json` in each game plays the first 900 frames, starting at the title. The `tests` folders have longer ones:
 
 | Replay | Frames | Start scene | What happens | Look for in the log |
 |---|---|---|---|---|

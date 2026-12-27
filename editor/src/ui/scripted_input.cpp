@@ -180,6 +180,23 @@ Result<void> ScriptedInput::run_in_project(const Json& step, EditorSession& sess
         SDL_PushEvent(&event);
         return {};
     }
+    if (step.contains("game_click")) {
+        // A real click at the place of the mouse, which the editor and the running game see.
+        Result<int> button = find_button(step.at("game_click").get<std::string>());
+        if (!button) return Error{button.error()};
+        SDL_Event event{};
+        event.type = part_ == 0 ? SDL_EVENT_MOUSE_BUTTON_DOWN : SDL_EVENT_MOUSE_BUTTON_UP;
+        event.button.windowID = SDL_GetWindowID(session.engine().window().native());
+        event.button.down = part_ == 0;
+        event.button.button = static_cast<Uint8>(button.value() == 0   ? SDL_BUTTON_LEFT
+                                                 : button.value() == 1 ? SDL_BUTTON_RIGHT
+                                                                       : SDL_BUTTON_MIDDLE);
+        event.button.x = mouse_.x;
+        event.button.y = mouse_.y;
+        SDL_PushEvent(&event);
+        part_ = part_ == 0 ? 1 : 0;
+        return {};
+    }
     if (step.contains("ime_text")) {
         // What the system sends for a finished word of an input method.
         SDL_Event event{};

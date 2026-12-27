@@ -1,0 +1,10 @@
+You need Ubuntu 24.04 or another 64 bit Linux of the same age or newer, and
+for 3D a graphics driver with Vulkan. For an NVIDIA card this is the driver
+from NVIDIA ("Additional Drivers" in Ubuntu), not "nouveau".
+
+Open a terminal in this folder:
+
+   Play the 3D game        ./play-warm-by-nightfall.sh
+   Open it in the editor   ./editor.sh samples/warm-by-nightfall
+   Start the editor        ./editor.sh
+   Play another game       ./maze_player samples/platformer

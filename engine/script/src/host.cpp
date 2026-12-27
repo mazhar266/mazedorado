@@ -103,6 +103,7 @@ void Host::reset() {
     close_state();
     clock_ = 0.0;
     step_paused_ = false;
+    focused_ = services.state.focused;
     open_state();
 }
 
@@ -549,6 +550,10 @@ void Host::update(float dt) {
         if (instance == nullptr || instance->started) continue;
         if (step_paused_ && !runs_when_paused(e)) continue;
         start(e);
+    }
+    if (focused_ != services.state.focused) {
+        focused_ = !focused_;
+        emit(L, focused_ ? "window:focus_gained" : "window:focus_lost", 1, 0);
     }
     if (!step_paused_) run_timers();
 

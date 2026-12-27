@@ -37,6 +37,7 @@ function Furnace:warm()
     if not self:is_cold() then return end
     self.lit = true
     self.entity:set("MeshRenderer", { materials = lit_materials.furnace })
+    for _, name in ipairs({ "furnace_smoke", "furnace_sparks" }) do maze.find(name):set("ParticleEmitter3D", { active = true }) end
     Game.sound("ignite", self.x, self.y + 1, self.z, 1, 0.7)
     Effects.sparks(self.x, self.y + 1.6, self.z + 2.6, 40, 5)
     Game.world:finale()
@@ -47,12 +48,6 @@ function Furnace:on_update(dt)
     self.time = self.time + dt
     self.power = maze.math.approach(self.power, 1, dt * 0.6)
     self.light:set("PointLight", { intensity = 70 * self.power * (1 + 0.06 * math.sin(self.time * 13) + 0.05 * math.sin(self.time * 29)) })
-    self.wait = (self.wait or 0) - dt
-    if self.wait <= 0 then
-        self.wait = 0.1
-        Effects.add("puff", self.x, self.y + 7.2, self.z, Game.random(-0.3, 0.8), 3, Game.random(-0.3, 0.3), Game.random(1.6, 2.6), 2.6, 0.5)
-        Effects.add("spark", self.x + Game.random(-0.4, 0.4), self.y + 7.2, self.z, Game.random(-1, 1), Game.random(2, 5), Game.random(-1, 1), 1.6, 2, -1)
-    end
 end
 
 return Furnace

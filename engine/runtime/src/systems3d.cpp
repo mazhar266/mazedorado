@@ -59,7 +59,8 @@ public:
     // `screen` is null when nothing is shown. `vsync`: false when the program wants none, whatever the settings say.
     World(const World3DServices& services, Renderer2D& target, gpu::SwapChain* screen, bool vsync)
         : on_loaded_(services.events.subscribe<SceneLoaded>([this](const SceneLoaded&) { scene_->reset(); })),
-          registry_(services.registry), project_(services.project), target_(target), screen_(screen), vsync_(vsync),
+          registry_(services.registry), project_(services.project), fixed_settings_(services.graphics), target_(target),
+          screen_(screen), vsync_(vsync),
           physics_(services.registry, services.assets, services.jobs, services.project.gravity_3d),
           animations_(services.registry, services.assets, services.jobs, [](const Registry& registry, Entity e) {
               const MeshRenderer* mesh = registry.try_get<MeshRenderer>(e);
@@ -83,7 +84,9 @@ public:
 
     Json graphics_settings() const override { return settings_; }
     Result<void> set_graphics_settings(const Json& settings) override {
-        const Result<RenderSettings3D> parsed = parse_render_settings_3d(settings);
+        Json all = settings;
+        if (all.is_object()) all.update(fixed_settings_);
+        const Result<RenderSettings3D> parsed = parse_render_settings_3d(all);
         if (!parsed) return Error{parsed.error()};
         settings_ = settings;
         scene_->set_settings(parsed.value());
@@ -121,6 +124,7 @@ private:
     Subscription on_loaded_;
     Registry& registry_;
     const Project& project_;
+    Json fixed_settings_;
     Renderer2D& target_;
     gpu::SwapChain* screen_;
     bool vsync_ = true;
@@ -143,6 +147,7 @@ public:
 
     Result<void> init(const Graphics3DConfig& config) {
         vsync_ = config.renderer.vsync;
+        window_ = &config.window;
         gpu::DeviceConfig device_config;
         const std::string validation = environment("MAZE_GPU_VALIDATION");
         device_config.validation = !validation.empty() && validation != "0";
@@ -195,7 +200,17 @@ public:
         return std::unique_ptr<World3D>(std::move(world));
     }
 
+    double frame_limit() const override {
+        constexpr double kUsual = 60.0;
+        if (!screen_) return 0.0;  // no window at all, as in tests
+        if (!screen_->showing()) return kUsual;
+        if (screen_->vsync()) return 0.0;
+        const SDL_DisplayMode* mode = SDL_GetCurrentDisplayMode(SDL_GetDisplayForWindow(window_->native()));
+        return mode && mode->refresh_rate > 0.0f ? static_cast<double>(mode->refresh_rate) : kUsual;
+    }
+
 private:
+    Window* window_ = nullptr;
     std::unique_ptr<gpu::Device> device_;
     std::unique_ptr<gpu::SwapChain> screen_;  // none while nothing is shown
     std::unique_ptr<Renderer2D> renderer_;

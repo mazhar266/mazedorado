@@ -23,6 +23,7 @@ function Lantern:warm()
     self:shine()
     Game.lit_lanterns[self.entity:name()] = true
     Game.lanterns = Game.lanterns + 1
+    maze.log.info("lantern", Game.lanterns, "of", Game.world.all_lanterns)
     Game.sound("chime_small", self.x, self.y + 1, self.z, 0.8)
     Effects.sparks(self.x, self.y + 0.9, self.z, 10, 2)
     Game.hud:show_lanterns()

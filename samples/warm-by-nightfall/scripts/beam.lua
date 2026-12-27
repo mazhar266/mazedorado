@@ -58,7 +58,7 @@ function Beam:on_update(dt)
     self.wait = (self.wait or 0) - dt
     if self.wait <= 0 then
         self.wait = 0.12
-        Effects.add("spark", x, self.y, z, Game.random(-1, 1), Game.random(0, 1.6), Game.random(-1, 1), 0.7, 0.5, -2)
+        Effects.sparks(x, self.y, z, 1, 1)
     end
     if on_wall then self.wall:call("shine", dt) end
 end

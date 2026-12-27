@@ -2,12 +2,7 @@
   "version": 2,
   "dimension": "3d",
   "preload": [
-    "prefabs/puff",
-    "prefabs/smoke",
-    "prefabs/spark",
     "prefabs/shard",
-    "models/snowfall_a",
-    "models/snowfall_b",
     "models/beam",
     "models/bird",
     "models/bell",
@@ -125,6 +120,14 @@
       }
     },
     {
+      "name": "ripples",
+      "components": {
+        "Transform": {"position": [0.0, -1.68, -34.0]},
+        "MeshRenderer": {"model": "models/ripples", "cast_shadows": false},
+        "Script": {"script": "scripts/brook"}
+      }
+    },
+    {
       "name": "stars",
       "components": {
         "Transform": {"position": [0.0, 0.0, 0.0]},
@@ -148,6 +151,35 @@
       }
     },
     {
+      "name": "chimney",
+      "tags": ["stage_1"],
+      "components": {
+        "Transform": {"position": [1.728, 5.8, 12.52]},
+        "ParticleEmitter3D": {
+          "rate": 5,
+          "max_particles": 40,
+          "spread": 14,
+          "speed": 1.4,
+          "speed_random": 0.4,
+          "lifetime": 4.5,
+          "lifetime_random": 0.4,
+          "gravity": -0.25,
+          "drag": 0.7,
+          "wind": [0.7, 0, 0.35],
+          "size_start": 0.27,
+          "size_end": 1.32,
+          "size_random": 0.3,
+          "color_start": [188, 190, 206, 120],
+          "color_end": [200, 204, 222, 0],
+          "fade_in": 0.2,
+          "lit": true,
+          "intensity": 1.2,
+          "softness": 0.4,
+          "active": false
+        }
+      }
+    },
+    {
       "name": "house_a",
       "tags": ["window", "stage_1"],
       "components": {
@@ -157,12 +189,70 @@
       }
     },
     {
+      "name": "chimney",
+      "tags": ["stage_1"],
+      "components": {
+        "Transform": {"position": [11.457, 6.2, 2.313]},
+        "ParticleEmitter3D": {
+          "rate": 5,
+          "max_particles": 40,
+          "spread": 14,
+          "speed": 1.4,
+          "speed_random": 0.4,
+          "lifetime": 4.5,
+          "lifetime_random": 0.4,
+          "gravity": -0.25,
+          "drag": 0.7,
+          "wind": [0.7, 0, 0.35],
+          "size_start": 0.27,
+          "size_end": 1.32,
+          "size_random": 0.3,
+          "color_start": [188, 190, 206, 120],
+          "color_end": [200, 204, 222, 0],
+          "fade_in": 0.2,
+          "lit": true,
+          "intensity": 1.2,
+          "softness": 0.4,
+          "active": false
+        }
+      }
+    },
+    {
       "name": "house_b",
       "tags": ["window", "stage_1"],
       "components": {
         "Transform": {"position": [-10.4, 0.0, 5.2], "rotation": [0, -96, 0]},
         "MeshRenderer": {"model": "models/house_b"},
         "Collider3D": {"size": [4.2, 5.6, 4.6], "offset": [0, 2.8, 0]}
+      }
+    },
+    {
+      "name": "chimney",
+      "tags": ["stage_1"],
+      "components": {
+        "Transform": {"position": [-11.433, 7.5, 6.232]},
+        "ParticleEmitter3D": {
+          "rate": 5,
+          "max_particles": 40,
+          "spread": 14,
+          "speed": 1.4,
+          "speed_random": 0.4,
+          "lifetime": 4.5,
+          "lifetime_random": 0.4,
+          "gravity": -0.25,
+          "drag": 0.7,
+          "wind": [0.7, 0, 0.35],
+          "size_start": 0.27,
+          "size_end": 1.32,
+          "size_random": 0.3,
+          "color_start": [188, 190, 206, 120],
+          "color_end": [200, 204, 222, 0],
+          "fade_in": 0.2,
+          "lit": true,
+          "intensity": 1.2,
+          "softness": 0.4,
+          "active": false
+        }
       }
     },
     {
@@ -269,14 +359,38 @@
       "components": {"Transform": {"position": [-5.2, -0.15, -29.4], "rotation": [0, 152, 0]}}
     },
     {
+      "name": "foam",
+      "tags": ["foam"],
+      "components": {
+        "Transform": {"position": [-5.2, -1.67, -29.4], "rotation": [0, 252, 0]},
+        "MeshRenderer": {"model": "models/foam_ring", "cast_shadows": false}
+      }
+    },
+    {
       "name": "step_stone",
       "prefab": "prefabs/step_stone",
       "components": {"Transform": {"position": [-7.2, -0.15, -32.5], "rotation": [0, 72, 0]}}
     },
     {
+      "name": "foam",
+      "tags": ["foam"],
+      "components": {
+        "Transform": {"position": [-7.2, -1.67, -32.5], "rotation": [0, 72, 0]},
+        "MeshRenderer": {"model": "models/foam_ring", "cast_shadows": false}
+      }
+    },
+    {
       "name": "step_stone",
       "prefab": "prefabs/step_stone",
       "components": {"Transform": {"position": [-2.6, -0.15, -38.7], "rotation": [0, 256, 0]}}
+    },
+    {
+      "name": "foam",
+      "tags": ["foam"],
+      "components": {
+        "Transform": {"position": [-2.6, -1.67, -38.7], "rotation": [0, 126, 0]},
+        "MeshRenderer": {"model": "models/foam_ring", "cast_shadows": false}
+      }
     },
     {
       "name": "floe_1",
@@ -346,12 +460,41 @@
         "Collider3D": {"size": [6.4, 4.6, 4.6], "offset": [0, 2.3, 0]}
       }
     },
+    {
+      "name": "chimney",
+      "tags": ["stage_2"],
+      "components": {
+        "Transform": {"position": [-8.215, 5.8, -51.668]},
+        "ParticleEmitter3D": {
+          "rate": 5,
+          "max_particles": 40,
+          "spread": 14,
+          "speed": 1.4,
+          "speed_random": 0.4,
+          "lifetime": 4.5,
+          "lifetime_random": 0.4,
+          "gravity": -0.25,
+          "drag": 0.7,
+          "wind": [0.7, 0, 0.35],
+          "size_start": 0.27,
+          "size_end": 1.32,
+          "size_random": 0.3,
+          "color_start": [188, 190, 206, 120],
+          "color_end": [200, 204, 222, 0],
+          "fade_in": 0.2,
+          "lit": true,
+          "intensity": 1.2,
+          "softness": 0.4,
+          "active": false
+        }
+      }
+    },
     {"name": "lantern_2", "prefab": "prefabs/lantern", "components": {"Transform": {"position": [-6.6, 0.0, -45.2]}}},
     {
       "name": "lamp_post",
       "prefab": "prefabs/lamp_post",
       "tags": ["lamp", "stage_2"],
-      "components": {"Transform": {"position": [7.6, 0.0, -46.4], "rotation": [0, 180, 0]}}
+      "components": {"Transform": {"position": [10.9, 0.0, -45.6], "rotation": [0, 180, 0]}}
     },
     {
       "name": "lamp_post",
@@ -510,6 +653,35 @@
         "Transform": {"position": [14.0, 3.0, -74.8], "rotation": [0, 146, 0]},
         "MeshRenderer": {"model": "models/house_a"},
         "Collider3D": {"size": [5.0, 4.6, 5.4], "offset": [0, 2.3, 0]}
+      }
+    },
+    {
+      "name": "chimney",
+      "tags": ["stage_3"],
+      "components": {
+        "Transform": {"position": [13.485, 9.2, -76.45]},
+        "ParticleEmitter3D": {
+          "rate": 5,
+          "max_particles": 40,
+          "spread": 14,
+          "speed": 1.4,
+          "speed_random": 0.4,
+          "lifetime": 4.5,
+          "lifetime_random": 0.4,
+          "gravity": -0.25,
+          "drag": 0.7,
+          "wind": [0.7, 0, 0.35],
+          "size_start": 0.27,
+          "size_end": 1.32,
+          "size_random": 0.3,
+          "color_start": [188, 190, 206, 120],
+          "color_end": [200, 204, 222, 0],
+          "fade_in": 0.2,
+          "lit": true,
+          "intensity": 1.2,
+          "softness": 0.4,
+          "active": false
+        }
       }
     },
     {"name": "lantern_3", "prefab": "prefabs/lantern", "components": {"Transform": {"position": [38.4, 3.0, -69.6]}}},
@@ -813,6 +985,63 @@
       }
     },
     {
+      "name": "furnace_smoke",
+      "components": {
+        "Transform": {"position": [-10.0, 26.2, -141.0]},
+        "ParticleEmitter3D": {
+          "rate": 16,
+          "max_particles": 200,
+          "spread": 14,
+          "speed": 3.4,
+          "speed_random": 0.4,
+          "lifetime": 4.5,
+          "lifetime_random": 0.4,
+          "gravity": -0.25,
+          "drag": 0.7,
+          "wind": [0.7, 0, 0.35],
+          "size_start": 0.9,
+          "size_end": 4.4,
+          "size_random": 0.3,
+          "color_start": [188, 190, 206, 120],
+          "color_end": [200, 204, 222, 0],
+          "fade_in": 0.2,
+          "lit": true,
+          "intensity": 1.2,
+          "softness": 0.4,
+          "active": false
+        }
+      }
+    },
+    {
+      "name": "furnace_sparks",
+      "components": {
+        "Transform": {"position": [-10.0, 26.2, -141.0]},
+        "ParticleEmitter3D": {
+          "rate": 22,
+          "max_particles": 120,
+          "spread": 22,
+          "speed": 5,
+          "speed_random": 0.6,
+          "lifetime": 1.8,
+          "lifetime_random": 0.5,
+          "gravity": -0.4,
+          "drag": 0.8,
+          "wind": [0.6, 0.6, 0.3],
+          "size_start": 0.12,
+          "size_end": 0.02,
+          "size_random": 0.5,
+          "stretch": 0.03,
+          "color_start": [255, 206, 120, 255],
+          "color_end": [255, 80, 20, 40],
+          "blend": "additive",
+          "intensity": 5,
+          "softness": 0,
+          "active": false,
+          "box": [0.6, 0.1, 0.6]
+        }
+      }
+    },
+    {
       "name": "furnace_light",
       "components": {
         "Transform": {"position": [-10.0, 20.8, -137.2]},
@@ -829,6 +1058,35 @@
       }
     },
     {
+      "name": "chimney",
+      "tags": ["stage_5"],
+      "components": {
+        "Transform": {"position": [-23.597, 26.5, -140.974]},
+        "ParticleEmitter3D": {
+          "rate": 5,
+          "max_particles": 40,
+          "spread": 14,
+          "speed": 1.4,
+          "speed_random": 0.4,
+          "lifetime": 4.5,
+          "lifetime_random": 0.4,
+          "gravity": -0.25,
+          "drag": 0.7,
+          "wind": [0.7, 0, 0.35],
+          "size_start": 0.27,
+          "size_end": 1.32,
+          "size_random": 0.3,
+          "color_start": [188, 190, 206, 120],
+          "color_end": [200, 204, 222, 0],
+          "fade_in": 0.2,
+          "lit": true,
+          "intensity": 1.2,
+          "softness": 0.4,
+          "active": false
+        }
+      }
+    },
+    {
       "name": "house_a",
       "tags": ["window", "stage_5"],
       "components": {
@@ -838,12 +1096,70 @@
       }
     },
     {
+      "name": "chimney",
+      "tags": ["stage_5"],
+      "components": {
+        "Transform": {"position": [3.21, 25.2, -129.229]},
+        "ParticleEmitter3D": {
+          "rate": 5,
+          "max_particles": 40,
+          "spread": 14,
+          "speed": 1.4,
+          "speed_random": 0.4,
+          "lifetime": 4.5,
+          "lifetime_random": 0.4,
+          "gravity": -0.25,
+          "drag": 0.7,
+          "wind": [0.7, 0, 0.35],
+          "size_start": 0.27,
+          "size_end": 1.32,
+          "size_random": 0.3,
+          "color_start": [188, 190, 206, 120],
+          "color_end": [200, 204, 222, 0],
+          "fade_in": 0.2,
+          "lit": true,
+          "intensity": 1.2,
+          "softness": 0.4,
+          "active": false
+        }
+      }
+    },
+    {
       "name": "house_c",
       "tags": ["window", "stage_5"],
       "components": {
         "Transform": {"position": [-22.6, 19.0, -128.4], "rotation": [0, 290, 0]},
         "MeshRenderer": {"model": "models/house_c"},
         "Collider3D": {"size": [6.4, 4.6, 4.6], "offset": [0, 2.3, 0]}
+      }
+    },
+    {
+      "name": "chimney",
+      "tags": ["stage_5"],
+      "components": {
+        "Transform": {"position": [-22.874, 24.8, -126.462]},
+        "ParticleEmitter3D": {
+          "rate": 5,
+          "max_particles": 40,
+          "spread": 14,
+          "speed": 1.4,
+          "speed_random": 0.4,
+          "lifetime": 4.5,
+          "lifetime_random": 0.4,
+          "gravity": -0.25,
+          "drag": 0.7,
+          "wind": [0.7, 0, 0.35],
+          "size_start": 0.27,
+          "size_end": 1.32,
+          "size_random": 0.3,
+          "color_start": [188, 190, 206, 120],
+          "color_end": [200, 204, 222, 0],
+          "fade_in": 0.2,
+          "lit": true,
+          "intensity": 1.2,
+          "softness": 0.4,
+          "active": false
+        }
       }
     },
     {"name": "coal_1", "prefab": "prefabs/coal", "components": {"Transform": {"position": [7.6, 19.02, -143.4]}}},
@@ -2614,15 +2930,31 @@
     {
       "name": "rock",
       "components": {
-        "Transform": {"position": [11.539, -0.1, -44.966], "rotation": [0, 248, 0], "scale": [0.69, 0.69, 0.69]},
-        "MeshRenderer": {"model": "models/rock_b"},
-        "Collider3D": {"shape": "convex", "model": "models/rock_b"}
+        "Transform": {"position": [-6.362, -0.1, -21.226], "rotation": [0, 347, 0], "scale": [0.77, 0.77, 0.77]},
+        "MeshRenderer": {"model": "models/rock_a"},
+        "Collider3D": {"shape": "convex", "model": "models/rock_a"}
+      }
+    },
+    {
+      "name": "rock",
+      "components": {
+        "Transform": {"position": [9.269, -0.1, -49.864], "rotation": [0, 206, 0], "scale": [0.69, 0.69, 0.69]},
+        "MeshRenderer": {"model": "models/rock_a"},
+        "Collider3D": {"shape": "convex", "model": "models/rock_a"}
+      }
+    },
+    {
+      "name": "rock",
+      "components": {
+        "Transform": {"position": [10.037, 18.9, -145.936], "rotation": [0, 78, 0], "scale": [0.57, 0.57, 0.57]},
+        "MeshRenderer": {"model": "models/rock_c"},
+        "Collider3D": {"shape": "convex", "model": "models/rock_c"}
       }
     },
     {
       "name": "pine",
       "components": {
-        "Transform": {"position": [-1.555, 14.9, -96.544], "rotation": [0, 219, 0], "scale": [0.62, 0.62, 0.62]},
+        "Transform": {"position": [39.705, 2.9, -66.505], "rotation": [0, 87, 0], "scale": [0.78, 0.78, 0.78]},
         "MeshRenderer": {"model": "models/pine_c"},
         "Collider3D": {"shape": "cylinder", "size": [0.6, 3, 0.6], "offset": [0, 1.5, 0], "layer": "thin"}
       }
@@ -2630,15 +2962,23 @@
     {
       "name": "rock",
       "components": {
-        "Transform": {"position": [-6.362, -0.1, -21.226], "rotation": [0, 15, 0], "scale": [0.77, 0.77, 0.77]},
+        "Transform": {"position": [10.626, 2.9, -66.73], "rotation": [0, 243, 0], "scale": [0.59, 0.59, 0.59]},
         "MeshRenderer": {"model": "models/rock_b"},
         "Collider3D": {"shape": "convex", "model": "models/rock_b"}
       }
     },
     {
+      "name": "pine",
+      "components": {
+        "Transform": {"position": [13.161, -0.1, 0.651], "rotation": [0, 239, 0], "scale": [0.79, 0.79, 0.79]},
+        "MeshRenderer": {"model": "models/pine_c"},
+        "Collider3D": {"shape": "cylinder", "size": [0.6, 3, 0.6], "offset": [0, 1.5, 0], "layer": "thin"}
+      }
+    },
+    {
       "name": "rock",
       "components": {
-        "Transform": {"position": [9.269, -0.1, -49.864], "rotation": [0, 34, 0], "scale": [0.69, 0.69, 0.69]},
+        "Transform": {"position": [0.141, 14.9, -101.161], "rotation": [0, 84, 0], "scale": [0.74, 0.74, 0.74]},
         "MeshRenderer": {"model": "models/rock_c"},
         "Collider3D": {"shape": "convex", "model": "models/rock_c"}
       }
@@ -2646,47 +2986,23 @@
     {
       "name": "rock",
       "components": {
-        "Transform": {"position": [10.037, 18.9, -145.936], "rotation": [0, 325, 0], "scale": [0.57, 0.57, 0.57]},
-        "MeshRenderer": {"model": "models/rock_b"},
-        "Collider3D": {"shape": "convex", "model": "models/rock_b"}
-      }
-    },
-    {
-      "name": "pine",
-      "components": {
-        "Transform": {"position": [39.705, 2.9, -66.505], "rotation": [0, 78, 0], "scale": [0.8, 0.8, 0.8]},
-        "MeshRenderer": {"model": "models/pine_c"},
-        "Collider3D": {"shape": "cylinder", "size": [0.6, 3, 0.6], "offset": [0, 1.5, 0], "layer": "thin"}
-      }
-    },
-    {
-      "name": "pine",
-      "components": {
-        "Transform": {"position": [13.161, -0.1, 0.651], "scale": [0.68, 0.68, 0.68]},
-        "MeshRenderer": {"model": "models/pine_c"},
-        "Collider3D": {"shape": "cylinder", "size": [0.6, 3, 0.6], "offset": [0, 1.5, 0], "layer": "thin"}
+        "Transform": {"position": [-0.025, 18.9, -123.549], "rotation": [0, 193, 0], "scale": [0.47, 0.47, 0.47]},
+        "MeshRenderer": {"model": "models/rock_a"},
+        "Collider3D": {"shape": "convex", "model": "models/rock_a"}
       }
     },
     {
       "name": "rock",
       "components": {
-        "Transform": {"position": [-0.025, 18.9, -123.549], "rotation": [0, 6, 0], "scale": [0.47, 0.47, 0.47]},
-        "MeshRenderer": {"model": "models/rock_b"},
-        "Collider3D": {"shape": "convex", "model": "models/rock_b"}
-      }
-    },
-    {
-      "name": "rock",
-      "components": {
-        "Transform": {"position": [4.485, -0.1, 12.495], "rotation": [0, 313, 0], "scale": [0.57, 0.57, 0.57]},
-        "MeshRenderer": {"model": "models/rock_b"},
-        "Collider3D": {"shape": "convex", "model": "models/rock_b"}
+        "Transform": {"position": [4.485, -0.1, 12.495], "rotation": [0, 276, 0], "scale": [0.57, 0.57, 0.57]},
+        "MeshRenderer": {"model": "models/rock_c"},
+        "Collider3D": {"shape": "convex", "model": "models/rock_c"}
       }
     },
     {
       "name": "pine",
       "components": {
-        "Transform": {"position": [-15.51, 18.9, -149.136], "rotation": [0, 276, 0], "scale": [0.89, 0.89, 0.89]},
+        "Transform": {"position": [-15.51, 18.9, -149.136], "rotation": [0, 131, 0], "scale": [0.68, 0.68, 0.68]},
         "MeshRenderer": {"model": "models/pine_c"},
         "Collider3D": {"shape": "cylinder", "size": [0.6, 3, 0.6], "offset": [0, 1.5, 0], "layer": "thin"}
       }
@@ -2694,15 +3010,7 @@
     {
       "name": "pine",
       "components": {
-        "Transform": {"position": [9.937, -0.1, 8.785], "rotation": [0, 325, 0], "scale": [0.76, 0.76, 0.76]},
-        "MeshRenderer": {"model": "models/pine_c"},
-        "Collider3D": {"shape": "cylinder", "size": [0.6, 3, 0.6], "offset": [0, 1.5, 0], "layer": "thin"}
-      }
-    },
-    {
-      "name": "pine",
-      "components": {
-        "Transform": {"position": [-10.787, -0.1, -6.776], "rotation": [0, 205, 0], "scale": [0.84, 0.84, 0.84]},
+        "Transform": {"position": [-10.787, -0.1, -6.776], "rotation": [0, 351, 0], "scale": [0.84, 0.84, 0.84]},
         "MeshRenderer": {"model": "models/pine_c"},
         "Collider3D": {"shape": "cylinder", "size": [0.6, 3, 0.6], "offset": [0, 1.5, 0], "layer": "thin"}
       }
@@ -2769,14 +3077,6 @@
         "Transform": {"position": [10.3, -0.1, -7.75], "rotation": [0, 119, 0], "scale": [0.8, 0.8, 0.8]},
         "MeshRenderer": {"model": "models/pine_c"},
         "Collider3D": {"shape": "cylinder", "size": [0.6, 3, 0.6], "offset": [0, 1.5, 0], "layer": "thin"}
-      }
-    },
-    {
-      "name": "rock",
-      "components": {
-        "Transform": {"position": [0.32, 14.9, -101.128], "rotation": [0, 305, 0], "scale": [0.51, 0.51, 0.51]},
-        "MeshRenderer": {"model": "models/rock_a"},
-        "Collider3D": {"shape": "convex", "model": "models/rock_a"}
       }
     },
     {

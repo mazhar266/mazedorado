@@ -19,6 +19,8 @@ struct EntityTemplate {
     std::string help;
     Json entity;  // without position
     std::string group = {};  // submenu; empty: none
+    std::vector<Json> below = {};  // its children
+    bool walks = false;  // gets the script for characters
 };
 const std::vector<EntityTemplate>& entity_templates();  // for 2D scenes
 const std::vector<EntityTemplate>& entity_templates(Dimension dimension);

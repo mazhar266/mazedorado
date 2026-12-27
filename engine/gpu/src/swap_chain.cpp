@@ -143,6 +143,7 @@ Texture SwapChainImpl::acquire() {
         return {};
     }
     if (acquired_) return current();
+    showing_ = false;
     if (device_.device_lost || (SDL_GetWindowFlags(window_.native()) & SDL_WINDOW_MINIMIZED) != 0) return {};
     int width = 0;
     int height = 0;
@@ -158,6 +159,7 @@ Texture SwapChainImpl::acquire() {
             TextureObject* object = device_.textures.get(current());
             object->state = {};  // contents are not kept
             acquired_ = true;
+            showing_ = true;
             device_.acquired.push_back(this);
             return current();
         }
@@ -176,6 +178,10 @@ void SwapChainImpl::present() {
     if (result == nri::Result::SUCCESS) return;
     outdated_ = true;
     if (result != nri::Result::OUT_OF_DATE) device_.check(result, "cannot show the picture");
+}
+
+bool SwapChainImpl::showing() const {
+    return showing_ && (SDL_GetWindowFlags(window_.native()) & SDL_WINDOW_OCCLUDED) == 0;
 }
 
 void SwapChainImpl::set_vsync(bool vsync) {

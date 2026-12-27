@@ -1,7 +1,7 @@
-# cpack makes one archive with the player, the editor and the samples. Nothing has
-# to be installed on the player's machine: all libraries are linked statically.
+# cpack makes one archive with the player, the editor, the samples, launchers and START-HERE.txt. Nothing has to be
+# installed on the player's machine: all libraries are linked statically.
 
-foreach(program IN ITEMS maze_player maze_editor maze_gpu_demo)
+foreach(program IN ITEMS maze_player maze_editor maze_gpu_demo maze_model_info)
     if(TARGET ${program})
         install(TARGETS ${program} RUNTIME DESTINATION .)
     endif()
@@ -13,12 +13,83 @@ endif()
 if(IS_DIRECTORY "${PROJECT_SOURCE_DIR}/samples")
     # Without the recorded input for tests. Only at the top of a game: it may have files with the same names further down.
     install(DIRECTORY samples DESTINATION .
+        PATTERN "__pycache__" EXCLUDE
         REGEX "/samples/[^/]+/smoke\\.json$" EXCLUDE
         REGEX "/samples/[^/]+/tests$" EXCLUDE)
 endif()
-install(DIRECTORY docs/ DESTINATION docs PATTERN "plan.md" EXCLUDE)
+install(DIRECTORY docs/ DESTINATION docs)
 install(FILES README.md LICENSE DESTINATION .)
 
+# The launchers and START-HERE.txt describe the 3D sample game and the editor, so they need both.
+if(MAZE_ENABLE_3D AND TARGET maze_editor)
+    # The recorded playthrough for the benchmark, with the length that the tests use.
+    install(FILES samples/warm-by-nightfall/tests/win.json DESTINATION samples/warm-by-nightfall/tests)
+    set(replays "${PROJECT_SOURCE_DIR}/tests/smoke/replays.json")
+    set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${replays}")
+    file(READ "${replays}" replays)
+    set(benchmark_frames "")
+    string(JSON last LENGTH "${replays}")
+    math(EXPR last "${last} - 1")
+    foreach(i RANGE ${last})
+        string(JSON game GET "${replays}" ${i} game)
+        string(JSON name GET "${replays}" ${i} name)
+        if(game STREQUAL "warm-by-nightfall" AND name STREQUAL "win")
+            string(JSON benchmark_frames GET "${replays}" ${i} frames)
+        endif()
+    endforeach()
+    if(NOT benchmark_frames)
+        message(FATAL_ERROR "tests/smoke/replays.json has no recording \"win\" of warm-by-nightfall")
+    endif()
+
+    set(source "${PROJECT_SOURCE_DIR}/packaging")
+    set(made "${PROJECT_BINARY_DIR}/packaging")
+    if(WIN32)
+        set(texts windows)
+        set(launcher_source windows)
+        set(launcher_input .bat)
+        set(launcher_type .bat)
+        set(newline CRLF) # cmd.exe needs it
+        set(player_command "maze_player")
+        set(benchmark_command "benchmark.bat     (double click)")
+        set(log_file "%APPDATA%\\mazedorado\\warm-by-nightfall\\log.txt")
+    else()
+        set(launcher_source unix)
+        set(launcher_input .sh)
+        set(newline LF)
+        set(player_command "./maze_player")
+        if(APPLE)
+            set(texts macos)
+            set(launcher_type .command) # opens with a double click
+            set(benchmark_command "benchmark.command     (double click)")
+            set(log_file "~/Library/Application Support/mazedorado/warm-by-nightfall/log.txt")
+        else()
+            set(texts linux)
+            set(launcher_type .sh)
+            set(benchmark_command "./benchmark.sh")
+            set(log_file "~/.local/share/mazedorado/warm-by-nightfall/log.txt")
+        endif()
+    endif()
+    foreach(text IN ITEMS first-steps trouble)
+        set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${source}/${texts}/${text}.txt")
+        file(READ "${source}/${texts}/${text}.txt" content)
+        string(STRIP "${content}" content)
+        string(REPLACE "-" "_" text "${text}")
+        set(${text} "${content}")
+    endforeach()
+    configure_file("${source}/START-HERE.txt.in" "${made}/START-HERE.txt" @ONLY NEWLINE_STYLE ${newline})
+    install(FILES "${made}/START-HERE.txt" DESTINATION .)
+    foreach(launcher IN ITEMS play-warm-by-nightfall editor benchmark)
+        set(file "${source}/${launcher_source}/${launcher}${launcher_input}")
+        if(NOT EXISTS "${file}")
+            set(file "${file}.in")
+        endif()
+        configure_file("${file}" "${made}/${launcher}${launcher_type}" @ONLY NEWLINE_STYLE ${newline})
+        install(PROGRAMS "${made}/${launcher}${launcher_type}" DESTINATION .)
+    endforeach()
+endif()
+
+# A small part of this font is in the player and the editor.
+install(FILES engine/render2d/src/default_font_OFL.txt DESTINATION licenses RENAME default-font.txt)
 if(TARGET maze_editor)
     # These fonts are part of the editor program.
     install(FILES editor/src/ui/fonts/OFL.txt DESTINATION licenses RENAME editor-fonts.txt)

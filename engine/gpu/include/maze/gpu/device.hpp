@@ -145,6 +145,10 @@ public:
     virtual int width() const = 0;  // pixels, of the last acquired picture
     virtual int height() const = 0;
     virtual void set_vsync(bool vsync) = 0;
+    virtual bool vsync() const = 0;
+    // False after an acquire() without a picture, and while other windows cover this one, if the system tells it. Then
+    // nothing waits for the screen, and the program should wait by itself.
+    virtual bool showing() const = 0;
 };
 
 class Device {

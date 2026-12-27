@@ -9,6 +9,7 @@
 #include "maze/ecs/component_registry.hpp"
 #include "maze/ecs/components.hpp"
 #include "maze/platform/files.hpp"
+#include "maze/platform/input.hpp"
 #include "maze/render2d/animation.hpp"
 #include "maze/render2d/components.hpp"
 #include "maze/runtime/project.hpp"
@@ -70,8 +71,13 @@ const std::vector<EntityTemplate>& entity_templates(Dimension dimension) {
              make("block", {{"MeshRenderer", shape("box")}, {"Collider3D", empty}}), "Physics"},
             {"Physics body", "A box that falls and collides.",
              make("body", {{"MeshRenderer", shape("box")}, {"Collider3D", empty}, {"RigidBody3D", empty}}), "Physics"},
-            {"Character", "A capsule that a script moves. It walks on slopes and steps.",
-             make("character", {{"CharacterController3D", empty}}), "Physics"},
+            {"Character",
+             "Walks and jumps with a script, on slopes and steps. The body below it is what you see.",
+             make("character", {{"CharacterController3D", {{"radius", 0.35}, {"gravity_scale", 2}}}}),
+             "Physics",
+             {make("body", {{"MeshRenderer", {{"shape", "capsule"}, {"color", {232, 120, 84, 255}}}}},
+                   {{"position", {0, 0.9, 0}}, {"scale", {0.7, 0.9, 0.7}}})},
+             true},
             {"Trigger area", "Invisible. Tells scripts when something enters.",
              make("trigger", {{"Collider3D", {{"sensor", true}}}}), "Physics"},
             {"Sun", "Light from far away. Only its direction matters.",
@@ -86,7 +92,7 @@ const std::vector<EntityTemplate>& entity_templates(Dimension dimension) {
              Json{{"name", "environment"}, {"components", {{"Environment", empty}}}}, "Light and sky"},
             {"Sound", "Heard from its place in the scene.",
              make("sound", {{"AudioSource", empty}, {"SpatialSound", empty}})},
-            {"Screen text", "Text on top of the picture, such as a score. Needs a font asset.",
+            {"Screen text", "Text on top of the picture, such as a score. Needs no font asset, but can have one.",
              make("text", {{"Text", {{"text", "Text"}, {"space", "screen"}}}}, {{"position", {40, 40, 0}}}),
              "On the screen"},
             {"Screen picture", "A picture on top of the 3D picture, such as a heart.",
@@ -279,7 +285,14 @@ Result<EntityKey> EditorSession::create_from_template(const EntityTemplate& enti
     // Things on the screen start in its corner, not where the view looks.
     if (components.contains("Transform") && !components["Transform"].contains("position"))
         components["Transform"]["position"] = position_json(position, is_3d());
-    return document_->create(std::move(json), "Create " + entity.label, parent);
+    if (entity.walks) {
+        if (Result<void> ok = need_edit_mode(); !ok) return Error{ok.error()};
+        const Result<AssetId> script = need_character_script(engine_->assets(), engine_->project());
+        if (!script) return Error{script.error()};
+        if (Result<void> set = engine_->input().set_map(engine_->project().input); !set) return Error{set.error()};
+        components["Script"] = {{"script", script.value().str()}};
+    }
+    return document_->create(std::move(json), "Create " + entity.label, parent, entity.below);
 }
 
 Result<EntityKey> EditorSession::place_asset(AssetId asset, Vec3 position) {
@@ -533,7 +546,7 @@ Result<AssetId> EditorSession::create_material(std::string_view name) {
 
 Result<AssetId> EditorSession::create_script(std::string_view name) {
     if (name.empty()) return Error{"give the script a name"};
-    return create_text_asset(engine_->assets(), "script", name, ".lua", script_template(name));
+    return create_text_asset(engine_->assets(), "script", name, ".lua", script_template(name, document_->dimension()));
 }
 
 bool EditorSession::scene_uses(AssetId asset) const {

@@ -18,7 +18,14 @@ TEST_CASE("the small 3D level of the user guide") {
         {"wait": 2}, {"click": "left"}, {"wait": 5}, {"mouse": [500, 181]}, {"wait": 2}, {"click": "left"},
         {"wait": 5}, {"key": "ctrl+a"}, {"wait": 3}, {"text": "PROJECTS"}, {"wait": 2}, {"key": "enter"},
         {"wait": 3}, {"mouse": [95, 575]}, {"wait": 2}, {"click": "left"}, {"wait": 25},
-        {"expect": {"entities": 4, "dirty": false}}, {"mouse": [47, 65]}, {"wait": 2}, {"click": "left"},
+        {"expect": {"entities": 29, "dirty": false}},
+        {"mouse": [259, 63]}, {"wait": 2}, {"click": "left"}, {"wait": 10}, {"expect": {"mouse_captured": true}},
+        {"game_key": "W"}, {"wait": 60}, {"game_key": "W", "pressed": false}, {"key": "escape"}, {"wait": 5},
+        {"mouse": [259, 63]}, {"wait": 2}, {"click": "left"}, {"wait": 9},
+        {"expect": {"playing": false, "dirty": false}},
+        {"mouse": [25, 12]}, {"wait": 2}, {"click": "left"}, {"wait": 5}, {"mouse": [70, 33]}, {"wait": 2},
+        {"click": "left"}, {"wait": 12}, {"expect": {"entities": 4, "scene": "untitled"}},
+        {"mouse": [47, 65]}, {"wait": 2}, {"click": "left"},
         {"wait": 5}, {"mouse": [100, 140]}, {"wait": 2}, {"click": "left"}, {"wait": 11}, {"mouse": [250, 140]},
         {"wait": 2}, {"click": "left"}, {"wait": 9},
         {"expect": {"selection": ["block"], "positions": {"block": [-1, 0.5, -1.5]}}}, {"key": "r"}, {"wait": 3},
@@ -54,7 +61,8 @@ TEST_CASE("the small 3D level of the user guide") {
         {"wait": 3}, {"mouse_world": [-3, 0, 2]}, {"wait": 3}, {"up": "left"}, {"wait": 9},
         {"expect": {"entities": 10}}, {"mouse": [259, 63]}, {"wait": 2}, {"click": "left"}, {"wait": 65},
         {"expect": {"playing": true}}, {"mouse": [259, 63]}, {"wait": 2}, {"click": "left"}, {"wait": 9},
-        {"expect": {"playing": false, "dirty": true, "entities": 10}}, {"key": "ctrl+s"}, {"wait": 7},
+        {"expect": {"playing": false, "dirty": true, "entities": 10}}, {"key": "ctrl+s"}, {"wait": 9},
+        {"key": "ctrl+a"}, {"wait": 2}, {"text": "First Level"}, {"wait": 2}, {"key": "enter"}, {"wait": 7},
         {"expect": {"dirty": false}}, {"wait": 2}
     ])";
     for (const auto& [word, folder] : {std::pair{"PROJECTS", "projects"}, std::pair{"PICTURES", "pictures"}}) {
@@ -70,7 +78,7 @@ TEST_CASE("the small 3D level of the user guide") {
     const Json prefab = read_json(game / "prefabs/robot.json");
     CHECK(prefab["children"].size() == 1);
     CHECK(prefab["children"][0]["components"].contains("PointLight"));
-    const Json scene = read_json(game / "scenes/main.json");
+    const Json scene = read_json(game / "scenes/first-level.json");
     CHECK(scene["version"] == 2);
     REQUIRE(scene["entities"].size() == 8);
     const Json& block = scene["entities"][4]["components"];
@@ -80,5 +88,6 @@ TEST_CASE("the small 3D level of the user guide") {
     CHECK(scene["entities"][7]["components"]["Transform"]["position"] == Json{-3, 0, 2});
 
     // The player runs what the editor saved.
-    CHECK(run_player({path_to_utf8(game), "--frames", "5", "--fixed", "--hidden", "--strict"}) == 0);
+    CHECK(run_player({path_to_utf8(game), "--scene", "scenes/first-level", "--frames", "5", "--fixed", "--hidden",
+                      "--strict"}) == 0);
 }

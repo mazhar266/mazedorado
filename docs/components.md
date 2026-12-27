@@ -68,7 +68,7 @@ Needs a `Sprite` on the same entity.
 | Field | Type | Default | Meaning |
 |---|---|---|---|
 | `text` | string | `""` | UTF-8; `\n` starts a new line. All scripts, see below |
-| `font` | asset `font` | `""` | |
+| `font` | asset `font` | `""` | without a font, 3D projects use a small one inside the program, with the letters of European languages. In 2D projects such a text is not drawn, as in version 2.0, and the log says so |
 | `size` | float | `16` | font height |
 | `pivot` | vec2 | `[0, 0]` | |
 | `wrap_width` | float | `0` | longest line; 0: no wrapping |

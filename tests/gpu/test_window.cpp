@@ -109,6 +109,7 @@ TEST_CASE("window: nothing to draw on while minimised") {
         CommandList& commands = d->begin_frame();
         const Texture target = screen->acquire();
         CHECK(static_cast<bool>(target) == !minimised);
+        CHECK(screen->showing() == !minimised);
         // Not drawing on an acquired picture is allowed.
         if (target && i % 2 == 0) commands.transition(target, State::ColorTarget);
         must(d->end_frame());

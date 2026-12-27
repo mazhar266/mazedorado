@@ -55,6 +55,47 @@ jobs:
           for project in samples/*/project.json; do
             ./maze_player "$(dirname "$project")" --frames 60 --fixed --hidden --strict
           done
+      # Launchers must work in a folder with a space in its name, and from another current directory.
+      - name: Move the package
+        run: |
+          mkdir "with space"
+          mv unpacked/* "with space/my games"
+          test -s "with space/my games/START-HERE.txt"
+      - name: Start the launchers (Linux, macOS)
+        if: runner.os != 'Windows'
+        env:
+          SDL_VIDEODRIVER: dummy
+          SDL_AUDIODRIVER: dummy
+        run: |
+          folder="with space/my games"
+          type=$([ "$RUNNER_OS" = macOS ] && echo command || echo sh)
+          "./$folder/play-warm-by-nightfall.$type" --hidden --fixed --strict --frames 60 --screenshot player.png
+          "./$folder/editor.$type" "$folder/samples/warm-by-nightfall" --hidden --frames 10 --screenshot editor.png
+          "./$folder/benchmark.$type" --window 640x360 --frames 60
+      - name: Start the launchers (Windows)
+        if: runner.os == 'Windows'
+        shell: cmd
+        env:
+          SDL_VIDEODRIVER: dummy
+          SDL_AUDIODRIVER: dummy
+          MAZE_NO_PAUSE: 1
+        run: |
+          call "with space\my games\play-warm-by-nightfall.bat" --hidden --fixed --strict --frames 60 --screenshot player.png
+          call "with space\my games\editor.bat" "with space\my games\samples\warm-by-nightfall" --hidden --frames 10 --screenshot editor.png
+          call "with space\my games\benchmark.bat" --window 640x360 --frames 60
+      - name: Did the launchers work?
+        run: |
+          # On Windows a launcher ends before its program.
+          for picture in player.png editor.png; do
+            for _ in $(seq 120); do test -s "$picture" && break; sleep 1; done
+            test -s "$picture" || { echo "::error::$picture was not made"; exit 1; }
+          done
+          results="with space/my games/benchmark-results"
+          for name in 1-without-window 2-gpu-culling 3-full-screen; do
+            test -s "$results/$name.json"
+            test -s "$results/$name-log.txt"
+          done
+          cat "$results/1-without-window.json"
       - uses: actions/upload-artifact@v6
         with:
           name: package-${{ matrix.name }}

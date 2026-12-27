@@ -219,7 +219,8 @@ void EditorUi::draw_toolbar_3d() {
     if (ImGui::GetContentRegionAvail().x < ImGui::GetFontSize() * 12.0f) return ImGui::NewLine();
     ImGui::Checkbox("Grid", &grid_.visible);
     ImGui::SameLine();
-    ImGui::Checkbox("Colliders", &show_colliders_);
+    ImGui::Checkbox("Colliders", &show_colliders_3d_);
+    ImGui::SetItemTooltip("Show the colliders of all entities, not only of the selection");
 }
 
 void EditorUi::frame_scene_3d() {
@@ -321,7 +322,9 @@ Entity EditorUi::pick_3d(Vec2 mouse) const {
     Entity best;
     int best_layer = 0;
     for (const Entity e : registry.view<Transform>().entities()) {
-        if (!lies_on_screen(registry, e) || !pick_bounds(engine.assets(), registry, e, 18.0f).contains(mouse)) continue;
+        if (!lies_on_screen(registry, e) ||
+            !pick_bounds(engine.assets(), registry, e, 18.0f, engine.default_font()).contains(mouse))
+            continue;
         int layer = 0;
         if (const Sprite* sprite = registry.try_get<Sprite>(e)) layer = std::max(layer, sprite->layer);
         if (const Shape* shape = registry.try_get<Shape>(e)) layer = std::max(layer, shape->layer);
@@ -470,27 +473,33 @@ void EditorUi::handle_scene_mouse_3d(Vec2 origin, float pixels) {
             const Projector projector(view);
             for (const Entity e : registry.view<Transform>().entities()) {
                 const EntityKey key = doc().owner(doc().key_of(e));
-                std::optional<Vec2> middle;
+                Vec2 middle;
+                bool seen = true;
                 if (lies_on_screen(registry, e)) {
-                    middle = pick_bounds(session_->engine().assets(), registry, e, 1.0f).center();
+                    middle =
+                        pick_bounds(session_->engine().assets(), registry, e, 1.0f, session_->engine().default_font())
+                            .center();
                 } else {
                     const Aabb box = queries_->world_bounds(registry, e);
-                    middle = projector.point(box.empty() ? doc().world(doc().key_of(e)).position : box.center());
+                    const std::optional<Vec2> place =
+                        projector.point(box.empty() ? doc().world(doc().key_of(e)).position : box.center());
+                    seen = place.has_value();
+                    middle = place.value_or(Vec2{});
                     // Not the floor below everything: what reaches beyond the rectangle on all sides is not meant.
                     Vec2 first{FLT_MAX, FLT_MAX}, last{-FLT_MAX, -FLT_MAX};
                     for (int i = 0; i < 8 && !box.empty(); ++i) {
                         const std::optional<Vec2> corner =
                             projector.point({(i & 1) != 0 ? box.max.x : box.min.x, (i & 2) != 0 ? box.max.y : box.min.y,
                                              (i & 4) != 0 ? box.max.z : box.min.z});
-                        if (!corner) middle.reset();  // it goes past the camera
+                        if (!corner) seen = false;  // it goes past the camera
                         first = {std::min(first.x, corner.value_or(first).x),
                                  std::min(first.y, corner.value_or(first).y)};
                         last = {std::max(last.x, corner.value_or(last).x), std::max(last.y, corner.value_or(last).y)};
                     }
                     if (first.x < area.x && first.y < area.y && last.x > area.x + area.w && last.y > area.y + area.h)
-                        middle.reset();
+                        seen = false;
                 }
-                if (middle && area.contains(*middle) && std::find(keys.begin(), keys.end(), key) == keys.end())
+                if (seen && area.contains(middle) && std::find(keys.begin(), keys.end(), key) == keys.end())
                     keys.push_back(key);
             }
             doc().set_selection(std::move(keys));
@@ -737,13 +746,13 @@ void EditorUi::draw_scene_overlay_3d(ImDrawList* list, Vec2 origin, Vec2 size, f
         if (lies_on_screen(registry, e)) {
             screen_things = true;
             if (!selected) continue;
-            const Rect box = pick_bounds(assets, registry, e, 18.0f);
+            const Rect box = pick_bounds(assets, registry, e, 18.0f, engine.default_font());
             const ImVec2 a = window({box.x, box.y}), b = window({box.x + box.w, box.y + box.h});
             list->AddRect({a.x - 2.0f, a.y - 2.0f}, {b.x + 2.0f, b.y + 2.0f}, kSelectedColor, 0.0f, 0, 2.0f);
             continue;
         }
         if (selected) queries_->helper_lines(registry, e, aspect, lines(kHelperColor, 1.3f));
-        if (show_colliders_ || marked)
+        if (show_colliders_3d_ || marked)
             queries_->collider_lines(registry, e,
                                      lines(queries_->is_sensor(registry, e) ? kSensorColor : kColliderColor, 1.3f));
         if (Aabb box = marked ? queries_->mesh_bounds(registry, e) : Aabb{}; !box.empty()) {

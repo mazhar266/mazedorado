@@ -159,10 +159,12 @@ TEST_CASE("a new 3D project and scene") {
     CHECK(project["dimension"] == "3d");
     CHECK(project["window"]["scale"] == 1);
     REQUIRE_OK(Project::load(dir.path() / "game"));
-    const Json scene = file(dir.path() / "game/scenes/main.json");
-    CHECK(scene["dimension"] == "3d");
+    CHECK(file(dir.path() / "game/scenes/main.json")["dimension"] == "3d");
+    CHECK(std::filesystem::exists(dir.path() / "game/scripts/character.lua"));
+    CHECK(std::filesystem::exists(dir.path() / "game/scripts/camera.lua"));
     std::string names;
-    for (const Json& entity : scene["entities"])
+    const Json empty_scene = start_scene_3d();
+    for (const Json& entity : empty_scene["entities"])  // File > New 3D scene
         names += entity["name"].get<std::string>() + " ";
     CHECK(names == "camera sun ground environment ");
     // The 2D editor does not offer anything of 3D.

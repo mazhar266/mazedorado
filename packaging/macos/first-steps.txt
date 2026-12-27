@@ -1,0 +1,19 @@
+You need a Mac with Apple silicon (M1 or newer) and macOS 13.3 or newer. This
+package does not run on a Mac with an Intel processor.
+
+The programs are not signed, so macOS refuses to open them after a download.
+Remove its mark once: open the program Terminal, type the next line and a
+space, drop this folder on the window, press Enter.
+
+   xattr -dr com.apple.quarantine
+
+Then double click in this folder. A window of Terminal opens too: leave it.
+
+   Play the 3D game        play-warm-by-nightfall.command
+   Start the editor        editor.command
+
+For commands, type cd and a space in Terminal, drop this folder on it, press
+Enter. Then:
+
+   Open the 3D game        ./editor.command samples/warm-by-nightfall
+   Play another game       ./maze_player samples/platformer

@@ -39,7 +39,7 @@ function Ice:on_update(dt)
     if self.size == self.goal then return end
     self.size = maze.math.approach(self.size, self.goal, dt * 1.6)
     if self.size <= 0.12 then
-        Game.sound("ice_break", self.x, self.y + 0.6, self.z)
+        Game.sound("ice_break", self.x, self.y + 0.6, self.z, 0.75)
         Effects.shards(self.x, self.y + 0.6, self.z, 10)
         Effects.cloud(self.x, self.y + 0.4, self.z, 6, 1.0, 1.6)
         self.entity:destroy()

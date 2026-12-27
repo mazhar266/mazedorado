@@ -1,0 +1,58 @@
+@echo off
+rem Measures the 3D sample game three times with a recorded playthrough, and writes the results to benchmark-results.
+rem Options of maze_player can follow. They replace the ones below, for example --frames 600 for a short try.
+rem With MAZE_NO_PAUSE=1 the window does not wait for a key at the end.
+setlocal DisableDelayedExpansion
+if not exist "%~dp0maze_player.exe" goto missing
+
+set "results=%~dp0benchmark-results"
+mkdir "%results%" 2>nul
+copy /y nul "%results%\writable.tmp" >nul 2>nul
+if exist "%results%\writable.tmp" goto writable
+set "results=%USERPROFILE%\mazedorado-benchmark-results"
+mkdir "%results%" 2>nul
+:writable
+del "%results%\writable.tmp" 2>nul
+set failed=0
+
+echo Three measurements, each a few minutes. Please do not use the computer until they are done.
+
+set "name=1-without-window"
+set "options=--hidden"
+call :measure %*
+
+set "name=2-gpu-culling"
+set "options=--hidden --graphics gpu_culling=true"
+call :measure %*
+
+echo.
+echo The last one fills the screen and plays by itself.
+set "name=3-full-screen"
+set "options=--fullscreen"
+call :measure %*
+
+echo.
+echo Done. The results are in "%results%"
+if not defined MAZE_NO_PAUSE pause
+exit /b %failed%
+
+:measure
+echo.
+echo === %name%
+del "%results%\%name%.json" "%results%\%name%-log.txt" 2>nul
+rem The recording needs a game without saved progress, and must not touch the player's own.
+set "MAZE_PREF_DIR=%TEMP%\mazedorado-benchmark-%RANDOM%%RANDOM%"
+"%~dp0maze_player.exe" "%~dp0samples\warm-by-nightfall" --no-hot-reload --window 1920x1080 --input "%~dp0samples\warm-by-nightfall\tests\win.json" --frames @benchmark_frames@ --benchmark "%results%\%name%.json" %options% %*
+set code=%errorlevel%
+if not exist "%results%\%name%.json" set code=1
+if not "%code%"=="0" set failed=1
+if not "%code%"=="0" echo %name% did not work. The reason is above and in %name%-log.txt.
+copy /y "%MAZE_PREF_DIR%\mazedorado\warm-by-nightfall\log.txt" "%results%\%name%-log.txt" >nul 2>nul
+if exist "%MAZE_PREF_DIR%\mazedorado" rmdir /s /q "%MAZE_PREF_DIR%"
+exit /b 0
+
+:missing
+echo The game was not found beside this file.
+echo Unpack the whole ZIP file first: right click it and choose "Extract All...".
+if not defined MAZE_NO_PAUSE pause
+exit /b 1

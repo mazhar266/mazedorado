@@ -1,0 +1,78 @@
+MAZEDORADO @PROJECT_VERSION@ - START HERE
+=============================
+
+Mazedorado makes and runs 2D and 3D games. Nothing has to be installed: keep
+this folder together and start the programs in it.
+
+@first_steps@
+
+
+PLAY
+----
+Warm by Nightfall is the 3D sample game.
+
+  Keys      W A S D walk, mouse looks, Space jumps, E takes and uses,
+            F or the left button breathes warm air, Escape pauses
+  Gamepad   plug it in at any time
+  Screen    Alt+Enter or F11 switches full screen on and off
+
+The other five games are 2D. The keys of all six are in samples/README.md.
+
+
+MAKE A GAME
+-----------
+1. Start the editor and choose "New project". The new game is a folder;
+   Play (F5) runs it.
+2. Go on with docs/tutorial.md (a 2D game) or docs/tutorial-3d.md (a 3D
+   game), step by step. docs/editor.md shows the editor. docs/lua-api.md and
+   docs/components.md list everything a game can use.
+3. Run your game without the editor:
+      @player_command@ my-game
+
+
+THE FIRST EVENING: TEST AND MEASURE
+-----------------------------------
+Automatic tests check the 3D part, but without real graphics cards. The goal
+is 60 frames per second in 1920 x 1080 on an NVIDIA RTX 3060. For a Mac with
+Apple silicon there is no goal yet: every number helps.
+
+1. Play Warm by Nightfall for ten minutes. Then try, and note what happens:
+   [ ] make the window larger and smaller with the mouse
+   [ ] minimise the window and bring it back
+   [ ] switch to another program and back while the mouse turns the camera
+   [ ] full screen on and off, twice; is the picture sharp?
+   [ ] pull the gamepad out and plug it in again
+2. Close other programs and start the benchmark:
+      @benchmark_command@
+   It plays the whole game by itself three times: without a window, the same
+   with "gpu_culling" (the graphics card decides what is drawn), and in full
+   screen. This takes up to 15 minutes, on a slow computer longer. Your
+   saved game is not touched.
+3. Open the 3D game in the editor, press Play, stop it, and move something
+   with the mouse.
+4. Send back: the folder "benchmark-results", the file log.txt (its place is
+   below), your notes from step 1, and the names of your graphics card, its
+   driver version and your system.
+
+
+WHEN SOMETHING GOES WRONG
+-------------------------
+A message on the screen gives the reason, and the log of the game says more. For
+Warm by Nightfall it is
+   @log_file@
+
+@trouble@
+- To test only the graphics card, run maze_gpu_demo. It shows a turning
+  picture and what the card can do. If it does not start either, the driver
+  is the problem, not the game.
+- The game is slow: choose a lower quality under Settings.
+
+
+WHAT IS IN THIS FOLDER
+----------------------
+maze_player      runs a game        docs      the documentation
+maze_editor      makes a game       samples   six games to play and change
+maze_gpu_demo    tests the card     licenses  licences of all libraries
+maze_model_info  lists what is in a 3D model (.glb, .gltf)
+
+The licence of Mazedorado is in the file LICENSE.

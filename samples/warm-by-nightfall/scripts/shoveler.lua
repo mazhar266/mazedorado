@@ -117,7 +117,7 @@ function Shoveler:on_update(dt)
         self.wait = (self.wait or 0) - dt
         if state == "happy" and self.wait <= 0 then
             self.wait = 0.5
-            Effects.add("puff", self.x, self.y + 1.3, self.z, 0, 1, 0, 0.35, 1.0, 0.5)
+            Effects.steam(self.x, self.y + 1.3, self.z, 2, 0.35, 0, 1, 0, 1.2, 1.0, 15)
         end
         if state == "patrol" and self:sees(hero) then
             self:light(true)
@@ -141,7 +141,7 @@ function Shoveler:on_update(dt)
         self.wait = (self.wait or 0) - dt
         if self.wait <= 0 then
             self.wait = 0.05
-            Effects.add("puff", self.x + fx * 0.7, self.y + 0.2, self.z + fz * 0.7, -fz * Game.random(-2.5, 2.5), 1.6, fx * Game.random(-2.5, 2.5), 0.5, 0.5, -2)
+            Effects.steam(self.x + fx * 0.7, self.y + 0.2, self.z + fz * 0.7, 4, 0.5, 0, 1, 0, 2.6, 0.6, 70)
         end
         if blocked then
             Game.sound("bump", self.x, self.y + 0.5, self.z)

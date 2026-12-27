@@ -9,6 +9,9 @@ local headline = { 255, 206, 122, 255 }
 function Menu:on_start()
     Game.menu = self
     self.parts = {}
+    self.direction, self.repeat_in = { 0, 0 }, 0
+    -- Nobody plays while another window is in front.
+    maze.events.on("window:focus_lost", function() self.lost_focus = true end, self.entity)
 end
 
 -- --- Drawing ----------------------------------------------------------------------------
@@ -66,6 +69,7 @@ end
 function Menu:open(page)
     self:clear()
     self.page = page
+    self.held = true -- a key that is still down from the game or the page before does not count
     maze.input.capture_mouse(false)
 end
 
@@ -92,10 +96,11 @@ function Menu:title()
             self:leave()
         end })
     end
+    items[#items + 1] = { "How to play", function() self:help("title") end }
     items[#items + 1] = { "Settings", function() self:settings("title") end }
     items[#items + 1] = { "Leave", function() maze.quit() end }
-    self:picture("shade", 640, 406 + #items * 24, { size = { 560, 150 + #items * 56 } })
-    self:list(items, 430, 48)
+    self:picture("shade", 640, 384 + #items * 23, { size = { 560, 150 + #items * 54 } })
+    self:list(items, 408, 46)
     local best = maze.save.read("best")
     if type(best) == "table" and tonumber(best.time) then self:words("Best time  " .. Game.clock(best.time), 640, 660, 23, grey) end
 end
@@ -112,12 +117,13 @@ function Menu:pause()
     maze.scene.set_paused(true)
     Game.hud:show(false)
     self:open("pause")
+    self.index = 1
     self:picture("panel", 640, 366, { size = { 560, 470 } })
     self:words("A short rest", 640, 190, 52, headline, "title")
     self:words("Time  " .. Game.clock(Game.time), 640, 242, 23, grey)
     self:list({
         { "Go on", function() self:resume() end },
-        { "How to play", function() self:help() end },
+        { "How to play", function() self:help("pause") end },
         { "Settings", function() self:settings("pause") end },
         { "Back to the last fire", function()
             self:resume()
@@ -133,8 +139,9 @@ function Menu:resume()
     maze.scene.set_paused(false)
 end
 
-function Menu:help()
+function Menu:help(from)
     self:open("help")
+    self.back = from
     self.index = 1
     self:picture("panel", 640, 360, { size = { 900, 560 } })
     self:words("How to play", 640, 128, 48, headline, "title")
@@ -146,7 +153,11 @@ function Menu:help()
         for k, x in ipairs({ 230, 500, 890 }) do self:words(row[k], x, 178 + i * 40, 22, k == 1 and gold or cream, nil, { pivot = { 0, 0.5 } }) end
     end
     self:words("Three breaths melt ice and warm a cold machine.\nA fire bowl gives back all embers.", 640, 496, 22, grey)
-    self:list({ { "Back", function() self:pause() end } }, 580, 50)
+    self:list({ { "Back", function() self:go_back() end } }, 580, 50)
+end
+
+function Menu:go_back()
+    if self.back == "pause" then self:pause() else self:title() end
 end
 
 function Menu:settings(from)
@@ -155,7 +166,7 @@ function Menu:settings(from)
     self.index = 1
     local s = Game.settings
     self:picture("panel", 640, 380, { size = { 640, 520 } })
-    self:words("Settings", 640, 176, 48, headline, "title")
+    self:words("Settings", 640, 174, 48, headline, "title")
     local function number(name, key, low, high)
         return { function() return string.format("%s   < %d >", name, s[key]) end, function() s[key] = s[key] >= high and low or s[key] + 1 end,
             function(d) s[key] = math.floor(maze.math.clamp(s[key] + d, low, high)) end }
@@ -164,19 +175,25 @@ function Menu:settings(from)
         local function flip() s[key] = not s[key] end
         return { function() return name .. "   < " .. (s[key] and "on" or "off") .. " >" end, flip, flip }
     end
+    -- The window keeps its own state: the player can also press F11 or Alt+Enter.
+    local function full_screen()
+        return { function() return "Full screen   < " .. (maze.window.fullscreen() and "on" or "off") .. " >" end,
+            function() Game.set_fullscreen(not maze.window.fullscreen()) end, function() Game.set_fullscreen(not maze.window.fullscreen()) end }
+    end
     local items = { number("Music", "music", 0, 10), number("Sounds", "sound", 0, 10), number("Camera speed", "look", 1, 10), switch("Look upside down", "invert"), switch("Camera shake", "shake") }
     local names = { "low", "medium", "high" }
     local place = { low = 1, medium = 2, high = 3 }
     items[#items + 1] = { function() return "Picture quality   < " .. s.quality .. " >" end, function() s.quality = names[place[s.quality] % 3 + 1] end,
         function(d) s.quality = names[math.max(1, math.min(3, place[s.quality] + d))] end }
+    if maze.window and maze.window.set_fullscreen then items[#items + 1] = full_screen() end
+    items[#items + 1] = switch("Vertical sync", "vsync")
     items[#items + 1] = { "Back", function() self:leave_settings() end }
-    self:list(items, 250, 50, 28)
+    self:list(items, 236, 43, 27)
 end
 
 function Menu:leave_settings()
     Game.save_settings()
-    self.index = 1
-    if self.back == "pause" then self:pause() else self:title() end
+    self:go_back()
 end
 
 function Menu:cold()
@@ -184,6 +201,7 @@ function Menu:cold()
     self.index = 1
     Game.hud:show(false)
     self:picture("shade", 640, 230, { size = { 1100, 360 } })
+    self:picture("shade", 640, 464, { size = { 760, 260 } })
     self:words("Your fire went out", 640, 210, 68, { 190, 214, 255, 255 }, "title")
     self:words(Game.stage > 0 and "Somewhere behind you, a bowl is still burning." or "Good that the stove house is near.", 640, 276, 26)
     self:list({
@@ -224,6 +242,8 @@ end
 -- --- Input ------------------------------------------------------------------------------
 
 function Menu:on_update(dt)
+    if self.page then self.lost_focus = nil end
+    self:read_direction(dt)
     if self.leaving then
         self.leaving = self.leaving - dt
         if self.leaving <= 0 then
@@ -233,7 +253,7 @@ function Menu:on_update(dt)
     elseif self.items then
         self:choose()
     elseif not self.page and Game.mode == "play" and not Game.world.hit_pause then
-        if Controls.pressed("pause") then
+        if Controls.pressed("pause") or self.lost_focus then
             self:pause()
         elseif not maze.input.mouse_captured() and (Controls.pressed("breath") or Controls.pressed("use")) then
             -- After a change of windows a click takes the mouse again.
@@ -242,11 +262,27 @@ function Menu:on_update(dt)
     end
 end
 
+-- Keys, cross and stick choose. After a short while it goes on by itself. self.side and self.down are -1, 0 or 1.
+function Menu:read_direction(dt)
+    local x, y = Controls.menu_direction()
+    self.side, self.down = 0, 0
+    if x == 0 and y == 0 then self.held = false end
+    if x ~= self.direction[1] or y ~= self.direction[2] then
+        self.direction[1], self.direction[2] = x, y
+        self.repeat_in = 0.42
+        if not self.held then self.side, self.down = x, y end
+    elseif not self.held and (x ~= 0 or y ~= 0) then
+        self.repeat_in = self.repeat_in - dt
+        if self.repeat_in <= 0 then
+            self.repeat_in = 0.13
+            self.side, self.down = x, y
+        end
+    end
+end
+
 function Menu:choose()
-    local before = self.index
-    if Controls.pressed("menu_down") then self.index = self.index % #self.items + 1 end
-    if Controls.pressed("menu_up") then self.index = (self.index - 2) % #self.items + 1 end
-    local side = (Controls.pressed("menu_right") and 1 or 0) - (Controls.pressed("menu_left") and 1 or 0)
+    local before, side = self.index, self.side
+    if self.down ~= 0 then self.index = (self.index - 1 + self.down) % #self.items + 1 end
     if side ~= 0 and self.items[self.index][3] then
         self.items[self.index][3](side)
         Game.apply_settings()
@@ -280,7 +316,7 @@ function Menu:choose()
         if self.page == "pause" then
             self:resume()
         elseif self.page == "help" then
-            self:pause()
+            self:go_back()
         elseif self.page == "settings" then
             self:leave_settings()
         end

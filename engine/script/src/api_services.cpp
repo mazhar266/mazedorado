@@ -1,4 +1,4 @@
-// maze.input, audio, timer, events, save, text, time, log, debug, and `require`.
+// maze.window, input, audio, timer, events, save, text, time, log, debug, and `require`.
 #include <algorithm>
 #include <cmath>
 #include <iterator>
@@ -283,6 +283,15 @@ int reset_graphics(Args& a) {
     return a.none();
 }
 
+// --- maze.window ---
+
+int fullscreen(Args& a) { return a.push(a.host.services.state.fullscreen); }
+int set_fullscreen(Args& a) {
+    a.host.services.state.fullscreen = a.boolean(1, "on");
+    return a.none();
+}
+int focused(Args& a) { return a.push(a.host.services.state.focused); }
+
 // --- maze.debug ---
 
 int show_colliders(Args& a) {
@@ -431,6 +440,11 @@ constexpr Binding kGraphics[] = {
     {"maze.graphics.set", set_graphics},
     {"maze.graphics.reset", reset_graphics},
 };
+constexpr Binding kWindow[] = {
+    {"maze.window.fullscreen", fullscreen},
+    {"maze.window.set_fullscreen", set_fullscreen},
+    {"maze.window.focused", focused},
+};
 constexpr Binding kDebug[] = {
     {"maze.debug.show_colliders", show_colliders},
     {"maze.debug.colliders_shown", colliders_shown},
@@ -452,6 +466,7 @@ void add_service_api(sol::state& lua, sol::table& maze) {
     add("time", kTime);
     add_math_api(maze);
     add("graphics", kGraphics);
+    add("window", kWindow);
     add("debug", kDebug);
 
     lua_State* L = lua.lua_state();

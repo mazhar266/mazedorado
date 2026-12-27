@@ -35,6 +35,7 @@ struct World3DServices {
     JobSystem& jobs;
     EventBus& events;
     const Project& project;
+    Json graphics = Json::object();  // settings that win over the project's and those of scripts, see EngineConfig
 };
 
 struct Draw3D {
@@ -79,6 +80,9 @@ public:
     virtual void register_components(ComponentRegistry& components) = 0;
     virtual void register_assets(AssetManager& assets) = 0;  // "model", "material", "image", ...
     virtual Result<std::unique_ptr<World3D>> create_world(const World3DServices& services) = 0;
+    // At most so many frames per second make sense now; 0: showing the picture waits for the screen by itself. It does
+    // not wait without vsync, or while the window is minimised, and the card would work for nothing.
+    virtual double frame_limit() const { return 0.0; }
 };
 
 struct Graphics3DConfig {

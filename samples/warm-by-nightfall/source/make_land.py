@@ -31,7 +31,7 @@ STRIPS = [  # x, z, height, x, z, height, radius
     (3.2, -92.2, 13, -3, -93.8, 14, 2.4),
     (-3, -93.8, 14, -7, -98, 15, 2.7),
     (-18, -98, 15, -22.5, -95.5, 15, 2.3),
-    (-10, -112, 15, -10, -121, 19, 3.6),
+    (-10, -113.2, 15, -10, -119.2, 19, 3.6),
     (3.5, -141, 19, 9, -144, 19, 2.6),
 ]
 GAPS = [((28.5, -86), (21.6, -88.6)), ((10, -91), (3.2, -92.2))]
@@ -144,6 +144,8 @@ def paint(tri, seed, near):
     # Darker in the gorge.
     rock = rock * (0.6 + 0.4 * smooth(-5, 1, c[:, 1]))[:, None]
     white = smooth(0.66, 0.78, n[:, 1] + rng.uniform(-0.05, 0.05, len(n)))
+    if near:  # small steps on the way are snow too
+        white = np.maximum(white, smooth(0.0, -0.8, way_distance(c[:, 0], c[:, 2])) * smooth(0.45, 0.65, n[:, 1]))
     color = rock + white[:, None] * (snow - rock)
     color = color * (1 + rng.uniform(-0.022, 0.022, len(n)))[:, None]
     return np.clip(np.repeat(color, 3, 0), 0, 255), white
@@ -161,10 +163,14 @@ def land():
     x2, z2 = x + rng.uniform(-0.28, 0.28, x.shape) * loose, z + rng.uniform(-0.28, 0.28, x.shape) * loose
     h = np.where(loose > 0, ground(x2, z2), h)
     tri = triangles(x2, z2, h)
-    m = Mesh()
     colors, _ = paint(tri, 2, True)
-    m.add("snow", tri.reshape(-1, 3), colors)
-    write_glb(os.path.join(OUT, "land.glb"), [Node("land", m)])
+    # In tiles, so that only those in the picture, or near a light with shadows, are drawn.
+    colors, tile, nodes = colors.reshape(-1, 3, 3), 27.0, []
+    where = np.floor((tri.mean(1)[:, (0, 2)] - (X0, Z0)) / tile).astype(int)
+    for i, k in np.unique(where, axis=0):
+        here = (where == (i, k)).all(1)
+        nodes.append(Node("land_%d_%d" % (i, k), Mesh().add("snow", tri[here].reshape(-1, 3), colors[here].reshape(-1, 3))))
+    write_glb(os.path.join(OUT, "land.glb"), nodes)
 
     step = 9.0
     x, z = np.meshgrid(np.arange(-420, 421, step), np.arange(-430, 330, step), indexing="ij")

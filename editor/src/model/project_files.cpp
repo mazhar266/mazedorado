@@ -14,6 +14,7 @@
 #include "maze/core/path.hpp"
 #include "maze/platform/files.hpp"
 #include "maze/runtime/project.hpp"
+#include "model/start_files.hpp"
 
 namespace fs = std::filesystem;
 
@@ -226,12 +227,20 @@ Json start_scene_3d() {
             {"entities",
              Json::array({entity("camera", {{"Transform", {{"position", {0, 3, 8}}, {"rotation", {-15, 0, 0}}}},
                                             {"Camera3D", empty}}),
-                          entity("sun", {{"Transform", {{"position", {0, 5, 0}}, {"rotation", {-50, 30, 0}}}},
-                                         {"DirectionalLight", empty}}),
-                          entity("ground", {{"Transform", {{"position", {0, -0.5, 0}}, {"scale", {30, 1, 30}}}},
-                                            {"MeshRenderer", {{"shape", "box"}, {"color", {150, 156, 148, 255}}}},
+                          entity("sun", {{"Transform", {{"position", {0, 5, 0}}, {"rotation", {-42, 38, 0}}}},
+                                         {"DirectionalLight", {{"color", {255, 240, 218, 255}}, {"intensity", 3.2}}}}),
+                          // Large, and in the haze before it ends. Not white, so that new things stand out.
+                          entity("ground", {{"Transform", {{"position", {0, -0.5, 0}}, {"scale", {200, 1, 200}}}},
+                                            {"MeshRenderer", {{"shape", "box"}, {"color", {146, 164, 122, 255}}}},
                                             {"Collider3D", empty}}),
-                          entity("environment", {{"Environment", empty}})})}};
+                          entity("environment", {{"Environment",
+                                                  {{"sky_color", {70, 138, 226, 255}},
+                                                   {"horizon_color", {204, 226, 248, 255}},
+                                                   {"ground_color", {186, 204, 206, 255}},
+                                                   {"fog_color", {204, 226, 248, 255}},
+                                                   {"fog_density", 0.012},
+                                                   {"fog_start", 20},
+                                                   {"exposure", 0.5}}}})})}};
 }
 
 Result<void> create_project(const NewProject& options) {
@@ -257,28 +266,38 @@ Result<void> create_project(const NewProject& options) {
     project.input.axes = {
         {"move_x", {"key:left", "key:a", "pad:dpad_left"}, {"key:right", "key:d", "pad:dpad_right"}, {"pad:left_x"}},
         {"move_y", {"key:up", "key:w", "pad:dpad_up"}, {"key:down", "key:s", "pad:dpad_down"}, {"pad:left_y"}}};
+    std::vector<std::pair<std::string, std::string>> scripts;  // name and text
     if (is_3d) {
-        project.input.axes.push_back({"look_x", {}, {}, {"pad:right_x"}});
-        project.input.axes.push_back({"look_y", {}, {}, {"pad:right_y"}});
+        Result<InputMap> input = InputMap::from_json(Json::parse(playground_input()));
+        if (!input) return Error{input.error()};
+        project.input = std::move(input).value();
+        scripts = {{"character", std::string(character_script())}, {"camera", std::string(camera_script())}};
     }
 
-    const Json manifest = {
-        {"version", 1},
-        {"assets", Json::array({{{"id", "scenes/main"}, {"type", "scene"}, {"path", "scenes/main.json"}}})}};
+    Json assets = Json::array({{{"id", "scenes/main"}, {"type", "scene"}, {"path", "scenes/main.json"}}});
+    for (const auto& [name, text] : scripts)
+        assets.push_back({{"id", "scripts/" + name}, {"type", "script"}, {"path", "scripts/" + name + ".lua"}});
+    const Json manifest = {{"version", 1}, {"assets", assets}};
     const Json camera = {
         {"name", "camera"},
         {"components",
          {{"Transform",
            {{"position", {static_cast<float>(options.width) / 2.0f, static_cast<float>(options.height) / 2.0f}}}},
           {"Camera", Json::object()}}}};
-    const Json scene = is_3d ? start_scene_3d() : Json{{"version", 1}, {"entities", Json::array({camera})}};
+    const std::string scene = is_3d ? std::string(playground_scene())
+                                    : Json{{"version", 1}, {"entities", Json::array({camera})}}.dump(2) + "\n";
 
     std::error_code error;
-    for (const char* file : {"assets.json", "scenes/main.json"})
+    std::vector<std::string> files = {"assets.json", "scenes/main.json"};
+    for (const auto& [name, text] : scripts)
+        files.push_back("scripts/" + name + ".lua");
+    for (const std::string& file : files)
         if (fs::exists(options.dir / file, error))
             return Error{path_to_utf8(options.dir) + " already contains " + file + ". Choose an empty folder."};
     if (Result<void> r = write_text(options.dir / "assets.json", manifest.dump(2) + "\n"); !r) return r;
-    if (Result<void> r = write_text(options.dir / "scenes" / "main.json", scene.dump(2) + "\n"); !r) return r;
+    if (Result<void> r = write_text(options.dir / "scenes" / "main.json", scene); !r) return r;
+    for (const auto& [name, text] : scripts)
+        if (Result<void> r = write_text(options.dir / "scripts" / (name + ".lua"), text); !r) return r;
     return project.save();  // last: its presence makes the folder a project
 }
 
@@ -422,7 +441,31 @@ Result<AssetId> create_text_asset(AssetManager& assets, const std::string& type,
     return register_file(assets, id, type, path);
 }
 
-std::string script_template(std::string_view name) {
+Result<AssetId> need_character_script(AssetManager& assets, Project& project) {
+    const Result<InputMap> wanted = InputMap::from_json(Json::parse(playground_input()));
+    if (!wanted) return Error{wanted.error()};
+    InputMap input = project.input;
+    const auto add = [](auto& list, const auto& from, std::string_view name) {
+        const auto named = [&](const auto& binding) { return binding.name == name; };
+        if (std::any_of(list.begin(), list.end(), named)) return false;
+        list.push_back(*std::find_if(from.begin(), from.end(), named));
+        return true;
+    };
+    bool changed = add(input.actions, wanted.value().actions, "jump");
+    for (const char* axis : {"move_x", "move_z"})
+        changed = add(input.axes, wanted.value().axes, axis) || changed;
+    if (changed) {
+        Project next = project;
+        next.input = std::move(input);
+        if (Result<void> saved = next.save(); !saved) return Error{saved.error()};
+        project = std::move(next);
+    }
+    const AssetId id("scripts/character");
+    if (const AssetInfo* info = assets.info(id); info && info->type == "script") return id;
+    return create_text_asset(assets, "script", "character", ".lua", character_script());
+}
+
+std::string script_template(std::string_view name, Dimension dimension) {
     std::string table;
     bool upper = true;
     for (const char c : make_slug(name)) {
@@ -434,6 +477,20 @@ std::string script_template(std::string_view name) {
         upper = false;
     }
     if (table.empty() || (table[0] >= '0' && table[0] <= '9')) table = "Script" + table;
+    if (dimension == Dimension::Three)
+        return "-- Turns the entity slowly. Everything that scripts can do is in docs/lua-api.md.\n"
+               "local " +
+               table +
+               " = {\n    -- Shown in the editor. Each entity can have its own values.\n"
+               "    properties = { speed = 90 }, -- degrees per second\n}\n\n"
+               "function " +
+               table +
+               ":on_start()\nend\n\n"
+               "function " +
+               table +
+               ":on_update(dt)\n    self.entity:turn(0, 1, 0, self.properties.speed * dt)\nend\n\n"
+               "return " +
+               table + "\n";
     return "local " + table +
            " = {\n    -- Shown in the editor. Each entity can have its own values.\n"
            "    properties = { speed = 100 },\n}\n\n"

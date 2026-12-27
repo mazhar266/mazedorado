@@ -26,6 +26,7 @@ struct Project {
     std::string name;                // window title
     std::string id;                  // a-z 0-9 _ -, names the preference folder; do not change after release
     std::string organization = "mazedorado";
+    std::string icon;                // PNG for the window, relative to dir; only in version 2; empty: the engine's
     ProjectWindow window;
     Color clear_color{0, 0, 0, 255};
     double step_hz = 60.0;

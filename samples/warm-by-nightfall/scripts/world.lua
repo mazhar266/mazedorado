@@ -17,6 +17,18 @@ local skies = {
     { pitch = -34, sun = { 150, 184, 255 }, power = 1.1, sky = { 16, 26, 70 }, horizon = { 50, 72, 124 }, fog = { 40, 56, 100 }, ambient = 0.85, dense = 0.0035 },
 }
 
+local snow = {
+    rate = 560, burst = 1500, max_particles = 5000, box = { 36, 15, 36 }, direction = { 0.35, -1, 0.3 }, spread = 14, speed = 1.9, speed_random = 0.4,
+    lifetime = 4.8, lifetime_random = 0.35, size_start = 0.075, size_end = 0.075, size_random = 0.55, lit = true, intensity = 1.5,
+    color_start = { 246, 249, 255, 255 }, color_end = { 246, 249, 255, 255 }, fade_in = 0.12, softness = 0.05,
+}
+-- What a gust drives over the ledge.
+local blown_snow = {
+    active = false, rate = 420, max_particles = 900, box = { 26, 8, 14 }, direction = { 0, -0.06, 1 }, spread = 4, speed = 17, speed_random = 0.35,
+    lifetime = 0.9, lifetime_random = 0.4, size_start = 0.07, size_end = 0.05, size_random = 0.5, stretch = 0.05, lit = true, intensity = 1.5,
+    color_start = { 246, 249, 255, 220 }, color_end = { 246, 249, 255, 0 }, fade_in = 0.15, softness = 0.1,
+}
+
 -- Where Fenn wakes up again after a fire, and where he looks.
 local places = {
     [0] = { 0, 0.02, 6.5, 0 }, { 0, 0.02, -1.6, 0 }, { 2.8, 0.02, -48, -60 }, { 29.5, 3.02, -66.6, -60 }, { -5.4, 15.02, -101.4, 90 },
@@ -44,14 +56,9 @@ function World:on_start()
     self.stars, self.aurora = maze.find("stars"), maze.find("aurora")
     self.sky = { from = skies[Game.stage], to = skies[Game.stage], t = 1 }
     self:paint_sky()
-    self.air, self.clock, self.shadow_wait = {}, 0, 0
-    for i, model in ipairs({ "a", "b" }) do
-        for k = 0, 7 do
-            local e = maze.create({ name = "snowfall", components = { Transform = {}, MeshRenderer = { model = "models/snowfall_" .. model, cast_shadows = false, receive_shadows = false } } })
-            self.air[#self.air + 1] = { entity = e, kind = i, ox = k % 2, oy = math.floor(k / 2) % 2, oz = math.floor(k / 4) }
-        end
-    end
-    self.drift = { { 0, 0, 0 }, { 0, 0, 0 } }
+    self.shadow_wait = 0
+    self.snow = maze.create({ name = "snow", components = { Transform = {}, ParticleEmitter3D = snow } })
+    self.blown = maze.create({ name = "blown_snow", components = { Transform = {}, ParticleEmitter3D = blown_snow } })
     self.first = true
     maze.audio.play_music("music/village_of_snow", { fade = 1.5, volume = 0.8 })
     maze.audio.play("music/wind", { loop = true, volume = 0.35 })
@@ -102,6 +109,7 @@ function World:new_game()
         Game.hud:letterbox(false)
         Game.camera:follow(1.2)
         Game.frozen = false
+        Game.hud:say(Controls.how_to_move(), 7)
     end)
 end
 
@@ -172,27 +180,25 @@ function World:on_late_update(dt)
     self:snowfall(dt)
 end
 
--- Two kinds of flakes in cubes of 16 metres around the camera. What leaves on one side comes back on the other.
+-- Flakes appear in a large box around the camera. When it jumps to another place, a burst fills the air there.
 function World:snowfall(dt)
-    local cx, cy, cz = Game.camera.entity:position()
-    local gust = Game.gust or 0
-    self.clock = self.clock + dt
-    local sway = math.sin(self.clock * 0.7) * 0.4
-    local speeds = { { 0.7 + sway, -1.5, 0.5 + gust * 13 }, { 1.1 - sway, -2.3, 0.8 + gust * 17 } }
-    for i, d in ipairs(self.drift) do
-        for k = 1, 3 do d[k] = (d[k] + speeds[i][k] * dt) % 16 end
+    local x, y, z = Game.camera.entity:position()
+    local from = self.snow_at or { x, y, z, 0, 0 }
+    local dx, dz = x - from[1], z - from[3]
+    if dx * dx + dz * dz > 9 then
+        self.snow:set("ParticleEmitter3D", { trigger = self.snow:get("ParticleEmitter3D", "trigger") + 1 })
+        dx, dz = 0, 0
     end
-    for _, part in ipairs(self.air) do
-        local d = self.drift[part.kind]
-        local x = math.floor((cx - d[1]) / 16) * 16 + d[1] + part.ox * 16
-        local y = math.floor((cy - d[2]) / 16) * 16 + d[2] + part.oy * 16
-        local z = math.floor((cz - d[3]) / 16) * 16 + d[3] + part.oz * 16
-        if part.x and math.abs(x - part.x) + math.abs(y - part.y) + math.abs(z - part.z) < 4 then
-            part.entity:set_position(x, y, z)
-        else
-            part.entity:teleport(x, y, z)
-        end
-        part.x, part.y, part.z = x, y, z
+    -- A little ahead of a camera that moves, because it leaves the older flakes behind.
+    local ahead_x = maze.math.damp(from[4], dx / dt * 1.6, 2, dt)
+    local ahead_z = maze.math.damp(from[5], dz / dt * 1.6, 2, dt)
+    self.snow_at = { x, y, z, ahead_x, ahead_z }
+    self.snow:teleport(x + ahead_x, y + 3, z + ahead_z)
+    self.blown:teleport(x, y, z - 5)
+    local gust = (Game.gust or 0) > 0
+    if gust ~= self.gusting then
+        self.gusting = gust
+        self.blown:set("ParticleEmitter3D", { active = gust })
     end
 end
 
@@ -251,6 +257,10 @@ end
 function World:light_up(stage, at_once)
     for i, entity in ipairs(maze.find_all("stage_" .. stage)) do
         local function on()
+            if entity:has("ParticleEmitter3D") then
+                entity:set("ParticleEmitter3D", { active = true })
+                return
+            end
             local model = string.gsub(entity:get("MeshRenderer", "model"), "models/", "")
             entity:set("MeshRenderer", { materials = lit_materials[model] })
             if entity:has_tag("lamp") then entity:find("light"):set("PointLight", { intensity = 7 }) end
@@ -265,7 +275,7 @@ function World:reach(stage)
     Game.stage = stage
     maze.log.info("fire", stage, "burns")
     Game.hero:warm_up(Game.embers)
-    Game.sound_here("chime_stage", 0.9)
+    Game.sound_here("chime_stage", 0.7)
     self:light_up(stage)
     self:change_sky(stage, 5)
     self:save_progress()
@@ -484,7 +494,7 @@ function World:finale()
     Game.hud:show(false)
     Game.hud:letterbox(true)
     Game.hud:say("", 0)
-    Game.sound_here("chime_stage", 1)
+    Game.sound_here("chime_stage", 0.75)
     maze.audio.stop_music(1.5)
     local hero = Game.hero
     Game.camera:show(-5.2, 20.6, -131.2, -10, 21.0, -139.5, 1.2, 0.2)
@@ -506,7 +516,7 @@ function World:ending_step(dt)
     end
     for i = 0, 4 do
         if at(4 + i * 2.4) then
-            maze.audio.play("sounds/" .. (i % 2 == 0 and "tower_bell" or "tower_bell_high"), { x = -10, y = 38, z = -145, volume = 1, min_distance = 30, max_distance = 400 })
+            maze.audio.play("sounds/" .. (i % 2 == 0 and "tower_bell" or "tower_bell_high"), { x = -10, y = 38, z = -145, volume = 0.65, min_distance = 30, max_distance = 400 })
         end
     end
     if at(5.6) then

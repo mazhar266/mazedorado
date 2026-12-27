@@ -53,7 +53,9 @@ struct RuntimeState {
     bool paused = false;
     bool quit = false;
     bool show_colliders = false;
+    bool fullscreen = false;              // the runtime changes the window after the step
 
+    bool focused = true;                  // the window has the focus
     double time = 0.0;                    // seconds of steps since the scene started, without paused time
     double step_seconds = 1.0 / 60.0;
     double fps = 0.0;

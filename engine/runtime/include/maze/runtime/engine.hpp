@@ -7,6 +7,7 @@
 #include <optional>
 #include <string>
 
+#include "maze/core/json.hpp"
 #include "maze/core/result.hpp"
 #include "maze/render2d/renderer.hpp"
 #include "maze/runtime/project.hpp"
@@ -48,6 +49,9 @@ struct EngineConfig {
     AssetId start_scene = {};  // replaces the project's start scene when set
     std::optional<std::string> window_title = {};  // editor
     std::optional<Vec2> window_size = {};  // editor; does not change the virtual resolution
+    std::optional<bool> fullscreen =
+        {};  // instead of the project's setting. In edit mode the window never fills the screen
+    Json graphics = Json::object();  // wins over "graphics" of the project and over scripts; only for 3D projects
     Graphics3DFactory graphics_3d = {};  // for tests, instead of create_graphics_3d; used only by 3D projects
 };
 
@@ -101,6 +105,8 @@ public:
     Registry& registry();  // same as scenes().registry()
     PhysicsWorld& physics();
     World3D* world_3d();  // nullptr in 2D projects
+    // For texts without a font, in 3D projects. nullptr in 2D projects: version 2.0 did not draw such texts.
+    const Font* default_font() const;
     AudioSystem& audio();
     ScriptSystem& scripts();
     RuntimeState& state();

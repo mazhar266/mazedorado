@@ -2,6 +2,14 @@
 local Game = require("scripts/game")
 local Body = {}
 
+-- 0 to 1: how much of him the camera sees. The camera asks for less when it is very close.
+function Body:fade(part)
+    local alpha = math.floor(80 + 175 * part + 0.5)
+    if alpha == (self.alpha or 255) then return end
+    self.alpha = alpha
+    self.entity:set("MeshRenderer", { color = { 255, 255, 255, alpha } })
+end
+
 function Body:on_animation_event(name)
     if name == "step" and Game.hero then
         Game.hero:step()

@@ -277,6 +277,29 @@ Messages between scripts. Handlers end when the scene changes, and with `owner` 
 | `off(handler)` | | |
 | `emit(name, ...)` | | calls all handlers at once with the arguments |
 
+The engine sends two events itself, at the start of a step and also while the game is paused:
+
+| Event | When |
+|---|---|
+| `"window:focus_lost"` | the player went to another window. All keys are released then, and `maze.input.capture_mouse` has ended |
+| `"window:focus_gained"` | the player came back |
+
+```lua
+maze.events.on("window:focus_lost", function() maze.scene.set_paused(true) end)
+```
+
+## maze.window
+
+| Function | Returns | Notes |
+|---|---|---|
+| `fullscreen()` | bool | does the game fill the screen? The player can change it at any time with Alt+Enter or F11, so ask again whenever a menu shows it |
+| `set_fullscreen(on)` | | fills the screen, or goes back to the old size and place. The window changes after the step, `fullscreen()` at once. It stays when the scene changes |
+| `focused()` | bool | `false` while the player uses another window. Always `true` in tests and replays |
+
+Call `set_fullscreen` when the player chooses it in a menu, or when a saved game has such a choice. Without a choice leave it alone, because the project and the options of `maze_player` give the first value. In the editor the function only changes the value, not the window.
+
+Vertical sync belongs to the [graphics settings](#graphics-settings) of 3D projects: `maze.graphics.set({ vsync = false })`. `maze.graphics.get().vsync` is `nil` until something has set it, and that means on.
+
 ## maze.save
 
 Saved games are JSON files in the user's preference folder for this game. A slot name has 1 to 64 letters, digits, `_` or `-`, and cannot be a path; another name raises an error.
@@ -549,7 +572,13 @@ end
 
 ### A third person game
 
-A character that walks where the camera looks, runs, jumps and turns smoothly, and a camera that the mouse moves around it and that does not go through walls. The scene has three entities: `hero` with a `CharacterController3D` and the first script, its child `body` with `MeshRenderer` and `Animator`, and `camera` with `Camera3D` and the second script. `project.json` needs the actions `jump`, `look` and `menu` and the axes `move_x` and `move_z`, where forward is negative.
+A character that walks where the camera looks, runs, jumps and turns smoothly, and a camera that the mouse moves around it and that does not go through walls. The [3D tutorial](tutorial-3d.md) builds a game like this step by step, without a model file. The scene has three entities:
+
+- `hero` with a `Transform`, a `CharacterController3D` and the first script. It also needs an `id`, for example `"id": "hero"`, so that `body` can name it as its parent
+- `body` with `"parent": "hero"`, a `Transform` and a `MeshRenderer`. **A model** has its feet at 0, 0, 0 and needs no more. A model with the animations `idle`, `walk`, `run` and `jump` also gets an `Animator`. **Without a model**, use `"shape": "capsule"`, `"scale": [0.6, 0.9, 0.6]` and `"position": [0, 0.9, 0]`, because the middle of a shape is at its position and the position of a character is between its feet
+- `camera` with a `Transform`, a `Camera3D` and the second script
+
+`project.json` needs the actions `jump`, `look` and `menu` and the axes `move_x` and `move_z`, where forward is negative.
 
 ```lua
 -- scripts/hero.lua
@@ -567,20 +596,23 @@ function Hero:on_update(dt)
     if self.entity:on_ground() then
         if input.pressed("jump") then
             y = p.jump
-            self.body:play("jump", { loop = false })
+            self.body:play("jump", { loop = false })  -- needs an Animator
         else
-            self.body:play("idle", { blend_with = { "walk", "run" } })
+            self.body:play("idle", { blend_with = { "walk", "run" } })  -- needs an Animator
         end
     end
     self.entity:set_velocity(x * p.speed, y, z * p.speed)
     self.body:face(x, 0, z, p.turn * dt)
 
+    -- The next two lines mix the animations and need an Animator, too.
     self.pace = maze.math.damp(self.pace or 0, maze.math.length(x, z) * 2, 10, dt)
     self.body:set_blend(self.pace)
 end
 
 return Hero
 ```
+
+Without an `Animator`, leave out the lines with `play` and `set_blend`. They would stop the script with an error such as `entity "body" has no Animator`.
 
 ```lua
 -- scripts/camera.lua

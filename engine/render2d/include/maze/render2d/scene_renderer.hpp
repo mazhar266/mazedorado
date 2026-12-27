@@ -15,12 +15,12 @@ void update_cameras(Registry& registry, Vec2 viewport, float dt);
 CameraView active_camera_view(const Registry& registry, Vec2 viewport, float alpha);
 
 // Sorts, skips what is outside the view, and draws to the current target. alpha is FixedTimestep::alpha().
-// Assets that are not loaded yet are skipped.
+// Assets that are not loaded yet are skipped. Texts without a font use `default_font`, or are not drawn without it.
 void render_scene(Renderer2D& renderer, AssetManager& assets, const Registry& registry, const CameraView& view,
-                  float alpha);
+                  float alpha, const Font* default_font = nullptr);
 
 // Upright world bounds of what the entity draws, tilemap included; empty when nothing. For picking in the editor.
 // In screen units for entities in screen space.
-Rect entity_bounds(AssetManager& assets, const Registry& registry, Entity e);
+Rect entity_bounds(AssetManager& assets, const Registry& registry, Entity e, const Font* default_font = nullptr);
 
 }  // namespace maze

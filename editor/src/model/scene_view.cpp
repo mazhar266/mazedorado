@@ -76,10 +76,10 @@ float marker_size(const Registry& registry, Entity e, const ViewCamera& camera) 
     return in_screen_space(registry, e) ? 18.0f : 18.0f / camera.view().zoom;
 }
 
-Rect pick_bounds(AssetManager& assets, const Registry& registry, Entity e, float marker) {
+Rect pick_bounds(AssetManager& assets, const Registry& registry, Entity e, float marker, const Font* default_font) {
     const Transform* transform = registry.try_get<Transform>(e);
     if (!transform) return {};
-    if (const Rect drawn = entity_bounds(assets, registry, e); !drawn.empty()) return drawn;
+    if (const Rect drawn = entity_bounds(assets, registry, e, default_font); !drawn.empty()) return drawn;
     const std::vector<Vec2> outline = collider_outline(registry, e);
     if (!outline.empty()) {
         Vec2 low = outline.front(), high = outline.front();
@@ -93,7 +93,8 @@ Rect pick_bounds(AssetManager& assets, const Registry& registry, Entity e, float
     return {place.x - marker / 2.0f, place.y - marker / 2.0f, marker, marker};
 }
 
-Entity pick(AssetManager& assets, const Registry& registry, const ViewCamera& camera, Vec2 panel) {
+Entity pick(AssetManager& assets, const Registry& registry, const ViewCamera& camera, Vec2 panel,
+            const Font* default_font) {
     const Vec2 world = camera.to_world(panel);
     using Order = std::tuple<bool, bool, int, float, std::uint32_t>;  // same order as drawing, tilemaps lowest
     Entity best;
@@ -101,7 +102,8 @@ Entity pick(AssetManager& assets, const Registry& registry, const ViewCamera& ca
     for (const Entity e : registry.view<Transform>().entities()) {
         const DrawKey key = draw_key(registry, e);
         const bool screen = key.drawn && key.space == Space::Screen;
-        if (!pick_bounds(assets, registry, e, marker_size(registry, e, camera)).contains(screen ? panel : world))
+        if (!pick_bounds(assets, registry, e, marker_size(registry, e, camera), default_font)
+                 .contains(screen ? panel : world))
             continue;
         const bool map_only = !key.drawn && registry.has<Tilemap>(e);
         const Order order{!map_only, screen, key.layer, world_transform(registry, e).position.z, e.index};
@@ -113,7 +115,7 @@ Entity pick(AssetManager& assets, const Registry& registry, const ViewCamera& ca
 }
 
 std::vector<Entity> pick_rect(AssetManager& assets, const Registry& registry, const ViewCamera& camera, Vec2 from,
-                              Vec2 to) {
+                              Vec2 to, const Font* default_font) {
     const auto rect = [](Vec2 a, Vec2 b) {
         return Rect{std::min(a.x, b.x), std::min(a.y, b.y), std::abs(a.x - b.x), std::abs(a.y - b.y)};
     };
@@ -121,7 +123,7 @@ std::vector<Entity> pick_rect(AssetManager& assets, const Registry& registry, co
     std::vector<Entity> found;
     for (const Entity e : registry.view<Transform>().entities()) {
         const Rect& area = in_screen_space(registry, e) ? panel : world;
-        const Rect bounds = pick_bounds(assets, registry, e, 1.0f);
+        const Rect bounds = pick_bounds(assets, registry, e, 1.0f, default_font);
         if (!area.overlaps(bounds)) continue;
         const bool inside =
             area.contains({bounds.x, bounds.y}) && area.contains({bounds.x + bounds.w, bounds.y + bounds.h});

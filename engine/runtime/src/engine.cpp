@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <cmath>
 #include <format>
+#include <unordered_set>
 #include <utility>
 #include <vector>
 
@@ -25,6 +26,7 @@
 #include "maze/platform/window.hpp"
 #include "maze/render2d/animation.hpp"
 #include "maze/render2d/components.hpp"
+#include "maze/render2d/default_font.hpp"
 #include "maze/render2d/scene_renderer.hpp"
 #include "maze/scene/scene_manager.hpp"
 #include "maze/script/script_system.hpp"
@@ -44,12 +46,28 @@ struct SceneCopy {
     bool show_colliders = false;
 };
 
+Result<void> set_window_icon(Window& window, const Project& project) {
+    const Result<std::filesystem::path> file = join_inside(project.dir, project.icon);
+    if (!file) return Error{file.error()};
+    const Result<Bytes> data = read_bytes(file.value());
+    if (!data) return Error{data.error()};
+    const Result<Image> image = decode_image(data.value().data(), data.value().size());
+    if (!image) return Error{image.error()};
+    window.set_icon(image.value().rgba, image.value().width, image.value().height);
+    return {};
+}
+
 }  // namespace
 
 struct Engine::Impl {
     Project project;
     EngineMode mode = EngineMode::Edit;
     bool one_step_per_frame = false;
+    // Full screen as scripts see it (state.fullscreen) and the window. They follow each other, except when the window
+    // belongs to the editor or is hidden: then scripts only change the value.
+    bool window_follows = false;
+    bool fullscreen_asked = false;  // what the window was told last
+    bool fullscreen_seen = false;  // what it said last
     std::uint64_t draw_every = 1;
 
     // Destroyed from the last to the first: what uses a service goes before the service.
@@ -60,6 +78,7 @@ struct Engine::Impl {
     std::unique_ptr<Graphics3D> graphics_3d;  // in 3D projects; otherwise sdl_renderer
     std::unique_ptr<Renderer2D> sdl_renderer;
     Renderer2D* renderer = nullptr;  // the one of the two that is used
+    std::unique_ptr<Font> default_font;  // in 3D projects
     std::unique_ptr<AudioSystem> audio;
     std::unique_ptr<AssetManager> assets;
     ComponentRegistry components;
@@ -79,6 +98,7 @@ struct Engine::Impl {
     bool quit = false;
     bool step_requested = false;
     std::uint64_t frames = 0;
+    std::unordered_set<Entity> without_font;  // texts that were reported; a new scene starts again
     std::optional<SceneCopy> copy;  // what stop() brings back
 
     double fps_seconds = 0.0;
@@ -121,6 +141,7 @@ struct Engine::Impl {
     }
 
     void scene_loaded() {
+        without_font.clear();
         state.time = 0.0;
         state.paused = false;
         timestep.reset();
@@ -141,6 +162,7 @@ struct Engine::Impl {
         if (world_3d) world_3d->reset();
         scripts->reset();
         input->clear();
+        if (!window_follows) state.fullscreen = project.window.fullscreen;
         state.paused = false;
         state.time = 0.0;
         step_requested = false;
@@ -245,6 +267,33 @@ struct Engine::Impl {
         input->set_mouse_mapping({screen.x, screen.y}, {size.x / screen.w, size.y / screen.h});
     }
 
+    // The player, the system or a key of Window can change it, too.
+    void read_window_state() {
+        state.focused = window->focused();
+        if (!window_follows || window->fullscreen() == fullscreen_seen) return;
+        fullscreen_seen = !fullscreen_seen;
+        state.fullscreen = fullscreen_asked = fullscreen_seen;
+    }
+
+    void apply_fullscreen() {
+        if (!window_follows || state.fullscreen == fullscreen_asked) return;
+        const bool done = window->set_fullscreen(state.fullscreen);
+        fullscreen_seen = window->fullscreen();
+        // On some systems it takes longer: then the answer comes with a later event.
+        fullscreen_asked = state.fullscreen = done ? state.fullscreen : fullscreen_seen;
+    }
+
+    void limit_frame_rate() const {
+        if (one_step_per_frame) return;
+        if (graphics_3d) {
+            const double limit = graphics_3d->frame_limit();
+            const double rest = limit > 0.0 ? 1.0 / limit - clock.elapsed() : 0.0;
+            if (rest > 0.0) SDL_DelayPrecise(static_cast<Uint64>(rest * 1e9));
+        }
+        // Without vsync, or with a hidden window, do not use a whole processor core for thousands of frames.
+        if (clock.elapsed() < 0.001) SDL_Delay(1);
+    }
+
     // Drawing is what starts to load assets that are not preloaded, and scripts can notice when a model is there. So a
     // frame that is not drawn asks for the same ones: the pictures and fonts of all components, and every asset of
     // those that can be seen. Other systems load what they use themselves.
@@ -279,6 +328,15 @@ struct Engine::Impl {
         }
     }
 
+    void report_missing_fonts() {
+        registry().view<Text>().each([&](Entity e, const Text& text) {
+            if (!text.visible || text.text.empty() || !text.font.empty() || !without_font.insert(e).second) return;
+            const Name* name = registry().try_get<Name>(e);
+            log::warn("entity \"{}\": a Text without a font is not drawn",
+                      name && !name->value.empty() ? name->value : std::format("#{}", e.index));
+        });
+    }
+
     void draw() {
         MAZE_PROFILE_SCOPE("draw");
         renderer->begin_frame(project.clear_color);
@@ -299,7 +357,8 @@ struct Engine::Impl {
                             state.show_colliders});
         }
         const CameraView view = view_override && !is_3d ? *view_override : scene_view(viewport, alpha);
-        render_scene(*renderer, *assets, registry(), view, alpha);
+        render_scene(*renderer, *assets, registry(), view, alpha, default_font.get());
+        if (!default_font && mode == EngineMode::Play) report_missing_fonts();
         if (state.show_colliders && !is_3d) {
             renderer->set_view(view);
             physics->debug_draw(*renderer);
@@ -367,16 +426,28 @@ Result<std::unique_ptr<Engine>> Engine::create(const EngineConfig& config, const
     window_config.width = std::max(1, static_cast<int>(std::lround(size.x)));
     window_config.height = std::max(1, static_cast<int>(std::lround(size.y)));
     window_config.resizable = p.window.resizable;
-    window_config.fullscreen = p.window.fullscreen && !config.hidden_window;
+    e.state.fullscreen = config.fullscreen.value_or(p.window.fullscreen);
+    e.window_follows = config.mode == EngineMode::Play && !config.hidden_window;
+    window_config.fullscreen = e.state.fullscreen && e.window_follows;
     window_config.hidden = config.hidden_window;
+    window_config.app_id = config.mode == EngineMode::Play ? p.organization + "." + p.id : "mazedorado.editor";
     Result<std::unique_ptr<Window>> window = Window::create(window_config);
     if (!window) return Error{window.error()};
     e.window = std::move(window).value();
+    if (!p.icon.empty() && config.mode == EngineMode::Play) {
+        if (const Result<void> done = set_window_icon(*e.window, p); !done)
+            log::warn("project.json: icon: {}", done.error());
+    }
+    e.fullscreen_asked = e.state.fullscreen;
+    e.fullscreen_seen = e.window->fullscreen();
+    e.window->set_fullscreen_keys(e.window_follows);
 
     e.input = std::make_unique<Input>();
     if (Result<void> r = e.input->set_map(p.input); !r) return Error{r.error()};
 
     RendererConfig renderer_config{p.window.width, p.window.height, p.window.vsync && !config.one_step_per_frame};
+    if (!config.graphics.empty() && p.dimension != Dimension::Three)
+        return Error{"graphics settings are only for 3D projects"};
     if (p.dimension == Dimension::Three) {
         const Graphics3DConfig graphics_config{*e.window, *e.jobs, renderer_config, config.hidden_window};
         Result<std::unique_ptr<Graphics3D>> graphics =
@@ -384,6 +455,9 @@ Result<std::unique_ptr<Engine>> Engine::create(const EngineConfig& config, const
         if (!graphics) return Error{"the project is 3D, and 3D graphics could not be started: " + graphics.error()};
         e.graphics_3d = std::move(graphics).value();
         e.renderer = &e.graphics_3d->renderer_2d();
+        Result<std::unique_ptr<Font>> font = e.renderer->create_font(default_font_file());
+        if (!font) return Error{font.error()};
+        e.default_font = std::move(font).value();
     } else {
         Result<std::unique_ptr<Renderer2D>> renderer = create_renderer(*e.window, renderer_config);
         if (!renderer) return Error{renderer.error()};
@@ -422,7 +496,7 @@ Result<std::unique_ptr<Engine>> Engine::create(const EngineConfig& config, const
     e.physics = std::make_unique<PhysicsWorld>(e.registry(), *e.assets, p.physics);
     if (e.graphics_3d) {
         Result<std::unique_ptr<World3D>> world =
-            e.graphics_3d->create_world({e.registry(), *e.assets, *e.jobs, e.events, p});
+            e.graphics_3d->create_world({e.registry(), *e.assets, *e.jobs, e.events, p, config.graphics});
         if (!world) return Error{"the 3D world could not be started: " + world.error()};
         e.world_3d = std::move(world).value();
     }
@@ -461,12 +535,14 @@ bool Engine::frame() {
 
     e.update_mouse_mapping();
     if (!e.window->poll_events(*e.input, e.event_hook)) e.quit = true;
+    e.read_window_state();
     {
         MAZE_PROFILE_SCOPE("assets");
         e.jobs->pump_main();
         e.assets->update();
     }
     e.run_steps(seconds);
+    e.apply_fullscreen();
     if (e.mode == EngineMode::Play) e.audio->update(e.registry());
     const bool drawn = e.draw_every != 0 && e.frames % e.draw_every == 0;
     if (drawn || !e.screenshot.empty())
@@ -474,8 +550,7 @@ bool Engine::frame() {
     else
         e.request_drawn_assets();
     ++e.frames;
-    // Without vsync, or with a hidden window, do not use a whole processor core for thousands of frames.
-    if (!e.one_step_per_frame && e.clock.elapsed() < 0.001) SDL_Delay(1);
+    e.limit_frame_rate();
     profiler.end_frame();
     return !e.quit && !e.state.quit;
 }
@@ -539,6 +614,7 @@ SceneManager& Engine::scenes() { return *impl_->scenes; }
 Registry& Engine::registry() { return impl_->scenes->registry(); }
 PhysicsWorld& Engine::physics() { return *impl_->physics; }
 World3D* Engine::world_3d() { return impl_->world_3d.get(); }
+const Font* Engine::default_font() const { return impl_->default_font.get(); }
 AudioSystem& Engine::audio() { return *impl_->audio; }
 ScriptSystem& Engine::scripts() { return *impl_->scripts; }
 RuntimeState& Engine::state() { return impl_->state; }

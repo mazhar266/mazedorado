@@ -53,9 +53,7 @@ def make_materials():
     material("window_lit", base_color=[90, 60, 30, 255], roughness=0.6, emissive=[255, 178, 84], emissive_strength=3.2)
     material("lamp_warm", base_color=[90, 60, 30, 255], roughness=0.6, emissive=[255, 178, 84], emissive_strength=5)
     material("lamp_alert", base_color=[90, 20, 20, 255], roughness=0.6, emissive=[255, 70, 50], emissive_strength=6)
-    material("water", base_color=[34, 70, 104, 235], roughness=0.08)
-    material("puff", base_color=[250, 250, 255, 150], roughness=1, alpha_mode="blend")
-    material("smoke", base_color=[120, 122, 140, 120], roughness=1, alpha_mode="blend")
+    material("water", base_color=[52, 112, 142, 255], roughness=0.7)
     material("iron", base_color=[84, 96, 120, 255], metallic=0.6, roughness=0.5)
     material("fire_out", base_color=[58, 44, 50, 255], roughness=1, emissive=[120, 30, 12], emissive_strength=0.4)
     material("furnace_lit", base_color=[90, 40, 20, 255], roughness=1, emissive=[255, 120, 36], emissive_strength=7)
@@ -75,6 +73,18 @@ def tube(d, h, **more):
     return {"shape": "cylinder", "size": [d, h, d], "offset": [0, h / 2, 0], **more}
 
 
+def smoke(rate, size, **more):
+    return {"rate": rate, "max_particles": 120, "spread": 14, "speed": 1.4, "speed_random": 0.4, "lifetime": 3.2, "lifetime_random": 0.4, "gravity": -0.25,
+            "drag": 0.7, "wind": [0.7, 0, 0.35], "size_start": size * 0.45, "size_end": size * 2.2, "size_random": 0.3, "color_start": [188, 190, 206, 120],
+            "color_end": [200, 204, 222, 0], "fade_in": 0.2, "lit": True, "intensity": 1.2, "softness": 0.4, **more}
+
+
+def rising_sparks(rate, **more):
+    return {"rate": rate, "max_particles": 80, "spread": 22, "speed": 2.6, "speed_random": 0.6, "lifetime": 1.8, "lifetime_random": 0.5, "gravity": -0.4, "drag": 0.8,
+            "wind": [0.6, 0.6, 0.3], "size_start": 0.06, "size_end": 0.02, "size_random": 0.5, "stretch": 0.03, "color_start": [255, 206, 120, 255],
+            "color_end": [255, 80, 20, 40], "blend": "additive", "intensity": 5, "softness": 0, **more}
+
+
 def script(name, **properties):
     return {"script": "scripts/" + name, **({"properties": properties} if properties else {})}
 
@@ -89,7 +99,7 @@ def make_prefabs():
             data["children"] = [{"id": i, "name": i, **({"parent": p} if p else {}), "components": {"Transform": {}, **c}} for i, p, c in children]
         write("prefabs/%s.json" % name, data)
 
-    NEW = ("MeshRenderer", "PointLight", "Animator", "SpatialSound", "NodeAttachment", "Environment", "DirectionalLight")
+    NEW = ("MeshRenderer", "PointLight", "Animator", "SpatialSound", "NodeAttachment", "ParticleEmitter3D", "Environment", "DirectionalLight")
 
     prefab("fenn", {"CharacterController3D": {"radius": 0.36, "height": 1.2, "max_slope": 48, "step_height": 0.28, "push_force": 260, "layer": "hero"},
                     "Script": script("hero")},
@@ -110,6 +120,12 @@ def make_prefabs():
             ("flame_2", None, {**fire, "Transform": {"position": [0.22, 0.95, 0.14], "scale": [0.01, 0.01, 0.01]}}),
             ("flame_3", None, {**fire, "Transform": {"position": [-0.2, 0.95, 0.16], "scale": [0.01, 0.01, 0.01]}}),
             ("light", None, {"Transform": {"position": [0, 2.0, 0]}, "PointLight": {"color": [255, 156, 74], "intensity": 0, "range": 17}}),
+            ("blaze", None, {"Transform": {"position": [0, 1.15, 0]}, "ParticleEmitter3D": {
+                "active": False, "rate": 46, "max_particles": 60, "box": [0.62, 0.1, 0.62], "spread": 10, "speed": 1.5, "speed_random": 0.4, "lifetime": 0.85, "lifetime_random": 0.4,
+                "gravity": -1.2, "size_start": 0.8, "size_end": 0.15, "size_random": 0.4, "color_start": [255, 130, 40, 110], "color_end": [255, 80, 16, 0], "fade_in": 0.35,
+                "blend": "additive", "intensity": 1.6, "softness": 0.25}}),
+            ("smoke", None, {"Transform": {"position": [0, 2.3, 0]}, "ParticleEmitter3D": smoke(5, 0.7, active=False)}),
+            ("sparks", None, {"Transform": {"position": [0, 1.4, 0]}, "ParticleEmitter3D": rising_sparks(9, active=False, box=[0.6, 0.1, 0.6])}),
             ("sound", None, {"Transform": {"position": [0, 1, 0]}, "AudioSource": {"sound": "sounds/fire", "volume": 0, "loop": True}, "SpatialSound": {"min_distance": 2.5, "max_distance": 26}})],
            ["warm", "use", "brazier"])
 
@@ -131,9 +147,6 @@ def make_prefabs():
     prefab("sign", {"MeshRenderer": mesh("sign"), "Collider3D": box((1.1, 1.5, 0.25), (0, 0.75, 0), layer="thin"), "Script": script("sign")}, tags=["use", "sign"])
     prefab("floe", {"MeshRenderer": mesh("floe"), "RigidBody3D": {"type": "kinematic"}, "Collider3D": {"shape": "cylinder", "size": [2.7, 0.4, 2.7], "offset": [0, -0.2, 0], "friction": 0.9}, "Script": script("floe")}, tags=["moving"])
     prefab("step_stone", {"MeshRenderer": mesh("step_stone"), "Collider3D": {"shape": "cylinder", "size": [1.96, 3, 1.96], "offset": [0, -1.5, 0]}})
-    prefab("puff", {"MeshRenderer": mesh("puff", materials=["materials/puff"], cast_shadows=False)})
-    prefab("smoke", {"MeshRenderer": mesh("puff", materials=["materials/smoke"], cast_shadows=False)})
-    prefab("spark", {"MeshRenderer": mesh("spark", cast_shadows=False)})
     prefab("shard", {"MeshRenderer": mesh("shard", cast_shadows=False)})
 
 
@@ -172,6 +185,11 @@ def setting(**properties):
 def building(model, at, turn, size, stage):
     add(model, at=at, turn=turn, tags=["window", "stage_%d" % stage], MeshRenderer=mesh(model),
         Collider3D=box((size[0], size[1], size[2]), (0, size[1] / 2, 0)))
+    # Smoke from the chimney; make_models.py puts it at these places. It begins when the windows light up.
+    width, depth, top = {"house_a": (5.0, 5.4, 5.1), "house_b": (4.2, 4.6, 6.4), "house_c": (6.4, 4.6, 4.7)}[model]
+    x, z, a = width * 0.27, depth * 0.2, math.radians(turn)
+    add("chimney", at=(at[0] + x * math.cos(a) + z * math.sin(a), at[1] + top + 1.1, at[2] - x * math.sin(a) + z * math.cos(a)), tags=["stage_%d" % stage],
+        ParticleEmitter3D=smoke(5, 0.6, active=False, max_particles=40, lifetime=4.5))
 
 
 def fence(ax, az, bx, bz, y):
@@ -195,6 +213,7 @@ def make_scene():
     add("land", at=(0, 0, 0), MeshRenderer=mesh("land"), Collider3D={"shape": "mesh", "model": "models/land", "friction": 0.8})
     add("far_land", at=(0, 0, 0), MeshRenderer=mesh("far_land", cast_shadows=False))
     add("water", at=(0, BROOK, -34), scale=(130, 1, 22), MeshRenderer={"shape": "plane", "materials": ["materials/water"], "cast_shadows": False})
+    add("ripples", at=(0, BROOK + 0.02, -34), MeshRenderer=mesh("ripples", cast_shadows=False), Script=script("brook"))
     add("stars", at=(0, 0, 0), MeshRenderer=mesh("stars", visible=False, cast_shadows=False))
     add("aurora", at=(-10, 62, -40), MeshRenderer=mesh("aurora", visible=False, cast_shadows=False))
 
@@ -222,6 +241,7 @@ def make_scene():
     add("sign_2", "sign", (2.4, 0, -20.4), 205, **setting(text="Bridge up? The wheel is on the other side.\nThe stones are dry, the brook is not."))
     for x, z in ((-5.2, -29.4), (-7.2, -32.5), (-2.6, -38.7)):
         add("step_stone", "step_stone", (x, -0.15, z), int(x * 40) % 360)
+        add("foam", at=(x, BROOK + 0.03, z), turn=int(x * 90) % 360, tags=["foam"], MeshRenderer=mesh("foam_ring", cast_shadows=False))
     add("floe_1", "floe", (-5.0, -0.25, -35.6), 0, (1.2, 1, 1.12), **setting(dx=2.3, seconds=7))
     add("ember_1", "ember", (-7.2, 0.75, -32.5))
     add("water_sound", at=(0, BROOK, -34), AudioSource={"sound": "sounds/water", "loop": True, "volume": 0.8}, SpatialSound={"min_distance": 4, "max_distance": 34})
@@ -234,7 +254,7 @@ def make_scene():
     add("brazier_2", "brazier", (0.5, 0, -49.5), **setting(stage=2))
     building("house_c", (-6.4, 0, -52.4), 230, (6.4, 4.6, 4.6), 2)
     add("lantern_2", "lantern", (-6.6, 0, -45.2))
-    for x, z, turn in ((7.6, -46.4, 180), (-2.6, -44.4, 0)):
+    for x, z, turn in ((10.9, -45.6, 180), (-2.6, -44.4, 0)):
         add("lamp_post", "lamp_post", (x, 0, z), turn, tags=["lamp", "stage_2"])
     # Ice on the ramp; the second fire melts it.
     for i, (dx, dz) in enumerate(((-1.5, 1.6), (0, 0.2), (1.5, -1.4))):
@@ -320,6 +340,8 @@ def make_scene():
     add("clock_tower", at=(-10, y - 0.2, -149.5), turn=180, MeshRenderer=mesh("clock_tower"), Collider3D=tube(8.6, 16), tags=["window", "stage_5"])
     add("furnace", at=(-10, y, -141.0), turn=180, MeshRenderer=mesh("furnace"), Collider3D=tube(4.6, 4), Script=script("furnace"), tags=["warm", "use", "furnace"])
     add("furnace_front", at=(-10, y, -138.9), Collider3D=box((2.1, 2.2, 0.7), (0, 1.1, 0)))
+    add("furnace_smoke", at=(-10, y + 7.2, -141.0), ParticleEmitter3D=smoke(16, 2.0, active=False, max_particles=200, speed=3.4, lifetime=4.5))
+    add("furnace_sparks", at=(-10, y + 7.2, -141.0), ParticleEmitter3D=rising_sparks(22, active=False, speed=5, size_start=0.12, box=[0.6, 0.1, 0.6], max_particles=120))
     add("furnace_light", at=(-10, y + 1.8, -137.2), PointLight={"color": [255, 140, 60], "intensity": 0, "range": 26})
     building("house_b", (-22.2, y, -141.4), 236, (4.2, 5.6, 4.6), 5)
     building("house_a", (1.6, y, -128.6), 60, (5.0, 4.6, 5.4), 5)
@@ -345,14 +367,14 @@ def make_scene():
     nature()
     village()
     write("scenes/mountain.json", {"version": 2, "dimension": "3d",
-                                   "preload": ["prefabs/puff", "prefabs/smoke", "prefabs/spark", "prefabs/shard", "models/snowfall_a", "models/snowfall_b", "models/beam", "models/bird", "models/bell",
+                                   "preload": ["prefabs/shard", "models/beam", "models/bird", "models/bell",
                                                "materials/window_lit", "materials/lamp_warm", "materials/lamp_alert", "materials/furnace_lit", "materials/fire_out"] + SOUNDS + IMAGES + ["fonts/title", "fonts/text"],
                                    "entities": entities})
 
 
 def nature():
     rng = np.random.default_rng(77)
-    taken = [e["components"]["Transform"]["position"] for e in entities if "Transform" in e.get("components", {})]
+    taken = [e["components"]["Transform"]["position"] for e in entities if "Transform" in e.get("components", {}) and e.get("name") != "chimney"]
     taken += [(-6.5, 0, -121), (-3, 0, -121), (-13, 0, -121)]  # the camera of the ending
     trees = []
     for _ in range(9000):

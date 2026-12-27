@@ -9,6 +9,7 @@ function Brazier:on_start()
     self.light = self.entity:find("light")
     self.sound = self.entity:find("sound")
     self.flames = { self.entity:find("flame_1"), self.entity:find("flame_2"), self.entity:find("flame_3") }
+    self.air = { self.entity:find("blaze"), self.entity:find("smoke"), self.entity:find("sparks") }
     self.x, self.y, self.z = self.entity:position()
     self.size, self.clock = 0, self.stage * 1.7
     if Game.stage >= self.stage then self:burn() end
@@ -57,20 +58,16 @@ function Brazier:on_update(dt)
     local t = self.clock
     for i, flame in ipairs(self.flames) do
         local wave = 1 + 0.16 * math.sin(t * (7 + i) + i * 2) + 0.1 * math.sin(t * (17 + 2 * i))
-        local s = self.size * (i == 1 and 1.25 or 0.78)
+        local s = self.size * (i == 1 and 1.15 or 0.7)
         flame:set_scale(s * (1.1 - 0.12 * wave), s * wave, s * (1.1 - 0.12 * wave))
         flame:set_rotation(5 * math.sin(t * 3 + i), t * 40 * (i % 2 == 0 and 1 or -1), 5 * math.sin(t * 2.6 + i))
     end
     self.light:set("PointLight", { intensity = 26 * self.size * (1 + 0.07 * math.sin(t * 11) + 0.05 * math.sin(t * 27)) })
-    -- Smoke and sparks only where somebody can see them.
-    self.wait = (self.wait or 0) - dt
-    if self.wait <= 0 and Game.world:near(self.x, self.z, 30) then
-        self.wait = Game.random(0.16, 0.34)
-        Effects.add("spark", self.x + Game.random(-0.3, 0.3), self.y + 1.4, self.z + Game.random(-0.3, 0.3), Game.random(-0.4, 0.4), Game.random(1.2, 2.4), Game.random(-0.4, 0.4), 0.7, 1.4, 0.3)
-        self.count = (self.count or 0) + 1
-        if self.count % 2 == 0 then
-            Effects.add("smoke", self.x, self.y + 2.1, self.z, Game.random(0.1, 0.5), 1.2, Game.random(-0.2, 0.2), Game.random(0.6, 0.9), 2.0, 0.3)
-        end
+    -- Flames, smoke and sparks only where somebody can see them.
+    local near = Game.world:near(self.x, self.z, 45)
+    if near ~= self.near then
+        self.near = near
+        for _, part in ipairs(self.air) do part:set("ParticleEmitter3D", { active = near }) end
     end
 end
 

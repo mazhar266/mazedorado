@@ -280,6 +280,8 @@ public:
     int width() const override { return width_; }
     int height() const override { return height_; }
     void set_vsync(bool vsync) override;
+    bool vsync() const override { return config_.vsync; }
+    bool showing() const override;
 
     // Used by end_frame.
     Texture current() const { return images_[image_].texture; }
@@ -306,6 +308,7 @@ private:
     std::vector<nri::Fence*> acquire_semaphores_;
     std::uint32_t semaphore_ = 0;
     std::uint32_t image_ = 0;
+    bool showing_ = true;
     int wanted_width_ = 0;
     int wanted_height_ = 0;
     int width_ = 0;

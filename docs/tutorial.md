@@ -8,9 +8,14 @@ After each step you can run the game. If something does not work, see [When some
 
 ## Before you start
 
-You need the program `maze_player`. Download a release and unpack it, or build it as described in the [README](../README.md). You also need a text editor.
+You need the program `maze_player`, a text editor, and the folder `samples`, from which you copy a font, two sounds and a picture.
 
-In the commands below, replace `maze_player` with the path to the program on your computer, for example `./build/bin/maze_player`. On Windows it ends with `.exe`.
+- **With a package** (from the releases page): unpack it. The programs and `samples` are at the top of the unpacked folder. Make your game there too, and start it with `./maze_player star-catcher`, on Windows with `.\maze_player.exe star-catcher`.
+- **Built from source**, as described in the [README](../README.md): work in the folder of the repository. The program is `./build/release/bin/maze_player`, or `./build/debug/bin/maze_player` for a debug build.
+
+In the commands below, `maze_player` stands for the program on your computer.
+
+This tutorial makes a flat, 2D game. When you have done it, go on with the [3D tutorial](tutorial-3d.md).
 
 ## Step 1: a window with a square
 
@@ -257,7 +262,7 @@ return Game
 
 `on_start` runs once, when the scene begins. `maze.find` finds an entity by its name; the one named `score` comes next.
 
-Text needs a font. Copy `samples/shooter/fonts/press-start.ttf` from this repository to `star-catcher/fonts/press-start.ttf`. (If you publish your game, also copy the licence file next to it.)
+Text needs a font. Copy `samples/shooter/fonts/press-start.ttf` to `star-catcher/fonts/press-start.ttf`. (If you publish your game, also copy the licence file next to it.)
 
 Put the new files into the manifest, `star-catcher/assets.json`:
 
@@ -439,7 +444,7 @@ Run it. You have a game that can be won and lost!
 
 ## Step 5: sound and a picture
 
-Copy these files from this repository into your game:
+Copy these files into your game:
 
 | From | To |
 |---|---|
@@ -514,7 +519,8 @@ Read on:
 - [Engine guide](guide.md): how the parts fit together.
 - [Lua API](lua-api.md): everything a script can do.
 - [Components](components.md): everything an entity can have.
-- [Samples](../samples/README.md): four finished games to read and change.
+- [3D tutorial](tutorial-3d.md): a second small game, with a camera, light and models.
+- [Samples](../samples/README.md): six finished games to read and change.
 
 ## When something goes wrong
 

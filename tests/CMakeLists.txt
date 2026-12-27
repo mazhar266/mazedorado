@@ -57,6 +57,7 @@ if(MAZE_BUILD_EDITOR)
 endif()
 
 add_subdirectory(smoke)
+add_subdirectory(docs)
 if(MAZE_ENABLE_3D)
     add_subdirectory(renderer2d_gpu)
     target_compile_definitions(maze_test_runtime PRIVATE MAZE_ENABLE_3D)

@@ -16,4 +16,8 @@ private:
     unsigned previous_ = 0;   // 0: nothing to put back
 };
 
+// On Windows, a double click on a program for the console opens an empty console window beside it. This closes it, if no
+// other program uses it: output to a terminal stays. Call it first in main. Does nothing on other systems.
+void close_own_console();
+
 }  // namespace maze

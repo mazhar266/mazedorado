@@ -1,18 +1,53 @@
-# Mazedorado 2
+# Mazedorado 3
 
-A general purpose 2D game engine in C++20 with Lua, for Linux, Windows and macOS.
+A general purpose 2D and 3D game engine in C++20 with Lua, for Linux, Windows and macOS.
 
-A game is a folder with data files and Lua scripts. The engine knows nothing about the rules of a game, so a shooter, a platformer and an RPG run on the same program, without changing any C++ code.
+A game is a folder with data files and Lua scripts. The engine knows nothing about the rules of a game, so a shooter, a platformer, an RPG and a 3D adventure run on the same program, without changing any C++ code.
+
+![Warm by Nightfall, the 3D sample game: a small stove has lit a fire in a mountain village](docs/images/warm-by-nightfall.png)
+
+*Warm by Nightfall*, the 3D game in [samples](samples/README.md): an original game, made only of data and Lua.
+
+**For 2D and 3D games**
+
+- Lua scripts and assets that reload while the game runs
+- Scenes and prefabs in JSON files, with parents and children
+- Keyboard, mouse and gamepad through named actions
+- Sounds and music, also with a place in the world
+- An editor for both
+
+**2D**
 
 - Sprites, animations, cameras, text and [Tiled](https://www.mapeditor.org) maps
 - Rigid body physics with Box2D
-- Sounds and music
-- Keyboard, mouse and gamepad through named actions
-- Lua scripts and assets that reload while the game runs
-- Scenes and prefabs in JSON files
-- An editor
 
-This is version 2. [Version 1](https://github.com/mazhar266/mazedorado/tree/v1) is on the `v1` branch.
+**3D**
+
+- Models, materials and animations from glTF files
+- Physics and a character controller with Jolt
+- Sun, point and spot lights with shadows, sky and fog, HDR, bloom, ambient occlusion, temporal anti-aliasing
+- Blended skeletal animations, particles
+- Levels of detail, instancing, and culling on the processor or on the graphics card
+- Vulkan on Linux, Direct3D 12 or Vulkan on Windows, Metal through MoltenVK on macOS
+- 2D sprites, shapes and text on top, for menus and scores
+
+![The editor with a small 3D level](docs/images/editor-3d.png)
+
+**Projects of version 2 run unchanged** in version 3 and stay 2D. [Version 1](https://github.com/mazhar266/mazedorado/tree/v1) is separate code on the `v1` branch.
+
+3.0 is new: the 3D part passes its tests on all three systems, but those run on computers without a graphics card. The [roadmap](docs/plan.md#status-1) says what is proven and what is not.
+
+## Start with a package
+
+A package contains the player, the editor, six sample games and the documentation; nothing has to be installed. Unpack it and read `START-HERE.txt`. Packages of finished versions are on the page [Releases](https://github.com/mazhar266/mazedorado/releases).
+
+| System | Needs |
+|---|---|
+| Linux, x86-64 | Ubuntu 24.04 or a system of the same age or newer; for 3D a driver with Vulkan 1.2 |
+| Windows, x86-64 | Windows 10 or 11; for 3D a current driver of the graphics card |
+| macOS | 13.3 or newer on **Apple silicon** (M1 or newer). The package does not run on Macs with an Intel processor |
+
+The programs are not signed. On macOS, run `xattr -dr com.apple.quarantine <folder>` once after unpacking a downloaded archive; Windows may ask before the first start.
 
 ## Build
 
@@ -76,7 +111,16 @@ Every folder in `samples/` is a game. Give its path to the player or the editor:
 
 On Windows, write `build\release\bin\maze_player samples\<name>`. All options of the player are in [docs/architecture.md](docs/architecture.md#maze_player).
 
-To see how fast a game is on your computer, write the time of every part of a frame to a file: `maze_player <folder> --hidden --window 1920x1080 --benchmark result.json`.
+Press Alt+Enter or F11 for full screen.
+
+To see how fast a game is on your computer, write the time of every part of a frame to a file. `--input` plays a recording, here the first minute of the 3D game:
+
+```bash
+./build/release/bin/maze_player samples/warm-by-nightfall --hidden --window 1920x1080 \
+  --input samples/warm-by-nightfall/tests/win.json --frames 3600 --benchmark result.json
+```
+
+This needs a game without saved progress: set the environment variable `MAZE_PREF_DIR` to an empty folder if you have played it. In a package, the launcher `benchmark` does all this.
 
 ## Test
 
@@ -86,7 +130,9 @@ ctest --preset release
 
 This runs one test program per module, starts every sample in the player and the editor without a display, and plays recorded input through whole levels. Add `-j4` to run four tests at the same time. To run only one group: `-R physics2d` (a module), `-L smoke` or `-L replay`.
 
-The recordings are in `samples/<game>/tests`. [tests/smoke/replays.json](tests/smoke/replays.json) says how many frames each one runs and which text the game must have logged at the end.
+`ctest --preset compat` proves that projects of version 2 work as before. Tests that draw in 3D have the label `gpu`; without a graphics card and without Mesa's software driver they are skipped.
+
+The recordings are in `samples/<game>/tests`. The file `tests/smoke/replays.json` says how many frames each one runs and which text the game must have logged at the end.
 
 Before a commit, format the code with clang-format 18, which CI checks:
 
@@ -100,13 +146,14 @@ Shaders are written in [Slang](https://shader-slang.org). CMake downloads its co
 
 ## Packages
 
-`cpack --config build/release/CPackConfig.cmake` makes an archive with the player, the editor, the samples and the documentation. Pushing a tag such as `v2.0.0` builds the archives for all three systems and attaches them to a GitHub release. The tag must match the version in `CMakeLists.txt`.
+`cpack --config build/release/CPackConfig.cmake` makes an archive with the programs, the samples, the documentation, launchers and `START-HERE.txt`; the last two come from the folder `packaging`. A package runs on systems that are at least as new as the one that built it.
 
-The programs are not signed. On macOS, run `xattr -dr com.apple.quarantine <folder>` once after unpacking a downloaded archive. The Linux archive needs Ubuntu 24.04 or a system of the same age or newer.
+On GitHub, a push with `[package]` in the commit message builds test packages for all three systems; they are at the bottom of the page of that run. Pushing a tag such as `v3.0.0` attaches them to a GitHub release. The tag must match the version in `CMakeLists.txt`.
 
 ## Documentation
 
-- [Tutorial](docs/tutorial.md): make a small game, step by step
+- [Tutorial](docs/tutorial.md): make a small 2D game, step by step
+- [3D tutorial](docs/tutorial-3d.md): make a small 3D game
 - [Engine guide](docs/guide.md): the ideas behind the engine
 - [Editor](docs/editor.md)
 - [Architecture and file formats](docs/architecture.md)
@@ -119,4 +166,4 @@ The programs are not signed. On macOS, run `xattr -dr com.apple.quarantine <fold
 - Mazhar Ahmed
 - Version 1 started from the course [2D game engine](https://courses.pikuma.com/courses/2dgameengine) by Pikuma
 
-The licence is in [LICENSE](LICENSE). Licences of the libraries are in the folder `licenses` of every package.
+Mazedorado has the GNU General Public License, version 3; the text is in [LICENSE](LICENSE). Licences of the libraries are in the folder `licenses` of every package.

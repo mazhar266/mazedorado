@@ -1,6 +1,6 @@
 name: Release
 
-# A tag such as v2.0.0 builds the packages and attaches them to a GitHub release.
+# A tag such as v3.0.0 builds the packages and attaches them to a GitHub release.
 on:
   push:
     tags: ["v*"]

@@ -11,6 +11,7 @@
 #include "maze/core/json.hpp"
 #include "maze/core/result.hpp"
 #include "maze/render2d/renderer.hpp"
+#include "model/places.hpp"
 #include "model/project_files.hpp"
 #include "ui/file_browser.hpp"
 
@@ -34,6 +35,7 @@ struct AppOptions {
     AssetId scene;
     std::optional<std::uint64_t> frames;   // stop after this many
     std::filesystem::path screenshot;      // of the last frame
+    std::filesystem::path settings;        // folder for settings; empty: the user's, or none with a script
     std::filesystem::path script;          // scripted input, see docs/editor.md
     std::uint64_t draw_every = 1;          // draw only some frames, for tests; 0: only screenshots
     bool hidden = false;
@@ -62,6 +64,8 @@ private:
     bool open_start_screen();
     void close_start_screen();
     void draw_start_screen();
+    void draw_project_list(const std::vector<ProjectEntry>& projects, bool recent);
+    void find_projects();  // for the lists of the start screen
     void run_script_step();
     bool project_frame();  // false: the program ends
     bool graphics_lost();
@@ -70,6 +74,7 @@ private:
     std::filesystem::path settings_dir() const;
     std::vector<std::filesystem::path> fonts() const;
     void load_recent();
+    void save_recent() const;
     void remember(const std::filesystem::path& dir);
 
     AppOptions options_;
@@ -88,6 +93,9 @@ private:
     bool quit_ = false;
     std::string error_;
     std::vector<std::string> recent_;
+    std::vector<ProjectEntry> recent_projects_;
+    std::vector<ProjectEntry> samples_;
+    std::string show_tab_;
     FileBrowser browser_;
     NewProject new_project_;
     std::filesystem::path open_next_;

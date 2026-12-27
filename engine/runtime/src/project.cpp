@@ -13,7 +13,7 @@
 namespace maze {
 namespace {
 
-// Version 2 adds "dimension", "physics_3d" and "graphics". A 2D project is written as version 1.
+// Version 2 adds "dimension", "icon", "physics_3d" and "graphics". A 2D project without an icon is written as version 1.
 constexpr int kProjectVersion = 1;
 constexpr int kProjectVersionLatest = 2;
 constexpr const char* kFileName = "project.json";
@@ -137,6 +137,7 @@ Result<Project> Project::load(const std::filesystem::path& dir) {
             else if (*dimension != to_string(Dimension::Two))
                 r.fail("dimension", "expected \"2d\" or \"3d\"");
         }
+        r.string("icon", p.icon);
         if (p.dimension == Dimension::Three) {
             r.object("physics_3d", [&](ObjectReader& o) { o.value("gravity", p.gravity_3d); });
             if (const Json* graphics = r.find("graphics")) {
@@ -152,7 +153,7 @@ Result<Project> Project::load(const std::filesystem::path& dir) {
     } else if (version && *version != kProjectVersion) {
         r.fail("version", std::format("must be {} or {}", kProjectVersion, kProjectVersionLatest));
     } else {
-        for (const char* key : {"dimension", "physics_3d", "graphics"})
+        for (const char* key : {"dimension", "icon", "physics_3d", "graphics"})
             if (r.find(key)) r.fail(key, "needs \"version\": 2");
     }
     r.string("name", p.name);
@@ -222,9 +223,12 @@ Json Project::to_json() const {
           {"max_voices", audio.max_voices}}},
         {"input", input.to_json()},
     };
-    if (dimension == Dimension::Three) {
+    if (dimension == Dimension::Three || !icon.empty()) {
         j["version"] = kProjectVersionLatest;
         j["dimension"] = to_string(dimension);
+    }
+    if (!icon.empty()) j["icon"] = icon;
+    if (dimension == Dimension::Three) {
         j["physics_3d"] = {{"gravity", gravity_3d}};
         if (!graphics_3d.empty()) j["graphics"] = graphics_3d;
     }

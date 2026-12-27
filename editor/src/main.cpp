@@ -6,14 +6,20 @@
 #include <vector>
 
 #include "maze/platform/console.hpp"
+#include "maze/runtime/version.hpp"
 #include "ui/app.hpp"
 
 int main(int argc, char** argv) {
+    maze::close_own_console();
     const maze::Utf8Console console;
     const std::vector<std::string> arguments(argv + 1, argv + argc);
     for (const std::string& argument : arguments) {
         if (argument == "--help" || argument == "-h") {
             std::fputs(maze::editor::usage().c_str(), stdout);
+            return 0;
+        }
+        if (argument == "--version") {
+            std::printf("%s\n", maze::engine_version_text().c_str());
             return 0;
         }
     }

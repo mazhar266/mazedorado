@@ -44,7 +44,7 @@ TEST_CASE("everything in the Create menu of 3D scenes can be made") {
     const std::size_t before = session->document().size();
     for (const EntityTemplate& entity : entity_templates(Dimension::Three))
         REQUIRE_OK(session->create_from_template(entity, {1, 2, 3}));
-    CHECK(session->document().size() == before + entity_templates(Dimension::Three).size());
+    CHECK(session->document().size() == before + entity_templates(Dimension::Three).size() + 1);  // a body
     session->engine().frame();
     REQUIRE_OK(session->save());
     REQUIRE_OK(session->play());

@@ -346,6 +346,21 @@ Result<void> Input::set_map(InputMap map) {
 
 const InputMap& Input::map() const { return impl_->map; }
 
+bool Input::uses(std::string_view binding) const {
+    const Result<Binding> wanted = parse_binding(binding);
+    if (!wanted) return false;
+    const auto has = [&](const std::vector<Binding>& bindings) {
+        return std::any_of(bindings.begin(), bindings.end(), [&](const Binding& b) {
+            return b.device == wanted.value().device && b.code == wanted.value().code;
+        });
+    };
+    return std::any_of(impl_->actions.begin(), impl_->actions.end(),
+                       [&](const ActionState& action) { return has(action.bindings); }) ||
+           std::any_of(impl_->axes.begin(), impl_->axes.end(), [&](const AxisState& axis) {
+               return has(axis.negative) || has(axis.positive) || has(axis.analog);
+           });
+}
+
 void Input::handle_event(const SDL_Event& event) {
     Impl& in = *impl_;
     switch (event.type) {

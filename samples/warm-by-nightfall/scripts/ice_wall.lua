@@ -18,7 +18,7 @@ function Wall:shine(dt)
     if self.wait <= 0 then
         self.wait = 0.09
         local x = self.x + Game.random(-3.5, 3.5)
-        Effects.add("puff", x, self.y + Game.random(0.4, 3.5), self.z + 0.8, Game.random(-0.6, 0.6), 1.6, Game.random(0.2, 1.4), Game.random(0.9, 1.8), 1.2, 0.8)
+        Effects.steam(self.x, self.y + 1.9, self.z + 0.8, 7, 1.7, 0, 1, 0.5, 1.8, 1.4, 25, { 7, 3.2, 0.4 })
         self.count = (self.count or 0) + 1
         if self.count % 6 == 1 then
             Game.sound("ice_crack", x, self.y + 1, self.z, 1, Game.random(0.7, 1.0))
@@ -27,7 +27,7 @@ function Wall:shine(dt)
         end
     end
     if self.heat >= 1 then
-        Game.sound("ice_break", self.x, self.y, self.z, 1, 0.8)
+        Game.sound("ice_break", self.x, self.y, self.z, 0.75, 0.8)
         Effects.cloud(self.x, self.y + 0.6, self.z, 14, 2, 3)
         maze.log.info("the ice wall is gone")
         Game.world:wall_gone()

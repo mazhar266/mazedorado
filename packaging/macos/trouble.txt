@@ -1,0 +1,7 @@
+- "Apple could not verify" or "is damaged": the line with xattr above was not
+  run on this folder.
+- 3D does not start: libMoltenVK.dylib must be beside the programs. It
+  translates Vulkan, which the engine uses, to Metal.
+- "Bad CPU type in executable": this is a Mac with an Intel processor.
+- The benchmark has no times of the graphics card: some Macs do not give
+  them. The other numbers still help.

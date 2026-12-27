@@ -1,8 +1,8 @@
 cmake_minimum_required(VERSION 3.24...3.31)
 
 project(Mazedorado
-    VERSION 2.0.0
-    DESCRIPTION "General purpose 2D game engine"
+    VERSION 3.0.0
+    DESCRIPTION "General purpose 2D and 3D game engine"
     LANGUAGES C CXX)
 
 if(CMAKE_SOURCE_DIR STREQUAL CMAKE_BINARY_DIR)

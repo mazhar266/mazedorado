@@ -65,3 +65,17 @@ TEST_CASE("errors in version 2") {
     CHECK(error(dir, R"("version": 2, "dimension": "3d", "physics_3d": {"mass": 1})") ==
           "project.json: physics_3d.mass: unknown key");
 }
+
+TEST_CASE("the icon of a project") {
+    TempDir dir;
+    CHECK(error(dir, R"("version": 1, "icon": "icon.png")") == "project.json: icon: needs \"version\": 2");
+    for (const char* dimension : {"2d", "3d"}) {
+        const Project p =
+            load(dir, R"("version": 2, "icon": "icon.png", "dimension": ")" + std::string(dimension) + "\"").value();
+        CHECK(p.icon == "icon.png");
+        REQUIRE(p.save().ok());  // stays version 2, or the icon would be lost
+        const Project again = Project::load(dir.path()).value();
+        CHECK(again.icon == "icon.png");
+        CHECK(again.dimension == p.dimension);
+    }
+}

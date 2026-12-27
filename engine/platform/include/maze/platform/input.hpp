@@ -54,6 +54,7 @@ public:
 
     Result<void> set_map(InputMap map);
     const InputMap& map() const;
+    bool uses(std::string_view binding) const;   // does an action or axis of the map have this binding?
 
     void handle_event(const SDL_Event& event);   // also opens and closes gamepads
     void begin_step();

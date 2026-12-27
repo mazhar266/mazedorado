@@ -6,6 +6,8 @@
 #include <span>
 
 #include "maze/assets/asset_manager.hpp"
+#include "maze/runtime/systems3d.hpp"
+#include "maze/runtime/version.hpp"
 #include "ui/editor_ui.hpp"
 #include "ui/imgui_layer.hpp"
 
@@ -26,7 +28,8 @@ const char* dialog_title(int dialog) {
                                               "Remove asset",
                                               "Project settings",
                                               "Keyboard and mouse",
-                                              "New material"};
+                                              "New material",
+                                              "About Mazedorado"};
     return kTitles[dialog];
 }
 
@@ -386,6 +389,24 @@ void EditorUi::draw_dialogs() {
             }
             ImGui::EndTable();
         }
+        if (ImGui::Button("Close") || ImGui::IsKeyPressed(ImGuiKey_Escape, false)) close_dialog();
+        break;
+    }
+    case Dialog::About: {
+        const GraphicsInfo graphics = graphics_info(session_->engine().renderer());
+        std::string card = graphics.adapter.empty() ? graphics.backend : graphics.adapter + ", " + graphics.backend;
+        if (graphics.software) card += " (drawn by the processor, which is slow)";
+        ImGui::TextUnformatted(engine_version_text().c_str());
+        ImGui::Spacing();
+        ImGui::PushTextWrapPos(width);
+        ImGui::Text("Graphics: %s", card.c_str());
+        ImGui::TextUnformatted("Free software under the GNU General Public License, version 3. The licences of the "
+                               "libraries in it are in the folder licenses of the package.");
+        ImGui::PopTextWrapPos();
+        ImGui::Spacing();
+        if (ImGui::Button("Copy")) ImGui::SetClipboardText((engine_version_text() + "\nGraphics: " + card).c_str());
+        ImGui::SetItemTooltip("Copies the version and the graphics card, for a report about a problem");
+        ImGui::SameLine();
         if (ImGui::Button("Close") || ImGui::IsKeyPressed(ImGuiKey_Escape, false)) close_dialog();
         break;
     }

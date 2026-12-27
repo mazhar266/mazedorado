@@ -15,6 +15,7 @@ function Camera:on_start()
     self.from = { 0, 6, 20, 0, 0 }
     self.view = { 0, 6, 20, 0, 0 }
     self.shot = nil
+    self.rise = 0 -- 0 to 1: how far the camera is above its usual place
 end
 
 function Camera:shake(amount)
@@ -81,11 +82,19 @@ function Camera:on_late_update(dt)
         for i = 1, 5 do self.now[i] = view[i] end
     end
     local n, a = self.now, self.shaking
+    self:show_hero(n)
     self.shaking = math.max(0, self.shaking - self.shaking * 7 * dt - 0.02 * dt)
     local sx, sy = 0, 0
     if a > 0.002 then sx, sy = Game.random(-a, a), Game.random(-a, a) end
     self.entity:set_position(n[1] + sx * 0.6, n[2] + sy * 0.6, n[3])
     self.entity:set_rotation(n[5] + sy * 2, n[4] + sx * 2, 0)
+end
+
+-- Close before the camera Fenn is like glass, so that he never hides the way.
+function Camera:show_hero(n)
+    local x, y, z = Game.hero.entity:position()
+    local d = maze.math.length(n[1] - x, n[2] - y - 0.65, n[3] - z)
+    Game.hero.body:script():fade(maze.math.clamp((d - 0.95) / 0.75, 0, 1))
 end
 
 function Camera:follow_hero(view, dt)
@@ -97,13 +106,33 @@ function Camera:follow_hero(view, dt)
     self.hy = maze.math.damp(self.hy, hy, hero.on_ground and 9 or 4.5, dt)
     local y = self.hy + p.height
     local wanted = p.distance * (1 + math.max(0, -self.pitch - 16) * 0.012)
-    local cx, cy, cz = maze.math.orbit(hx, y, hz, self.yaw, self.pitch, wanted)
-    local wall = maze.physics.sphere_cast(hx, y, hz, cx, cy, cz, 0.28, { ignore = hero.entity, layers = { "default" } })
-    local free = wall and math.max(0.7, wall.distance) or wanted
+    local look = { ignore = hero.entity, layers = { "default" } }
+    local function free(from_y, pitch)
+        local cx, cy, cz = maze.math.orbit(hx, from_y, hz, self.yaw, pitch, wanted)
+        local wall = maze.physics.sphere_cast(hx, from_y, hz, cx, cy, cz, 0.28, look)
+        if not wall then return wanted, 0.75 end
+        -- The land has no back side, so the camera may go into it a little. Houses have beams and windows.
+        return wall.distance, wall.entity:name() == "land" and 0.75 or 0.3
+    end
+    -- With a wall close behind him the camera rises and looks down over his hat.
+    local room, least = free(y, self.pitch)
+    local tight = maze.math.clamp((2.6 - room) / 1.6, 0, 1)
+    self.rise = maze.math.damp(self.rise, tight, tight > self.rise and 14 or 4, dt)
+    local pitch = self.pitch
+    if self.rise > 0.001 then
+        local up = 0.6 * self.rise
+        local roof = maze.physics.sphere_cast(hx, y, hz, hx, y + up, hz, 0.28, look)
+        y = y + (roof and roof.distance or up)
+        pitch = pitch + (math.min(pitch, -30) - pitch) * self.rise
+        -- Not over the wall, only up to it.
+        local behind = room * Exact.cos(self.pitch) / Exact.cos(pitch)
+        room = math.min(free(y, pitch), maze.math.lerp(wanted, behind, self.rise))
+    end
+    room = math.max(least, room)
     -- Comes closer at once, and goes back slowly.
-    self.distance = free < self.distance and free or maze.math.damp(self.distance, free, 3.5, dt)
-    view[1], view[2], view[3] = maze.math.orbit(hx, y, hz, self.yaw, self.pitch, self.distance)
-    view[4], view[5] = self.yaw, self.pitch
+    self.distance = room < self.distance and room or maze.math.damp(self.distance, room, 3.5, dt)
+    view[1], view[2], view[3] = maze.math.orbit(hx, y, hz, self.yaw, pitch, self.distance)
+    view[4], view[5] = self.yaw, pitch
 end
 
 return Camera

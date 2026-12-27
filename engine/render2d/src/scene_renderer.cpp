@@ -54,11 +54,12 @@ bool make_sprite(AssetManager& assets, const Sprite& s, const Transform& t, Spri
     return true;
 }
 
-bool make_text(AssetManager& assets, const Text& s, const Transform& t, TextDraw& out, Vec2& size) {
-    if (!s.visible || s.text.empty() || s.font.empty()) return false;
-    const AssetHandle<Font> font = assets.load<Font>(s.font);
+bool make_text(AssetManager& assets, const Text& s, const Transform& t, const Font* default_font, TextDraw& out,
+               Vec2& size) {
+    if (!s.visible || s.text.empty()) return false;
+    const Font* font = s.font.empty() ? default_font : assets.load<Font>(s.font).get();
     if (!font || font_is_loading(*font)) return false;
-    out.font = font.get();
+    out.font = font;
     out.text = s.text;
     out.size = s.size;
     out.position = t.position.xy();
@@ -276,7 +277,7 @@ CameraView active_camera_view(const Registry& registry, Vec2 viewport, float alp
 // --- Scene -------------------------------------------------------------------
 
 void render_scene(Renderer2D& renderer, AssetManager& assets, const Registry& registry, const CameraView& view,
-                  float alpha) {
+                  float alpha, const Font* default_font) {
     MAZE_PROFILE_SCOPE("render_scene");
     std::vector<Item> items;
     std::vector<SpriteDraw> sprites;
@@ -332,7 +333,7 @@ void render_scene(Renderer2D& renderer, AssetManager& assets, const Registry& re
         const Transform t = interpolated_transform(registry, e, alpha);
         TextDraw draw;
         Vec2 size;
-        if (!make_text(assets, text, t, draw, size)) return;
+        if (!make_text(assets, text, t, default_font, draw, size)) return;
         if (!seen(turned_bounds(draw.position, size * draw.scale, draw.pivot, draw.rotation), text.space)) return;
         add(e, t, text.space, text.layer, Kind::Text, texts.size());
         texts.push_back(draw);
@@ -376,7 +377,7 @@ void render_scene(Renderer2D& renderer, AssetManager& assets, const Registry& re
     renderer.stats().culled += culled;
 }
 
-Rect entity_bounds(AssetManager& assets, const Registry& registry, Entity e) {
+Rect entity_bounds(AssetManager& assets, const Registry& registry, Entity e, const Font* default_font) {
     if (!registry.has<Transform>(e)) return {};
     const Transform t = world_transform(registry, e);
     Rect out;
@@ -400,7 +401,8 @@ Rect entity_bounds(AssetManager& assets, const Registry& registry, Entity e) {
     if (const Text* s = registry.try_get<Text>(e)) {
         TextDraw d;
         Vec2 size;
-        if (make_text(assets, *s, t, d, size)) include(turned_bounds(d.position, size * d.scale, d.pivot, d.rotation));
+        if (make_text(assets, *s, t, default_font, d, size))
+            include(turned_bounds(d.position, size * d.scale, d.pivot, d.rotation));
     }
     if (const Tilemap* s = registry.try_get<Tilemap>(e); s && s->visible && !s->map.empty()) {
         if (const AssetHandle<TilemapData> map = assets.load<TilemapData>(s->map)) {

@@ -2,14 +2,17 @@
 #include "ui/imgui_layer.hpp"
 
 #include <SDL3/SDL_events.h>
+#include <SDL3/SDL_misc.h>
 #include <imgui.h>
 #include <imgui_internal.h>  // DockBuilder
 
 #include <algorithm>
 
 #include "maze/assets/asset_manager.hpp"
+#include "maze/platform/files.hpp"
 #include "maze/platform/input.hpp"
 #include "maze/platform/window.hpp"
+#include "model/places.hpp"
 
 namespace maze::editor {
 
@@ -20,7 +23,8 @@ bool section(const char* label, bool open_at_start, bool* keep) {
     return open;
 }
 
-EditorUi::EditorUi(EditorSession& session) : session_(&session) {
+EditorUi::EditorUi(EditorSession& session, std::filesystem::path settings)
+    : session_(&session), settings_dir_(std::move(settings)) {
     script_reloaded_ = session.engine().events().subscribe<AssetReloaded>([this](const AssetReloaded& event) {
         if (event.type == "script") script_defaults_.clear();
     });
@@ -77,6 +81,10 @@ void EditorUi::save(std::function<void()> then) {
     if (then) then();
 }
 
+void EditorUi::open_outside(const std::string& url) {
+    if (!SDL_OpenURL(url.c_str())) notify("No program could open " + url, true);
+}
+
 void EditorUi::toggle_play() {
     action([this]() -> Result<void> {
         if (session_->playing()) return session_->stop();
@@ -107,8 +115,12 @@ bool EditorUi::handle_event(const SDL_Event& event) {
             });
         return true;
         // Releases always arrive, so that nothing stays pressed.
-    case SDL_EVENT_KEY_DOWN:
     case SDL_EVENT_MOUSE_BUTTON_DOWN:
+        // In 3D the click that gives the game the keyboard is for the game too: most take the mouse with a click.
+        if (session_->is_3d() && session_->playing() && !session_->paused() && game_hovered_ && dialog_ == Dialog::None)
+            game_clicked_ = game_has_input_ = true;
+        return !game_has_input_;
+    case SDL_EVENT_KEY_DOWN:
     case SDL_EVENT_MOUSE_WHEEL:
     case SDL_EVENT_TEXT_INPUT: return !game_has_input_;
     default: return false;
@@ -273,7 +285,7 @@ void EditorUi::draw_menu_bar() {
     if (ImGui::BeginMenu("View")) {
         if (ImGui::MenuItem("Focus selection", "F", false, editing)) focus_selection();
         ImGui::MenuItem("Grid", "G", &grid_.visible);
-        ImGui::MenuItem("Colliders", nullptr, &show_colliders_);
+        ImGui::MenuItem("Colliders", nullptr, session_->is_3d() ? &show_colliders_3d_ : &show_colliders_);
         if (session_->is_3d()) ImGui::MenuItem("Camera preview", nullptr, &show_camera_preview_);
         ImGui::Separator();
         for (const char* panel : {"Scene", "Entities", "Inspector", "Assets", "Log", "Profiler"})
@@ -284,6 +296,17 @@ void EditorUi::draw_menu_bar() {
     }
     if (ImGui::BeginMenu("Help")) {
         if (ImGui::MenuItem("Keyboard and mouse", "F1")) open_dialog(Dialog::Shortcuts);
+        ImGui::Separator();
+        const auto open_folder = [this](const std::filesystem::path& folder) {
+            std::error_code error;
+            open_outside(file_url(std::filesystem::absolute(folder, error)));
+        };
+        const std::filesystem::path docs = find_docs(executable_dir());
+        if (!docs.empty() && ImGui::MenuItem("Documentation folder")) open_folder(docs);
+        if (ImGui::MenuItem("Documentation on the web")) open_outside(kDocsUrl);
+        if (ImGui::MenuItem("Open the log folder", nullptr, false, !settings_dir_.empty())) open_folder(settings_dir_);
+        ImGui::Separator();
+        if (ImGui::MenuItem("About Mazedorado")) open_dialog(Dialog::About);
         ImGui::EndMenu();
     }
     ImGui::EndMainMenuBar();

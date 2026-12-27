@@ -33,7 +33,8 @@ namespace maze::editor {
 
 class EditorUi {
 public:
-    explicit EditorUi(EditorSession& session);
+    // `settings`: the folder of the editor's settings and log, or empty.
+    explicit EditorUi(EditorSession& session, std::filesystem::path settings = {});
     ~EditorUi();
 
     void draw();                              // between ImGuiLayer::begin_frame and end_frame
@@ -83,7 +84,8 @@ private:
         RemoveAsset,
         ProjectSettings,
         Shortcuts,
-        NewMaterial
+        NewMaterial,
+        About
     };
     struct Toast {
         std::string text;
@@ -225,7 +227,10 @@ private:
     bool dialog_buttons(const char* accept, bool enabled = true, bool enter_accepts = true);
     void close_dialog();
 
+    void open_outside(const std::string& url);  // with a program of the system
+
     EditorSession* session_;
+    std::filesystem::path settings_dir_;
     std::vector<std::function<Result<void>()>> edits_;
     std::vector<std::function<Result<void>()>> actions_;
     std::vector<Toast> toasts_;
@@ -240,6 +245,7 @@ private:
     ViewCamera camera_;
     GridSettings grid_;
     bool show_colliders_ = true;
+    bool show_colliders_3d_ = false;  // only those of the selection
     bool frame_scene_ = true;  // look at the scene's camera as soon as the panel has its size
     int same_size_frames_ = 0;
     std::unique_ptr<RenderTarget> target_;
@@ -250,6 +256,8 @@ private:
     float view_pixels_ = 1.0f;
     bool scene_focused_ = false;
     bool game_has_input_ = false;
+    bool game_hovered_ = false;  // the mouse is over the picture of the running game, with nothing in front of it
+    bool game_clicked_ = false;  // a click has just given it the keyboard and the mouse
     Drag drag_ = Drag::None;
     Vec2 drag_start_;
     bool drag_click_selects_ = false;

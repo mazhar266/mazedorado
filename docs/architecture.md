@@ -26,9 +26,9 @@ Each module is a folder in `engine/`, one CMake target `maze_<module>` with the 
 | `render3d` | 3D components, camera, the 3D renderer, and the second implementation of `Renderer2D` | core, platform, ecs, assets, gpu, model, render2d | bc7enc |
 | `runtime` | `Engine`, `project.json`, the `maze_player` program | all above | - |
 
-Rows with * are not written yet: [3D modules](#3d-modules) is their contract. The CMake option `MAZE_ENABLE_3D` (default ON) builds the modules from `gpu` to `render3d`. With OFF, everything else builds and runs all 2D projects.
+[3D modules](#3d-modules) describes the modules from `gpu` to `render3d`. The CMake option `MAZE_ENABLE_3D` (default ON) builds them. With OFF, everything else builds and runs all 2D projects.
 
-`runtime` is owned by the core developer. Third-party libraries other than nlohmann/json are linked privately: their headers do not appear in public headers.
+Third-party libraries other than nlohmann/json are linked privately: their headers do not appear in public headers.
 
 `core`, `platform`, `ecs`, `assets` and `scene` serve 2D and 3D alike and depend on neither. The engine has no game rules: no health, damage, enemies or projectiles.
 
@@ -99,11 +99,11 @@ A 2D camera with `follow` compares places in the world. It does not follow somet
 
 `Engine::frame()`:
 
-1. Read system events into `Input`.
+1. Read system events into `Input`; `Window` handles the keys for full screen.
 2. `JobSystem::pump_main`, `AssetManager::update` (finishes loaded assets, hot reload).
-3. Run 0 to 5 fixed steps (default 60 per second, `FixedTimestep`).
+3. Run 0 to 5 fixed steps (default 60 per second, `FixedTimestep`). Then the window follows `RuntimeState::fullscreen`, which scripts can change.
 4. `AudioSystem::update`.
-5. Draw: `render_scene` with interpolation, colliders if switched on, the overlay, then `present`.
+5. Draw: `render_scene` with interpolation, colliders if switched on, the overlay, then `present`. In 3D projects, wait if `Graphics3D::frame_limit` says so ([speed of the frames](#speed-of-the-frames)).
 
 One step in play mode:
 
@@ -111,7 +111,7 @@ One step in play mode:
 2. `Input::begin_step`.
 3. `store_previous_transforms`.
 4. Systems of phase `BeforeScripts`.
-5. `ScriptSystem::update`: `on_start` of new scripts, timers, `on_update`.
+5. `ScriptSystem::update`: `on_start` of new scripts, events of the window (`"window:focus_lost"`), timers, `on_update`.
 6. `Registry::flush_destroyed`.
 7. Systems of phase `BeforePhysics`, then `PhysicsWorld::step`.
 8. `ScriptSystem::dispatch_contacts`.
@@ -195,25 +195,45 @@ Asset paths cannot leave the project folder, and `maze.save` writes only below t
 }
 ```
 
-A 3D project has version 2 and up to three more keys:
+A 3D project has version 2 and up to four more keys:
 
 ```json
 {
   "version": 2,
   "dimension": "3d",
+  "icon": "images/icon.png",
   "physics_3d": { "gravity": [0, -9.81, 0] },
   "graphics": { "quality": "medium", "shadow_distance": 60 }
 }
 ```
 
-`dimension` is `"2d"` or `"3d"` and required in version 2. `physics_3d` and `graphics` are only for 3D projects. The default of `physics_3d` is shown. `graphics` sets the quality of the 3D picture: `quality` (`low`, `medium` or `high`, the default) gives the start values, and every other key replaces one. The keys are listed under [render3d](#render3d). `vsync` there and in `window` must both be true to wait for the screen. A 2D project is saved as version 1.
+`dimension` is `"2d"` or `"3d"` and required in version 2. `physics_3d` and `graphics` are only for 3D projects. The default of `physics_3d` is shown. `graphics` sets the quality of the 3D picture: `quality` (`low`, `medium` or `high`, the default) gives the start values, and every other key replaces one. The keys are listed under [render3d](#render3d). `vsync` there and in `window` must both be true to wait for the screen. `icon` is a PNG file for the window and the task bar, best 256 x 256 pixels; without it, the window has the icon of the engine. A 2D project without an icon is saved as version 1.
 
 `version`, `name`, `id` and `start_scene` are required. Defaults for the others: 1280 x 720 at scale 1, black, 60 steps, `assets.json`, no startup script, no gravity, full volume, no input. An unknown key is an error.
 
 - `window.width` and `height` are the *virtual resolution*: the screen always has this many screen units. It is scaled to the real window, with bars when the shape differs.
 - `id` names the folder for saved games. Changing it loses them.
 - `startup_script` runs once before the first scene. Use it to fill `maze.state`.
-- Binding names are listed in `input.hpp`.
+- `window.fullscreen` starts the game in full screen: it fills the screen where the window is, without changing the resolution of the screen. See [full screen](#full-screen).
+- Names for bindings are in [Bindings](#bindings).
+
+#### Bindings
+
+A binding is `key:<name>`, `mouse:<name>` or `pad:<name>`. An unknown name is an error.
+
+| Device | Names |
+|---|---|
+| `key:` letters and digits | `a` to `z`, `0` to `9`. They mean the place on a US keyboard, so `w`, `a`, `s`, `d` lie together on every keyboard |
+| `key:` arrows and paging | `left`, `right`, `up`, `down`, `home`, `end`, `pageup`, `pagedown`, `insert`, `delete` |
+| `key:` others | `space`, `return` (the large Enter key), `escape`, `tab`, `backspace`, `f1` to `f12`, `left_shift`, `right_shift`, `left_ctrl`, `right_ctrl`, `left_alt`, `right_alt` |
+| `key:` signs | `-`, `=`, `[`, `]`, `;`, `'`, `,`, `.`, `/` |
+| `key:` number pad | `keypad_0` to `keypad_9`, `keypad_enter`, `keypad_+`, `keypad_-`, `keypad_*`, `keypad_/` |
+| `mouse:` | `left`, `middle`, `right` |
+| `pad:` buttons | `south`, `east`, `west`, `north` (A, B, X, Y on an Xbox gamepad; cross, circle, square, triangle on a PlayStation one), `back`, `start`, `left_shoulder`, `right_shoulder`, `left_stick`, `right_stick` (pressing the stick), `dpad_up`, `dpad_down`, `dpad_left`, `dpad_right` |
+| `pad:` axes, -1 to 1 | `left_x`, `left_y`, `right_x`, `right_y`. Right and down are positive |
+| `pad:` triggers, 0 to 1 | `left_trigger`, `right_trigger` |
+
+Other keys have the names of [SDL scancodes](https://wiki.libsdl.org/SDL3/SDL_Scancode), in small letters and with `_` for a space. Used as an action, a pad axis counts as pressed above 0.5. `analog` of an axis takes only pad axes and triggers.
 
 ### Asset manifest
 
@@ -432,11 +452,20 @@ maze_player <project folder> [options]
   --screenshot <file>   write the last frame as PNG (needs --frames)
   --draw-every <n>      draw only every n-th frame, 0: none; see below
   --window <w>x<h>      size of the window, instead of the project's
+  --fullscreen          fill the screen, instead of the project's setting
+  --windowed            do not fill the screen
+  --graphics <key>=<v>  a graphics setting that wins over the project and its scripts, such as
+                        quality=low; can be repeated; only for 3D projects
   --benchmark <file>    measure 1000 frames, or --frames, and write the times as JSON
   --strict              stop with exit code 3 at the first script error
   --log <level>         trace, debug, info, warn, error
   --no-hot-reload
+  --version
 ```
+
+Without a project folder, `maze_player` runs the project in its own folder, or in the folder `game` beside it. If there is neither, it explains how to start a game, and the exit code is 2. So players can start a game with a double click: give them `maze_player` and the project as `game` beside it.
+
+People who start a game with a double click see no terminal. So the reason why a game cannot start, and the loss of the graphics card, also appear in a message box, with the place of the log file. There is never a box with `--hidden`, `--strict` or `--frames`, or without a display, so that no test waits for a click. On Windows, the console window that a double click opens is closed.
 
 Exit codes: 0 normal end, 1 the project could not be started, 2 wrong command line, 3 script errors with `--strict`, 4 the graphics card stopped working. An input file that cannot be read counts as a wrong command line.
 
@@ -457,7 +486,21 @@ With `--fixed`, each step first waits until everything that was requested is loa
 
 `--draw-every 0` runs a game without drawing, for long tests of 3D games on computers without a fast graphics card. Steps, input, scripts, physics, sound, loading and scene changes are the same as with drawing, with `--fixed` also bit for bit: a frame that is not drawn still asks for the assets it would show. `--screenshot` always draws the last frame. In 3D it can look a little rougher than in a run that draws every frame, because temporal anti-aliasing has no earlier frames to mix. Not together with `--benchmark`. The replays of 3D projects in `tests/smoke` use it.
 
-Without a display, set `SDL_VIDEODRIVER=dummy` and `SDL_AUDIODRIVER=dummy`. The log also goes to `log.txt` in the preference folder.
+Without a display, set `SDL_VIDEODRIVER=dummy` and `SDL_AUDIODRIVER=dummy`. The log also goes to `log.txt` in the preference folder. Its first line names the version of the engine, the kind of build and the system.
+
+### Full screen
+
+Alt+Enter and F11 switch full screen in every game, and scripts can do it with [`maze.window`](lua-api.md#mazewindow). Leaving full screen gives the window its old size and place. A key that the project uses stays with the project:
+
+- F11 does nothing by itself when an action or axis has `key:f11`.
+- Alt+Enter does nothing by itself when an action or axis has that Alt key (`key:left_alt` or `key:right_alt`).
+- Otherwise the game does not see the Enter of an Alt+Enter, so it does not start something in a menu.
+
+These keys work only on a real keyboard: a replay with `--input` never switches. The editor and hidden windows never change; there `maze.window.fullscreen()` only tells what a script has set.
+
+### Speed of the frames
+
+With vsync, showing the picture waits for the screen. When there is nothing to wait for, a 3D game waits by itself, so that the graphics card does not work for nothing: a minimised or covered window gets 60 frames per second, and without vsync a game gets as many as the screen can show. With `--fixed` and `--benchmark` there is no limit. The steps of the game are the same in all cases.
 
 ### Benchmark
 
@@ -483,7 +526,7 @@ A name such as `frame/3D/bloom` is a part of `frame/3D`. The file has no names o
 
 ## 3D modules
 
-These are drafts that let several people work at the same time. Names and meaning are fixed; a module may add to its header, and its developer updates this section. Everything is in the namespace `maze`, main thread only unless noted.
+Everything here is in the namespace `maze`, main thread only unless noted.
 
 Decoding and GPU upload are separate: `model` gives plain data, which `physics3d`, `animation3d` and tests can use without a graphics card. `render3d` uploads an asset when it first draws it, and again when `AssetHandle::version` changes.
 

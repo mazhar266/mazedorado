@@ -641,7 +641,8 @@ std::string SceneDocument::unique_name(const std::string& wanted, const State& s
     }
 }
 
-Result<EntityKey> SceneDocument::create(Json entity, std::string label, EntityKey parent) {
+Result<EntityKey> SceneDocument::create(Json entity, std::string label, EntityKey parent,
+                                        const std::vector<Json>& below) {
     State next = state_;
     if (const auto it = entity.find("name"); it != entity.end() && it->is_string() && !it->get<std::string>().empty())
         *it = unique_name(it->get<std::string>(), state_);
@@ -654,6 +655,17 @@ Result<EntityKey> SceneDocument::create(Json entity, std::string label, EntityKe
     const EntityKey key = next_key_++;
     next.entities.insert(next.entities.begin() + static_cast<std::ptrdiff_t>(place),
                          std::make_shared<EntityRecord>(EntityRecord{key, std::move(entity)}));
+    if (!below.empty()) {
+        // The registry does not know the new entity yet, so reference() cannot name it.
+        const std::string id = free_id(next, text_of(next.entities[place]->json, "name"));
+        made_ids_.insert(id);
+        edit_record(next, place, [&](Json& json) { json["id"] = id; });
+        for (Json child : below) {
+            child["parent"] = id;
+            next.entities.insert(next.entities.begin() + static_cast<std::ptrdiff_t>(++place),
+                                 std::make_shared<EntityRecord>(EntityRecord{next_key_++, std::move(child)}));
+        }
+    }
     next.selection = {key};
     if (Result<void> done = commit(std::move(next), std::move(label)); !done) return Error{done.error()};
     return key;
