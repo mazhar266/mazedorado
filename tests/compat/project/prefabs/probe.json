@@ -1,0 +1,13 @@
+{
+  "version": 1,
+  "name": "probe",
+  "tags": ["probe"],
+  "components": {
+    "Transform": { "position": [0, 0, 4] },
+    "Sprite": { "texture": "textures/sheet" },
+    "SpriteAnimation": { "animation": "animations/walk", "clip": "walk" },
+    "RigidBody": { "gravity_scale": 0 },
+    "Collider": { "size": [8, 8] },
+    "Script": { "script": "scripts/probe", "properties": { "speed": 3 } }
+  }
+}

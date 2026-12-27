@@ -37,6 +37,15 @@ void ScriptSystem::dispatch_contacts(std::span<const ContactEvent> contacts) {
 void ScriptSystem::dispatch_animations(std::span<const AnimationFinished> finished) {
     impl_->host.dispatch_animations(finished);
 }
+#ifdef MAZE_ENABLE_3D
+void ScriptSystem::dispatch_contacts_3d(std::span<const ContactEvent3D> contacts) {
+    impl_->host.dispatch_contacts_3d(contacts);
+}
+void ScriptSystem::dispatch_animations_3d(std::span<const AnimationEvent3D> events,
+                                          std::span<const AnimationFinished3D> finished) {
+    impl_->host.dispatch_animations_3d(events, finished);
+}
+#endif
 
 std::span<const ScriptError> ScriptSystem::errors() const { return impl_->host.errors; }
 std::uint64_t ScriptSystem::error_count() const { return impl_->host.error_count; }

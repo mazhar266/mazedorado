@@ -13,6 +13,7 @@
 #include "maze/audio/audio.hpp"
 #include "maze/core/log.hpp"
 #include "maze/ecs/component_registry.hpp"
+#include "maze/ecs/components.hpp"
 #include "maze/ecs/registry.hpp"
 
 using namespace maze;
@@ -321,4 +322,104 @@ TEST_CASE("audio: component defaults as documented") {
     CHECK(components.save(registry, e, *info) ==
           Json::parse(R"({"sound":"","volume":1,"loop":false,"play_on_start":true,"bus":"sfx"})"));
     CHECK_FALSE(components.apply(registry, e, *info, {{"volume", 2}}).ok());
+}
+
+TEST_CASE("audio: distance and direction") {
+    const AudioListener ears{{10, 2, 0}, {1, 0, 0}};
+    const SoundRange range{2, 40};
+    const auto at = [&](Vec3 offset) { return spatial_volume(ears, ears.position + offset, range); };
+    CHECK(at({}).left == 1);
+    CHECK(at({}).right == 1);
+    CHECK(at({0, 0, -2}).left == 1);
+    // In front, behind and above both ears hear the same, and less with the distance.
+    float last = 1;
+    for (const float d : {3.0f, 4.0f, 8.0f, 20.0f, 39.0f}) {
+        for (const Vec3 way : {Vec3{0, 0, -d}, Vec3{0, 0, d}, Vec3{0, d, 0}}) {
+            CHECK(at(way).left == doctest::Approx(at(way).right));
+            CHECK(at(way).left < last);
+        }
+        last = at({0, 0, -d}).left;
+        CHECK(last > 0);
+    }
+    CHECK(at({0, 0, -4}).left == doctest::Approx(0.5).epsilon(0.01));
+    CHECK(at({0, 0, -40}).left == 0);
+    CHECK(at({500, 0, 0}).right == 0);
+    // Right and left.
+    CHECK(at({2, 0, 0}).right == 1);
+    CHECK(at({2, 0, 0}).left == doctest::Approx(0.5));
+    CHECK(at({-2, 0, 0}).left == 1);
+    CHECK(at({-2, 0, 0}).right == doctest::Approx(0.5));
+    CHECK(at({0.2f, 0, 0}).left > 0.9);  // no jump when it passes through the head
+    // Strange values.
+    CHECK(at({std::nanf(""), 0, 0}).left == 0);
+    CHECK(spatial_volume(ears, ears.position, {0, 0}).left == 1);
+    CHECK(spatial_volume(ears, {}, {5, 1}).left == 0);
+}
+
+TEST_CASE("audio: sounds with a place") {
+    for (const char* driver : {"dummy", "no-such-driver"}) {
+        Sounds s(driver);
+        AudioSystem& audio = *s.audio;
+        PlayOptions options;
+        options.position = Vec3{10, 0, 0};
+        const VoiceId voice = audio.play(kLong, options), plain = audio.play(kLong);
+        CHECK(audio.stereo_volume(voice).left == 1);  // nobody listens
+        audio.set_listener(AudioListener{});
+        s.frame();
+        CHECK(audio.stereo_volume(voice).right > 0);
+        CHECK(audio.stereo_volume(voice).right < 0.2f);
+        CHECK(audio.stereo_volume(voice).left < audio.stereo_volume(voice).right);
+        CHECK(audio.stereo_volume(plain).left == 1);
+        audio.set_position(voice, {0, 0, -1});
+        CHECK(audio.stereo_volume(voice).left == 1);
+        audio.set_position(plain, {60, 0, 0});
+        CHECK(audio.stereo_volume(plain).right == 0);
+        CHECK(audio.playing(plain));  // it goes on where nobody hears it
+        audio.set_listener(AudioListener{{60, 0, 0}, {0, 0, -1}});
+        s.frame();
+        CHECK(audio.stereo_volume(plain).right == 1);
+        CHECK(audio.stereo_volume(voice).right == 0);
+        audio.set_position(12345, {});
+
+        // An AudioSource below a parent, which moves.
+        const Entity car = s.registry.create(), horn = s.registry.create();
+        s.registry.add<Transform>(car, {{60, 0, 0}, {}, {1, 1, 1}});
+        s.registry.add<Transform>(horn, {{0, 0, -3}, {}, {1, 1, 1}});
+        REQUIRE(s.registry.set_parent(horn, car).ok());
+        AudioSource source;
+        source.sound = kLong;
+        s.registry.add<AudioSource>(horn, source);
+        s.registry.add<SpatialSound>(horn, {1, 20});
+        s.frame();
+        const VoiceId heard = plain + 1;
+        CHECK(audio.playing(heard));
+        const StereoVolume before = audio.stereo_volume(heard);
+        CHECK(before.right > before.left);
+        s.registry.get<Transform>(car).position.x = 72;
+        s.frame();
+        CHECK(audio.stereo_volume(heard).right < before.right);
+        s.registry.remove<SpatialSound>(horn);
+        s.frame();
+        CHECK(audio.stereo_volume(heard).left == 1);
+        s.registry.destroy(car);
+        s.frame();
+        CHECK_FALSE(audio.playing(heard));
+        audio.set_listener(std::nullopt);
+        s.frame();
+        CHECK(audio.stereo_volume(voice).left == 1);
+    }
+}
+
+TEST_CASE("audio: SpatialSound defaults as documented") {
+    ComponentRegistry components;
+    register_audio_components(components);
+    Registry registry;
+    const Entity e = registry.create();
+    const ComponentInfo* info = components.find("SpatialSound");
+    REQUIRE(info);
+    CHECK(info->only_in == Dimension::Three);
+    CHECK(info->since == 2);
+    REQUIRE(components.apply(registry, e, *info, Json::object()).ok());
+    CHECK(components.save(registry, e, *info) == Json::parse(R"({"min_distance":1,"max_distance":50})"));
+    CHECK_FALSE(components.apply(registry, e, *info, {{"min_distance", 0}}).ok());
 }

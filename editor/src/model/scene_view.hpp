@@ -49,15 +49,17 @@ bool in_screen_space(const Registry& registry, Entity e);
 // Size of the marker of an entity without picture: 18 pixels, in the units of the entity's space.
 float marker_size(const Registry& registry, Entity e, const ViewCamera& camera);
 // Area that selects the entity: what it draws, else its collider, else a square of `marker` units around its
-// position. Empty without a Transform. In screen units for entities in screen space.
-Rect pick_bounds(AssetManager& assets, const Registry& registry, Entity e, float marker);
+// position. `default_font`: Engine::default_font(), for texts without a font. Empty without a Transform. In screen units for entities in screen space.
+Rect pick_bounds(AssetManager& assets, const Registry& registry, Entity e, float marker,
+                 const Font* default_font = nullptr);
 
 // The entity drawn on top at this place, or kNullEntity. `panel` is used for entities in screen space.
 // Tilemaps are only picked when nothing else is there.
-Entity pick(AssetManager& assets, const Registry& registry, const ViewCamera& camera, Vec2 panel);
+Entity pick(AssetManager& assets, const Registry& registry, const ViewCamera& camera, Vec2 panel,
+            const Font* default_font = nullptr);
 // Entities whose bounds touch the rectangle; tilemaps only when it contains them completely.
 std::vector<Entity> pick_rect(AssetManager& assets, const Registry& registry, const ViewCamera& camera, Vec2 from,
-                              Vec2 to);
+                              Vec2 to, const Font* default_font = nullptr);
 
 // Closed outline of the entity's collider in world positions; empty without one.
 std::vector<Vec2> collider_outline(const Registry& registry, Entity e);

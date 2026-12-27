@@ -1,6 +1,8 @@
 # Engine guide
 
-This guide explains the ideas behind Mazedorado 2 and points to the details. If you have never used the engine, do the [tutorial](tutorial.md) first.
+This guide explains the ideas behind Mazedorado 3 and points to the details. If you have never used the engine, do the [2D tutorial](tutorial.md) first, and then the [3D tutorial](tutorial-3d.md) if you want to make 3D games.
+
+A game is either 2D or 3D. Most of this guide is about both; what is different in 3D is in the section [3D](#3d).
 
 Reference: [editor](editor.md), [Lua API](lua-api.md), [components](components.md), [file formats and architecture](architecture.md).
 
@@ -37,6 +39,8 @@ The engine has no idea of players, enemies or health. You build them from compon
 **Names** are for single things: `maze.find("player")`. **Tags** are for kinds of things: `maze.find_all("enemy")`, `other:has_tag("enemy")`.
 
 ## Coordinates
+
+This is about 2D scenes; for 3D see [below](#3d).
 
 The unit is a pixel at zoom 1. x grows to the right and y grows down. Angles are degrees, clockwise, and 0 looks to the right.
 
@@ -93,17 +97,68 @@ To ask about the world without touching it, use `maze.physics.overlap_box`, `ove
 
 `maze.debug.show_colliders(true)` draws all colliders.
 
+## 3D
+
+A 3D game has `"version": 2` and `"dimension": "3d"` in `project.json` and in its scenes. Entities, prefabs, scripts, events, timers, input, sound and saving are the same as in 2D. This is different:
+
+| | 2D | 3D |
+|---|---|---|
+| Unit | pixel | metre |
+| Axes | x right, y **down** | x right, y **up**, forward is **-z** |
+| Position in Lua | `x, y` | `x, y, z` |
+| A picture | `Sprite`, `Shape` | `MeshRenderer`: a model file, or a box, sphere, plane, cylinder, capsule |
+| Animation | `SpriteAnimation` | `Animator`, with the animations of the model |
+| Camera | `Camera`, may be missing | `Camera3D`, always needed |
+| Light | none | `DirectionalLight`, `PointLight`, `SpotLight`, and the sky of `Environment` |
+| Physics | `RigidBody`, `Collider` | `RigidBody3D`, `Collider3D`, and `CharacterController3D` for people |
+| Gravity | none until you set it | 9.81 downwards |
+| A level | `Tilemap` | entities, or a model with a `Collider3D` of the shape `mesh` |
+
+`Text`, `Sprite` and `Shape` exist in 3D scenes too. They lie flat on the screen and use screen units, as in 2D: that is how you make scores and menus.
+
+What you should know:
+
+- **A position is the middle of a box or a ball, but the feet of a character.** So the visible part of a character is a child entity. A model with its feet at 0, 0, 0 needs no offset; a capsule needs half of its height. As a child it can also turn without turning the character.
+- **Parents are normal in 3D.** A lamp and its light, a hand and a sword, a car and its camera: a child goes where its parent goes ([parents and children](architecture.md#parents-and-children)). They exist in 2D too.
+- **Weights are real.** A box of 1 metre without a `mass` weighs 1000 kilograms, like water. Give crates a `mass`.
+- **Models** are glTF files, `.glb` or `.gltf`, which Blender exports. Their front is often +z: turn them with `"options": { "rotation": [0, 180, 0] }` in the manifest. The names of their animations are the names you use in `Animator`.
+- **Materials** are small JSON files with colour, roughness, metal and glow ([format](architecture.md#material-file)). They can replace those of a model.
+- **A glowing material gives no light.** Put a `PointLight` with it. Shadows of point and spot lights cost time; switch `cast_shadows` on for a few.
+- **Turning**: use `look_at`, `face` and `turn`, not additions to three angles.
+
+A character with a camera that follows is built step by step in the [3D tutorial](tutorial-3d.md), and complete in [A third person game](lua-api.md#a-third-person-game). *Warm by Nightfall* in the [samples](../samples/README.md) is a whole game.
+
+### Quality and speed
+
+`"graphics": { "quality": "low" }` in `project.json` sets the start value; `medium` and `high` look better and need a faster graphics card. Let the player choose with `maze.graphics.set` ([graphics settings](lua-api.md#graphics-settings)). To measure a game, run it with `--benchmark times.json` ([benchmark](architecture.md#benchmark)): the file has the time of each part of the picture.
+
+3D needs a graphics card with a driver for Vulkan 1.2 or Direct3D 12, or a Mac with macOS 13.3 or newer. 2D games run without all that.
+
 ## Tiled maps
 
-Make maps with [Tiled](https://www.mapeditor.org) and save them as `.tmj`. Tilesets can be inside the map or separate `.tsj` files. List the map and the tileset *images* in the manifest, and put a `Tilemap` component in the scene.
+Tiled maps are for 2D scenes. Make maps with [Tiled](https://www.mapeditor.org) and save them as `.tmj`. Tilesets can be inside the map or separate `.tsj` files. List the map and the tileset *images* in the manifest, and put a `Tilemap` component in the scene.
 
 - Mark tiles as solid with the custom property `solid` on the tile, or a whole layer with `collision`.
 - To draw a layer over the characters, such as tree tops, give it the custom property `layer` ([details](components.md#tilemap)).
 - Put starting points, enemies and doors on an *object layer*. The engine does not create anything from it. Your script reads it with `maze.tilemap.objects` and spawns what fits. `level.lua` in the platformer and `world.lua` in the RPG show this.
 
+## Window
+
+`window` in `project.json` sets the size of the screen in units, and how large the window is at the start. Players switch to full screen and back with Alt+Enter or F11 in every game. A menu does it with [`maze.window.set_fullscreen`](lua-api.md#mazewindow). The events `window:focus_lost` and `window:focus_gained` tell a script that the player went to another program, for example to open the pause menu.
+
+In a window of another shape, such as 21:9 or 16:10, the picture has black bars at two sides. A 3D game can fill the window instead:
+
+1. Write `"fit": "expand"` in `window` of `project.json`, or choose **Other window shapes: Fill the window** in the project settings of the editor.
+2. Give each thing on the screen an [`anchor`](components.md#anchor): `[1, 0]` for the top right corner, `[0.5, 0.5]` for a menu in the middle.
+3. Try some shapes: `maze_player my-game --window 1720x720`, `960x720` and `1152x720`.
+
+[Window shapes](architecture.md#window-shapes) has the details. *Warm by Nightfall* does it in `scripts/hud.lua` and `scripts/menu.lua`.
+
+`"icon": "images/icon.png"` in `project.json` gives the window a picture. This key needs `"version": 2` and `"dimension"` in the file, also for a 2D game (`"dimension": "2d"`).
+
 ## Input
 
-Scripts ask for named *actions* and *axes*, never for keys. `project.json` binds them to keyboard, mouse and gamepad. `pressed` is true in one step only, `down` as long as the key is held. The names of keys are in [`input.hpp`](../engine/platform/include/maze/platform/input.hpp).
+Scripts ask for named *actions* and *axes*, never for keys. `project.json` binds them to keyboard, mouse and gamepad. `pressed` is true in one step only, `down` as long as the key is held. The names of keys, mouse buttons and gamepad parts are in the table [Bindings](architecture.md#bindings).
 
 ## Sound
 
@@ -128,8 +183,26 @@ Use `maze.audio.play` for effects and `maze.audio.play_music` for music. An `Aud
 maze_player samples/platformer --fixed --hidden --strict --input replay.json --frames 600 --screenshot end.png
 ```
 
-With `--fixed`, the same input gives the same game, as long as the scripts do not use chance or the clock. Call `math.randomseed(1)` at the start when you need chance to repeat. Each sample has replays in its `tests` folder.
+With `--fixed`, the same input gives the same game, as long as the scripts do not use chance or the clock. Call `math.randomseed(1)` at the start when you need chance to repeat. The repository has such recordings for each sample in `samples/<game>/tests`; packages leave most of them out.
 
 ## Publishing
 
-Give players `maze_player` and your folder. Add the licence files of fonts, pictures and sounds that you did not make yourself.
+A finished game is one folder with the player in it:
+
+```
+Star Catcher/
+  maze_player          (maze_player.exe on Windows)
+  licenses/            from the package of the engine
+  LICENSE              from the package of the engine
+  game/                your folder, renamed to "game"
+    project.json
+    ...
+```
+
+1. Take `maze_player` from the package for the system of your players. Each system needs its own: a Windows program does not run on a Mac.
+2. Put your folder beside it and name it `game`. A double click on `maze_player` then starts your game. (It also starts a `project.json` that lies directly beside it.)
+3. On macOS, 3D games also need `libMoltenVK.dylib` from the package beside the program.
+4. Add `LICENSE` and the folder `licenses` of the package, and the licence files of fonts, pictures, models and sounds that you did not make yourself.
+5. Try it in a new, empty folder, best on another computer. `id` in `project.json` names the folder for saved games, so do not change it after the first release.
+
+You may give the program another name, such as `star-catcher.exe`. When a game cannot start, the player shows a box with the reason and the place of the log file. Ask your players for that file.

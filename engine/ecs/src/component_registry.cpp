@@ -80,6 +80,12 @@ Result<void> detail::check_field(const FieldInfo& field, const Json& value) {
         return Error{
             std::format("{}: expected {}, got {}", field.name, expected_form(field.type), describe_json(value))};
     }
+    if (field.type == FieldType::StringList && !field.options.asset_type.empty()) {
+        for (const Json& id : value)
+            if (!has_form(FieldType::Asset, id))
+                return Error{std::format("{}: expected {}, got {}", field.name, expected_form(FieldType::Asset),
+                                         describe_json(id))};
+    }
     if (field.type == FieldType::Enum) {
         const auto& text = value.get_ref<const std::string&>();
         if (std::find(field.enum_values.begin(), field.enum_values.end(), text) == field.enum_values.end()) {
@@ -139,8 +145,15 @@ Json ComponentRegistry::save(const Registry& registry, Entity e, const Component
     const void* component = info.const_data(registry, e);
     assert(component);
     if (!component) return result;
-    for (const FieldInfo& field : info.fields)
-        result[field.name] = field.get(component);
+    std::shared_ptr<void> defaults;  // made when needed
+    for (const FieldInfo& field : info.fields) {
+        Json value = field.get(component);
+        if (field.options.since > info.since) {
+            if (!defaults) defaults = info.copy(nullptr);
+            if (value == field.get(defaults.get())) continue;
+        }
+        result[field.name] = std::move(value);
+    }
     return result;
 }
 

@@ -1,0 +1,45 @@
+#!/bin/sh
+# Measures the 3D sample game three times with a recorded playthrough, and writes the results to benchmark-results.
+# Options of maze_player can follow. They replace the ones below, for example --frames 600 for a short try.
+here=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd) || exit 1
+if [ "$(uname)" = Darwin ]; then xattr -dr com.apple.quarantine "$here" 2>/dev/null; fi
+
+results="$here/benchmark-results"
+mkdir -p "$results" 2>/dev/null
+if [ ! -w "$results" ]; then
+    results="$HOME/mazedorado-benchmark-results"
+    mkdir -p "$results" || exit 1
+fi
+failed=0
+
+# measure <name> <options>: writes <name>.json and <name>-log.txt
+measure() {
+    name=$1
+    shift
+    echo
+    echo "=== $name"
+    rm -f "$results/$name.json" "$results/$name-log.txt"
+    # The recording needs a game without saved progress, and must not touch the player's own.
+    saves=$(mktemp -d) || exit 1
+    if MAZE_PREF_DIR="$saves" "$here/maze_player" "$here/samples/warm-by-nightfall" --no-hot-reload \
+        --window 1920x1080 --input "$here/samples/warm-by-nightfall/tests/win.json" --frames @benchmark_frames@ \
+        --benchmark "$results/$name.json" "$@" && [ -f "$results/$name.json" ]; then
+        :
+    else
+        echo "$name did not work. The reason is above and in $name-log.txt."
+        failed=1
+    fi
+    cp "$saves/mazedorado/warm-by-nightfall/log.txt" "$results/$name-log.txt" 2>/dev/null
+    rm -rf "$saves"
+}
+
+echo "Three measurements, each a few minutes. Please do not use the computer until they are done."
+measure 1-without-window --hidden "$@"
+measure 2-gpu-culling --hidden --graphics gpu_culling=true "$@"
+echo
+echo "The last one fills the screen and plays by itself."
+measure 3-full-screen --fullscreen "$@"
+
+echo
+echo "Done. The results are in $results"
+exit $failed

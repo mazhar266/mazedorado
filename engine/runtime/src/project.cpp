@@ -7,11 +7,16 @@
 #include <string_view>
 
 #include "maze/platform/files.hpp"
+#include "maze/runtime/systems3d.hpp"
+#include "maze/scene/scene.hpp"
 
 namespace maze {
 namespace {
 
+// Version 2 adds "dimension", "icon", "window.fit", "physics_3d" and "graphics". A 2D project without an icon is
+// written as version 1.
 constexpr int kProjectVersion = 1;
+constexpr int kProjectVersionLatest = 2;
 constexpr const char* kFileName = "project.json";
 
 // Reads the keys of one JSON object. Keeps the first error; finish() also finds unknown keys.
@@ -124,8 +129,34 @@ Result<Project> Project::load(const std::filesystem::path& dir) {
     ObjectReader r(parsed.value(), "");
     for (const char* key : {"version", "name", "id", "start_scene"})
         r.required(key);
-    if (const Json* version = r.find("version"); version && *version != kProjectVersion)
-        r.fail("version", std::format("must be {}", kProjectVersion));
+    const Json* version = r.find("version");
+    if (version && *version == kProjectVersionLatest) {
+        r.required("dimension");
+        if (const Json* dimension = r.find("dimension")) {
+            if (*dimension == to_string(Dimension::Three))
+                p.dimension = Dimension::Three;
+            else if (*dimension != to_string(Dimension::Two))
+                r.fail("dimension", "expected \"2d\" or \"3d\"");
+        }
+        r.string("icon", p.icon);
+        if (p.dimension == Dimension::Three) {
+            r.object("physics_3d", [&](ObjectReader& o) { o.value("gravity", p.gravity_3d); });
+            if (const Json* graphics = r.find("graphics")) {
+                if (const Result<void> valid = check_graphics_settings(*graphics); !valid)
+                    r.fail("graphics", valid.error());
+                else
+                    p.graphics_3d = *graphics;
+            }
+        } else {
+            for (const char* key : {"physics_3d", "graphics"})
+                if (r.find(key)) r.fail(key, "needs \"dimension\": \"3d\"");
+        }
+    } else if (version && *version != kProjectVersion) {
+        r.fail("version", std::format("must be {} or {}", kProjectVersion, kProjectVersionLatest));
+    } else {
+        for (const char* key : {"dimension", "icon", "physics_3d", "graphics"})
+            if (r.find(key)) r.fail(key, "needs \"version\": 2");
+    }
     r.string("name", p.name);
     r.string("id", p.id);
     if (!is_id(p.id)) r.fail("id", "must have 1 to 64 characters from a-z 0-9 _ -");
@@ -138,6 +169,16 @@ Result<Project> Project::load(const std::filesystem::path& dir) {
         w.boolean("resizable", p.window.resizable);
         w.boolean("fullscreen", p.window.fullscreen);
         w.boolean("vsync", p.window.vsync);
+        std::string fit = "bars";
+        w.string("fit", fit);
+        if (w.find("fit") && version && *version == kProjectVersion)
+            w.fail("fit", "needs \"version\": 2");
+        else if (fit == "expand" && p.dimension != Dimension::Three)
+            w.fail("fit", "\"expand\" needs \"dimension\": \"3d\"");
+        else if (fit == "expand")
+            p.window.fit = ScreenFit::Expand;
+        else if (fit != "bars")
+            w.fail("fit", "expected \"bars\" or \"expand\"");
     });
     r.value("clear_color", p.clear_color);
     r.number("steps_per_second", p.step_hz, 1.0, 1000.0);
@@ -193,6 +234,16 @@ Json Project::to_json() const {
           {"max_voices", audio.max_voices}}},
         {"input", input.to_json()},
     };
+    if (dimension == Dimension::Three || !icon.empty()) {
+        j["version"] = kProjectVersionLatest;
+        j["dimension"] = to_string(dimension);
+    }
+    if (!icon.empty()) j["icon"] = icon;
+    if (dimension == Dimension::Three) {
+        if (window.fit == ScreenFit::Expand) j["window"]["fit"] = "expand";
+        j["physics_3d"] = {{"gravity", gravity_3d}};
+        if (!graphics_3d.empty()) j["graphics"] = graphics_3d;
+    }
     if (!startup_script.empty()) j["startup_script"] = startup_script;
     return j;
 }

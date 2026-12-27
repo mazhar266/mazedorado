@@ -1,0 +1,20 @@
+{
+  "version": 2,
+  "name": "lamp_post",
+  "tags": ["lamp"],
+  "components": {
+    "Transform": {},
+    "MeshRenderer": {"model": "models/lamp_post"},
+    "Collider3D": {"shape": "cylinder", "size": [0.24, 2.6, 0.24], "offset": [0, 1.3, 0], "layer": "thin"}
+  },
+  "children": [
+    {
+      "id": "light",
+      "name": "light",
+      "components": {
+        "Transform": {"position": [-0.48, 1.9, 0]},
+        "PointLight": {"color": [255, 182, 98], "intensity": 0, "range": 9}
+      }
+    }
+  ]
+}

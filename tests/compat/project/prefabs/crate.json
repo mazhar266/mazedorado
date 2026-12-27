@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "name": "crate",
+  "tags": ["box"],
+  "components": {
+    "Transform": { "position": [1, 2, 5] },
+    "Sprite": { "texture": "textures/sheet", "region": [16, 0, 8, 8], "layer": 1 },
+    "RigidBody": {},
+    "Collider": { "size": [8, 8], "layer": "crate" }
+  }
+}

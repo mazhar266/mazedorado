@@ -4,13 +4,16 @@
 #include <string>
 #include <vector>
 
+#include "maze/ecs/component_registry.hpp"
+
 namespace maze::editor {
 
 class FileBrowser {
 public:
     enum class Mode { Folder, Files };
 
-    void open(Mode mode, const std::filesystem::path& start);
+    // `dimension`: of the project that the files are for.
+    void open(Mode mode, const std::filesystem::path& start, Dimension dimension = Dimension::Two);
     void draw(float height);
 
     const std::filesystem::path& folder() const { return folder_; }
@@ -30,6 +33,7 @@ private:
     void go(const std::filesystem::path& folder);
 
     Mode mode_ = Mode::Folder;
+    Dimension dimension_ = Dimension::Two;
     std::filesystem::path folder_;
     std::string folder_text_;
     std::string error_;

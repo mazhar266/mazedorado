@@ -8,6 +8,7 @@
 #include "maze/runtime/player.hpp"
 
 int main(int argc, char** argv) {
+    maze::close_own_console();
     const maze::Utf8Console console;
     try {
         return maze::run_player({argv + (argc > 0 ? 1 : 0), argv + argc});

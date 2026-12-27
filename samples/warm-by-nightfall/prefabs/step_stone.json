@@ -1,0 +1,9 @@
+{
+  "version": 2,
+  "name": "step_stone",
+  "components": {
+    "Transform": {},
+    "MeshRenderer": {"model": "models/step_stone"},
+    "Collider3D": {"shape": "cylinder", "size": [1.96, 3, 1.96], "offset": [0, -1.5, 0]}
+  }
+}

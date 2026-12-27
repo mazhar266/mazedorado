@@ -1,0 +1,12 @@
+{
+  "version": 2,
+  "name": "firewood",
+  "tags": ["carry"],
+  "components": {
+    "Transform": {},
+    "MeshRenderer": {"model": "models/firewood"},
+    "RigidBody3D": {"mass": 45, "lock_rotation_x": true, "lock_rotation_y": true, "lock_rotation_z": true, "linear_damping": 0.4},
+    "Collider3D": {"size": [0.56, 0.5, 0.9], "offset": [0, 0.25, 0], "friction": 0.8, "layer": "prop"},
+    "Script": {"script": "scripts/carry", "properties": {"kind": "wood"}}
+  }
+}

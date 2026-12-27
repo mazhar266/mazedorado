@@ -45,7 +45,7 @@ ComponentBuilder<T>& ComponentBuilder<T>::field(std::string name, M T::*member, 
                 return {};
             }
             target = value;
-        } else if constexpr (std::is_same_v<M, std::vector<std::string>>) {
+        } else if constexpr (std::is_same_v<M, std::vector<std::string>> || std::is_same_v<M, std::vector<AssetId>>) {
             target = value.empty() ? M{} : value.template get<M>();
         } else if constexpr (std::is_same_v<M, int>) {
             target = static_cast<int>(value.template get<double>());

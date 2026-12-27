@@ -11,6 +11,7 @@
 
 #include "maze/core/log.hpp"
 #include "maze/core/profiler.hpp"
+#include "maze/ecs/hierarchy.hpp"
 #include "maze/ecs/registry.hpp"
 
 namespace maze {
@@ -46,6 +47,23 @@ float clamp_volume(float v) { return std::isfinite(v) ? std::clamp(v, 0.0f, 1.0f
 
 }  // namespace
 
+StereoVolume spatial_volume(const AudioListener& listener, Vec3 source, const SoundRange& range) {
+    const float nearest = std::max(range.min_distance, 0.01f);
+    const float farthest = std::max(range.max_distance, nearest);
+    const Vec3 way = source - listener.position;
+    const float distance = length(way);
+    if (!(distance < farthest)) return {0.0f, 0.0f};  // also when it is not a number
+    float volume = 1.0f;
+    if (distance > nearest) {
+        // Half as loud at twice the distance, and smoothly to nothing at the end.
+        const float part = (distance - nearest) / (farthest - nearest);
+        volume = nearest / distance * (1.0f - part * part);
+    }
+    constexpr float kFarEar = 0.75f;  // so much of the sound can be missing there
+    const float side = std::clamp(dot(way, listener.right) / std::max(distance, nearest), -1.0f, 1.0f) * kFarEar;
+    return {volume * std::sqrt(1.0f - std::max(side, 0.0f)), volume * std::sqrt(1.0f + std::min(side, 0.0f))};
+}
+
 class Sound {
 public:
     Sound(std::shared_ptr<Library> library, MIX_Audio* audio) : library_(std::move(library)), audio_(audio) {}
@@ -67,6 +85,7 @@ struct AudioSystem::Impl {
         TrackPtr track;
         PlayOptions options;
         float fade_in = 0.0f;
+        std::optional<StereoVolume> stereo;     // set for sounds with a position
         bool started = false;
         bool ended = false;
     };
@@ -83,6 +102,7 @@ struct AudioSystem::Impl {
     double owed_frames = 0.0;
 
     AudioConfig config;
+    std::optional<AudioListener> listener;
     AssetManager* assets = nullptr;
     bool paused = false;
 
@@ -107,6 +127,14 @@ struct AudioSystem::Impl {
     float bus_volume(AudioBus bus) const { return bus == AudioBus::Music ? config.music_volume : config.sfx_volume; }
     void apply_volume(const Playback& p) const {
         if (p.track) MIX_SetTrackGain(p.track.get(), clamp_volume(p.options.volume) * bus_volume(p.options.bus));
+    }
+
+    void apply_position(Playback& p) const {
+        if (!p.track || (!p.options.position && !p.stereo)) return;
+        StereoVolume volume;
+        if (p.options.position && listener) volume = spatial_volume(*listener, *p.options.position, p.options.range);
+        const MIX_StereoGains gains{volume.left, volume.right};
+        if (MIX_SetTrackStereo(p.track.get(), &gains)) p.stereo = volume;
     }
 
     Playback make(AssetId id, const PlayOptions& options, float fade_in) {
@@ -148,6 +176,7 @@ struct AudioSystem::Impl {
         const float pitch =
             std::isfinite(p.options.pitch) ? std::clamp(p.options.pitch, lowest_pitch(p.sound->audio()), 100.0f) : 1.0f;
         apply_volume(p);
+        apply_position(p);
         p.started = p.track && MIX_SetTrackAudio(p.track.get(), p.sound->audio()) &&
                     MIX_SetTrackFrequencyRatio(p.track.get(), pitch) && MIX_PlayTrack(p.track.get(), play);
         SDL_DestroyProperties(play);
@@ -279,6 +308,20 @@ void AudioSystem::set_volume(VoiceId voice, float volume) {
     }
 }
 
+void AudioSystem::set_position(VoiceId voice, Vec3 position) {
+    if (Impl::Playback* p = impl_->find(voice)) {
+        p->options.position = position;
+        impl_->apply_position(*p);
+    }
+}
+
+StereoVolume AudioSystem::stereo_volume(VoiceId voice) const {
+    const Impl::Playback* p = impl_->find(voice);
+    return p && p->stereo ? *p->stereo : StereoVolume{};
+}
+
+void AudioSystem::set_listener(const std::optional<AudioListener>& listener) { impl_->listener = listener; }
+
 bool AudioSystem::playing(VoiceId voice) const {
     const Impl::Playback* p = impl_->find(voice);
     return p && Impl::alive(*p);
@@ -358,6 +401,10 @@ void AudioSystem::update(Registry& registry) {
             options.volume = now.volume;
             options.loop = now.loop;
             options.bus = now.bus;
+            if (const SpatialSound* spatial = registry.try_get<SpatialSound>(e)) {
+                options.position = world_pose(registry, e).position;
+                options.range = {spatial->min_distance, spatial->max_distance};
+            }
             a.sources[e] = {play(now.sound, options), now};
         } else if (!(now == it->second.settings)) {
             it->second.settings = now;
@@ -368,6 +415,15 @@ void AudioSystem::update(Registry& registry) {
             }
         }
     }
+    for (const auto& [e, source] : a.sources) {
+        const SpatialSound* spatial = registry.try_get<SpatialSound>(e);
+        Impl::Playback* p = a.find(source.voice);
+        if (!p || (!spatial && !p->options.position)) continue;
+        p->options.position = spatial ? std::optional(world_pose(registry, e).position) : std::nullopt;
+        if (spatial) p->options.range = {spatial->min_distance, spatial->max_distance};
+    }
+    for (auto& [id, p] : a.voices)
+        a.apply_position(p);
 }
 
 }  // namespace maze

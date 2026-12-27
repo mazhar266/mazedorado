@@ -6,6 +6,7 @@
 #   SDL3::SDL3  SDL3_image::SDL3_image  SDL3_ttf::SDL3_ttf  SDL3_mixer::SDL3_mixer
 #   maze::harfbuzz  maze::sheenbidi  maze::unibreak
 #   box2d::box2d  maze::json  maze::sol2  maze::imgui  maze::doctest
+#   maze::nri (only with MAZE_ENABLE_3D, see MazeGpu.cmake)
 
 include(FetchContent)
 
@@ -66,6 +67,9 @@ maze_add_dependency(sdl3
     SDL_SHARED=OFF SDL_STATIC=ON SDL_TEST_LIBRARY=OFF SDL_TESTS=OFF SDL_EXAMPLES=OFF
     SDL_INSTALL=OFF SDL_UNINSTALL=OFF
     CMAKE_DISABLE_PRECOMPILE_HEADERS=ON) # ccache cannot cache them
+# The inner loops of SDL's software renderer lose 20 % of their speed at some addresses. Without this line, any change of
+# ours can move them there.
+target_compile_options(SDL3-static PRIVATE $<$<C_COMPILER_ID:GNU,Clang,AppleClang>:-falign-functions=64>)
 
 # PNG and JPG are decoded by the bundled stb_image; no other library is needed.
 maze_fetch(sdl3_image
@@ -224,6 +228,16 @@ target_compile_definitions(maze_sol2 INTERFACE
     SOL_ALL_SAFETIES_ON=1
     SOL_PRINT_ERRORS=0) # errors are reported through our own log
 target_link_libraries(maze_sol2 INTERFACE maze_lua)
+
+# --- 3D ----------------------------------------------------------------------
+
+if(MAZE_ENABLE_3D)
+    include(MazeGpu)
+    include(MazeShaders)
+    include(MazeModel)
+    include(MazeTextures)
+    include(MazePhysics3D)
+endif()
 
 # --- Dear ImGui --------------------------------------------------------------
 

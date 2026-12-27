@@ -19,11 +19,18 @@
             "displayName": "Release",
             "inherits": "base",
             "cacheVariables": { "CMAKE_BUILD_TYPE": "Release" }
+        },
+        {
+            "name": "release-2d",
+            "displayName": "Release without the 3D modules",
+            "inherits": "release",
+            "cacheVariables": { "MAZE_ENABLE_3D": "OFF" }
         }
     ],
     "buildPresets": [
         { "name": "debug", "configurePreset": "debug" },
-        { "name": "release", "configurePreset": "release" }
+        { "name": "release", "configurePreset": "release" },
+        { "name": "release-2d", "configurePreset": "release-2d" }
     ],
     "testPresets": [
         {
@@ -33,6 +40,13 @@
             "execution": { "noTestsAction": "error" }
         },
         { "name": "debug", "inherits": "base", "configurePreset": "debug" },
-        { "name": "release", "inherits": "base", "configurePreset": "release" }
+        { "name": "release", "inherits": "base", "configurePreset": "release" },
+        { "name": "release-2d", "inherits": "base", "configurePreset": "release-2d" },
+        {
+            "name": "compat",
+            "displayName": "Projects of version 2 work as before",
+            "inherits": "debug",
+            "filter": { "include": { "label": "compat|smoke|replay" } }
+        }
     ]
 }

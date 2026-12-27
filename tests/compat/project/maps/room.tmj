@@ -1,0 +1,308 @@
+{
+ "type": "map",
+ "version": "1.10",
+ "tiledversion": "1.11.0",
+ "orientation": "orthogonal",
+ "renderorder": "right-down",
+ "infinite": false,
+ "width": 6,
+ "height": 4,
+ "tilewidth": 8,
+ "tileheight": 8,
+ "nextlayerid": 9,
+ "nextobjectid": 5,
+ "properties": [
+  {
+   "name": "title",
+   "type": "string",
+   "value": "Room"
+  }
+ ],
+ "tilesets": [
+  {
+   "firstgid": 1,
+   "name": "sheet",
+   "image": "../images/sheet.png",
+   "imagewidth": 32,
+   "imageheight": 16,
+   "tilewidth": 8,
+   "tileheight": 8,
+   "tilecount": 8,
+   "columns": 4,
+   "margin": 0,
+   "spacing": 0,
+   "tiles": [
+    {
+     "id": 7,
+     "properties": [
+      {
+       "name": "solid",
+       "type": "bool",
+       "value": true
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "firstgid": 9,
+   "source": "room.tsj"
+  }
+ ],
+ "layers": [
+  {
+   "id": 1,
+   "type": "tilelayer",
+   "name": "ground",
+   "width": 6,
+   "height": 4,
+   "x": 0,
+   "y": 0,
+   "opacity": 1,
+   "visible": true,
+   "data": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    9,
+    10,
+    11,
+    12,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    8,
+    8,
+    8,
+    8,
+    8,
+    8
+   ]
+  },
+  {
+   "id": 2,
+   "type": "tilelayer",
+   "name": "flips",
+   "width": 6,
+   "height": 4,
+   "x": 0,
+   "y": 0,
+   "opacity": 1,
+   "visible": true,
+   "encoding": "base64",
+   "data": "AAAAAAAAAAABAACAAQAAQAEAACABAADAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+  },
+  {
+   "id": 3,
+   "type": "tilelayer",
+   "name": "walls",
+   "width": 6,
+   "height": 4,
+   "x": 0,
+   "y": 0,
+   "opacity": 0.5,
+   "visible": true,
+   "properties": [
+    {
+     "name": "collision",
+     "type": "bool",
+     "value": true
+    },
+    {
+     "name": "layer",
+     "type": "int",
+     "value": 2
+    }
+   ],
+   "data": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    3,
+    0,
+    0,
+    0,
+    0,
+    3,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "id": 4,
+   "type": "group",
+   "name": "group",
+   "opacity": 1,
+   "visible": true,
+   "x": 0,
+   "y": 0,
+   "offsetx": 4,
+   "offsety": 2,
+   "layers": [
+    {
+     "id": 5,
+     "type": "tilelayer",
+     "name": "inside",
+     "width": 6,
+     "height": 4,
+     "x": 0,
+     "y": 0,
+     "opacity": 1,
+     "visible": true,
+     "data": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      7,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ]
+    }
+   ]
+  },
+  {
+   "id": 6,
+   "type": "tilelayer",
+   "name": "hidden",
+   "width": 6,
+   "height": 4,
+   "x": 0,
+   "y": 0,
+   "opacity": 1,
+   "visible": false,
+   "data": [
+    4,
+    4,
+    4,
+    4,
+    4,
+    4,
+    4,
+    4,
+    4,
+    4,
+    4,
+    4,
+    4,
+    4,
+    4,
+    4,
+    4,
+    4,
+    4,
+    4,
+    4,
+    4,
+    4,
+    4
+   ]
+  },
+  {
+   "id": 7,
+   "type": "objectgroup",
+   "name": "things",
+   "opacity": 1,
+   "visible": true,
+   "x": 0,
+   "y": 0,
+   "draworder": "topdown",
+   "objects": [
+    {
+     "id": 1,
+     "name": "door",
+     "type": "exit",
+     "x": 8,
+     "y": 16,
+     "width": 8,
+     "height": 4,
+     "rotation": 0,
+     "visible": true,
+     "properties": [
+      {
+       "name": "to",
+       "type": "string",
+       "value": "scenes/second"
+      },
+      {
+       "name": "count",
+       "type": "int",
+       "value": 3
+      },
+      {
+       "name": "open",
+       "type": "bool",
+       "value": true
+      },
+      {
+       "name": "weight",
+       "type": "float",
+       "value": 1.5
+      }
+     ]
+    },
+    {
+     "id": 2,
+     "name": "slope",
+     "class": "ramp",
+     "x": 24,
+     "y": 16,
+     "width": 8,
+     "height": 4,
+     "rotation": 90,
+     "visible": true
+    },
+    {
+     "id": 3,
+     "name": "spot",
+     "type": "",
+     "x": 40,
+     "y": 10,
+     "width": 0,
+     "height": 0,
+     "rotation": 0,
+     "point": true,
+     "visible": true
+    }
+   ]
+  }
+ ]
+}

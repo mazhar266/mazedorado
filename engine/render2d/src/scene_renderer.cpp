@@ -9,6 +9,7 @@
 #include "maze/assets/asset_manager.hpp"
 #include "maze/core/profiler.hpp"
 #include "maze/ecs/components.hpp"
+#include "maze/ecs/hierarchy.hpp"
 #include "maze/ecs/registry.hpp"
 #include "maze/render2d/tilemap.hpp"
 
@@ -53,11 +54,12 @@ bool make_sprite(AssetManager& assets, const Sprite& s, const Transform& t, Spri
     return true;
 }
 
-bool make_text(AssetManager& assets, const Text& s, const Transform& t, TextDraw& out, Vec2& size) {
-    if (!s.visible || s.text.empty() || s.font.empty()) return false;
-    const AssetHandle<Font> font = assets.load<Font>(s.font);
+bool make_text(AssetManager& assets, const Text& s, const Transform& t, const Font* default_font, TextDraw& out,
+               Vec2& size) {
+    if (!s.visible || s.text.empty()) return false;
+    const Font* font = s.font.empty() ? default_font : assets.load<Font>(s.font).get();
     if (!font || font_is_loading(*font)) return false;
-    out.font = font.get();
+    out.font = font;
     out.text = s.text;
     out.size = s.size;
     out.position = t.position.xy();
@@ -207,31 +209,51 @@ struct Item {
 
 // --- Camera ------------------------------------------------------------------
 
+// Both are the component itself for an entity without a parent.
+static Transform previous_place(const Registry& registry, Entity e, const Transform& before) {
+    return registry.parent(e) ? interpolated_transform(registry, e, 0.0f) : before;
+}
+
+static bool is_below(const Registry& registry, Entity e, Entity above) {
+    for (Entity up = registry.parent(e); up; up = registry.parent(up)) {
+        if (up == above) return true;
+    }
+    return false;
+}
+
 void update_cameras(Registry& registry, Vec2 viewport, float dt) {
     for (const Entity e : registry.view<Camera, Transform>().entities()) {
         const Camera& camera = registry.get<Camera>(e);
         if (camera.follow.empty()) continue;
         const Entity target = find_by_name(registry, camera.follow);
         if (!target || target == e || !registry.has<Transform>(target)) continue;
-        Transform& own = registry.get<Transform>(e);
-        const Vec2 goal = registry.get<Transform>(target).position.xy();
+        if (is_below(registry, target, e)) continue;  // it moves with the camera, which would never arrive
+        Transform own = world_transform(registry, e);
+        const Vec2 goal = world_transform(registry, target).position.xy();
         if (camera.smoothing > 0.0f) {
             const float part = 1.0f - std::exp(-dt / camera.smoothing);
             const Vec2 p = inside_bounds(camera, lerp(own.position.xy(), goal, part), viewport);
             own.position.x = p.x;
             own.position.y = p.y;
+            set_world_transform(registry, e, own);
             continue;
         }
         const Vec2 p = inside_bounds(camera, goal, viewport);
         own.position.x = p.x;
         own.position.y = p.y;
+        set_world_transform(registry, e, own);
         // Copy the target's whole movement, so that it does not shake against the view between two steps.
         const PreviousTransform* before = registry.try_get<PreviousTransform>(target);
         PreviousTransform* own_before = registry.try_get<PreviousTransform>(e);
         if (own_before) {
-            const Vec2 q = before ? inside_bounds(camera, before->value.position.xy(), viewport) : p;
-            own_before->value.position.x = q.x;
-            own_before->value.position.y = q.y;
+            const Vec2 q =
+                before ? inside_bounds(camera, previous_place(registry, target, before->value).position.xy(), viewport)
+                       : p;
+            const Entity parent = registry.parent(e);
+            Transform place = previous_place(registry, e, own_before->value);
+            place.position.x = q.x;
+            place.position.y = q.y;
+            own_before->value = parent ? relative(interpolated_transform(registry, parent, 0.0f), place) : place;
         }
     }
 }
@@ -255,7 +277,7 @@ CameraView active_camera_view(const Registry& registry, Vec2 viewport, float alp
 // --- Scene -------------------------------------------------------------------
 
 void render_scene(Renderer2D& renderer, AssetManager& assets, const Registry& registry, const CameraView& view,
-                  float alpha) {
+                  float alpha, const Font* default_font, Vec2 more_screen) {
     MAZE_PROFILE_SCOPE("render_scene");
     std::vector<Item> items;
     std::vector<SpriteDraw> sprites;
@@ -274,6 +296,15 @@ void render_scene(Renderer2D& renderer, AssetManager& assets, const Registry& re
         if (!inside) ++culled;
         return inside;
     };
+    // Where the entity is drawn.
+    const auto place = [&](Entity e, Space space, Vec2 anchor) {
+        Transform t = interpolated_transform(registry, e, alpha);
+        if (space == Space::Screen) {
+            t.position.x += more_screen.x * anchor.x;
+            t.position.y += more_screen.y * anchor.y;
+        }
+        return t;
+    };
     const auto add = [&](Entity e, const Transform& t, Space space, int layer, Kind kind, std::size_t index) {
         const float z = std::isnan(t.position.z) ? 0.0f : t.position.z;  // NaN would break sorting
         items.push_back({space, layer, z, e.index, kind, static_cast<std::uint32_t>(index)});
@@ -284,23 +315,23 @@ void render_scene(Renderer2D& renderer, AssetManager& assets, const Registry& re
         const AssetHandle<TilemapData> data = assets.load<TilemapData>(map.map);
         if (!data) return;
         const Transform t = interpolated_transform(registry, e, alpha);
-        const MapPlace place = map_place(t);
+        const MapPlace on_map = map_place(t);
         for (const TileLayer& layer : data->layers) {
             if (!layer.visible || layer.opacity <= 0.0f) continue;
-            if (!seen(to_world(place, layer_bounds(*data, layer)), Space::World)) continue;
+            if (!seen(to_world(on_map, layer_bounds(*data, layer)), Space::World)) continue;
             add(e, t, Space::World, map.layer + layer.layer, Kind::Tiles, tiles.size());
-            tiles.push_back({data.share(), &layer, place});
+            tiles.push_back({data.share(), &layer, on_map});
         }
     });
     registry.view<Shape, Transform>().each([&](Entity e, const Shape& shape, const Transform&) {
-        const Transform t = interpolated_transform(registry, e, alpha);
+        const Transform t = place(e, shape.space, shape.anchor);
         ShapeDraw draw;
         if (!make_shape(shape, t, draw) || !seen(shape_bounds(draw), shape.space)) return;
         add(e, t, shape.space, shape.layer, Kind::Shape, shapes.size());
         shapes.push_back(draw);
     });
     registry.view<Sprite, Transform>().each([&](Entity e, const Sprite& sprite, const Transform&) {
-        const Transform t = interpolated_transform(registry, e, alpha);
+        const Transform t = place(e, sprite.space, sprite.anchor);
         SpriteDraw draw;
         if (!make_sprite(assets, sprite, t, draw)) return;
         if (!seen(turned_bounds(draw.position, draw.size, draw.pivot, draw.rotation), sprite.space)) return;
@@ -308,10 +339,10 @@ void render_scene(Renderer2D& renderer, AssetManager& assets, const Registry& re
         sprites.push_back(draw);
     });
     registry.view<Text, Transform>().each([&](Entity e, const Text& text, const Transform&) {
-        const Transform t = interpolated_transform(registry, e, alpha);
+        const Transform t = place(e, text.space, text.anchor);
         TextDraw draw;
         Vec2 size;
-        if (!make_text(assets, text, t, draw, size)) return;
+        if (!make_text(assets, text, t, default_font, draw, size)) return;
         if (!seen(turned_bounds(draw.position, size * draw.scale, draw.pivot, draw.rotation), text.space)) return;
         add(e, t, text.space, text.layer, Kind::Text, texts.size());
         texts.push_back(draw);
@@ -355,9 +386,9 @@ void render_scene(Renderer2D& renderer, AssetManager& assets, const Registry& re
     renderer.stats().culled += culled;
 }
 
-Rect entity_bounds(AssetManager& assets, const Registry& registry, Entity e) {
-    const Transform* t = registry.try_get<Transform>(e);
-    if (!t) return {};
+Rect entity_bounds(AssetManager& assets, const Registry& registry, Entity e, const Font* default_font) {
+    if (!registry.has<Transform>(e)) return {};
+    const Transform t = world_transform(registry, e);
     Rect out;
     const auto include = [&](const Rect& r) {
         if (r.empty()) return;
@@ -370,21 +401,22 @@ Rect entity_bounds(AssetManager& assets, const Registry& registry, Entity e) {
     };
     if (const Sprite* s = registry.try_get<Sprite>(e)) {
         SpriteDraw d;
-        if (make_sprite(assets, *s, *t, d)) include(turned_bounds(d.position, d.size, d.pivot, d.rotation));
+        if (make_sprite(assets, *s, t, d)) include(turned_bounds(d.position, d.size, d.pivot, d.rotation));
     }
     if (const Shape* s = registry.try_get<Shape>(e)) {
         ShapeDraw d;
-        if (make_shape(*s, *t, d)) include(shape_bounds(d));
+        if (make_shape(*s, t, d)) include(shape_bounds(d));
     }
     if (const Text* s = registry.try_get<Text>(e)) {
         TextDraw d;
         Vec2 size;
-        if (make_text(assets, *s, *t, d, size)) include(turned_bounds(d.position, size * d.scale, d.pivot, d.rotation));
+        if (make_text(assets, *s, t, default_font, d, size))
+            include(turned_bounds(d.position, size * d.scale, d.pivot, d.rotation));
     }
     if (const Tilemap* s = registry.try_get<Tilemap>(e); s && s->visible && !s->map.empty()) {
         if (const AssetHandle<TilemapData> map = assets.load<TilemapData>(s->map)) {
             const Vec2 size = map->size();
-            include(to_world(map_place(*t), {0.0f, 0.0f, size.x, size.y}));
+            include(to_world(map_place(t), {0.0f, 0.0f, size.x, size.y}));
         }
     }
     return out;

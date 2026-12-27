@@ -1,0 +1,53 @@
+{
+  "version": 2,
+  "dimension": "3d",
+  "entities": [
+    {
+      "name": "camera",
+      "components": {
+        "Transform": { "position": [0, 1.6, 4], "rotation": [-20, 0, 0] },
+        "Camera3D": { "fov": 50 }
+      }
+    },
+    {
+      "name": "sun",
+      "components": {
+        "Transform": { "rotation": [-50, 30, 0] },
+        "DirectionalLight": { "intensity": 3 }
+      }
+    },
+    {
+      "name": "environment",
+      "components": { "Environment": { "sky": "color", "sky_color": [60, 90, 140], "ambient_intensity": 1 } }
+    },
+    {
+      "name": "cube",
+      "components": {
+        "Transform": { "position": [0, 0, 0], "rotation": [0, 30, 0] },
+        "MeshRenderer": { "shape": "box", "color": [220, 90, 40] },
+        "Script": { "script": "scripts/turn" }
+      }
+    },
+    {
+      "name": "ground",
+      "components": {
+        "Transform": { "position": [0, -0.5, 0], "scale": [6, 1, 6] },
+        "MeshRenderer": { "shape": "plane", "color": [120, 130, 120] }
+      }
+    },
+    {
+      "name": "panel",
+      "components": {
+        "Transform": { "position": [70, 20, 0] },
+        "Shape": { "size": [120, 24], "color": [0, 0, 0, 160], "space": "screen" }
+      }
+    },
+    {
+      "name": "label",
+      "components": {
+        "Transform": { "position": [70, 20, 1] },
+        "Text": { "pivot": [0.5, 0.5], "font": "fonts/label", "text": "2D over 3D", "size": 16, "color": [255, 220, 0], "space": "screen" }
+      }
+    }
+  ]
+}

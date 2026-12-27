@@ -1,0 +1,4 @@
+SimpleSkin.gltf and InterpolationTest.glb come from the Khronos glTF-Sample-Assets,
+https://github.com/KhronosGroup/glTF-Sample-Assets, folders Models/SimpleSkin/glTF-Embedded
+and Models/InterpolationTest/glTF-Binary. Their LICENSE.md says that all model files are
+under CC0 1.0 (public domain): https://creativecommons.org/publicdomain/zero/1.0/legalcode

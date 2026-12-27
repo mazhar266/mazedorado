@@ -1,0 +1,7 @@
+{
+  "version": 2,
+  "name": "plate",
+  "tags": ["plate"],
+  "components": {"Transform": {}, "MeshRenderer": {"model": "models/plate_ring"}, "Script": {"script": "scripts/plate"}},
+  "children": [{"id": "plate", "name": "plate", "components": {"Transform": {}, "MeshRenderer": {"model": "models/plate"}}}]
+}

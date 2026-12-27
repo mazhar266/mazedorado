@@ -1,0 +1,42 @@
+{
+  "assets": "manifest.json",
+  "audio": { "master_volume": 0.9, "max_voices": 8, "music_volume": 0.7, "sfx_volume": 0.8 },
+  "clear_color": [30, 40, 60, 255],
+  "id": "compat",
+  "input": {
+    "actions": {
+      "fire": ["key:space", "mouse:left", "pad:south"],
+      "jump": ["key:left_shift", "mouse:right", "pad:left_trigger"]
+    },
+    "axes": {
+      "move_x": {
+        "analog": ["pad:left_x"],
+        "negative": ["key:left", "key:a", "pad:dpad_left"],
+        "positive": ["key:right", "key:d", "pad:dpad_right"]
+      },
+      "move_y": {
+        "analog": ["pad:left_y"]
+      }
+    },
+    "dead_zone": 0.25
+  },
+  "name": "Compatibility",
+  "organization": "mazedorado-tests",
+  "physics": {
+    "gravity": [0.0, 200.0],
+    "substeps": 3,
+    "units_per_meter": 20.0
+  },
+  "start_scene": "scenes/gallery",
+  "startup_script": "scripts/startup",
+  "steps_per_second": 50.0,
+  "version": 1,
+  "window": {
+    "fullscreen": false,
+    "height": 135,
+    "resizable": false,
+    "scale": 2.0,
+    "vsync": false,
+    "width": 240
+  }
+}

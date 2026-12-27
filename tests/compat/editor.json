@@ -1,0 +1,20 @@
+[
+  { "wait": 10 },
+  { "expect": { "scene": "scenes/gallery", "entities": 18, "dirty": false, "playing": false } },
+  { "command": "open_scene", "scene": "scenes/formats" },
+  { "wait": 3 },
+  { "expect": { "scene": "scenes/formats", "entities": 8, "dirty": false, "positions": { "renamed": [50, 60], "short forms": [1.5, -2.25] } } },
+  { "command": "select", "name": "renamed" },
+  { "wait": 3 },
+  { "command": "set", "component": "Shape", "field": "layer", "value": 3 },
+  { "expect": { "selection": ["renamed"], "dirty": true } },
+  { "command": "undo" },
+  { "expect": { "dirty": false } },
+  { "command": "open_scene", "scene": "scenes/gallery" },
+  { "command": "play" },
+  { "wait": 20 },
+  { "expect": { "playing": true, "entities": 18 } },
+  { "command": "stop" },
+  { "wait": 2 },
+  { "expect": { "scene": "scenes/gallery", "playing": false, "dirty": false } }
+]

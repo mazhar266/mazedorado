@@ -1,0 +1,12 @@
+{
+  "version": 2,
+  "name": "crate",
+  "tags": ["carry"],
+  "components": {
+    "Transform": {},
+    "MeshRenderer": {"model": "models/crate"},
+    "RigidBody3D": {"mass": 45, "lock_rotation_x": true, "lock_rotation_y": true, "lock_rotation_z": true, "linear_damping": 0.4},
+    "Collider3D": {"size": [0.96, 0.94, 0.96], "offset": [0, 0.47, 0], "friction": 0.8, "layer": "prop"},
+    "Script": {"script": "scripts/carry", "properties": {"kind": "crate"}}
+  }
+}

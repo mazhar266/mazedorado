@@ -31,6 +31,8 @@ struct SceneManager::Impl {
     Json document = Json::object();  // supplies "preload" when saving
     Handles handles;                 // keep the assets of the current scene loaded
     std::optional<Request> request;
+    Dimension dimension = Dimension::Two;
+    std::function<Result<void>(Dimension)> dimension_check;
 
     Impl(AssetManager& a, const ComponentRegistry& c, EventBus& e) : assets(a), events(e), serializer(c, a) {}
 
@@ -43,8 +45,18 @@ struct SceneManager::Impl {
 
     // Checks the scene and starts loading what it needs.
     Result<Handles> prepare(const Json& scene) {
+        // First, because a program without 3D does not know the 3D components either.
+        const Result<Dimension> kind = scene_dimension(scene);
+        if (!kind) return Error{kind.error()};
+        if (dimension_check)
+            if (Result<void> possible = dimension_check(kind.value()); !possible) return Error{possible.error()};
         if (Result<void> valid = serializer.validate(scene); !valid) return Error{valid.error()};
         return preload(scene);
+    }
+
+    void set_dimension(Dimension value) {
+        dimension = value;
+        serializer.set_dimension(value);
     }
 
     void unload() {
@@ -56,6 +68,7 @@ struct SceneManager::Impl {
         unload();
         registry.clear();
         current = id;
+        if (const Result<Dimension> kind = scene_dimension(scene)) set_dimension(kind.value());
         // A copy without the entities: they are written from the registry.
         document = scene;
         document.erase("entities");
@@ -77,6 +90,10 @@ Registry& SceneManager::registry() { return impl_->registry; }
 const Registry& SceneManager::registry() const { return impl_->registry; }
 const SceneSerializer& SceneManager::serializer() const { return impl_->serializer; }
 AssetId SceneManager::current() const { return impl_->current; }
+Dimension SceneManager::dimension() const { return impl_->dimension; }
+void SceneManager::set_dimension_check(std::function<Result<void>(Dimension)> check) {
+    impl_->dimension_check = std::move(check);
+}
 
 void SceneManager::request(AssetId scene) {
     if (scene.empty()) {
@@ -143,6 +160,7 @@ void SceneManager::clear() {
     impl_->unload();
     impl_->registry.clear();
     impl_->current = {};
+    impl_->set_dimension(Dimension::Two);
     impl_->document = Json::object();
     impl_->handles.clear();
     impl_->request.reset();

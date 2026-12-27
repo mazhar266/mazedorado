@@ -7,9 +7,11 @@
 #include <optional>
 #include <string>
 
+#include "maze/core/json.hpp"
 #include "maze/core/result.hpp"
 #include "maze/render2d/renderer.hpp"
 #include "maze/runtime/project.hpp"
+#include "maze/runtime/systems3d.hpp"
 
 union SDL_Event;
 
@@ -40,10 +42,17 @@ struct EngineConfig {
     bool hidden_window = false;
     // Ignore real time: every frame is one step, and a step waits for all loading, so runs are repeatable. For tests.
     bool one_step_per_frame = false;
+    // Draw only every n-th frame, or none with 0, for tests on computers without a fast graphics card. Everything else
+    // happens as if all frames were drawn. A requested screenshot is always drawn.
+    std::uint64_t draw_every = 1;
     unsigned worker_threads = 0;  // 0: as many as fit the machine
     AssetId start_scene = {};  // replaces the project's start scene when set
     std::optional<std::string> window_title = {};  // editor
     std::optional<Vec2> window_size = {};  // editor; does not change the virtual resolution
+    std::optional<bool> fullscreen =
+        {};  // instead of the project's setting. In edit mode the window never fills the screen
+    Json graphics = Json::object();  // wins over "graphics" of the project and over scripts; only for 3D projects
+    Graphics3DFactory graphics_3d = {};  // for tests, instead of create_graphics_3d; used only by 3D projects
 };
 
 // Where a system added by a C++ program runs in a step.
@@ -79,6 +88,7 @@ public:
     void set_overlay(std::function<void()> overlay);  // draws after the scene, before present
     void set_scene_target(RenderTarget* target);  // nullptr: the window
     void set_view_override(std::optional<CameraView> view);  // instead of the scene's camera
+    void set_view_override_3d(std::optional<View3D> view);  // the same for 3D scenes, made for the target's size
 
     // Saves the picture of the next frame as PNG.
     void request_screenshot(std::filesystem::path file);
@@ -94,6 +104,9 @@ public:
     SceneManager& scenes();
     Registry& registry();  // same as scenes().registry()
     PhysicsWorld& physics();
+    World3D* world_3d();  // nullptr in 2D projects
+    // For texts without a font, in 3D projects. nullptr in 2D projects: version 2.0 did not draw such texts.
+    const Font* default_font() const;
     AudioSystem& audio();
     ScriptSystem& scripts();
     RuntimeState& state();

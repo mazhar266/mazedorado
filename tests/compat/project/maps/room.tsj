@@ -1,0 +1,27 @@
+{
+ "type": "tileset",
+ "version": "1.10",
+ "tiledversion": "1.11.0",
+ "name": "spaced",
+ "image": "../images/spaced.png",
+ "imagewidth": 19,
+ "imageheight": 19,
+ "tilewidth": 8,
+ "tileheight": 8,
+ "tilecount": 4,
+ "columns": 2,
+ "margin": 1,
+ "spacing": 1,
+ "tiles": [
+  {
+   "id": 3,
+   "properties": [
+    {
+     "name": "solid",
+     "type": "bool",
+     "value": true
+    }
+   ]
+  }
+ ]
+}

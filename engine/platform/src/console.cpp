@@ -21,9 +21,16 @@ Utf8Console::Utf8Console() {
 Utf8Console::~Utf8Console() {
     if (previous_ != 0) SetConsoleOutputCP(previous_);
 }
+
+void close_own_console() {
+    DWORD processes[2];
+    if (GetConsoleProcessList(processes, 2) == 1) FreeConsole();
+}
 #else
 Utf8Console::Utf8Console() = default;
 Utf8Console::~Utf8Console() { static_cast<void>(previous_); }
+
+void close_own_console() {}
 #endif
 
 }  // namespace maze

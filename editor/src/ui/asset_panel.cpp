@@ -27,12 +27,26 @@ void EditorUi::draw_thumbnail(const AssetInfo& info, float size) {
             return;
         }
     }
+    if (previews_ && Previews3D::has_thumbnail(info.type)) {
+        if (const Texture* picture = previews_->thumbnail(info)) {
+            const float w = static_cast<float>(picture->width()), h = static_cast<float>(picture->height());
+            const float scale = size / std::max({w, h, 1.0f});
+            const ImVec2 at = ImGui::GetCursorScreenPos();
+            const float x = at.x + (size - w * scale) / 2.0f, y = at.y + (size - h * scale) / 2.0f;
+            ImGui::GetWindowDrawList()->AddImage(reinterpret_cast<ImTextureID>(picture->native()), {x, y},
+                                                 {x + w * scale, y + h * scale});
+            ImGui::Dummy({size, size});
+            return;
+        }
+    }
     // A coloured square with the first letter of the type.
     static const std::map<std::string, ImU32> colors = {
         {"scene", IM_COL32(90, 130, 210, 255)},   {"prefab", IM_COL32(80, 160, 200, 255)},
         {"script", IM_COL32(110, 110, 200, 255)}, {"sound", IM_COL32(190, 120, 70, 255)},
         {"font", IM_COL32(150, 150, 150, 255)},   {"animation", IM_COL32(170, 90, 160, 255)},
-        {"tilemap", IM_COL32(90, 160, 90, 255)},  {"texture", IM_COL32(120, 120, 120, 255)}};
+        {"tilemap", IM_COL32(90, 160, 90, 255)},  {"model", IM_COL32(190, 130, 60, 255)},
+        {"material", IM_COL32(150, 90, 90, 255)}, {"image", IM_COL32(100, 140, 130, 255)},
+        {"texture", IM_COL32(120, 120, 120, 255)}};
     const auto color = colors.find(info.type);
     const ImVec2 at = ImGui::GetCursorScreenPos();
     ImDrawList* list = ImGui::GetWindowDrawList();
@@ -58,12 +72,8 @@ void EditorUi::open_asset(const AssetInfo& info) {
         std::error_code error;
         const std::string url = file_url(std::filesystem::absolute(file, error));
         if (!SDL_OpenURL(url.c_str())) notify("No program could open " + info.path, true);
-    } else {
-        action([this, id = info.id]() -> Result<void> {
-            if (Result<EntityKey> placed = session_->place_asset(id, placing_position()); !placed)
-                return Error{placed.error()};
-            return {};
-        });
+    } else if (info.type != "material") {
+        place_in_scene(info.id, placing_position());
     }
 }
 
@@ -106,27 +116,41 @@ void EditorUi::draw_asset_panel() {
     ImGui::SetItemTooltip("Copy files into the project. You can also drop files onto the window.");
     ImGui::SameLine();
     if (ImGui::Button("New script...")) open_dialog(Dialog::NewScript);
+    const bool with_3d = session_->project_is_3d();
+    if (with_3d) {
+        ImGui::SameLine();
+        if (ImGui::Button("New material...")) open_dialog(Dialog::NewMaterial);
+    }
     ImGui::EndDisabled();
     ImGui::SameLine();
     ImGui::SetNextItemWidth(ImGui::GetFontSize() * 8.0f);
     if (ImGui::BeginCombo("##type", asset_type_.empty() ? "All types" : asset_type_.c_str())) {
         if (ImGui::Selectable("All types", asset_type_.empty())) asset_type_.clear();
-        for (const char* type : {"animation", "font", "prefab", "scene", "script", "sound", "texture", "tilemap"})
-            if (ImGui::Selectable(type, asset_type_ == type)) asset_type_ = type;
+        for (const char* type : {"animation", "font", "image", "material", "model", "prefab", "scene", "script",
+                                 "sound", "texture", "tilemap"})
+            if ((with_3d || !has_details(type)) && ImGui::Selectable(type, asset_type_ == type)) asset_type_ = type;
         ImGui::EndCombo();
     }
     ImGui::SameLine();
     ImGui::SetNextItemWidth(-1.0f);
     ImGui::InputTextWithHint("##search", "Search", &asset_search_);
 
-    constexpr ImGuiTableFlags kFlags = ImGuiTableFlags_ScrollY | ImGuiTableFlags_RowBg | ImGuiTableFlags_Resizable;
-    if (ImGui::BeginTable("##assets", 4, kFlags)) {
+    // The details of a model, material or image beside the list.
+    asset_rows_.clear();
+    const AssetInfo* shown = with_3d ? assets.info(selected_asset_) : nullptr;
+    const bool details = shown && has_details(shown->type);
+    const float width = ImGui::GetContentRegionAvail().x;
+    const float list_width = details ? std::max(width * 0.5f, width - ImGui::GetFontSize() * 36.0f) : 0.0f;
+    constexpr ImGuiTableFlags kFlags = ImGuiTableFlags_ScrollY | ImGuiTableFlags_RowBg | ImGuiTableFlags_Resizable |
+                                       ImGuiTableFlags_Hideable | ImGuiTableFlags_NoSavedSettings;
+    if (ImGui::BeginTable("##assets", 4, kFlags, {list_width, 0.0f})) {
         const float icon = ImGui::GetTextLineHeight() * 1.5f;
         ImGui::TableSetupColumn("", ImGuiTableColumnFlags_WidthFixed | ImGuiTableColumnFlags_NoResize, icon);
         ImGui::TableSetupColumn("ID", ImGuiTableColumnFlags_WidthStretch, 0.45f);
         ImGui::TableSetupColumn("Type", ImGuiTableColumnFlags_WidthStretch, 0.15f);
         ImGui::TableSetupColumn("File", ImGuiTableColumnFlags_WidthStretch, 0.4f);
         ImGui::TableSetupScrollFreeze(0, 1);
+        ImGui::TableSetColumnEnabled(3, !details);  // no room for the path beside the details
         ImGui::TableHeadersRow();
         for (const AssetInfo& info : assets.entries(asset_type_)) {
             const std::string& id = info.id.str();
@@ -149,6 +173,9 @@ void EditorUi::draw_asset_panel() {
                 selected_asset_ = info.id;
                 if (ImGui::IsMouseDoubleClicked(ImGuiMouseButton_Left)) open_asset(info);
             }
+            const ImVec2 low = ImGui::GetItemRectMin(), high = ImGui::GetItemRectMax();
+            if (ImGui::IsItemVisible())
+                asset_rows_[id] = {low.x + ImGui::GetFontSize() * 2.0f, (low.y + high.y) * 0.5f};
             if (editing && ImGui::BeginDragDropSource()) {
                 ImGui::SetDragDropPayload(kAssetPayload, id.data(), id.size());
                 draw_thumbnail(info, ImGui::GetTextLineHeight() * 3.0f);
@@ -165,13 +192,20 @@ void EditorUi::draw_asset_panel() {
                 const bool opens =
                     info.type == "scene" || info.type == "script" || info.type == "animation" || info.type == "tilemap";
                 if (opens && ImGui::MenuItem("Open", nullptr, false, editing)) open_asset(info);
-                if (info.type != "scene" && info.type != "animation" &&
+                if (info.type != "scene" && info.type != "animation" && info.type != "material" &&
                     ImGui::MenuItem("Place in the scene", nullptr, false, editing))
-                    action([this, asset = info.id]() -> Result<void> {
-                        if (Result<EntityKey> r = session_->place_asset(asset, placing_position()); !r)
-                            return Error{r.error()};
-                        return {};
-                    });
+                    place_in_scene(info.id, placing_position());
+                if (info.type == "material" && session_->is_3d() &&
+                    ImGui::MenuItem("Use for the selection", nullptr, false, editing && !doc().selection().empty()))
+                    edit([this, id = info.id] { return session_->set_material(doc().primary(), id); });
+                if (with_3d && (info.type == "texture" || info.type == "image")) {
+                    const bool image = info.type == "image";
+                    if (ImGui::MenuItem(image ? "Use it for 2D pictures" : "Use it for materials and the sky", nullptr,
+                                        false, editing))
+                        action([this, id = info.id, image] {
+                            return session_->set_asset_type(id, image ? "texture" : "image");
+                        });
+                }
                 if (info.type == "scene" &&
                     ImGui::MenuItem("Make it the start scene", nullptr,
                                     session_->engine().project().start_scene == info.id, editing)) {
@@ -198,7 +232,17 @@ void EditorUi::draw_asset_panel() {
         }
         ImGui::EndTable();
     }
+    if (details) {
+        ImGui::SameLine();
+        if (ImGui::BeginChild("##details")) draw_asset_details(*shown, editing);
+        ImGui::EndChild();
+    }
     ImGui::End();
+}
+
+std::optional<Vec2> EditorUi::asset_row(const std::string& id) const {
+    const auto found = asset_rows_.find(id);
+    return found == asset_rows_.end() ? std::nullopt : std::optional(found->second);
 }
 
 }  // namespace maze::editor

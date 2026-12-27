@@ -1,0 +1,94 @@
+{
+  "entities": [
+    {
+      "components": {
+        "Camera": {
+          "active": true,
+          "bounds": [0.0, 0.0, 0.0, 0.0],
+          "follow": "",
+          "offset": [0.0, 0.0],
+          "smoothing": 0.0,
+          "zoom": 2.0
+        },
+        "Transform": {
+          "position": [120.0, 67.5, 0.0],
+          "rotation": [0.0, 0.0, 0.0],
+          "scale": [1.0, 1.0, 1.0]
+        }
+      },
+      "name": "camera"
+    },
+    {
+      "components": {
+        "Tilemap": {
+          "collision": true,
+          "collision_layer": "walls",
+          "layer": 0,
+          "map": "maps/room",
+          "visible": true
+        },
+        "Transform": {
+          "position": [1000.0, 1000.0, 0.0],
+          "rotation": [0.0, 0.0, 0.0],
+          "scale": [2.0, 2.0, 1.0]
+        }
+      },
+      "name": "map"
+    },
+    {
+      "components": {
+        "Collider": {
+          "collides_with": [],
+          "density": 1.0,
+          "friction": 0.3,
+          "layer": "ground",
+          "offset": [0.0, 0.0],
+          "restitution": 0.0,
+          "sensor": false,
+          "shape": "box",
+          "size": [100.0, 10.0]
+        },
+        "Transform": {
+          "position": [100.0, 100.0, 0.0],
+          "rotation": [0.0, 0.0, 0.0],
+          "scale": [1.0, 1.0, 1.0]
+        }
+      },
+      "name": "floor"
+    },
+    {
+      "components": {
+        "Collider": {
+          "collides_with": [],
+          "density": 1.0,
+          "friction": 0.3,
+          "layer": "area",
+          "offset": [0.0, 0.0],
+          "restitution": 0.0,
+          "sensor": true,
+          "shape": "circle",
+          "size": [20.0, 20.0]
+        },
+        "Transform": {
+          "position": [100.0, 40.0, 0.0],
+          "rotation": [0.0, 0.0, 0.0],
+          "scale": [1.0, 1.0, 1.0]
+        }
+      },
+      "name": "area"
+    },
+    {
+      "components": {
+        "Script": { "properties": {}, "script": "scripts/api" },
+        "Transform": {
+          "position": [0.0, 0.0, 0.0],
+          "rotation": [0.0, 0.0, 0.0],
+          "scale": [1.0, 1.0, 1.0]
+        }
+      },
+      "name": "test"
+    }
+  ],
+  "preload": ["prefabs/probe", "prefabs/crate", "sounds/beep", "music/tone"],
+  "version": 1
+}

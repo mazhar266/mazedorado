@@ -1,0 +1,5 @@
+{
+  "version": 2,
+  "name": "shard",
+  "components": {"Transform": {}, "MeshRenderer": {"model": "models/shard", "cast_shadows": false}}
+}

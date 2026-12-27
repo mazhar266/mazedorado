@@ -12,6 +12,7 @@
 #include "maze/platform/files.hpp"
 #include "maze/platform/window.hpp"
 #include "maze/render2d/renderer.hpp"
+#include "three/imgui_gpu.hpp"
 #include "ui/fonts/font_files.hpp"
 #include "ui/fonts/noto_fonts.hpp"
 
@@ -107,7 +108,7 @@ std::string shortcut_label(std::string text) {
 }
 
 ImGuiLayer::ImGuiLayer(Window& window, Renderer2D& renderer, const std::filesystem::path& layout_file,
-                       const std::vector<std::filesystem::path>& fonts)
+                       const std::vector<std::filesystem::path>& fonts, bool with_gpu)
     : window_(&window), renderer_(&renderer), layout_file_(path_to_utf8(layout_file)) {
     ImGui::CreateContext();
     ImGuiIO& io = ImGui::GetIO();
@@ -115,13 +116,24 @@ ImGuiLayer::ImGuiLayer(Window& window, Renderer2D& renderer, const std::filesyst
     io.ConfigWindowsMoveFromTitleBarOnly = true;
     io.IniFilename = layout_file_.empty() ? nullptr : layout_file_.c_str();
     add_fonts(*io.Fonts, fonts);
+    if (with_gpu) {
+        ImGui_ImplSDL3_InitForOther(window.native());
+        ImGui_ImplSDL3_SetGamepadMode(ImGui_ImplSDL3_GamepadMode_Manual);
+        Result<std::unique_ptr<ImGuiGpu>> gpu = ImGuiGpu::create(renderer);
+        if (gpu)
+            gpu_ = std::move(gpu).value();
+        else
+            log::error("the panels cannot be drawn: {}", gpu.error());
+        return;
+    }
     ImGui_ImplSDL3_InitForSDLRenderer(window.native(), static_cast<SDL_Renderer*>(renderer.native()));
     ImGui_ImplSDL3_SetGamepadMode(ImGui_ImplSDL3_GamepadMode_Manual);  // gamepads belong to the game
     ImGui_ImplSDLRenderer3_Init(static_cast<SDL_Renderer*>(renderer.native()));
 }
 
 ImGuiLayer::~ImGuiLayer() {
-    ImGui_ImplSDLRenderer3_Shutdown();
+    if (ImGui::GetIO().BackendRendererUserData) ImGui_ImplSDLRenderer3_Shutdown();
+    gpu_.reset();
     ImGui_ImplSDL3_Shutdown();
     ImGui::DestroyContext();
 }
@@ -137,7 +149,7 @@ void ImGuiLayer::begin_frame(const std::function<void()>& input) {
         scale_ = scale;
         apply_theme(scale);
     }
-    ImGui_ImplSDLRenderer3_NewFrame();
+    if (ImGui::GetIO().BackendRendererUserData) ImGui_ImplSDLRenderer3_NewFrame();
     ImGui_ImplSDL3_NewFrame();
     if (input) input();
     ImGui::NewFrame();
@@ -148,6 +160,11 @@ void ImGuiLayer::end_frame() { ImGui::Render(); }
 void ImGuiLayer::render() {
     ImDrawData* data = ImGui::GetDrawData();
     if (!data) return;
+    if (!ImGui::GetIO().BackendRendererUserData) {
+        renderer_->begin_overlay();
+        if (gpu_) gpu_->render(*data);
+        return;
+    }
     renderer_->begin_overlay();
     renderer_->flush();
     ImGui_ImplSDLRenderer3_RenderDrawData(data, static_cast<SDL_Renderer*>(renderer_->native()));

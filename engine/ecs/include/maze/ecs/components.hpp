@@ -20,9 +20,10 @@ struct Tags {
     bool operator==(const Tags&) const = default;
 };
 
+// Relative to the parent when the entity has one, see hierarchy.hpp.
 struct Transform {
     Vec3 position;
-    Vec3 rotation;                 // degrees about x, y, z; 2D uses only z
+    Vec3 rotation;                 // degrees; 2D uses only z. 3D: roll z, then pitch x, then yaw y
     Vec3 scale{1.0f, 1.0f, 1.0f};
     bool operator==(const Transform&) const = default;
 };
@@ -42,9 +43,10 @@ bool has_tag(const Registry& registry, Entity e, std::string_view tag);
 
 // Render interpolation. store_previous_transforms runs at the start of each step, for every Transform.
 void store_previous_transforms(Registry& registry);
-// Transform to draw with, between the last two steps. An entity made during the last step is not interpolated.
+// Transform to draw with in the world, between the last two steps. An entity made during the last step is not
+// interpolated. For drawing in 2D: each angle is mixed on its own. WorldPoses in hierarchy.hpp is for 3D.
 Transform interpolated_transform(const Registry& registry, Entity e, float alpha);
-// Move without a visible slide between the two places.
+// Move without a visible slide between the two places. The position is relative to the parent, like Transform.
 void teleport(Registry& registry, Entity e, Vec3 position);
 
 }  // namespace maze

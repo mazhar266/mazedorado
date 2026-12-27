@@ -2,10 +2,12 @@
 // Sounds and music. Main thread only. Without an audio device everything still works, silently.
 #include <cstdint>
 #include <memory>
+#include <optional>
 #include <string>
 
 #include "maze/assets/asset_manager.hpp"
 #include "maze/core/asset_id.hpp"
+#include "maze/core/math.hpp"
 
 namespace maze {
 
@@ -26,20 +28,52 @@ struct AudioSource {
     bool operator==(const AudioSource&) const = default;
 };
 
+// How a sound with a place is heard. Up to min_distance it has its full volume, then the volume falls with the distance,
+// as in reality, and it reaches 0 at max_distance. Metres.
+struct SoundRange {
+    float min_distance = 1.0f;
+    float max_distance = 50.0f;
+    bool operator==(const SoundRange&) const = default;
+};
+
+// For 3D scenes: the AudioSource of the same entity is heard from the place of the entity.
+struct SpatialSound {
+    float min_distance = 1.0f;
+    float max_distance = 50.0f;
+    bool operator==(const SpatialSound&) const = default;
+};
+
+// The ears, in the world. With a 3D camera: its place and its right side.
+struct AudioListener {
+    Vec3 position;
+    Vec3 right{1.0f, 0.0f, 0.0f};  // length 1
+    bool operator==(const AudioListener&) const = default;
+};
+
+// How loud a sound at `source` is in each ear, 0 to 1. The far ear always gets a part of it, and very close to the
+// listener both get the same.
+struct StereoVolume {
+    float left = 1.0f;
+    float right = 1.0f;
+};
+StereoVolume spatial_volume(const AudioListener& listener, Vec3 source, const SoundRange& range);
+
 struct AudioConfig {
     float master_volume = 1.0f;
     float sfx_volume = 1.0f;
     float music_volume = 1.0f;
-    int max_voices = 32;                 // a new sound replaces the oldest effect that does not loop
+    int max_voices = 32;  // a new sound replaces the oldest effect that does not loop
 };
 
-using VoiceId = std::uint64_t;           // 0: nothing was played
+using VoiceId = std::uint64_t;  // 0: nothing was played
 
 struct PlayOptions {
     float volume = 1.0f;
-    float pitch = 1.0f;                  // 2: twice as fast and one octave higher; at least 0.02 to 0.1, by file
+    float pitch = 1.0f;  // 2: twice as fast and one octave higher; at least 0.02 to 0.1, by file
     bool loop = false;
     AudioBus bus = AudioBus::Sfx;
+    std::optional<Vec3> position = {};  // heard from this place in the world, as soon as there is a listener
+    SoundRange range = {};
 };
 
 class AudioSystem {
@@ -54,7 +88,9 @@ public:
     VoiceId play(AssetId sound, const PlayOptions& options = {});
     void stop(VoiceId voice);  // finished or unknown voices are ignored
     void set_volume(VoiceId voice, float volume);
+    void set_position(VoiceId voice, Vec3 position);  // also for a voice that had none
     bool playing(VoiceId voice) const;
+    StereoVolume stereo_volume(VoiceId voice) const;  // what its position does to it now
     void stop_effects();  // all voices on the sfx bus; the runtime calls it on a scene switch
 
     // One music track at a time; it continues across scenes. Playing the current track again does nothing.
@@ -67,8 +103,12 @@ public:
     float master_volume() const;
     float bus_volume(AudioBus bus) const;
 
+    // For sounds with a position; nothing: they sound like all others. Heard from the next update on.
+    void set_listener(const std::optional<AudioListener>& listener);
+
     void set_paused(bool paused);  // everything
-    // Once per frame: starts AudioSource components it has not seen, stops those whose entity is gone.
+    // Once per frame: starts AudioSource components it has not seen, stops those whose entity is gone,
+    // and moves the sounds that have a place.
     void update(Registry& registry);
 
 private:

@@ -1,12 +1,12 @@
 # Mazedorado Roadmap
 
-Last updated: 26 December 2026. This is a proposal; change anything that does not match your goals.
+Last updated: 26 December 2026.
 
 | Version | What it is | State |
 |---|---|---|
 | Mazedorado 1 | 2D engine in C++17, SDL2 and Lua | Done, branch `v1` |
 | Mazedorado 2 | General purpose **2D** engine | Works and is tested by hand; not released yet. Branch `main` |
-| Mazedorado 3 | General purpose **2D and 3D** engine. Extends version 2, does not replace it | Later |
+| Mazedorado 3 | General purpose **2D and 3D** engine. Extends version 2, does not replace it | All parts of 3.0 are written and tested on software drivers; the test on real graphics cards is next. Branch `v3` |
 
 "General purpose" here means that one engine can make a shooter, a platformer, an RPG or a puzzle game **without changing C++ code**.
 
@@ -103,8 +103,6 @@ Networking, mobile and console builds, visual scripting and 3D.
 
 ## Mazedorado 3
 
-Start after version 2.0 is released.
-
 Version 3 is an **extension** of version 2: the same C++20 code base, ECS and Lua scripting. It is not a rewrite. A game can be 2D, 3D, or 3D with a 2D interface on top.
 
 ### Scope
@@ -135,7 +133,7 @@ Version 3 is an **extension** of version 2: the same C++20 code base, ECS and Lu
 
 2D keeps its rules. 3D gets its own, chosen to match glTF and Jolt so that models and physics need little or no conversion:
 
-| | 2D (as in version 2) | 3D (proposed) |
+| | 2D (as in version 2) | 3D |
 |---|---|---|
 | Axes | x right, y **down**; z only for draw order | Right-handed, y **up**; a camera looks along -z |
 | Unit | One pixel at zoom 1 | One metre |
@@ -143,8 +141,8 @@ Version 3 is an **extension** of version 2: the same C++20 code base, ECS and Lu
 | Rotation inside the engine | Angle about z | Quaternion |
 | Gravity | Pixels per second², `units_per_meter` converts | Metres per second² |
 
-- A scene is either 2D or 3D and says so in its file. Files without that field are 2D.
-- `Transform` already has three axes for position, rotation and scale, so both kinds use it. The order in which the three angles are applied must be fixed and written down.
+- A scene is either 2D or 3D and says so in its file. Version 1 files are 2D.
+- `Transform` already has three axes for position, rotation and scale, so both kinds use it. The three angles mean `Ry * Rx * Rz`: first roll, then pitch, then yaw.
 - Conversion happens in as few places as possible: at model import, and where a 3D position is turned into screen coordinates for 2D interface elements. No other module converts.
 - Physics, scripts, scene files and the editor all use the units of the scene. Tests check each boundary.
 
@@ -157,11 +155,11 @@ SDL_GPU, suggested earlier, is not enough: it has no ray tracing, mesh shaders o
 - **Shaders:** write once in Slang, compile for each graphics API.
 - **Render graph:** every pass declares what it reads and writes; the engine orders passes and manages GPU memory and barriers.
 - **Feature detection:** check the GPU at startup and fall back to a simpler path when a feature is missing.
-- **Metal:** NRI's native backend needs macOS 26 or newer. NRI also lists Metal through MoltenVK, which may cover older systems. Test both, and check which optional features (mesh shaders, ray tracing) work on each.
+- **Metal:** NRI's native backend needs macOS 26 or newer, so 3.0 uses Vulkan through MoltenVK, which also covers older systems.
 
-NRI stays a **proposal until milestone N1**. That prototype runs on real machines with Vulkan, Direct3D 12 and Metal. If a backend fails, change the choice then, before the full renderer is built on it.
+**What the prototype of N1 showed:** NRI and Slang are kept. Vulkan runs on Linux, Direct3D 12 on Windows, and Vulkan through MoltenVK on macOS 13.3 and newer. On macOS there are no mesh shaders, no ray tracing, no indirect draws with a count and, on virtual Macs, no times of the graphics card; every feature has a way without them. The native Metal backend comes later.
 
-**Open question for N1:** `render2d` and the editor draw with `SDL_Renderer`, which cannot simply draw into a frame made by NRI. The prototype must also show text and an ImGui window on top of the 3D picture. The likely answer is a second implementation of the 2D renderer interface on NRI, used only in 3D scenes.
+`render2d` draws with `SDL_Renderer`, which cannot draw into a picture made by NRI. So there is a second implementation of the 2D renderer interface on NRI. It draws everything in 3D projects, and also the panels of the editor there.
 
 ### Graphics features
 
@@ -191,11 +189,11 @@ Measure before optimizing: each technique needs a test scene that shows the gain
 
 ### Other engine systems
 
-Particles (on the GPU), animation blending and inverse kinematics, navigation meshes and AI behaviour, 3D audio, game UI and save data.
+Particles, animation blending and inverse kinematics, navigation meshes and AI behaviour, 3D audio, game UI and save data.
 
 ### Milestones
 
-N0 to N2 are checkpoints: the work after them starts only when they are met.
+N0 to N2 were checkpoints: the work after them started only when they were met on the machines of CI.
 
 | # | Milestone | Done when |
 |---|---|---|
@@ -215,6 +213,43 @@ N0 to N2 are checkpoints: the work after them starts only when they are met.
 | N13 | Ray tracing (tier 3) | Ray traced effects can be switched on and off in the sample |
 | N14 | Upscaling (tier 4) | The sample runs with an upscaler on supported GPUs |
 
+### Status
+
+As of 26 December 2026. CI builds the engine and passes all tests on Linux, Windows and macOS. **Its machines have no graphics card.** Linux draws with Mesa's lavapipe and Windows with WARP: both are software drivers, where the processor does the work. macOS draws on a virtual Mac through MoltenVK. So the pictures are checked, but nothing is known about speed, and little about the drivers of NVIDIA, AMD, Intel and Apple. "Met" in this table means: with this limit.
+
+| # | Status | Evidence | Missing |
+|---|---|---|---|
+| N0 | Met | The five games of version 2 with their replays, and `tests/compat`, are unchanged and pass on every change | |
+| N1 | Partly met | `maze_gpu_demo` and `tests/gpu` draw on all three systems, with text and an ImGui window on top; Vulkan without validation messages | A run on real graphics cards, above all with Direct3D 12 |
+| N2 | Met | `tests/scene`, `tests/compat`: a 3D scene saves and loads back the same. Coordinates and formats are in [architecture.md](architecture.md) | |
+| N3 | Partly met | `tests/render3d` draws scenes through the render graph on all three systems | Real graphics cards |
+| N4 | Met | `tests/model`, `tests/render3d`: glTF models with textures; damaged files give errors | |
+| N5 | Met | Sun, point and spot lights with shadows, HDR, bloom, ambient occlusion and temporal anti-aliasing in `tests/render3d` and in the sample game | |
+| N6 | Met | Fenn walks, jumps, pushes and rides through the level of Warm by Nightfall, controlled by Lua | |
+| N7 | Partly met | Culling, levels of detail, instancing; textures and models load in the background and are uploaded a part per frame | Any measurement on a real card. Parts of a scene are not loaded and unloaded while walking |
+| N8 | Partly met | `gpu_culling` gives the same picture as culling on the processor. A test with 100,000 objects can be started by hand | A measured gain on a real card; until then it is off by default |
+| N9 | Met | `tests/animation3d`: blending, mixes, overlays and events; particles in `tests/render3d`. Particles are calculated on the processor | |
+| N10 | Partly met | `tests/editor3d` makes, saves and plays a 3D level through the editor; the tests of 2D projects pass | A person making a 3D level with the mouse |
+| N11 | Partly met | Warm by Nightfall, without C++ of its own. A replay plays it from the title to the end. Packages for all three systems start it in CI | 60 frames per second in 1920 x 1080 on the RTX 3060; a person who plays it to the end; the 3.0 tag |
+
+N12 to N14 are not started; they belong to version 3.x.
+
+### After 3.0
+
+What the review before the release candidate left for later, in this order:
+
+1. **Physics joints in 3D**: hinge, slider, fixed, spring; for doors, wheels and ropes.
+2. **Text and pictures that stand in the 3D world**, such as labels over heads. `"space": "world"` is reserved for them in 3D scenes.
+3. **Reflections of the surroundings.** Metal shows only the sky today.
+4. **Light that bounces**, and occlusion culling.
+5. **Root motion, inverse kinematics and additive animations.**
+6. **Navigation and paths** for 3D characters.
+7. **A memory limit for Lua** and a stop for slow library calls (also on the list after 2.0).
+8. **Export from the editor**: a button that makes a game folder with the player, the project, the licences and a launcher.
+9. **Undo for material changes** in the editor, and thumbnails of models in the asset list.
+10. **Linux package as AppImage or Flatpak**, and signed programs for Windows and macOS. Also a package for Macs with an Intel processor, if the libraries allow it.
+11. **Ambient occlusion at silhouettes**: a weak dark rim on round things in front of the sky.
+
 ### Choices in version 2 that help version 3
 
 - Keep the renderer behind an interface; game code never calls SDL drawing functions.
@@ -232,10 +267,18 @@ N0 to N2 are checkpoints: the work after them starts only when they are met.
 | Version 3 approach | Extend version 2; no rewrite and no new ECS | Decided |
 | Version 3 scope | General purpose 2D and 3D game engine, desktop only; no film or industrial tools | Decided |
 | 2D in version 3 | Keep `render2d` and Box2D beside the 3D modules | Decided |
-| 3D coordinates | Right-handed, y up, metres | Proposed, settle in N2 |
-| 3D rendering | Own renderer on NRI, shaders in Slang | Proposed, settle in N1 |
+| 3D coordinates | Right-handed, y up, metres; rotation `Ry * Rx * Rz` in degrees; reversed depth | Decided |
+| Where version 3 lives | Branch `v3`, until it is released | Decided |
+| 3D projects | `project.json` says `"dimension": "3d"`; then the 3D renderer draws everything, also 2D scenes and elements. 2D projects keep `SDL_Renderer` | Decided |
+| File versions | A file is version 2 only when it uses something new; version 2 names its dimension | Decided |
+| Vendor SDKs (DLSS, XeSS) | Not included: their terms have to be accepted by the person who publishes a game | Decided |
+| Reference PC for speed | NVIDIA RTX 3060: the sample game of 3.0 runs at 60 frames per second in 1920 x 1080 | Decided |
+| 3D rendering | Own renderer on NRI, shaders in Slang, compiled while the engine is built | Decided in N1 |
+| Graphics APIs | Vulkan on Linux, Direct3D 12 on Windows (Vulkan can be chosen), Vulkan through MoltenVK on macOS 13.3 and newer | Decided |
+| Results of recorded games | The same on all systems: no fused multiply-add in our code | Decided |
+| Packages for macOS | Apple silicon only | Decided for 3.0 |
 | Lua version and binding | Lua 5.4 with sol2 at first; check sol2 support before 5.5 | Decided |
 | 2D renderer | `SDL_Renderer` behind the interface | Decided |
 | Networking | Not planned; say if version 3 needs multiplayer | Open |
 
-The design of version 2 is described in [architecture.md](architecture.md).
+The design of the engine is described in [architecture.md](architecture.md).

@@ -22,6 +22,7 @@ struct Sprite {
     int layer = 0;
     bool visible = true;
     Space space = Space::World;
+    Vec2 anchor;                 // only in screen space, see render_scene
     bool operator==(const Sprite&) const = default;
 };
 
@@ -47,6 +48,7 @@ struct Shape {
     int layer = 0;
     bool visible = true;
     Space space = Space::World;
+    Vec2 anchor;                 // only in screen space, see render_scene
     bool operator==(const Shape&) const = default;
 };
 
@@ -62,6 +64,7 @@ struct Text {
     int layer = 0;
     bool visible = true;
     Space space = Space::World;
+    Vec2 anchor;                 // only in screen space, see render_scene
     bool operator==(const Text&) const = default;
 };
 

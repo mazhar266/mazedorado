@@ -136,6 +136,35 @@ TEST_CASE("scene: scale, screen space and interpolation") {
     CHECK(s.at(46, 32) == kBlack);
 }
 
+TEST_CASE("scene: anchors move what is on the screen when the screen is larger than planned") {
+    Scene s("anchor");
+    const auto draw = [&](Vec2 more) {
+        s.screen->begin_frame(kBlack);
+        render_scene(*s.screen.renderer, *s.project.assets, s.registry, s.view, 1.0f, nullptr, more);
+        s.screen->flush();
+    };
+    const Entity e = s.sprite("red", {10.0f, 10.0f});
+    Sprite& sprite = s.registry.get<Sprite>(e);
+    sprite.anchor = {1.0f, 0.5f};
+    draw({20.0f, 40.0f});
+    CHECK(s.at(10, 10) == kRed);  // not for things in the world
+    sprite.space = Space::Screen;
+    draw({20.0f, 40.0f});
+    CHECK(s.at(30, 30) == kRed);
+    CHECK(s.at(10, 10) == kBlack);
+    draw({});
+    CHECK(s.at(10, 10) == kRed);
+    s.registry.get<Transform>(e).position.x = -20.0f;  // seen only because it moved
+    draw({40.0f, 0.0f});
+    CHECK(s.at(20, 10) == kRed);
+
+    s.registry.destroy(e);
+    const Entity bar = spawn(s.registry, {10.0f, 10.0f});
+    s.registry.add<Shape>(bar, Shape{.size = {8.0f, 8.0f}, .color = kGreen, .space = Space::Screen, .anchor = {0, 1}});
+    draw({20.0f, 30.0f});
+    CHECK(s.at(10, 40) == kGreen);
+}
+
 TEST_CASE("scene: shapes and text, and their bounds") {
     Scene s("shapes");
     const Entity bar = spawn(s.registry, {10.0f, 10.0f});

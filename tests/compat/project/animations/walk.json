@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "frame_size": [8, 8],
+  "columns": 4,
+  "clips": {
+    "walk": { "frames": [0, 1, 2, 3], "fps": 25 },
+    "once": { "frames": [4, 5], "fps": 25, "loop": false },
+    "plain": { "frames": [6] }
+  }
+}

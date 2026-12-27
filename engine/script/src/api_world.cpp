@@ -51,9 +51,33 @@ int paused(Args& a) { return a.push(a.host.services.state.paused); }
 
 // --- maze.camera ---
 
-int to_world(Args& a) { return a.push(a.host.services.state.view.screen_to_world(a.vec2(1, "x", "y"))); }
-int to_screen(Args& a) { return a.push(a.host.services.state.view.world_to_screen(a.vec2(1, "x", "y"))); }
+// In 3D scenes maze.camera is about the Camera3D.
+
+int to_world(Args& a) {
+    a.need_2d("use maze.camera.to_ray");
+    return a.push(a.host.services.state.view.screen_to_world(a.vec2(1, "x", "y")));
+}
+int to_screen(Args& a) {
+    if (a.host.in_3d()) {
+        const Vec3 world = a.vec3(1, "x", "y", "z");
+        const std::optional<View3D>& view = a.host.services.state.view_3d;
+        const std::optional<Vec2> screen = view ? view->world_to_screen(world) : std::nullopt;
+        return screen ? a.push(*screen) : a.nil();
+    }
+    return a.push(a.host.services.state.view.world_to_screen(a.vec2(1, "x", "y")));
+}
+int to_ray(Args& a) {
+    a.need_3d();
+    const Vec2 screen = a.vec2(1, "x", "y");
+    const std::optional<View3D>& view = a.host.services.state.view_3d;
+    if (!view) return a.nil();
+    const Ray ray = view->screen_to_ray(screen);
+    a.push(ray.origin);
+    a.push(ray.direction);
+    return 6;
+}
 int bounds(Args& a) {
+    a.need_2d("the screen has the size of maze.camera.screen_size");
     const Rect r = a.host.services.state.view.visible_bounds();
     a.push(Vec2{r.x, r.y});
     a.push(Vec2{r.w, r.h});
@@ -73,6 +97,7 @@ QueryFilter filter(const Args& a, int index) {
 }
 
 int raycast(Args& a) {
+    if (a.host.in_3d()) return raycast_3d(a);
     const Vec2 from = a.vec2(1, "x1", "y1");
     const Vec2 to = a.vec2(3, "x2", "y2");
     const QueryFilter query = filter(a, 5);
@@ -113,6 +138,7 @@ int push_found(Args& a, std::vector<Entity> found) {
 }
 
 int overlap_box(Args& a) {
+    if (a.host.in_3d()) return overlap_box_3d(a);
     const Vec2 center = a.vec2(1, "x", "y");
     const Vec2 size = a.vec2(3, "width", "height");
     if (size.x < 0.0f || size.y < 0.0f) a.fail("width and height must not be negative");
@@ -120,17 +146,33 @@ int overlap_box(Args& a) {
 }
 
 int overlap_circle(Args& a) {
+    a.need_2d("use maze.physics.overlap_sphere");
     const Vec2 center = a.vec2(1, "x", "y");
     const float radius = a.number(3, "radius");
     if (radius < 0.0f) a.fail("radius must not be negative");
     return push_found(a, a.host.services.physics.overlap_circle(center, radius, filter(a, 4)));
 }
 
+int sphere_cast(Args& a) {
+    a.need_3d();
+    return sphere_cast_3d(a);
+}
+int overlap_sphere(Args& a) {
+    a.need_3d();
+    return overlap_sphere_3d(a);
+}
+
 int set_gravity(Args& a) {
+    if (a.host.in_3d()) return set_gravity_3d(a);
+    // In a 3D project, for example in the startup script, three numbers are not meant for the 2D world.
+    if (a.host.project_3d() && !a.absent(3)) a.fail("no 3D scene is running, and 2D gravity has only x and y");
     a.host.services.physics.set_gravity(a.vec2(1, "x", "y"));
     return a.none();
 }
-int gravity(Args& a) { return a.push(a.host.services.physics.gravity()); }
+int gravity(Args& a) {
+    if (a.host.in_3d()) return gravity_3d(a);
+    return a.push(a.host.services.physics.gravity());
+}
 
 // --- maze.tilemap ---
 
@@ -224,15 +266,15 @@ constexpr Binding kScene[] = {
     {"maze.scene.paused", paused},
 };
 constexpr Binding kCamera[] = {
-    {"maze.camera.to_world", to_world},
-    {"maze.camera.to_screen", to_screen},
-    {"maze.camera.bounds", bounds},
-    {"maze.camera.screen_size", screen_size},
+    {"maze.camera.to_world", to_world}, {"maze.camera.to_screen", to_screen},     {"maze.camera.to_ray", to_ray},
+    {"maze.camera.bounds", bounds},     {"maze.camera.screen_size", screen_size},
 };
 constexpr Binding kPhysics[] = {
     {"maze.physics.raycast", raycast},
     {"maze.physics.overlap_box", overlap_box},
     {"maze.physics.overlap_circle", overlap_circle},
+    {"maze.physics.sphere_cast", sphere_cast},
+    {"maze.physics.overlap_sphere", overlap_sphere},
     {"maze.physics.set_gravity", set_gravity},
     {"maze.physics.gravity", gravity},
 };

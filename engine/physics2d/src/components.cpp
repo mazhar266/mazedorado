@@ -15,7 +15,8 @@ void register_physics_components(ComponentRegistry& components) {
         .field("angular_damping", &RigidBody::angular_damping, {.help = "Slows turning down over time.", .min = 0.0})
         .field("gravity_scale", &RigidBody::gravity_scale)
         .field("fixed_rotation", &RigidBody::fixed_rotation)
-        .field("bullet", &RigidBody::bullet, {.help = "For small and fast bodies."});
+        .field("bullet", &RigidBody::bullet, {.help = "For small and fast bodies."})
+        .only_in(Dimension::Two);
 
     components.add<Collider>("Collider")
         .enum_field(
@@ -28,7 +29,8 @@ void register_physics_components(ComponentRegistry& components) {
         .field("restitution", &Collider::restitution, {.help = "1 bounces back fully.", .min = 0.0, .max = 1.0})
         .field("sensor", &Collider::sensor, {.help = "Reports contacts, blocks nothing."})
         .field("layer", &Collider::layer, {.help = "Collision layer, any name."})
-        .field("collides_with", &Collider::collides_with, {.help = "Layers to collide with. Empty: all."});
+        .field("collides_with", &Collider::collides_with, {.help = "Layers to collide with. Empty: all."})
+        .only_in(Dimension::Two);
 }
 
 }  // namespace maze

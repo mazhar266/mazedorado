@@ -43,7 +43,7 @@ int call_method_of(lua_State* L) {
     return lua_gettop(L) - 1;
 }
 
-Host::Host(ScriptServices s, ScriptConfig c) : services(s), config(c) {
+Host::Host(ScriptServices s, ScriptConfig c) : services(s), config(c), screen_size_(services.renderer.virtual_size()) {
     open_state();
     on_script_removed_ = registry().on_remove<Script>([this](Registry&, Entity e) {
         if (auto it = instances_.find(e); it != instances_.end()) drop_instance(it);
@@ -66,6 +66,8 @@ void Host::open_state() {
     L = lua_->lua_state();
     *static_cast<Host**>(lua_getextraspace(L)) = this;   // new Lua threads copy it
     open_sandbox(*lua_);
+    // The runtime brings them back to the values of the project before it resets the scripts.
+    if (services.graphics_settings) project_graphics = services.graphics_settings();
 
     lua_newtable(L);
     lua_newtable(L);
@@ -101,6 +103,8 @@ void Host::reset() {
     close_state();
     clock_ = 0.0;
     step_paused_ = false;
+    focused_ = services.state.focused;
+    screen_size_ = services.renderer.virtual_size();
     open_state();
 }
 
@@ -219,9 +223,7 @@ std::string Host::label(Entity e) const {
     return name != nullptr && !name->value.empty() ? name->value : "#" + std::to_string(e.index);
 }
 
-bool Host::findable(Entity e) const {
-    return alive(e) && std::find(destroying_.begin(), destroying_.end(), e) == destroying_.end();
-}
+bool Host::findable(Entity e) const { return alive(e) && !destroying_.contains(e); }
 
 void Host::push_entity(lua_State* state, Entity e) {
     const auto key = static_cast<lua_Integer>((std::uint64_t{e.generation} << 32) | e.index);
@@ -238,13 +240,40 @@ void Host::push_entity(lua_State* state, Entity e) {
 }
 
 void Host::destroy_entity(Entity e) {
-    if (std::find(destroying_.begin(), destroying_.end(), e) != destroying_.end()) return;
-    destroying_.push_back(e);
-    if (ensure_instance(e) != nullptr) call_method(e, "on_destroy", [](lua_State*) { return 0; });
-    std::erase(destroying_, e);
-    registry().queue_destroy(e);
+    if (destroying_.contains(e)) return;
+    struct Dying {
+        Entity entity;
+        Entity parent;   // when it was found; the script of a parent can still give a child away
+    };
+    Registry& all = registry();
+    const auto add_children = [&](std::vector<Dying>& list, Entity parent) {
+        for (Entity child : all.children(parent)) {
+            if (findable(child)) list.push_back({child, parent});
+        }
+    };
+    std::vector<Entity> dying;
+    std::vector<Dying> waiting{{e, {}}};
+    while (!waiting.empty()) {
+        // A parent comes before what is below it. The lists grow while scripts run.
+        for (std::size_t i = 0; i < waiting.size(); ++i) {
+            if (timed_out()) break;   // the rest goes without on_destroy
+            const auto [entity, parent] = waiting[i];
+            if (!findable(entity) || (parent && all.parent(entity) != parent)) continue;
+            destroying_.insert(entity);
+            dying.push_back(entity);
+            if (ensure_instance(entity) != nullptr) call_method(entity, "on_destroy", [](lua_State*) { return 0; });
+            add_children(waiting, entity);
+        }
+        waiting.clear();
+        if (timed_out()) break;
+        // What got a dying parent later.
+        for (Entity entity : dying)
+            add_children(waiting, entity);
+    }
+    const std::unordered_set<Entity> gone(dying.begin(), dying.end());
+    const auto ends = [&](const auto& owned) { return owned.owned && gone.contains(owned.owner); };
     for (auto it = timers_.begin(); it != timers_.end();) {
-        if (it->second.owned && it->second.owner == e) {
+        if (ends(it->second)) {
             unref(it->second.function);
             it = timers_.erase(it);
         } else {
@@ -252,13 +281,18 @@ void Host::destroy_entity(Entity e) {
         }
     }
     for (auto it = handlers_.begin(); it != handlers_.end();) {
-        if (it->second.owned && it->second.owner == e) {
+        if (ends(it->second)) {
             unref(it->second.function);
             it = handlers_.erase(it);
         } else {
             ++it;
         }
     }
+    for (Entity entity : dying) {
+        destroying_.erase(entity);
+        all.queue_destroy(entity);
+    }
+    all.queue_destroy(e);   // also when the time limit was reached before
 }
 
 // --- Loading scripts ---------------------------------------------------------------------------------------
@@ -518,6 +552,18 @@ void Host::update(float dt) {
         if (step_paused_ && !runs_when_paused(e)) continue;
         start(e);
     }
+    if (focused_ != services.state.focused) {
+        focused_ = !focused_;
+        emit(L, focused_ ? "window:focus_gained" : "window:focus_lost", 1, 0);
+    }
+    if (const Vec2 size = services.renderer.virtual_size(); size != screen_size_) {
+        screen_size_ = size;
+        lua_pushnumber(L, static_cast<double>(size.x));
+        lua_pushnumber(L, static_cast<double>(size.y));
+        const int top = lua_gettop(L);
+        emit(L, "screen:resized", top - 1, top);
+        lua_settop(L, top - 2);
+    }
     if (!step_paused_) run_timers();
 
     // The step length in full precision, so that dt == maze.time.step().
@@ -561,6 +607,14 @@ void Host::notify(Entity e, Notice notice) {
 void Host::deliver(Entity e, const Notice& notice) {
     Instance* instance = runnable(e);
     if (instance == nullptr) return;
+    if (notice.kind == Notice::Kind::AnimationEvent) {
+        call_method(e, "on_animation_event", [&](lua_State* state) {
+            lua_pushlstring(state, notice.event.data(), notice.event.size());
+            lua_pushlstring(state, notice.clip.data(), notice.clip.size());
+            return 2;
+        });
+        return;
+    }
     if (notice.kind == Notice::Kind::AnimationEnd) {
         call_method(e, "on_animation_end", [&](lua_State* state) {
             lua_pushlstring(state, notice.clip.data(), notice.clip.size());
@@ -581,19 +635,32 @@ void Host::deliver(Entity e, const Notice& notice) {
     }
     call_method(e, begin ? "on_contact_begin" : "on_contact_end", [&](lua_State* state) {
         push_entity(state, notice.other);
-        lua_createtable(state, 0, 5);
+        lua_createtable(state, 0, notice.three ? 8 : 5);
         lua_pushboolean(state, notice.sensor ? 1 : 0);
         lua_setfield(state, -2, "sensor");
         if (begin && !notice.sensor) {
-            for (const auto& [key, value] :
-                 {std::pair{"x", notice.point.x}, std::pair{"y", notice.point.y},
-                  std::pair{"normal_x", notice.normal.x}, std::pair{"normal_y", notice.normal.y}}) {
-                lua_pushnumber(state, static_cast<double>(value));
-                lua_setfield(state, -2, key);
+            set_field(state, "x", notice.point.x);
+            set_field(state, "y", notice.point.y);
+            set_field(state, "normal_x", notice.normal.x);
+            set_field(state, "normal_y", notice.normal.y);
+            if (notice.three) {
+                set_field(state, "z", notice.point.z);
+                set_field(state, "normal_z", notice.normal.z);
+                set_field(state, "speed", notice.speed);
             }
         }
         return 2;
     });
+}
+
+void Host::notify_both(Entity a, Entity b, Notice notice) {
+    const Vec3 normal = notice.normal;
+    notice.other = b;
+    notice.normal = Vec3{} - normal;   // not -0
+    notify(a, notice);
+    notice.other = a;
+    notice.normal = normal;
+    notify(b, std::move(notice));
 }
 
 void Host::dispatch_contacts(std::span<const ContactEvent> contacts) {
@@ -602,13 +669,9 @@ void Host::dispatch_contacts(std::span<const ContactEvent> contacts) {
         Notice notice;
         notice.kind = event.kind == ContactEvent::Kind::Begin ? Notice::Kind::ContactBegin : Notice::Kind::ContactEnd;
         notice.sensor = event.sensor;
-        notice.point = event.point;
-        notice.other = event.b;
-        notice.normal = Vec2{} - event.normal;   // not -0
-        notify(event.a, notice);
-        notice.other = event.a;
-        notice.normal = event.normal;
-        notify(event.b, std::move(notice));
+        notice.point = {event.point.x, event.point.y, 0.0f};
+        notice.normal = {event.normal.x, event.normal.y, 0.0f};
+        notify_both(event.a, event.b, std::move(notice));
     }
 }
 

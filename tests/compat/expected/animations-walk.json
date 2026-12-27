@@ -1,0 +1,20 @@
+{
+  "clips": {
+    "once": {
+      "fps": 25.0,
+      "frames": [4, 5],
+      "loop": false
+    },
+    "plain": {
+      "fps": 10.0,
+      "frames": [6],
+      "loop": true
+    },
+    "walk": {
+      "fps": 25.0,
+      "frames": [0, 1, 2, 3],
+      "loop": true
+    }
+  },
+  "frame 6": [16.0, 8.0, 8.0, 8.0]
+}

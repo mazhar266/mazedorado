@@ -26,16 +26,21 @@ TEST_CASE_FIXTURE(Fixture, "a normal run") {
 TEST_CASE_FIXTURE(Fixture, "wrong command lines") {
     CHECK(run_player({}) == 2);
     CHECK(run_player({"--fixed"}) == 2);
-    for (const std::vector<std::string>& bad : std::vector<std::vector<std::string>>{{"--frames"},
-                                                                                     {"--frames", "0"},
-                                                                                     {"--frames", "-1"},
-                                                                                     {"--frames", "5x"},
-                                                                                     {"--what"},
-                                                                                     {"second-folder"},
-                                                                                     {"--log", "loud"},
-                                                                                     {"--screenshot", "a.png"},
-                                                                                     {"--scene", "Bad ID"},
-                                                                                     {"--input", "missing.json"}}) {
+    for (const std::vector<std::string>& bad :
+         std::vector<std::vector<std::string>>{{"--frames"},
+                                               {"--frames", "0"},
+                                               {"--frames", "-1"},
+                                               {"--frames", "5x"},
+                                               {"--draw-every"},
+                                               {"--draw-every", "-1"},
+                                               {"--draw-every", "2x"},
+                                               {"--draw-every", "0", "--benchmark", "b.json"},
+                                               {"--what"},
+                                               {"second-folder"},
+                                               {"--log", "loud"},
+                                               {"--screenshot", "a.png"},
+                                               {"--scene", "Bad ID"},
+                                               {"--input", "missing.json"}}) {
         CAPTURE(bad[0]);
         CHECK(run(bad) == 2);
     }

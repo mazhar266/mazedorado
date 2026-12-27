@@ -1,6 +1,7 @@
 #include "ui/app.hpp"
 
 #include <SDL3/SDL_events.h>
+#include <SDL3/SDL_messagebox.h>
 #include <SDL3/SDL_video.h>
 #include <imgui.h>
 #include <imgui_stdlib.h>
@@ -14,6 +15,7 @@
 #include "maze/platform/files.hpp"
 #include "maze/platform/input.hpp"
 #include "maze/platform/window.hpp"
+#include "maze/runtime/version.hpp"
 #include "maze/script/script_system.hpp"
 #include "model/session.hpp"
 #include "ui/editor_ui.hpp"
@@ -23,16 +25,23 @@
 
 namespace maze::editor {
 
+namespace {
+constexpr std::size_t kMaxRecent = 6;
+}
+
 std::string usage() {
     return "Usage: maze_editor [project folder] [options]\n"
            "  --scene <id>          open this scene instead of the start scene\n"
            "  --size <w>x<h>        window size\n"
            "  --font <file>         use this font too, for letters that the panels cannot show\n"
+           "  --settings <folder>   keep the settings of the editor in this folder\n"
+           "  --version             print the version and stop\n"
            "\n"
            "For tests and screenshots:\n"
            "  --frames <n>          stop after n frames\n"
            "  --screenshot <file>   write the last frame as PNG (needs --frames or --script)\n"
            "  --script <file>       run the steps in this file, then stop\n"
+           "  --draw-every <n>      draw only every n-th frame and the screenshots, to be faster\n"
            "  --hidden              do not show the window\n";
 }
 
@@ -53,7 +62,8 @@ Result<AppOptions> parse_options(const std::vector<std::string>& arguments) {
             options.project = path_from_utf8(argument);
             continue;
         }
-        const auto known = {"--scene", "--size", "--frames", "--screenshot", "--script", "--font"};
+        const auto known = {"--scene",  "--size", "--frames",     "--screenshot",
+                            "--script", "--font", "--draw-every", "--settings"};
         if (std::find(known.begin(), known.end(), argument) == known.end()) return Error{"unknown option " + argument};
         if (i + 1 >= arguments.size()) return Error{argument + " needs a value"};
         const std::string& value = arguments[++i];
@@ -64,6 +74,8 @@ Result<AppOptions> parse_options(const std::vector<std::string>& arguments) {
             std::uint64_t frames = 0;
             if (!number(value, frames)) return Error{"--frames needs a number above 0"};
             options.frames = frames;
+        } else if (argument == "--draw-every") {
+            if (!number(value, options.draw_every)) return Error{"--draw-every needs a number above 0"};
         } else if (argument == "--size") {
             const std::size_t x = value.find('x');
             if (x == std::string::npos || !number(std::string_view(value).substr(0, x), options.width) ||
@@ -71,6 +83,8 @@ Result<AppOptions> parse_options(const std::vector<std::string>& arguments) {
                 return Error{"--size needs a value such as 1280x720"};
         } else if (argument == "--screenshot") {
             options.screenshot = path_from_utf8(value);
+        } else if (argument == "--settings") {
+            options.settings = path_from_utf8(value);
         } else if (argument == "--font") {
             options.fonts.push_back(path_from_utf8(value));
         } else {
@@ -90,6 +104,7 @@ App::~App() {
 }
 
 std::filesystem::path App::settings_dir() const {
+    if (!options_.settings.empty()) return options_.settings;
     if (scripted()) return {};  // tests neither read nor change the user's settings
     Result<std::filesystem::path> dir = preference_dir("mazedorado", "editor");
     return dir ? dir.value() : std::filesystem::path{};
@@ -111,6 +126,12 @@ int App::run() {
             return 2;
         }
         script_ = std::make_unique<ScriptedInput>(std::move(script).value());
+    }
+    if (const std::filesystem::path settings = settings_dir(); !settings.empty() && !scripted()) {
+        log::Config config;
+        config.file = settings / "log.txt";
+        if (Result<void> opened = log::configure(config); !opened) log::warn("{}", opened.error());
+        log::info("{}", engine_version_text());
     }
     load_recent();
     if (!options_.project.empty() && !open_project(options_.project, options_.scene) && scripted()) {
@@ -152,6 +173,7 @@ bool App::open_project(const std::filesystem::path& dir, AssetId scene) {
     config.scene = scene;
     config.hidden_window = options_.hidden;
     config.one_step_per_frame = scripted();
+    config.draw_every = scripted() ? options_.draw_every : 1;
     config.window_size = {static_cast<float>(options_.width), static_cast<float>(options_.height)};
     close_start_screen();
     Result<std::unique_ptr<EditorSession>> session = EditorSession::open(config);
@@ -168,13 +190,17 @@ bool App::open_project(const std::filesystem::path& dir, AssetId scene) {
     SDL_SetWindowResizable(engine.window().native(), true);
     const std::filesystem::path settings = settings_dir();
     imgui_ = std::make_unique<ImGuiLayer>(engine.window(), engine.renderer(),
-                                          settings.empty() ? settings : settings / "layout.ini", fonts());
-    ui_ = std::make_unique<EditorUi>(*session_);
+                                          settings.empty() ? settings : settings / "layout.ini", fonts(),
+                                          session_->project_is_3d());
+    ui_ = std::make_unique<EditorUi>(*session_, settings);
     engine.set_event_hook([this](const SDL_Event& event) {
         imgui_->handle_event(event);
         return ui_->handle_event(event);
     });
-    engine.set_overlay([this] { imgui_->render(); });
+    engine.set_overlay([this] {
+        ui_->render_previews();
+        imgui_->render();
+    });
     remember(dir);
     return true;
 }
@@ -213,6 +239,8 @@ bool App::project_frame() {
         if (Result<void> stopped = session_->stop(); !stopped) log::error("{}", stopped.error());
     }
 
+    if (!graphics_working(session_->engine().renderer())) return graphics_lost();
+
     const EditorUi::Request request = ui_->take_request();
     switch (request.kind) {
     case EditorUi::Request::Kind::None: break;
@@ -221,6 +249,24 @@ bool App::project_frame() {
     case EditorUi::Request::Kind::OpenProject: open_project(request.project, request.scene); break;
     }
     return true;
+}
+
+// The graphics card does not come back for this program. What was not saved goes into a file of its own.
+bool App::graphics_lost() {
+    std::string text = "The graphics card stopped working, for example because its driver was replaced or crashed. "
+                       "The reason is in the log. Please start the editor again.";
+    if (Result<void> stopped = session_->stop(); !stopped) log::error("{}", stopped.error());
+    if (session_->document().dirty()) {
+        const std::filesystem::path file = session_->engine().project().dir / "unsaved-scene.json";
+        const Result<void> written = write_text(file, format_json(session_->document().to_json()));
+        text += written ? "\n\nThe changes to the scene are in " + path_to_utf8(file) + "."
+                        : "\n\nThe changes to the scene could not be saved: " + written.error();
+    }
+    log::error("{}", text);
+    if (!scripted() && !options_.hidden)
+        SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "Mazedorado Editor", text.c_str(), nullptr);
+    exit_code_ = 4;
+    return false;
 }
 
 // --- Start screen ---
@@ -250,6 +296,7 @@ bool App::open_start_screen() {
     input_ = std::make_unique<Input>();
     imgui_ = std::make_unique<ImGuiLayer>(*window_, *renderer_, std::filesystem::path{}, fonts());
     browser_.open(FileBrowser::Mode::Folder, home_dir());
+    find_projects();
     return true;
 }
 
@@ -309,16 +356,29 @@ void App::draw_start_screen() {
         ImGui::Spacing();
     }
     const float unit = ImGui::GetFontSize();
+    const auto tab = [&](const char* name) {
+        const bool wanted = show_tab_ == name;
+        if (wanted) show_tab_.clear();
+        return ImGui::BeginTabItem(name, nullptr, wanted ? ImGuiTabItemFlags_SetSelected : ImGuiTabItemFlags_None);
+    };
     if (ImGui::BeginTabBar("##tabs")) {
-        if (ImGui::BeginTabItem("Open a project")) {
+        if (tab("Open a project")) {
             ImGui::Spacing();
-            if (!recent_.empty()) {
-                ImGui::TextDisabled("Recent");
-                for (const std::string& path : recent_)
-                    if (ImGui::Selectable(path.c_str())) open_next_ = path_from_utf8(path);
-                ImGui::Spacing();
+            if (recent_projects_.empty()) {
+                ImGui::AlignTextToFramePadding();
+                ImGui::TextUnformatted("New here?");
+                if (!samples_.empty()) {
+                    ImGui::SameLine();
+                    if (ImGui::Button("Look at a sample")) show_tab_ = "Samples";
+                }
+                ImGui::SameLine();
+                if (ImGui::Button("Make a new game")) show_tab_ = "New project";
+            } else {
+                ImGui::TextDisabled("Last projects");
+                draw_project_list(recent_projects_, true);
             }
-            ImGui::TextDisabled("Choose the folder that contains project.json");
+            ImGui::Spacing();
+            ImGui::TextDisabled("Or choose the folder that contains project.json");
             browser_.draw(std::max(unit * 8.0f, ImGui::GetContentRegionAvail().y - unit * 5.5f));
             const bool ready = is_project(browser_.folder());
             ImGui::BeginDisabled(!ready);
@@ -327,10 +387,11 @@ void App::draw_start_screen() {
             ImGui::EndDisabled();
             ImGui::EndTabItem();
         }
-        if (ImGui::BeginTabItem("New project")) {
+        if (tab("New project")) {
             ImGui::Spacing();
             ImGui::PushItemWidth(unit * 20.0f);
             ImGui::InputTextWithHint("Name", "My game", &new_project_.name);
+            choose_dimension(new_project_);
             int size[2] = {new_project_.width, new_project_.height};
             if (ImGui::InputInt2("Screen size", size)) {
                 new_project_.width = size[0];
@@ -351,12 +412,93 @@ void App::draw_start_screen() {
             ImGui::EndDisabled();
             ImGui::EndTabItem();
         }
+        if (!samples_.empty() && tab("Samples")) {
+            ImGui::Spacing();
+            ImGui::PushTextWrapPos();
+            ImGui::TextUnformatted("Finished games to look into. Press Play (F5) in the editor to try one.");
+            ImGui::TextDisabled("To change one, copy its folder first, so that you can go back to the original.");
+            ImGui::PopTextWrapPos();
+            ImGui::Spacing();
+            draw_project_list(samples_, false);
+            ImGui::EndTabItem();
+        }
         ImGui::EndTabBar();
     }
     ImGui::End();
 }
 
+// One row for each: the name, and for recent projects the folder, shortened at its start.
+void App::draw_project_list(const std::vector<ProjectEntry>& projects, bool recent) {
+    const float unit = ImGui::GetFontSize();
+    const float width = ImGui::GetContentRegionAvail().x, name_width = recent ? unit * 16.0f : width - unit * 6.0f;
+    const auto shorten = [](const std::string& text, float room, bool at_start) {
+        if (ImGui::CalcTextSize(text.c_str()).x <= room) return text;
+        std::size_t low = 0, high = text.size();  // how many bytes are left out
+        const auto cut = [&](std::size_t bytes) {
+            const auto inside_letter = [&](std::size_t i) { return i < text.size() && (text[i] & 0xC0) == 0x80; };
+            std::size_t at = at_start ? bytes : text.size() - bytes;
+            while (inside_letter(at))
+                at_start ? ++at : --at;
+            return at_start ? "..." + text.substr(at) : text.substr(0, at) + "...";
+        };
+        while (low < high) {
+            const std::size_t middle = (low + high) / 2;
+            if (ImGui::CalcTextSize(cut(middle).c_str()).x <= room)
+                high = middle;
+            else
+                low = middle + 1;
+        }
+        return cut(low);
+    };
+    std::optional<std::size_t> forget;
+    for (std::size_t i = 0; i < projects.size(); ++i) {
+        const ProjectEntry& project = projects[i];
+        ImGui::PushID(static_cast<int>(i));
+        const float left = ImGui::GetCursorPosX();
+        const std::string path = path_to_utf8(project.dir);
+        ImGui::BeginDisabled(!project.exists);
+        if (ImGui::Selectable("##open", false, ImGuiSelectableFlags_AllowOverlap)) open_next_ = project.dir;
+        ImGui::EndDisabled();
+        if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled))
+            ImGui::SetTooltip("%s%s", path.c_str(), project.exists ? "" : "\nThis project is not there any more.");
+        ImGui::SameLine(left + unit * 0.4f);
+        const std::string name = shorten(project.name, name_width - unit, false);
+        if (project.exists)
+            ImGui::TextUnformatted(name.c_str());
+        else
+            ImGui::TextDisabled("%s", name.c_str());
+        if (!recent) {
+            ImGui::SameLine(left + name_width);
+            ImGui::TextDisabled("%s", project.dimension == Dimension::Three ? "3D" : "2D");
+        } else {
+            const float room = width - name_width - unit * (project.exists ? 0.5f : 13.0f);
+            ImGui::SameLine(left + name_width);
+            ImGui::TextDisabled("%s", shorten(path, room, true).c_str());
+            if (!project.exists) {
+                ImGui::SameLine(left + width - unit * 12.5f);
+                ImGui::TextDisabled("not found");
+                ImGui::SameLine(left + width - unit * 6.5f);
+                if (ImGui::SmallButton("Remove")) forget = i;
+            }
+        }
+        ImGui::PopID();
+    }
+    if (!forget) return;
+    recent_.erase(recent_.begin() + static_cast<std::ptrdiff_t>(*forget));  // in the same order as the projects
+    save_recent();
+    find_projects();
+}
+
 // --- Recent projects ---
+
+void App::find_projects() {
+    recent_projects_.clear();
+    for (const std::string& path : recent_)
+        recent_projects_.push_back(describe_project(path_from_utf8(path)));
+    if (samples_.empty())
+        if (const std::filesystem::path samples = find_samples(executable_dir()); !samples.empty())
+            samples_ = projects_in(samples);
+}
 
 void App::load_recent() {
     const std::filesystem::path dir = settings_dir();
@@ -367,7 +509,7 @@ void App::load_recent() {
     Result<Json> json = parse_json(text.value(), "recent.json");
     if (!json || !json.value().is_array()) return;
     for (const Json& path : json.value())
-        if (path.is_string() && is_project(path_from_utf8(path.get<std::string>())))
+        if (path.is_string() && !path.get_ref<const std::string&>().empty() && recent_.size() < kMaxRecent)
             recent_.push_back(path.get<std::string>());
 }
 
@@ -376,7 +518,11 @@ void App::remember(const std::filesystem::path& dir) {
     const std::string path = path_to_utf8(std::filesystem::absolute(dir, error).lexically_normal());
     std::erase(recent_, path);
     recent_.insert(recent_.begin(), path);
-    if (recent_.size() > 8) recent_.resize(8);
+    if (recent_.size() > kMaxRecent) recent_.resize(kMaxRecent);
+    save_recent();
+}
+
+void App::save_recent() const {
     const std::filesystem::path settings = settings_dir();
     if (settings.empty()) return;
     if (Result<void> written = write_text(settings / "recent.json", Json(recent_).dump(2)); !written)

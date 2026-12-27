@@ -14,7 +14,7 @@ endif()
 
 get_filename_component(root "${CMAKE_CURRENT_LIST_DIR}/.." ABSOLUTE)
 set(files "")
-foreach(directory IN ITEMS engine editor tests)
+foreach(directory IN ITEMS engine editor tests tools)
     file(GLOB_RECURSE found "${root}/${directory}/*.cpp" "${root}/${directory}/*.h" "${root}/${directory}/*.hpp" "${root}/${directory}/*.inl")
     list(APPEND files ${found})
 endforeach()

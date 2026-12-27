@@ -1,0 +1,15 @@
+You need 64 bit Windows 10 or 11, and for 3D a current driver of your
+graphics card (NVIDIA, AMD or Intel).
+
+Unpack the whole ZIP file first (right click, "Extract All..."). Then double
+click in this folder:
+
+   Play the 3D game        play-warm-by-nightfall.bat
+   Start the editor        editor.bat
+   Open the 3D game        drop the folder samples\warm-by-nightfall
+   in the editor           on editor.bat
+
+The programs are not signed. If Windows "protected your PC", click "More
+info" and "Run anyway". For commands, click into the address line of this
+folder, type cmd and press Enter. To play another game, for example:
+maze_player samples\platformer

@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "preload": ["prefabs/probe", "prefabs/crate", "sounds/beep", "music/tone"],
+  "entities": [
+    { "name": "camera", "components": { "Transform": { "position": [120, 67.5] }, "Camera": { "zoom": 2 } } },
+    { "name": "map", "components": { "Transform": { "position": [1000, 1000], "scale": [2, 2] }, "Tilemap": { "map": "maps/room", "collision_layer": "walls" } } },
+    { "name": "floor", "components": { "Transform": { "position": [100, 100] }, "Collider": { "size": [100, 10], "layer": "ground" } } },
+    { "name": "area", "components": { "Transform": { "position": [100, 40] }, "Collider": { "shape": "circle", "size": [20, 20], "sensor": true, "layer": "area" } } },
+    { "name": "test", "components": { "Transform": {}, "Script": { "script": "scripts/api" } } }
+  ]
+}

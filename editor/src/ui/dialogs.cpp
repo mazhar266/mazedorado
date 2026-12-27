@@ -3,8 +3,11 @@
 #include <imgui_stdlib.h>
 
 #include <algorithm>
+#include <span>
 
 #include "maze/assets/asset_manager.hpp"
+#include "maze/runtime/systems3d.hpp"
+#include "maze/runtime/version.hpp"
 #include "ui/editor_ui.hpp"
 #include "ui/imgui_layer.hpp"
 
@@ -13,9 +16,20 @@ namespace maze::editor {
 namespace {
 
 const char* dialog_title(int dialog) {
-    static constexpr const char* kTitles[] = {
-        "",           "Open project",   "New project",     "Open scene",   "Save scene as",    "Import files",
-        "New script", "Save as prefab", "Unsaved changes", "Remove asset", "Project settings", "Keyboard and mouse"};
+    static constexpr const char* kTitles[] = {"",
+                                              "Open project",
+                                              "New project",
+                                              "Open scene",
+                                              "Save scene as",
+                                              "Import files",
+                                              "New script",
+                                              "Save as prefab",
+                                              "Unsaved changes",
+                                              "Remove asset",
+                                              "Project settings",
+                                              "Keyboard and mouse",
+                                              "New material",
+                                              "About Mazedorado"};
     return kTitles[dialog];
 }
 
@@ -43,6 +57,30 @@ std::vector<std::string> split(std::string_view text) {
 
 }  // namespace
 
+void choose_dimension(NewProject& project) {
+    if (!built_with_3d()) return;
+    ImGui::SameLine(0.0f, ImGui::GetFontSize() * 1.5f);  // beside the name
+    const bool was_3d = project.dimension == Dimension::Three;
+    int kind = was_3d ? 1 : 0;
+    ImGui::RadioButton("2D", &kind, 0);
+    ImGui::SetItemTooltip("Sprites, tilemaps and 2D physics. Runs on every computer.");
+    ImGui::SameLine();
+    ImGui::RadioButton("3D", &kind, 1);
+    ImGui::SetItemTooltip("Models, light and 3D physics. Menus and other scenes can still be 2D.");
+    const bool is_3d = kind == 1;
+    if (is_3d == was_3d) return;
+    project.dimension = is_3d ? Dimension::Three : Dimension::Two;
+    // Another good size, unless the user has chosen one.
+    const NewProject standard;
+    if (is_3d && project.width == standard.width && project.height == standard.height) {
+        project.width = 1280;
+        project.height = 720;
+    } else if (!is_3d && project.width == 1280 && project.height == 720) {
+        project.width = standard.width;
+        project.height = standard.height;
+    }
+}
+
 void EditorUi::open_dialog(Dialog dialog) {
     dialog_ = dialog;
     dialog_opened_ = false;
@@ -57,10 +95,15 @@ void EditorUi::open_dialog(Dialog dialog) {
     case Dialog::NewProject:
         browser_.open(FileBrowser::Mode::Folder, beside);
         new_project_ = {};
+        new_project_.dimension = session_->engine().project().dimension;
+        if (new_project_.dimension == Dimension::Three) new_project_.width = 1280, new_project_.height = 720;
         break;
-    case Dialog::Import: browser_.open(FileBrowser::Mode::Files, home_dir()); break;
+    case Dialog::Import:
+        browser_.open(FileBrowser::Mode::Files, home_dir(), session_->engine().project().dimension);
+        break;
     case Dialog::SaveSceneAs: dialog_text_ = session_->scene_has_file() ? "" : "level"; break;
     case Dialog::NewScript: dialog_text_ = "script"; break;
+    case Dialog::NewMaterial: dialog_text_ = "material"; break;
     case Dialog::SavePrefab: dialog_text_ = doc().name(dialog_entity_); break;
     default: break;
     }
@@ -149,6 +192,7 @@ void EditorUi::draw_dialogs() {
     }
     case Dialog::NewProject: {
         ImGui::InputText("Name", &new_project_.name);
+        choose_dimension(new_project_);
         int size[2] = {new_project_.width, new_project_.height};
         if (ImGui::InputInt2("Screen size", size)) {
             new_project_.width = size[0];
@@ -237,8 +281,24 @@ void EditorUi::draw_dialogs() {
             }
         }
         break;
+    case Dialog::NewMaterial:
+        name_input("Name");
+        ImGui::TextDisabled("Written to materials/%s.json", make_slug(dialog_text_).c_str());
+        if (dialog_buttons("Create", !dialog_text_.empty())) {
+            Result<AssetId> id = session_->create_material(dialog_text_);
+            if (finish(dropped(id))) {
+                selected_asset_ = scroll_asset_ = id.value();
+                focus_panel_ = "Assets";
+                notify("Created " + id.value().str() + ". Drag it onto an entity.");
+            }
+        }
+        break;
     case Dialog::SavePrefab:
-        ImGui::TextWrapped("The entity becomes an instance of the new prefab.");
+        if (doc().entity(dialog_entity_) &&
+            !session_->engine().registry().children(doc().entity(dialog_entity_)).empty())
+            ImGui::TextWrapped("The entity and everything below it become an instance of the new prefab.");
+        else
+            ImGui::TextWrapped("The entity becomes an instance of the new prefab.");
         name_input("Name");
         if (dialog_buttons("Save", !dialog_text_.empty())) {
             Result<AssetId> id = session_->save_as_prefab(dialog_entity_, dialog_text_);
@@ -293,10 +353,34 @@ void EditorUi::draw_dialogs() {
             {"Ctrl+N, Ctrl+O, Ctrl+S, Ctrl+Shift+S", "new, open, save, save as"},
             {"F5, F6, F10", "play or stop, pause, one step"},
         };
+        static constexpr const char* kKeys3D[][2] = {
+            {"Click, Ctrl+click", "select, add to the selection"},
+            {"Drag on empty space", "select everything in a rectangle"},
+            {"Right button, drag", "look around"},
+            {"Right button with W A S D, Q E", "fly; with Shift faster, the wheel changes the speed"},
+            {"Middle button, drag", "move the view"},
+            {"Alt+drag", "turn around the middle"},
+            {"Mouse wheel", "closer, further away"},
+            {"Right click", "menu"},
+            {"W, E, R", "handles to move, turn, scale; Alt switches snapping"},
+            {"X", "axes of the world or of the entity"},
+            {"Arrow keys, Page up, Page down", "move the selection by one step"},
+            {"F", "look at the selection"},
+            {"G", "show or hide the grid"},
+            {"F2", "rename"},
+            {"Del", "delete"},
+            {"Ctrl+D, Ctrl+C, Ctrl+X, Ctrl+V", "duplicate, copy, cut, paste"},
+            {"Ctrl+Z, Ctrl+Y", "undo, redo"},
+            {"Ctrl+N, Ctrl+O, Ctrl+S, Ctrl+Shift+S", "new, open, save, save as"},
+            {"F5, F6, F10", "play or stop, pause, one step"},
+            {"Esc while playing", "take the mouse back from the game"},
+        };
+        const auto keys =
+            session_->is_3d() ? std::span<const char* const[2]>(kKeys3D) : std::span<const char* const[2]>(kKeys);
         if (ImGui::BeginTable("##keys", 2)) {
             ImGui::TableSetupColumn("", ImGuiTableColumnFlags_WidthFixed, unit * 22.0f);
             ImGui::TableSetupColumn("", ImGuiTableColumnFlags_WidthFixed, unit * 32.0f);
-            for (const auto& row : kKeys) {
+            for (const auto& row : keys) {
                 ImGui::TableNextRow();
                 ImGui::TableNextColumn();
                 ImGui::TextUnformatted(shortcut_label(row[0]).c_str());
@@ -305,6 +389,24 @@ void EditorUi::draw_dialogs() {
             }
             ImGui::EndTable();
         }
+        if (ImGui::Button("Close") || ImGui::IsKeyPressed(ImGuiKey_Escape, false)) close_dialog();
+        break;
+    }
+    case Dialog::About: {
+        const GraphicsInfo graphics = graphics_info(session_->engine().renderer());
+        std::string card = graphics.adapter.empty() ? graphics.backend : graphics.adapter + ", " + graphics.backend;
+        if (graphics.software) card += " (drawn by the processor, which is slow)";
+        ImGui::TextUnformatted(engine_version_text().c_str());
+        ImGui::Spacing();
+        ImGui::PushTextWrapPos(width);
+        ImGui::Text("Graphics: %s", card.c_str());
+        ImGui::TextUnformatted("Free software under the GNU General Public License, version 3. The licences of the "
+                               "libraries in it are in the folder licenses of the package.");
+        ImGui::PopTextWrapPos();
+        ImGui::Spacing();
+        if (ImGui::Button("Copy")) ImGui::SetClipboardText((engine_version_text() + "\nGraphics: " + card).c_str());
+        ImGui::SetItemTooltip("Copies the version and the graphics card, for a report about a problem");
+        ImGui::SameLine();
         if (ImGui::Button("Close") || ImGui::IsKeyPressed(ImGuiKey_Escape, false)) close_dialog();
         break;
     }
@@ -338,6 +440,15 @@ void EditorUi::draw_project_settings() {
         }
         ImGui::SetItemTooltip("What the game sees. The window can be larger.");
         ImGui::DragFloat("Window scale", &p.window.scale, 0.05f, 0.25f, 8.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
+        if (p.dimension == Dimension::Three) {
+            constexpr const char* kFits[] = {"Black bars", "Fill the window"};
+            int fit = p.window.fit == ScreenFit::Expand ? 1 : 0;
+            if (ImGui::Combo("Other window shapes", &fit, kFits, 2))
+                p.window.fit = fit == 1 ? ScreenFit::Expand : ScreenFit::Bars;
+            ImGui::SetItemTooltip(
+                "Fill the window: the screen gets more units on its longer side, so give things on the screen an\n"
+                "anchor. The editor always plays with the screen size above.");
+        }
         ImGui::Checkbox("Resizable", &p.window.resizable);
         ImGui::SameLine();
         ImGui::Checkbox("Full screen", &p.window.fullscreen);
@@ -352,9 +463,26 @@ void EditorUi::draw_project_settings() {
             p.clear_color = {byte(color[0]), byte(color[1]), byte(color[2]), 255};
         }
     }
+    if (p.dimension == Dimension::Three && section("3D picture", true)) {
+        // Other keys of "graphics" stay as they are.
+        const std::string quality = p.graphics_3d.value("quality", "high");
+        if (ImGui::BeginCombo("Quality", quality.c_str())) {
+            for (const char* choice : {"low", "medium", "high"})
+                if (ImGui::Selectable(choice, quality == choice)) p.graphics_3d["quality"] = choice;
+            ImGui::EndCombo();
+        }
+        ImGui::SetItemTooltip("Shadows, smooth edges and other effects. high needs a good graphics card.");
+    }
     if (section("Physics and sound", true)) {
+        if (p.dimension == Dimension::Three) {
+            float gravity_3d[3] = {p.gravity_3d.x, p.gravity_3d.y, p.gravity_3d.z};
+            if (ImGui::DragFloat3("Gravity in 3D", gravity_3d, 0.1f, 0.0f, 0.0f, "%.5g"))
+                p.gravity_3d = {gravity_3d[0], gravity_3d[1], gravity_3d[2]};
+            ImGui::SetItemTooltip("Metres per second squared. On the earth: 0, -9.81, 0.");
+        }
         float gravity[2] = {p.physics.gravity.x, p.physics.gravity.y};
-        if (ImGui::DragFloat2("Gravity", gravity, 5.0f, 0.0f, 0.0f, "%.5g"))
+        if (ImGui::DragFloat2(p.dimension == Dimension::Three ? "Gravity in 2D" : "Gravity", gravity, 5.0f, 0.0f, 0.0f,
+                              "%.5g"))
             p.physics.gravity = {gravity[0], gravity[1]};
         ImGui::SetItemTooltip("World units per second squared. For a platformer, try 0 and 900.");
         ImGui::SliderFloat("Volume", &p.audio.master_volume, 0.0f, 1.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp);

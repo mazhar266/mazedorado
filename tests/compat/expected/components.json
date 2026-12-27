@@ -1,0 +1,182 @@
+{
+  "AudioSource": {
+    "bus": {
+      "default": "sfx",
+      "type": "enum",
+      "values": ["sfx", "music"]
+    },
+    "loop": { "default": false, "type": "bool" },
+    "play_on_start": { "default": true, "type": "bool" },
+    "sound": { "asset_type": "sound", "default": "", "type": "asset" },
+    "volume": { "default": 1.0, "max": 1.0, "min": 0.0, "type": "float" }
+  },
+  "Camera": {
+    "active": { "default": true, "type": "bool" },
+    "bounds": {
+      "default": [0.0, 0.0, 0.0, 0.0],
+      "type": "rect"
+    },
+    "follow": { "default": "", "type": "string" },
+    "offset": {
+      "default": [0.0, 0.0],
+      "type": "vec2"
+    },
+    "smoothing": { "default": 0.0, "min": 0.0, "type": "float" },
+    "zoom": { "default": 1.0, "min": 0.001, "type": "float" }
+  },
+  "Collider": {
+    "collides_with": { "default": [], "type": "string list" },
+    "density": { "default": 1.0, "min": 0.0, "type": "float" },
+    "friction": { "default": 0.3, "min": 0.0, "type": "float" },
+    "layer": { "default": "default", "type": "string" },
+    "offset": {
+      "default": [0.0, 0.0],
+      "type": "vec2"
+    },
+    "restitution": { "default": 0.0, "max": 1.0, "min": 0.0, "type": "float" },
+    "sensor": { "default": false, "type": "bool" },
+    "shape": {
+      "default": "box",
+      "type": "enum",
+      "values": ["box", "circle", "capsule"]
+    },
+    "size": {
+      "default": [32.0, 32.0],
+      "type": "vec2"
+    }
+  },
+  "RigidBody": {
+    "angular_damping": { "default": 0.0, "min": 0.0, "type": "float" },
+    "angular_velocity": { "default": 0.0, "type": "float" },
+    "bullet": { "default": false, "type": "bool" },
+    "fixed_rotation": { "default": false, "type": "bool" },
+    "gravity_scale": { "default": 1.0, "type": "float" },
+    "linear_damping": { "default": 0.0, "min": 0.0, "type": "float" },
+    "type": {
+      "default": "dynamic",
+      "type": "enum",
+      "values": ["static", "kinematic", "dynamic"]
+    },
+    "velocity": {
+      "default": [0.0, 0.0],
+      "type": "vec2"
+    }
+  },
+  "Script": {
+    "properties": { "default": {}, "type": "json" },
+    "script": { "asset_type": "script", "default": "", "type": "asset" }
+  },
+  "Shape": {
+    "color": {
+      "default": [255, 255, 255, 255],
+      "type": "color"
+    },
+    "filled": { "default": true, "type": "bool" },
+    "layer": { "default": 0, "type": "int" },
+    "pivot": {
+      "default": [0.5, 0.5],
+      "type": "vec2"
+    },
+    "shape": {
+      "default": "rect",
+      "type": "enum",
+      "values": ["rect", "circle"]
+    },
+    "size": {
+      "default": [32.0, 32.0],
+      "type": "vec2"
+    },
+    "space": {
+      "default": "world",
+      "type": "enum",
+      "values": ["world", "screen"]
+    },
+    "visible": { "default": true, "type": "bool" }
+  },
+  "Sprite": {
+    "color": {
+      "default": [255, 255, 255, 255],
+      "type": "color"
+    },
+    "flip_x": { "default": false, "type": "bool" },
+    "flip_y": { "default": false, "type": "bool" },
+    "layer": { "default": 0, "type": "int" },
+    "pivot": {
+      "default": [0.5, 0.5],
+      "type": "vec2"
+    },
+    "region": {
+      "default": [0.0, 0.0, 0.0, 0.0],
+      "type": "rect"
+    },
+    "size": {
+      "default": [0.0, 0.0],
+      "type": "vec2"
+    },
+    "space": {
+      "default": "world",
+      "type": "enum",
+      "values": ["world", "screen"]
+    },
+    "texture": { "asset_type": "texture", "default": "", "type": "asset" },
+    "visible": { "default": true, "type": "bool" }
+  },
+  "SpriteAnimation": {
+    "animation": { "asset_type": "animation", "default": "", "type": "asset" },
+    "clip": { "default": "", "type": "string" },
+    "playing": { "default": true, "type": "bool" },
+    "speed": { "default": 1.0, "min": 0.0, "type": "float" }
+  },
+  "Text": {
+    "align": {
+      "default": "start",
+      "type": "enum",
+      "values": ["start", "left", "center", "right"]
+    },
+    "color": {
+      "default": [255, 255, 255, 255],
+      "type": "color"
+    },
+    "direction": {
+      "default": "auto",
+      "type": "enum",
+      "values": ["auto", "ltr", "rtl"]
+    },
+    "font": { "asset_type": "font", "default": "", "type": "asset" },
+    "layer": { "default": 0, "type": "int" },
+    "pivot": {
+      "default": [0.0, 0.0],
+      "type": "vec2"
+    },
+    "size": { "default": 16.0, "min": 0.0, "type": "float" },
+    "space": {
+      "default": "world",
+      "type": "enum",
+      "values": ["world", "screen"]
+    },
+    "text": { "default": "", "type": "string" },
+    "visible": { "default": true, "type": "bool" },
+    "wrap_width": { "default": 0.0, "min": 0.0, "type": "float" }
+  },
+  "Tilemap": {
+    "collision": { "default": true, "type": "bool" },
+    "collision_layer": { "default": "default", "type": "string" },
+    "layer": { "default": 0, "type": "int" },
+    "map": { "asset_type": "tilemap", "default": "", "type": "asset" },
+    "visible": { "default": true, "type": "bool" }
+  },
+  "Transform": {
+    "position": {
+      "default": [0.0, 0.0, 0.0],
+      "type": "vec3"
+    },
+    "rotation": {
+      "default": [0.0, 0.0, 0.0],
+      "type": "vec3"
+    },
+    "scale": {
+      "default": [1.0, 1.0, 1.0],
+      "type": "vec3"
+    }
+  }
+}

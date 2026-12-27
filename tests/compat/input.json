@@ -1,0 +1,9 @@
+[
+  { "frame": 5, "mouse": [120, 60] },
+  { "frame": 10, "binding": "key:space", "value": 1 },
+  { "frame": 10, "binding": "key:right", "value": 1 },
+  { "frame": 14, "binding": "key:right", "value": 0 },
+  { "frame": 14, "binding": "pad:left_x", "value": -1 },
+  { "frame": 14, "binding": "key:space", "value": 0 },
+  { "frame": 18, "binding": "pad:left_x", "value": 0 }
+]

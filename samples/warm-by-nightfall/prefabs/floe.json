@@ -1,0 +1,12 @@
+{
+  "version": 2,
+  "name": "floe",
+  "tags": ["moving"],
+  "components": {
+    "Transform": {},
+    "MeshRenderer": {"model": "models/floe"},
+    "RigidBody3D": {"type": "kinematic"},
+    "Collider3D": {"shape": "cylinder", "size": [2.7, 0.4, 2.7], "offset": [0, -0.2, 0], "friction": 0.9},
+    "Script": {"script": "scripts/floe"}
+  }
+}

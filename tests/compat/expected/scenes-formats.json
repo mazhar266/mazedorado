@@ -1,0 +1,165 @@
+{
+  "entities": [
+    {
+      "components": {
+        "AudioSource": {
+          "bus": "sfx",
+          "loop": false,
+          "play_on_start": true,
+          "sound": "",
+          "volume": 1.0
+        },
+        "Camera": {
+          "active": true,
+          "bounds": [0.0, 0.0, 0.0, 0.0],
+          "follow": "",
+          "offset": [0.0, 0.0],
+          "smoothing": 0.0,
+          "zoom": 1.0
+        },
+        "Collider": {
+          "collides_with": [],
+          "density": 1.0,
+          "friction": 0.3,
+          "layer": "default",
+          "offset": [0.0, 0.0],
+          "restitution": 0.0,
+          "sensor": false,
+          "shape": "box",
+          "size": [32.0, 32.0]
+        },
+        "RigidBody": {
+          "angular_damping": 0.0,
+          "angular_velocity": 0.0,
+          "bullet": false,
+          "fixed_rotation": false,
+          "gravity_scale": 1.0,
+          "linear_damping": 0.0,
+          "type": "dynamic",
+          "velocity": [0.0, 0.0]
+        },
+        "Script": { "properties": {}, "script": "" },
+        "Shape": {
+          "color": [255, 255, 255, 255],
+          "filled": true,
+          "layer": 0,
+          "pivot": [0.5, 0.5],
+          "shape": "rect",
+          "size": [32.0, 32.0],
+          "space": "world",
+          "visible": true
+        },
+        "Sprite": {
+          "color": [255, 255, 255, 255],
+          "flip_x": false,
+          "flip_y": false,
+          "layer": 0,
+          "pivot": [0.5, 0.5],
+          "region": [0.0, 0.0, 0.0, 0.0],
+          "size": [0.0, 0.0],
+          "space": "world",
+          "texture": "",
+          "visible": true
+        },
+        "SpriteAnimation": { "animation": "", "clip": "", "playing": true, "speed": 1.0 },
+        "Text": {
+          "align": "start",
+          "color": [255, 255, 255, 255],
+          "direction": "auto",
+          "font": "",
+          "layer": 0,
+          "pivot": [0.0, 0.0],
+          "size": 16.0,
+          "space": "world",
+          "text": "",
+          "visible": true,
+          "wrap_width": 0.0
+        },
+        "Tilemap": {
+          "collision": true,
+          "collision_layer": "default",
+          "layer": 0,
+          "map": "",
+          "visible": true
+        },
+        "Transform": {
+          "position": [0.0, 0.0, 0.0],
+          "rotation": [0.0, 0.0, 0.0],
+          "scale": [1.0, 1.0, 1.0]
+        }
+      },
+      "name": "every default"
+    },
+    {},
+    {
+      "name": "tags only",
+      "tags": ["ä", "খ"]
+    },
+    {
+      "components": {
+        "Shape": {
+          "color": [1, 2, 3, 4],
+          "filled": true,
+          "layer": 0,
+          "pivot": [0.5, 0.5],
+          "shape": "rect",
+          "size": [32.0, 32.0],
+          "space": "world",
+          "visible": true
+        },
+        "Transform": {
+          "position": [1.5, -2.25, 0.0],
+          "rotation": [0.0, 0.0, 90.0],
+          "scale": [2.0, 3.0, 1.0]
+        }
+      },
+      "name": "short forms"
+    },
+    { "prefab": "prefabs/everything" },
+    {
+      "components": {
+        "AudioSource": null,
+        "Camera": null,
+        "Script": {
+          "properties": { "extra": "x", "number": 8 }
+        },
+        "Sprite": {
+          "color": [255, 0, 0, 255]
+        },
+        "Transform": {
+          "position": [50.0, 60.0, 3.0]
+        }
+      },
+      "name": "renamed",
+      "prefab": "prefabs/everything",
+      "tags": []
+    },
+    {
+      "components": {
+        "Text": {
+          "align": "start",
+          "color": [255, 255, 255, 255],
+          "direction": "auto",
+          "font": "fonts/main",
+          "layer": 0,
+          "pivot": [0.0, 0.0],
+          "size": 16.0,
+          "space": "world",
+          "text": "added",
+          "visible": true,
+          "wrap_width": 0.0
+        },
+        "Transform": {
+          "position": [70.0, 80.0, 6.0]
+        }
+      },
+      "prefab": "prefabs/crate"
+    },
+    {
+      "prefab": "prefabs/empty",
+      "tags": ["was empty"]
+    }
+  ],
+  "preload": ["sounds/flac", "prefabs/probe"],
+  "version": 1
+}

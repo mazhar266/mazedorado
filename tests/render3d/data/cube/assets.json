@@ -1,0 +1,8 @@
+{
+  "version": 1,
+  "assets": [
+    { "id": "scenes/cube", "type": "scene", "path": "cube.json" },
+    { "id": "scripts/turn", "type": "script", "path": "turn.lua" },
+    { "id": "fonts/label", "type": "font", "path": "ProggyClean.ttf" }
+  ]
+}

@@ -1,0 +1,33 @@
+{
+  "version": 1,
+  "assets": [
+    { "id": "textures/sheet", "type": "texture", "path": "images/sheet.png" },
+    { "id": "textures/spaced", "type": "texture", "path": "images/spaced.png", "options": { "filter": "nearest" } },
+    { "id": "textures/plain", "type": "texture", "path": "images/plain.bmp" },
+    { "id": "textures/photo", "type": "texture", "path": "images/photo.jpg", "options": { "filter": "linear" } },
+    { "id": "fonts/main", "type": "font", "path": "fonts/latin.ttf", "options": { "fallbacks": ["fonts/hebrew"] } },
+    { "id": "fonts/hebrew", "type": "font", "path": "fonts/hebrew.ttf" },
+    { "id": "sounds/beep", "type": "sound", "path": "sounds/beep.wav" },
+    { "id": "sounds/flac", "type": "sound", "path": "sounds/tone.flac", "options": { "stream": false } },
+    { "id": "sounds/mp3", "type": "sound", "path": "sounds/tone.mp3" },
+    { "id": "music/tone", "type": "sound", "path": "sounds/tone.ogg", "options": { "stream": true } },
+    { "id": "animations/walk", "type": "animation", "path": "animations/walk.json" },
+    { "id": "maps/room", "type": "tilemap", "path": "maps/room.tmj" },
+    { "id": "prefabs/everything", "type": "prefab", "path": "prefabs/everything.json" },
+    { "id": "prefabs/crate", "type": "prefab", "path": "prefabs/crate.json" },
+    { "id": "prefabs/probe", "type": "prefab", "path": "prefabs/probe.json" },
+    { "id": "prefabs/empty", "type": "prefab", "path": "prefabs/empty.json" },
+    { "id": "scenes/formats", "type": "scene", "path": "scenes/formats.json" },
+    { "id": "scenes/gallery", "type": "scene", "path": "scenes/gallery.json" },
+    { "id": "scenes/api", "type": "scene", "path": "scenes/api.json" },
+    { "id": "scenes/second", "type": "scene", "path": "scenes/second.json" },
+    { "id": "scenes/bare", "type": "scene", "path": "scenes/bare.json" },
+    { "id": "scripts/startup", "type": "script", "path": "scripts/startup.lua" },
+    { "id": "scripts/inventory", "type": "script", "path": "scripts/inventory.lua" },
+    { "id": "scripts/module", "type": "script", "path": "scripts/module.lua" },
+    { "id": "scripts/plain", "type": "script", "path": "scripts/plain.lua" },
+    { "id": "scripts/probe", "type": "script", "path": "scripts/probe.lua" },
+    { "id": "scripts/api", "type": "script", "path": "scripts/api.lua" },
+    { "id": "scripts/second", "type": "script", "path": "scripts/second.lua" }
+  ]
+}

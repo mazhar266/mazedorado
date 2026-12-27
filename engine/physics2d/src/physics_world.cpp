@@ -14,6 +14,7 @@
 #include "maze/core/log.hpp"
 #include "maze/core/profiler.hpp"
 #include "maze/ecs/components.hpp"
+#include "maze/ecs/hierarchy.hpp"
 #include "maze/ecs/registry.hpp"
 #include "maze/render2d/components.hpp"
 #include "maze/render2d/renderer.hpp"
@@ -543,6 +544,11 @@ struct PhysicsWorld::Impl {
                 b2Body_SetAwake(r.body, true);
             }
         }
+        move_body(r, t);
+    }
+
+    // To where the entity is now, if that is not where the last step left it.
+    void move_body(BodyRecord& r, const Transform& t) {
         const bool moved = t.position.xy() != r.position, turned = t.rotation.z != r.rotation;
         if (moved || turned) {
             const b2Vec2 p = moved ? meters(t.position.xy()) : b2Body_GetPosition(r.body);
@@ -551,7 +557,7 @@ struct PhysicsWorld::Impl {
             wake_neighbours(r.body);
             b2Body_SetTransform(r.body, p, q);
             wake_neighbours(r.body);
-            if (rigid.type != BodyType::Static) b2Body_SetAwake(r.body, true);
+            if (r.rigid.type != BodyType::Static) b2Body_SetAwake(r.body, true);
             r.position = t.position.xy();
             r.rotation = t.rotation.z;
         }
@@ -654,6 +660,23 @@ struct PhysicsWorld::Impl {
         wake_neighbours(r.body);
     }
 
+    static bool usable(const Transform& t) {
+        return finite(t.position.xy()) && std::isfinite(t.rotation.z) && finite(t.scale.xy());
+    }
+
+    // Calls fn with the place of the entity in the world. That is its Transform, or for an entity with a parent a copy;
+    // what fn changes in the copy is written back.
+    template <class F> void with_place(Entity e, Transform& t, F&& fn) {
+        if (!registry.parent(e)) return fn(t);
+        const Transform before = world_transform(registry, e);
+        Transform place = before;
+        fn(place);
+        // Below a parent that has no usable place there are no good numbers to write: the body keeps its place, and
+        // the entity gets one again when the parent does.
+        if (!(place == before) && usable(world_transform(registry, registry.parent(e))))
+            set_world_transform(registry, e, place);
+    }
+
     void sync() {
         ++sync_count;
         std::vector<Entity> fresh;
@@ -663,17 +686,21 @@ struct PhysicsWorld::Impl {
                 fresh.push_back(e);
             } else {
                 it->second.seen = sync_count;
-                update_body(it->second, collider, t, registry.try_get<RigidBody>(e));
+                with_place(e, t, [&](Transform& place) {
+                    update_body(it->second, collider, place, registry.try_get<RigidBody>(e));
+                });
             }
         });
         // In a fixed order, so that the same scene always gives the same result.
         std::sort(fresh.begin(), fresh.end(), before);
         for (const Entity e : fresh) {
             RigidBody* component = registry.try_get<RigidBody>(e);
-            create_body(e, registry.get<Collider>(e), rigid_of(component), registry.get<Transform>(e), component);
+            with_place(e, registry.get<Transform>(e), [&](Transform& place) {
+                create_body(e, registry.get<Collider>(e), rigid_of(component), place, component);
+            });
         }
         for (const Entity e : registry.view<Tilemap, Transform>().entities()) {
-            update_map(e, registry.get<Tilemap>(e), registry.get<Transform>(e));
+            update_map(e, registry.get<Tilemap>(e), world_transform(registry, e));
         }
         std::vector<BodyRecord*> pushed;
         for (const auto& [e, force] : forces) {
@@ -705,24 +732,72 @@ struct PhysicsWorld::Impl {
             if (!t || !b) continue;
             const Vec2 where = units(event.transform.p), p = limit(where, farthest());
             if (p != where) strayed.push_back(r);
+            if (registry.parent(r->owner.entity)) {  // the place follows in write_back_children
+                r->position = p;
+                if (!r->rigid.fixed_rotation) r->rotation = turned_to(r->rotation, event.transform.q);
+                read_velocity(*r, *b);
+                continue;
+            }
             t->position.x = p.x;
             t->position.y = p.y;
-            if (!r->rigid.fixed_rotation) {
-                // Count on from the old angle, so that it does not jump from 180 to -180.
-                const float angle = to_degrees(b2Rot_GetAngle(event.transform.q));
-                t->rotation.z += std::remainder(angle - t->rotation.z, 360.0f);
-                if (std::abs(t->rotation.z) > 36000.0f) t->rotation.z = std::remainder(t->rotation.z, 360.0f);
-            }
-            b->velocity = units(b2Body_GetLinearVelocity(r->body));
-            b->angular_velocity = to_degrees(b2Body_GetAngularVelocity(r->body));
+            if (!r->rigid.fixed_rotation) t->rotation.z = turned_to(t->rotation.z, event.transform.q);
             r->position = t->position.xy();
             r->rotation = t->rotation.z;
-            r->rigid.velocity = b->velocity;
-            r->rigid.angular_velocity = b->angular_velocity;
+            read_velocity(*r, *b);
         }
         for (BodyRecord* r : strayed) {
             warn_once(r->owner.entity, "it moved too far away; it stays at the edge of the world");
             b2Body_SetTransform(r->body, meters(r->position), b2Body_GetRotation(r->body));
+        }
+        if (registry.has_hierarchy()) write_back_children();
+    }
+
+    // Counts on from the old angle, so that it does not jump from 180 to -180.
+    static float turned_to(float old, b2Rot now) {
+        const float angle = to_degrees(b2Rot_GetAngle(now));
+        old += std::remainder(angle - old, 360.0f);
+        return std::abs(old) > 36000.0f ? std::remainder(old, 360.0f) : old;
+    }
+
+    void read_velocity(BodyRecord& r, RigidBody& b) const {
+        b.velocity = units(b2Body_GetLinearVelocity(r.body));
+        b.angular_velocity = to_degrees(b2Body_GetAngularVelocity(r.body));
+        r.rigid.velocity = b.velocity;
+        r.rigid.angular_velocity = b.angular_velocity;
+    }
+
+    // Entities with a parent, parents first. Bodies that move by physics stay where they are in the world when the
+    // parent moves, so their Transform changes also when they sleep. Static colliders go with the parent at once, so
+    // that sensors below a body are not one step behind.
+    void write_back_children() {
+        for (const Entity e : registry.hierarchy()) {
+            const auto it = bodies.find(e);
+            Transform* t = registry.try_get<Transform>(e);
+            if (it == bodies.end() || !t || !registry.has<Collider>(e)) continue;
+            BodyRecord& r = it->second;
+            if (r.rigid.type == BodyType::Static || !registry.has<RigidBody>(e)) {
+                const Transform place = world_transform(registry, e);
+                if (within(place.position.xy(), farthest()) && std::isfinite(place.rotation.z)) move_body(r, place);
+                continue;
+            }
+            const Transform parent = world_transform(registry, registry.parent(e));
+            if (!usable(parent)) continue;
+            Transform place = combine(parent, *t);
+            if (place.position.xy() == r.position && place.rotation.z == r.rotation) continue;
+            // From the body when it can be, so that rounding does not add up while it sleeps.
+            const Vec2 where = limit(units(b2Body_GetPosition(r.body)), farthest());
+            place.position.x = where.x;
+            place.position.y = where.y;
+            place.rotation.z = r.rotation;
+            const Transform local = relative(parent, place);
+            if (!usable(local) || !usable(combine(parent, local))) continue;  // a tiny or huge scale
+            t->position.x = local.position.x;
+            t->position.y = local.position.y;
+            t->rotation.z = local.rotation.z;
+            // What the next step will find if nobody changes it: not exactly the place of the body.
+            place = combine(parent, *t);
+            r.position = place.position.xy();
+            r.rotation = place.rotation.z;
         }
     }
 
@@ -996,7 +1071,8 @@ void PhysicsWorld::apply_impulse(Entity e, Vec2 impulse) {
     if (!body || !collider || !t || body->type != BodyType::Dynamic) return;
     if (!finite(impulse)) return impl_->warn_once(e, "an impulse that is not a number was ignored");
     // From the components, so that it also works before the first step of a new entity.
-    const float mass = body_mass(*collider, t->scale.xy(), impl_->per_unit);
+    const Vec2 scale = impl_->registry.parent(e) ? world_transform(impl_->registry, e).scale.xy() : t->scale.xy();
+    const float mass = body_mass(*collider, scale, impl_->per_unit);
     if (!(mass > 0.0f) || !finite(body->velocity)) return;  // the next step repairs a bad velocity
     const Vec2 velocity = body->velocity + impulse / mass;
     body->velocity = limit(velocity, kFastest * impl_->config.units_per_meter);

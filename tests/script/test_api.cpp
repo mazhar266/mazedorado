@@ -615,3 +615,38 @@ TEST_CASE("maze.log and print") {
     CHECK(lines == expected);
     w.fails("maze.log.info(setmetatable({}, { __tostring = function() error('no text') end }))", "no text");
 }
+
+TEST_CASE("maze.window") {
+    World w;
+    w.lua("assert(maze.window.fullscreen() == false) assert(maze.window.focused() == true)");
+    w.lua("maze.window.set_fullscreen(true) assert(maze.window.fullscreen() == true)");
+    CHECK(w.state.fullscreen);  // the runtime does the rest
+    w.fails("maze.window.set_fullscreen('yes')", "on");
+    w.fails("maze.window.set_fullscreen()", "on");
+
+    w.scripts->clear_errors();
+    w.actor("menu", R"(
+        local Menu = {}
+        function Menu:on_start()
+            maze.state.lost, maze.state.gained = 0, 0
+            maze.events.on("window:focus_lost", function()
+                assert(not maze.window.focused())
+                maze.state.lost = maze.state.lost + 1
+                maze.scene.set_paused(true)
+            end, self.entity)
+            maze.events.on("window:focus_gained", function()
+                maze.state.gained = maze.state.gained + 1
+            end, self.entity)
+        end
+        return Menu
+    )");
+    w.step(2);
+    w.lua("assert(maze.state.lost == 0 and maze.state.gained == 0)");
+    w.state.focused = false;
+    w.step(3);
+    w.lua("assert(maze.state.lost == 1 and maze.state.gained == 0)");
+    w.state.focused = true;  // the game is still paused
+    w.step(3);
+    w.lua("assert(maze.state.lost == 1 and maze.state.gained == 1)");
+    CHECK(w.scripts->errors().empty());
+}

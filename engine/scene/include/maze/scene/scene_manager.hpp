@@ -1,5 +1,6 @@
 #pragma once
 // The current scene, and switching scenes at runtime.
+#include <functional>
 #include <memory>
 #include <string>
 #include <vector>
@@ -29,6 +30,12 @@ public:
     const Registry& registry() const;
     const SceneSerializer& serializer() const;
     AssetId current() const;               // empty when no scene is loaded or it came from load_document
+
+    Dimension dimension() const;           // of the current scene; 2D when no scene is loaded
+
+    // Asked before a scene is checked and loaded: can this program run scenes of that kind? An error is the reason
+    // why not, and then the current scene stays. Without a check, every scene is accepted.
+    void set_dimension_check(std::function<Result<void>(Dimension)> check);
 
     // Starts loading the scene's assets. The current scene keeps running until they are ready; then update()
     // switches. A second request replaces the first. On failure the error is logged and the current scene stays.

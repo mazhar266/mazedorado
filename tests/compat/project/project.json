@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "name": "Compatibility",
+  "id": "compat",
+  "organization": "mazedorado-tests",
+  "window": { "width": 240, "height": 135, "scale": 2, "resizable": false, "fullscreen": false, "vsync": false },
+  "clear_color": [30, 40, 60, 255],
+  "steps_per_second": 50,
+  "assets": "manifest.json",
+  "start_scene": "scenes/gallery",
+  "startup_script": "scripts/startup",
+  "physics": { "gravity": [0, 200], "units_per_meter": 20, "substeps": 3 },
+  "audio": { "master_volume": 0.9, "sfx_volume": 0.8, "music_volume": 0.7, "max_voices": 8 },
+  "input": {
+    "dead_zone": 0.25,
+    "actions": {
+      "fire": ["key:space", "mouse:left", "pad:south"],
+      "jump": ["key:left_shift", "mouse:right", "pad:left_trigger"]
+    },
+    "axes": {
+      "move_x": { "negative": ["key:left", "key:a", "pad:dpad_left"],
+                  "positive": ["key:right", "key:d", "pad:dpad_right"],
+                  "analog": ["pad:left_x"] },
+      "move_y": { "analog": ["pad:left_y"] }
+    }
+  }
+}

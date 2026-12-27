@@ -1,0 +1,104 @@
+{
+  "components": {
+    "AudioSource": {
+      "bus": "music",
+      "loop": true,
+      "play_on_start": false,
+      "sound": "sounds/beep",
+      "volume": 0.1
+    },
+    "Camera": {
+      "active": false,
+      "bounds": [1.0, 2.0, 300.0, 400.0],
+      "follow": "target",
+      "offset": [3.0, 4.0],
+      "smoothing": 0.25,
+      "zoom": 2.5
+    },
+    "Collider": {
+      "collides_with": ["walls", "crate"],
+      "density": 2.0,
+      "friction": 0.4,
+      "layer": "ghost",
+      "offset": [1.0, -1.0],
+      "restitution": 0.6,
+      "sensor": true,
+      "shape": "capsule",
+      "size": [6.0, 14.0]
+    },
+    "RigidBody": {
+      "angular_damping": 0.2,
+      "angular_velocity": 30.0,
+      "bullet": true,
+      "fixed_rotation": true,
+      "gravity_scale": 0.3,
+      "linear_damping": 0.1,
+      "type": "kinematic",
+      "velocity": [5.0, -6.0]
+    },
+    "Script": {
+      "properties": {
+        "list": [1, 2, 3],
+        "nested": { "a": true },
+        "number": 7
+      },
+      "script": "scripts/plain"
+    },
+    "Shape": {
+      "color": [1, 2, 3, 255],
+      "filled": false,
+      "layer": 5,
+      "pivot": [1.0, 0.0],
+      "shape": "circle",
+      "size": [7.0, 9.0],
+      "space": "screen",
+      "visible": false
+    },
+    "Sprite": {
+      "color": [10, 20, 30, 40],
+      "flip_x": true,
+      "flip_y": true,
+      "layer": -2,
+      "pivot": [0.0, 1.0],
+      "region": [8.0, 0.0, 8.0, 8.0],
+      "size": [16.0, 12.0],
+      "space": "screen",
+      "texture": "textures/sheet",
+      "visible": false
+    },
+    "SpriteAnimation": {
+      "animation": "animations/walk",
+      "clip": "walk",
+      "playing": false,
+      "speed": 0.5
+    },
+    "Text": {
+      "align": "center",
+      "color": [200, 100, 50, 250],
+      "direction": "rtl",
+      "font": "fonts/main",
+      "layer": 9,
+      "pivot": [0.5, 1.0],
+      "size": 13.0,
+      "space": "screen",
+      "text": "Grüße\nשלום",
+      "visible": false,
+      "wrap_width": 60.0
+    },
+    "Tilemap": {
+      "collision": false,
+      "collision_layer": "walls",
+      "layer": -7,
+      "map": "maps/room",
+      "visible": false
+    },
+    "Transform": {
+      "position": [10.0, 20.0, 3.0],
+      "rotation": [0.0, 0.0, 45.0],
+      "scale": [2.0, 0.5, 1.0]
+    }
+  },
+  "name": "everything",
+  "tags": ["one", "two"],
+  "version": 1
+}
