@@ -64,7 +64,8 @@ public:
           physics_(services.registry, services.assets, services.jobs, services.project.gravity_3d),
           animations_(services.registry, services.assets, services.jobs, [](const Registry& registry, Entity e) {
               const MeshRenderer* mesh = registry.try_get<MeshRenderer>(e);
-              return mesh && mesh->shape == MeshShape::Model ? mesh->model : AssetId{};
+              using Shown = AnimationSystem3D::ShownModel;
+              return mesh && mesh->shape == MeshShape::Model ? Shown(mesh->model, mesh->offset) : Shown();
           }) {}
 
     Result<void> init(gpu::Device& device, const World3DServices& services) {
@@ -105,7 +106,11 @@ public:
     }
 
     std::optional<View3D> camera_view(Vec2 viewport, float alpha) const override {
-        return active_camera_view_3d(registry_, viewport, alpha);
+        const ProjectWindow& window = project_.window;
+        const Vec2 least = window.fit == ScreenFit::Expand
+                               ? Vec2{static_cast<float>(window.width), static_cast<float>(window.height)}
+                               : Vec2{};
+        return active_camera_view_3d(registry_, viewport, alpha, least);
     }
 
     void draw(const Draw3D& draw) override {

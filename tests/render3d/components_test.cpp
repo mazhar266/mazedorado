@@ -73,3 +73,27 @@ TEST_CASE_FIXTURE(Fixture, "the view of the active camera") {
     CHECK(active_camera_view_3d(registry, {200, 100}, 1)->position == Vec3{});
     CHECK_FALSE(active_camera_view_3d(registry, {0, 0}, 1));
 }
+
+TEST_CASE_FIXTURE(Fixture, "a camera shows at least the planned screen in every window") {
+    registry.add(e, Transform{});
+    registry.add(e, Camera3D{});
+    const Vec2 least{160, 90};
+    for (const Projection projection : {Projection::Perspective, Projection::Orthographic}) {
+        registry.get<Camera3D>(e).projection = projection;
+        const View3D plan = *active_camera_view_3d(registry, least, 1);
+        for (const Vec2 size : {least, Vec2{210, 90}, Vec2{160, 120}, Vec2{160, 640}}) {
+            CAPTURE(size.y);
+            const View3D view = *active_camera_view_3d(registry, size, 1, least);
+            CHECK(view.viewport == size);
+            for (const Vec3 point : {Vec3{0, 0, -10}, Vec3{2, 1, -10}, Vec3{-3, -2, -8}}) {
+                const std::optional<Vec2> a = plan.world_to_screen(point), b = view.world_to_screen(point);
+                REQUIRE(a);
+                REQUIRE(b);
+                // The same place, counted from the middle of the screen.
+                CHECK(b->x - size.x / 2 == doctest::Approx(a->x - least.x / 2).epsilon(0.001));
+                CHECK(b->y - size.y / 2 == doctest::Approx(a->y - least.y / 2).epsilon(0.001));
+            }
+        }
+        CHECK(active_camera_view_3d(registry, {1, 5000}, 1, least)->world_to_screen({0, 0, -5}));
+    }
+}

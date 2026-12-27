@@ -34,6 +34,8 @@ void register_render3d_components(ComponentRegistry& components) {
         .field("receive_shadows", &MeshRenderer::receive_shadows)
         .field("draw_distance", &MeshRenderer::draw_distance,
                {.help = "Not drawn further away. Metres; 0: no limit.", .min = 0})
+        .field("offset", &MeshRenderer::offset,
+               {.help = "Moves the shape or model relative to the entity.", .since = 2})
         .only_in(Dimension::Three)
         .since(2);
     components.add<DirectionalLight>("DirectionalLight")

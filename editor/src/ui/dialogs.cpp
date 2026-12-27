@@ -440,6 +440,15 @@ void EditorUi::draw_project_settings() {
         }
         ImGui::SetItemTooltip("What the game sees. The window can be larger.");
         ImGui::DragFloat("Window scale", &p.window.scale, 0.05f, 0.25f, 8.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
+        if (p.dimension == Dimension::Three) {
+            constexpr const char* kFits[] = {"Black bars", "Fill the window"};
+            int fit = p.window.fit == ScreenFit::Expand ? 1 : 0;
+            if (ImGui::Combo("Other window shapes", &fit, kFits, 2))
+                p.window.fit = fit == 1 ? ScreenFit::Expand : ScreenFit::Bars;
+            ImGui::SetItemTooltip(
+                "Fill the window: the screen gets more units on its longer side, so give things on the screen an\n"
+                "anchor. The editor always plays with the screen size above.");
+        }
         ImGui::Checkbox("Resizable", &p.window.resizable);
         ImGui::SameLine();
         ImGui::Checkbox("Full screen", &p.window.fullscreen);

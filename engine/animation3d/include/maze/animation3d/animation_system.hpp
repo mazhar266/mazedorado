@@ -40,9 +40,14 @@ enum class AnimationLayer3D { Body, Overlay };  // Animator::animation or Animat
 // how many there are.
 class AnimationSystem3D {
 public:
-    // The model of an entity, or an empty ID. This module does not know the renderer's components, so the caller says
-    // where the model is named: with render3d, MeshRenderer::model.
-    using ModelOf = std::function<AssetId(const Registry&, Entity)>;
+    // The model of an entity, or an empty ID, and how far it is moved from the entity. This module does not know the
+    // renderer's components, so the caller says it: with render3d, MeshRenderer::model and offset.
+    struct ShownModel {
+        AssetId model;
+        Vec3 offset;
+        ShownModel(AssetId m = {}, Vec3 o = {}) : model(m), offset(o) {}
+    };
+    using ModelOf = std::function<ShownModel(const Registry&, Entity)>;
 
     AnimationSystem3D(Registry& registry, AssetManager& assets, JobSystem& jobs, ModelOf model_of);
     ~AnimationSystem3D();

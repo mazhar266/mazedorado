@@ -146,6 +146,14 @@ Tiled maps are for 2D scenes. Make maps with [Tiled](https://www.mapeditor.org) 
 
 `window` in `project.json` sets the size of the screen in units, and how large the window is at the start. Players switch to full screen and back with Alt+Enter or F11 in every game. A menu does it with [`maze.window.set_fullscreen`](lua-api.md#mazewindow). The events `window:focus_lost` and `window:focus_gained` tell a script that the player went to another program, for example to open the pause menu.
 
+In a window of another shape, such as 21:9 or 16:10, the picture has black bars at two sides. A 3D game can fill the window instead:
+
+1. Write `"fit": "expand"` in `window` of `project.json`, or choose **Other window shapes: Fill the window** in the project settings of the editor.
+2. Give each thing on the screen an [`anchor`](components.md#anchor): `[1, 0]` for the top right corner, `[0.5, 0.5]` for a menu in the middle.
+3. Try some shapes: `maze_player my-game --window 1720x720`, `960x720` and `1152x720`.
+
+[Window shapes](architecture.md#window-shapes) has the details. *Warm by Nightfall* does it in `scripts/hud.lua` and `scripts/menu.lua`.
+
 `"icon": "images/icon.png"` in `project.json` gives the window a picture. This key needs `"version": 2` and `"dimension"` in the file, also for a 2D game (`"dimension": "2d"`).
 
 ## Input

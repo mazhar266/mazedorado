@@ -69,7 +69,8 @@ public:
         : engine_(engine), renderer_(engine.renderer()),
           animations_(studio_, engine.assets(), engine.jobs(), [](const Registry& registry, Entity e) {
               const auto* mesh = registry.try_get<MeshRenderer>(e);
-              return mesh && mesh->shape == MeshShape::Model ? mesh->model : AssetId{};
+              using Shown = AnimationSystem3D::ShownModel;
+              return mesh && mesh->shape == MeshShape::Model ? Shown(mesh->model, mesh->offset) : Shown();
           }) {
         const Entity sun = studio_.create();
         studio_.add(sun, Transform{{}, {-40.0f, 35.0f, 0.0f}, {1, 1, 1}});

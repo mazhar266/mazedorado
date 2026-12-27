@@ -145,8 +145,15 @@ Json ComponentRegistry::save(const Registry& registry, Entity e, const Component
     const void* component = info.const_data(registry, e);
     assert(component);
     if (!component) return result;
-    for (const FieldInfo& field : info.fields)
-        result[field.name] = field.get(component);
+    std::shared_ptr<void> defaults;  // made when needed
+    for (const FieldInfo& field : info.fields) {
+        Json value = field.get(component);
+        if (field.options.since > info.since) {
+            if (!defaults) defaults = info.copy(nullptr);
+            if (value == field.get(defaults.get())) continue;
+        }
+        result[field.name] = std::move(value);
+    }
     return result;
 }
 

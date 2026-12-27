@@ -78,13 +78,22 @@ Triangles triangles_of(const std::shared_ptr<const ModelData>& model, const std:
 
 Mat4 matrix_of(const Registry& registry, Entity e) { return world_pose(registry, e).matrix(); }
 
+// Of what the entity draws.
+Mat4 mesh_matrix(const Registry& registry, Entity e) {
+    Pose pose = world_pose(registry, e);
+    pose.position = transform_point(pose.matrix(), registry.get<MeshRenderer>(e).offset);
+    return pose.matrix();
+}
+
 class Queries final : public SceneQueries3D {
 public:
     explicit Queries(AssetManager& assets) : assets_(assets) {}
 
     Aabb mesh_bounds(const Registry& registry, Entity e) override {
         const Triangles* found = mesh(registry, e, false);
-        return found ? found->bounds : Aabb{};
+        if (!found || found->bounds.empty()) return {};
+        const Vec3 offset = registry.get<MeshRenderer>(e).offset;
+        return {found->bounds.min + offset, found->bounds.max + offset};
     }
 
     Aabb world_bounds(const Registry& registry, Entity e) override {
@@ -104,7 +113,7 @@ public:
             if (!registry.get<MeshRenderer>(e).visible) continue;
             const Triangles* triangles = mesh(registry, e, false);
             if (!triangles || triangles->bounds.empty()) continue;
-            const Mat4 matrix = matrix_of(registry, e);
+            const Mat4 matrix = mesh_matrix(registry, e);
             const auto box_distance = intersect(ray, transform(matrix, triangles->bounds));
             if (!box_distance || (best && *box_distance > best->distance)) continue;
             for (std::size_t i = 0; i + 2 < triangles->indices.size(); i += 3) {
@@ -282,7 +291,8 @@ public:
         float scale = 1.0f;
         if (const Json place = components.value("Transform", Json::object()); place.contains("scale"))
             scale = std::abs(place["scale"].get<Vec3>().y);
-        const auto lowest = [&](const Aabb& box) { return box.empty() ? 0.0f : -box.min.y * scale; };
+        const float lifted = mesh_renderer.contains("offset") ? mesh_renderer["offset"].get<Vec3>().y : 0.0f;
+        const auto lowest = [&](const Aabb& box) { return box.empty() ? 0.0f : -(box.min.y + lifted) * scale; };
         static const std::map<std::string, MeshShape> shapes = {{"box", MeshShape::Box},
                                                                 {"sphere", MeshShape::Sphere},
                                                                 {"plane", MeshShape::Plane},

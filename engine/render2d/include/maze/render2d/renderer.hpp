@@ -96,10 +96,17 @@ struct RenderStats {
     int culled = 0;                        // filled in by render_scene
 };
 
+// What happens when the window has another shape than the screen.
+enum class ScreenFit {
+    Bars,                                  // black bars; the screen always has the same size in screen units
+    Expand,                                // the screen fills the window and has more units on the longer side
+};
+
 struct RendererConfig {
-    int virtual_width = 1280;              // size of the screen in screen units, scaled to the window with bars
+    int virtual_width = 1280;              // size of the screen in screen units, scaled to the window
     int virtual_height = 720;
     bool vsync = true;
+    ScreenFit fit = ScreenFit::Bars;
 };
 
 class Renderer2D {
@@ -131,7 +138,7 @@ public:
     virtual void draw_line(Vec2 from, Vec2 to, Color color) = 0;
 
     virtual Vec2 measure_text(const Font& font, std::string_view text, float size, float wrap_width) = 0;
-    virtual Vec2 virtual_size() const = 0;
+    virtual Vec2 virtual_size() const = 0;               // now; only ScreenFit::Expand changes it
     // Where the virtual screen is inside the window, in window coordinates. For the mouse mapping.
     virtual Rect screen_rect_in_window() const = 0;
 

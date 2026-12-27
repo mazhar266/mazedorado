@@ -277,7 +277,7 @@ CameraView active_camera_view(const Registry& registry, Vec2 viewport, float alp
 // --- Scene -------------------------------------------------------------------
 
 void render_scene(Renderer2D& renderer, AssetManager& assets, const Registry& registry, const CameraView& view,
-                  float alpha, const Font* default_font) {
+                  float alpha, const Font* default_font, Vec2 more_screen) {
     MAZE_PROFILE_SCOPE("render_scene");
     std::vector<Item> items;
     std::vector<SpriteDraw> sprites;
@@ -296,6 +296,15 @@ void render_scene(Renderer2D& renderer, AssetManager& assets, const Registry& re
         if (!inside) ++culled;
         return inside;
     };
+    // Where the entity is drawn.
+    const auto place = [&](Entity e, Space space, Vec2 anchor) {
+        Transform t = interpolated_transform(registry, e, alpha);
+        if (space == Space::Screen) {
+            t.position.x += more_screen.x * anchor.x;
+            t.position.y += more_screen.y * anchor.y;
+        }
+        return t;
+    };
     const auto add = [&](Entity e, const Transform& t, Space space, int layer, Kind kind, std::size_t index) {
         const float z = std::isnan(t.position.z) ? 0.0f : t.position.z;  // NaN would break sorting
         items.push_back({space, layer, z, e.index, kind, static_cast<std::uint32_t>(index)});
@@ -306,23 +315,23 @@ void render_scene(Renderer2D& renderer, AssetManager& assets, const Registry& re
         const AssetHandle<TilemapData> data = assets.load<TilemapData>(map.map);
         if (!data) return;
         const Transform t = interpolated_transform(registry, e, alpha);
-        const MapPlace place = map_place(t);
+        const MapPlace on_map = map_place(t);
         for (const TileLayer& layer : data->layers) {
             if (!layer.visible || layer.opacity <= 0.0f) continue;
-            if (!seen(to_world(place, layer_bounds(*data, layer)), Space::World)) continue;
+            if (!seen(to_world(on_map, layer_bounds(*data, layer)), Space::World)) continue;
             add(e, t, Space::World, map.layer + layer.layer, Kind::Tiles, tiles.size());
-            tiles.push_back({data.share(), &layer, place});
+            tiles.push_back({data.share(), &layer, on_map});
         }
     });
     registry.view<Shape, Transform>().each([&](Entity e, const Shape& shape, const Transform&) {
-        const Transform t = interpolated_transform(registry, e, alpha);
+        const Transform t = place(e, shape.space, shape.anchor);
         ShapeDraw draw;
         if (!make_shape(shape, t, draw) || !seen(shape_bounds(draw), shape.space)) return;
         add(e, t, shape.space, shape.layer, Kind::Shape, shapes.size());
         shapes.push_back(draw);
     });
     registry.view<Sprite, Transform>().each([&](Entity e, const Sprite& sprite, const Transform&) {
-        const Transform t = interpolated_transform(registry, e, alpha);
+        const Transform t = place(e, sprite.space, sprite.anchor);
         SpriteDraw draw;
         if (!make_sprite(assets, sprite, t, draw)) return;
         if (!seen(turned_bounds(draw.position, draw.size, draw.pivot, draw.rotation), sprite.space)) return;
@@ -330,7 +339,7 @@ void render_scene(Renderer2D& renderer, AssetManager& assets, const Registry& re
         sprites.push_back(draw);
     });
     registry.view<Text, Transform>().each([&](Entity e, const Text& text, const Transform&) {
-        const Transform t = interpolated_transform(registry, e, alpha);
+        const Transform t = place(e, text.space, text.anchor);
         TextDraw draw;
         Vec2 size;
         if (!make_text(assets, text, t, default_font, draw, size)) return;

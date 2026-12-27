@@ -4,7 +4,7 @@
   "name": "Warm by Nightfall",
   "id": "warm-by-nightfall",
   "organization": "mazedorado",
-  "window": { "width": 1280, "height": 720, "resizable": true },
+  "window": { "width": 1280, "height": 720, "fit": "expand", "resizable": true },
   "clear_color": [6, 8, 18],
   "start_scene": "scenes/mountain",
   "physics_3d": { "gravity": [0, -19, 0] },

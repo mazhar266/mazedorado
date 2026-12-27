@@ -5,6 +5,7 @@ local Game = require("scripts/game")
 local Menu = { runs_when_paused = true }
 local cream, gold, grey, dark = { 255, 244, 222, 255 }, { 255, 190, 92, 255 }, { 170, 180, 206, 255 }, { 14, 18, 38, 255 }
 local headline = { 255, 206, 122, 255 }
+local middle = { 0.5, 0.5 } -- pages are made for 1280 x 720 and stay in the middle of a larger screen
 
 function Menu:on_start()
     Game.menu = self
@@ -18,7 +19,7 @@ end
 
 function Menu:words(text, x, y, size, color, font, extra)
     local function one(dx, dy, c, layer)
-        local t = { text = text, font = "fonts/" .. (font or "text"), size = size, space = "screen", layer = layer, color = c, pivot = { 0.5, 0.5 }, align = "center" }
+        local t = { text = text, font = "fonts/" .. (font or "text"), size = size, space = "screen", layer = layer, color = c, pivot = { 0.5, 0.5 }, align = "center", anchor = middle }
         for k, v in pairs(extra or {}) do t[k] = v end
         local e = maze.create({ name = "menu", components = { Transform = { position = { x + dx, y + dy, 0 } }, Text = t } })
         self.parts[#self.parts + 1] = e
@@ -29,7 +30,7 @@ function Menu:words(text, x, y, size, color, font, extra)
 end
 
 function Menu:picture(texture, x, y, extra)
-    local s = { texture = "images/" .. texture, space = "screen", layer = 40 }
+    local s = { texture = "images/" .. texture, space = "screen", layer = 40, anchor = middle }
     for k, v in pairs(extra or {}) do s[k] = v end
     local e = maze.create({ name = "menu", components = { Transform = { position = { x, y, 0 } }, Sprite = s } })
     self.parts[#self.parts + 1] = e
@@ -292,6 +293,8 @@ function Menu:choose()
     end
     -- The mouse only counts when it moves.
     local mx, my = maze.input.mouse_screen()
+    local width, height = maze.camera.screen_size()
+    mx, my = mx - (width - 1280) / 2, my - (height - 720) / 2
     local moved = self.mouse_x and (mx ~= self.mouse_x or my ~= self.mouse_y)
     self.mouse_x, self.mouse_y = mx, my
     local over

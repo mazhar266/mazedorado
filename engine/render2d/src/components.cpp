@@ -9,6 +9,11 @@ void register_render_components(ComponentRegistry& components) {
     const FieldOptions space{.help = "screen: position in screen units, not moved by the camera."};
     const FieldOptions pivot{.help = "Point placed at the position. 0, 0: top left; 1, 1: bottom right."};
 
+    const FieldOptions anchor{.help =
+                                  "Point of the screen that it stays with in a larger window. 0, 0: top left; 1, 1: "
+                                  "bottom right. For space screen and \"fit\": \"expand\" in the project.",
+                              .since = 2};
+
     components.add<Sprite>("Sprite")
         .field("texture", &Sprite::texture, {.asset_type = "texture"})
         .field("region", &Sprite::region, {.help = "Part of the texture in pixels. Zero size: all of it."})
@@ -19,7 +24,8 @@ void register_render_components(ComponentRegistry& components) {
         .field("flip_y", &Sprite::flip_y)
         .field("layer", &Sprite::layer, layer)
         .field("visible", &Sprite::visible)
-        .enum_field("space", &Sprite::space, {{"world", Space::World}, {"screen", Space::Screen}}, space);
+        .enum_field("space", &Sprite::space, {{"world", Space::World}, {"screen", Space::Screen}}, space)
+        .field("anchor", &Sprite::anchor, anchor);
 
     components.add<SpriteAnimation>("SpriteAnimation")
         .field("animation", &SpriteAnimation::animation, {.asset_type = "animation"})
@@ -35,7 +41,8 @@ void register_render_components(ComponentRegistry& components) {
         .field("filled", &Shape::filled, {.help = "Off: only the outline."})
         .field("layer", &Shape::layer, layer)
         .field("visible", &Shape::visible)
-        .enum_field("space", &Shape::space, {{"world", Space::World}, {"screen", Space::Screen}}, space);
+        .enum_field("space", &Shape::space, {{"world", Space::World}, {"screen", Space::Screen}}, space)
+        .field("anchor", &Shape::anchor, anchor);
 
     components.add<Text>("Text")
         .field("text", &Text::text)
@@ -56,7 +63,8 @@ void register_render_components(ComponentRegistry& components) {
         .field("color", &Text::color)
         .field("layer", &Text::layer, layer)
         .field("visible", &Text::visible)
-        .enum_field("space", &Text::space, {{"world", Space::World}, {"screen", Space::Screen}}, space);
+        .enum_field("space", &Text::space, {{"world", Space::World}, {"screen", Space::Screen}}, space)
+        .field("anchor", &Text::anchor, anchor);
 
     components.add<Camera>("Camera")
         .field("active", &Camera::active, {.help = "The first active camera is used."})

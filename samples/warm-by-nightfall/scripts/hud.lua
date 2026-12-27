@@ -3,6 +3,9 @@ local Controls = require("scripts/controls")
 local Game = require("scripts/game")
 
 local Hud = { runs_when_paused = true }
+-- The places below are for a screen of 1280 x 720. In a window of another shape the screen is larger on one side, and
+-- each thing stays with its anchor. Without one that is the top left corner.
+local top, top_right, middle, bottom = { 0.5, 0 }, { 1, 0 }, { 0.5, 0.5 }, { 0.5, 1 }
 local cream, dark = { 255, 244, 222, 255 }, { 14, 18, 38, 255 }
 
 local function picture(texture, x, y, layer, extra)
@@ -40,32 +43,41 @@ end
 
 function Hud:on_start()
     Game.hud = self
-    picture("vignette", 640, 360, 1, { size = { 1280, 720 } })
+    self.vignette = picture("vignette", 640, 360, 1, { anchor = middle })
     self.embers = {}
     for i = 1, Game.embers do self.embers[i] = picture("ember_full", 46 + (i - 1) * 42, 46, 10) end
     self.ember_time = {}
-    self.lantern = picture("lantern", 1186, 46, 10, { size = { 34, 44 } })
-    self.lantern_text = shadowed(1214, 48, 28, 10, { pivot = { 0, 0.5 } })
+    self.lantern = picture("lantern", 1186, 46, 10, { size = { 34, 44 }, anchor = top_right })
+    self.lantern_text = shadowed(1214, 48, 28, 10, { pivot = { 0, 0.5 }, anchor = top_right })
     self.goal_shade = picture("shade", 0, 94, 9)
     self.goal_text = shadowed(28, 94, 23, 10, { pivot = { 0, 0.5 } })
     self.marker = picture("marker", 0, 0, 9, { visible = false })
-    self.prompt_shade = picture("shade", 640, 588, 9, { size = { 520, 110 } })
-    self.key = picture("key", 0, 588, 10)
-    self.key_text = words(0, 588, 22, 11, { color = { 84, 56, 44, 255 } })
-    self.prompt_text = shadowed(0, 588, 26, 10, { pivot = { 0, 0.5 } })
-    self.bubble = picture("bubble", 640, 668, 12, { visible = false, size = { 700, 76 } })
-    self.say_text = words(640, 668, 24, 13, { align = "center", visible = false })
+    self.prompt_shade = picture("shade", 640, 588, 9, { size = { 520, 110 }, anchor = bottom })
+    self.key = picture("key", 0, 588, 10, { anchor = bottom })
+    self.key_text = words(0, 588, 22, 11, { color = { 84, 56, 44, 255 }, anchor = bottom })
+    self.prompt_text = shadowed(0, 588, 26, 10, { pivot = { 0, 0.5 }, anchor = bottom })
+    self.bubble = picture("bubble", 640, 668, 12, { visible = false, size = { 700, 76 }, anchor = bottom })
+    self.say_text = words(640, 668, 24, 13, { align = "center", visible = false, anchor = bottom })
     self.bars = {}
     for i = 1, 2 do
         self.bars[i] = maze.create({ name = "hud", components = { Transform = { position = { 640, i == 1 and -40 or 760, 0 } },
-            Shape = { size = { 1280, 80 }, color = { 6, 8, 18 }, space = "screen", layer = 8 } } })
+            Shape = { color = { 6, 8, 18 }, space = "screen", layer = 8, anchor = i == 1 and top or bottom } } })
     end
-    self.black = maze.create({ name = "hud", components = { Transform = { position = { 640, 360, 0 } }, Shape = { size = { 1280, 720 }, color = { 6, 8, 18, 255 }, space = "screen", layer = 60 } } })
+    self.black = maze.create({ name = "hud", components = { Transform = { position = { 640, 360, 0 } }, Shape = { color = { 6, 8, 18, 255 }, space = "screen", layer = 60, anchor = middle } } })
+    self:fill_screen(maze.camera.screen_size())
+    maze.events.on("screen:resized", function(width, height) self:fill_screen(width, height) end, self.entity)
     self.black_now, self.black_goal, self.black_speed = 1, 0, 1.2
     self.bar_now, self.bar_goal, self.say_time, self.say_alpha, self.marker_time = 0, 0, 0, 0, 0
     self.marker_on = false
     self.prompt_now = false
     self:show(false)
+end
+
+function Hud:fill_screen(width, height)
+    self.width, self.height = width, height
+    self.vignette:set("Sprite", { size = { width, height } })
+    self.black:set("Shape", { size = { width, height } })
+    for _, bar in ipairs(self.bars) do bar:set("Shape", { size = { width, 80 } }) end
 end
 
 function Hud:show(visible)
@@ -180,16 +192,17 @@ function Hud:place_marker(dt)
     if on then
         local hero = Game.hero
         local x, y = maze.camera.to_screen(g[1], g[2], g[3])
+        local right, low = self.width - 50, self.height - 160
         if maze.math.length(g[1] - hero.x, g[3] - hero.z) < 2.6 then
             on = false
-        elseif not x or x < 50 or x > 1230 or y < 130 or y > 560 then
+        elseif not x or x < 50 or x > right or y < 130 or y > low then
             -- Not in the picture: at the side to which the camera has to turn.
             local turn = (maze.math.yaw_pitch(g[1] - hero.x, 0, g[3] - hero.z)) - Game.camera.yaw
             turn = turn - math.floor(turn / 360 + 0.5) * 360
             if math.abs(turn) < 40 then
-                x, y = maze.math.clamp(x or 640, 50, 1230), 130
+                x, y = maze.math.clamp(x or self.width / 2, 50, right), 130
             else
-                x, y = turn > 0 and 50 or 1230, 330
+                x, y = turn > 0 and 50 or right, self.height / 2 - 30
             end
         end
         if on then self.marker:set_position(x, y - 14 + 5 * math.sin(self.marker_time * 4), 0) end

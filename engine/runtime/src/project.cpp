@@ -13,7 +13,8 @@
 namespace maze {
 namespace {
 
-// Version 2 adds "dimension", "icon", "physics_3d" and "graphics". A 2D project without an icon is written as version 1.
+// Version 2 adds "dimension", "icon", "window.fit", "physics_3d" and "graphics". A 2D project without an icon is
+// written as version 1.
 constexpr int kProjectVersion = 1;
 constexpr int kProjectVersionLatest = 2;
 constexpr const char* kFileName = "project.json";
@@ -168,6 +169,16 @@ Result<Project> Project::load(const std::filesystem::path& dir) {
         w.boolean("resizable", p.window.resizable);
         w.boolean("fullscreen", p.window.fullscreen);
         w.boolean("vsync", p.window.vsync);
+        std::string fit = "bars";
+        w.string("fit", fit);
+        if (w.find("fit") && version && *version == kProjectVersion)
+            w.fail("fit", "needs \"version\": 2");
+        else if (fit == "expand" && p.dimension != Dimension::Three)
+            w.fail("fit", "\"expand\" needs \"dimension\": \"3d\"");
+        else if (fit == "expand")
+            p.window.fit = ScreenFit::Expand;
+        else if (fit != "bars")
+            w.fail("fit", "expected \"bars\" or \"expand\"");
     });
     r.value("clear_color", p.clear_color);
     r.number("steps_per_second", p.step_hz, 1.0, 1000.0);
@@ -229,6 +240,7 @@ Json Project::to_json() const {
     }
     if (!icon.empty()) j["icon"] = icon;
     if (dimension == Dimension::Three) {
+        if (window.fit == ScreenFit::Expand) j["window"]["fit"] = "expand";
         j["physics_3d"] = {{"gravity", gravity_3d}};
         if (!graphics_3d.empty()) j["graphics"] = graphics_3d;
     }

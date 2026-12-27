@@ -1,4 +1,5 @@
 // Geometry, materials and assets.
+#include <algorithm>
 #include <cmath>
 
 #include "maze/render3d/gpu_renderer_2d.hpp"
@@ -278,6 +279,30 @@ TEST_CASE("equal things are one draw call, and what is outside is not drawn") {
     world.draw();
     CHECK(stats.shadow_maps == 4);
     CHECK(stats.draw_calls <= 8);
+}
+
+TEST_CASE("an offset moves only the picture, with the entity's turn and scale") {
+    gpu::Device* d = device();
+    if (!d) return;
+    // The same places without an offset, and with one.
+    const auto picture = [&](bool offset) {
+        World world(*d);
+        world.dark();
+        world.registry.add(world.add({}, {-40, 30, 0}), DirectionalLight{});
+        const Entity turned = world.shape(MeshShape::Box, offset ? Vec3{-1, 0, 0} : Vec3{-1, 1, 0}, {0.5f, 2, 1});
+        const Entity rolled = world.shape(MeshShape::Capsule, offset ? Vec3{1.5f, 0, 0} : Vec3{1, 0, 0});
+        world.registry.get<Transform>(rolled).rotation.z = 90;
+        if (offset) {
+            world.registry.get<MeshRenderer>(turned).offset = {0, 0.5f, 0};
+            world.registry.get<MeshRenderer>(rolled).offset = {0, 0.5f, 0};
+        }
+        world.look({0, 1, 6}, {0, 1, 0});
+        world.draw(40);  // also after they stand still on the graphics card
+        return world.lit();
+    };
+    const Picture plain = picture(false);
+    CHECK(*std::ranges::max_element(plain.pixels) > std::array<float, 4>{0.1f, 0, 0, 0});  // there is something to see
+    CHECK(difference(plain, picture(true)) < 0.0005f);
 }
 
 TEST_CASE("things that are far away use a simpler mesh") {

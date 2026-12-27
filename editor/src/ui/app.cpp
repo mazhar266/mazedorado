@@ -258,7 +258,7 @@ bool App::graphics_lost() {
     if (Result<void> stopped = session_->stop(); !stopped) log::error("{}", stopped.error());
     if (session_->document().dirty()) {
         const std::filesystem::path file = session_->engine().project().dir / "unsaved-scene.json";
-        const Result<void> written = write_text(file, session_->document().to_json().dump(2) + "\n");
+        const Result<void> written = write_text(file, format_json(session_->document().to_json()));
         text += written ? "\n\nThe changes to the scene are in " + path_to_utf8(file) + "."
                         : "\n\nThe changes to the scene could not be saved: " + written.error();
     }

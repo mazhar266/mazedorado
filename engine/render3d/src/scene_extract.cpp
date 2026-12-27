@@ -206,7 +206,9 @@ void Extractor::place(const Registry& registry, const ExtractView& view, const R
             const MeshRenderer& mesh = *r.mesh;
             const GpuModel& model = *r.model;
             r.pose = interpolated_pose(registry, r.entity, alpha_);
-            const Mat4 entity = r.pose.matrix();
+            Pose shown = r.pose;
+            if (mesh.offset != Vec3{}) shown.position = transform_point(shown.matrix(), mesh.offset);
+            const Mat4 entity = shown.matrix();
             const Past& past = past_[r.entity.index];
             const bool known = past.generation == r.entity.generation && past.frame + 1 == frame_ &&
                                past.model == r.model && past.items == r.items;

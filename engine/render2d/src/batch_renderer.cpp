@@ -58,6 +58,7 @@ struct BatchRenderer2D::Impl {
     Affine base = {};       // screen units to pixels of the target
     Affine transform = {};  // current units to pixels
     float screen_scale = 1.0f;
+    ScreenFit fit = ScreenFit::Bars;
 
     void* batch_texture = nullptr;
     std::vector<BatchVertex> vertices = {};
@@ -127,6 +128,7 @@ void BatchRenderer2D::Impl::GlyphAtlas::clear(BatchRenderer2D& owner) {
 BatchRenderer2D::BatchRenderer2D(const RendererConfig& config, bool whole_pixels)
     : impl_(new Impl{
           *this, {static_cast<float>(config.virtual_width), static_cast<float>(config.virtual_height)}, whole_pixels}) {
+    impl_->fit = config.fit;
 }
 BatchRenderer2D::~BatchRenderer2D() = default;
 
@@ -152,7 +154,13 @@ BatchRenderer2D::ScreenRect BatchRenderer2D::screen_rect() const {
     const Vec2 size = impl_->virtual_size, output = output_size();
     ScreenRect out;
     out.scale = std::min(output.x / size.x, output.y / size.y);
-    if (!(out.scale > 0.0f)) out.scale = 1.0f;       // minimized window
+    if (!(out.scale > 0.0f)) {
+        out.scale = 1.0f;       // minimized window
+    } else if (impl_->fit == ScreenFit::Expand) {
+        out.w = static_cast<int>(output.x);
+        out.h = static_cast<int>(output.y);
+        return out;
+    }
     out.w = static_cast<int>(std::lround(size.x * out.scale));
     out.h = static_cast<int>(std::lround(size.y * out.scale));
     out.x = (static_cast<int>(output.x) - out.w) / 2;
@@ -201,7 +209,15 @@ void BatchRenderer2D::texture_destroyed(const void* texture) {
 }
 
 void BatchRenderer2D::flush() { impl_->flush(); }
-Vec2 BatchRenderer2D::virtual_size() const { return impl_->virtual_size; }
+
+Vec2 BatchRenderer2D::virtual_size() const {
+    const Vec2 size = impl_->virtual_size, output = output_size();
+    if (impl_->fit == ScreenFit::Bars || !(output.x > 0.0f && output.y > 0.0f)) return size;
+    // One side keeps its size exactly, whatever the rounding.
+    if (output.x * size.y >= output.y * size.x) return {output.x * size.y / output.y, size.y};
+    return {size.x, output.y * size.x / output.x};
+}
+
 RenderStats& BatchRenderer2D::stats() { return impl_->stats; }
 
 Vec2 BatchRenderer2D::measure_text(const Font& font, std::string_view text, float size, float wrap_width) {

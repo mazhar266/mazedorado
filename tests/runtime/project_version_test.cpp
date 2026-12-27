@@ -66,6 +66,24 @@ TEST_CASE("errors in version 2") {
           "project.json: physics_3d.mass: unknown key");
 }
 
+TEST_CASE("a window that the screen fills") {
+    TempDir dir;
+    const Project p = load(dir, R"("version": 2, "dimension": "3d", "window": {"fit": "expand"})").value();
+    CHECK(p.window.fit == ScreenFit::Expand);
+    REQUIRE(p.save().ok());
+    CHECK(Project::load(dir.path()).value().window.fit == ScreenFit::Expand);
+
+    const Project bars = load(dir, R"("version": 2, "dimension": "3d", "window": {"fit": "bars"})").value();
+    CHECK(bars.window.fit == ScreenFit::Bars);
+    CHECK_FALSE(bars.to_json()["window"].contains("fit"));
+
+    CHECK(error(dir, R"("version": 1, "window": {"fit": "bars"})") == "project.json: window.fit: needs \"version\": 2");
+    CHECK(error(dir, R"("version": 2, "dimension": "2d", "window": {"fit": "expand"})") ==
+          "project.json: window.fit: \"expand\" needs \"dimension\": \"3d\"");
+    CHECK(error(dir, R"("version": 2, "dimension": "3d", "window": {"fit": "crop"})") ==
+          "project.json: window.fit: expected \"bars\" or \"expand\"");
+}
+
 TEST_CASE("the icon of a project") {
     TempDir dir;
     CHECK(error(dir, R"("version": 1, "icon": "icon.png")") == "project.json: icon: needs \"version\": 2");

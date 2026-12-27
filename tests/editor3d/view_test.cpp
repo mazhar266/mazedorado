@@ -114,6 +114,23 @@ TEST_CASE("handles, clicks and rectangles") {
     CHECK(std::filesystem::exists("turned.png"));
 }
 
+TEST_CASE("a shape with an offset is picked and saved where it is drawn") {
+    if (!has_card()) return;
+    TempDir dir("offset3d");
+    CHECK(run_app(new_game(dir), dir, R"([
+        {"wait": 12},
+        {"command": "view", "position": [0, 4, 9], "target": [0, 1, 0]},
+        {"command": "create", "entity": "Box", "position": [0, 0, 0]}, {"wait": 2},
+        {"command": "set", "component": "MeshRenderer", "field": "offset", "value": [0, 2, 0]}, {"wait": 2},
+        {"key": "escape"}, {"wait": 2}, {"expect": {"selection": []}},
+        {"mouse_world": [0, 2, 0.5]}, {"wait": 2}, {"click": "left"}, {"wait": 3}, {"expect": {"selection": ["box"]}},
+        {"key": "ctrl+s"}, {"wait": 3}
+    ])") == 0);
+    const Json scene = read_json(dir.path() / "game/scenes/main.json");
+    CHECK(scene["entities"][4]["components"]["MeshRenderer"]["offset"] == Json{0, 2, 0});
+    CHECK_FALSE(scene["entities"][2]["components"]["MeshRenderer"].contains("offset"));  // the ground
+}
+
 TEST_CASE("the tree: another parent with the mouse, and parts of prefabs") {
     if (!has_card()) return;
     TempDir dir("tree3d");

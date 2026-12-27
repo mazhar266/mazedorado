@@ -43,7 +43,7 @@ int call_method_of(lua_State* L) {
     return lua_gettop(L) - 1;
 }
 
-Host::Host(ScriptServices s, ScriptConfig c) : services(s), config(c) {
+Host::Host(ScriptServices s, ScriptConfig c) : services(s), config(c), screen_size_(services.renderer.virtual_size()) {
     open_state();
     on_script_removed_ = registry().on_remove<Script>([this](Registry&, Entity e) {
         if (auto it = instances_.find(e); it != instances_.end()) drop_instance(it);
@@ -104,6 +104,7 @@ void Host::reset() {
     clock_ = 0.0;
     step_paused_ = false;
     focused_ = services.state.focused;
+    screen_size_ = services.renderer.virtual_size();
     open_state();
 }
 
@@ -554,6 +555,14 @@ void Host::update(float dt) {
     if (focused_ != services.state.focused) {
         focused_ = !focused_;
         emit(L, focused_ ? "window:focus_gained" : "window:focus_lost", 1, 0);
+    }
+    if (const Vec2 size = services.renderer.virtual_size(); size != screen_size_) {
+        screen_size_ = size;
+        lua_pushnumber(L, static_cast<double>(size.x));
+        lua_pushnumber(L, static_cast<double>(size.y));
+        const int top = lua_gettop(L);
+        emit(L, "screen:resized", top - 1, top);
+        lua_settop(L, top - 2);
     }
     if (!step_paused_) run_timers();
 

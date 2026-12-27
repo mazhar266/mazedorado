@@ -79,7 +79,8 @@ struct Screen {
     std::unique_ptr<Window> window;
     std::unique_ptr<Renderer2D> renderer;
 
-    explicit Screen(int width = 64, int height = 64, int virtual_width = 0, int virtual_height = 0) {
+    explicit Screen(int width = 64, int height = 64, int virtual_width = 0, int virtual_height = 0,
+                    ScreenFit fit = ScreenFit::Bars) {
         // Environment variables come first: with SDL_RENDER_DRIVER=opengl the same tests check a real GPU driver.
         SDL_SetHint(SDL_HINT_VIDEO_DRIVER, "dummy");
         SDL_SetHint(SDL_HINT_RENDER_DRIVER, "software");
@@ -94,6 +95,7 @@ struct Screen {
         r.virtual_width = virtual_width ? virtual_width : width;
         r.virtual_height = virtual_height ? virtual_height : height;
         r.vsync = false;
+        r.fit = fit;
         auto created = create_renderer(*window, r);
         REQUIRE_MESSAGE(created.ok(), (created.ok() ? std::string() : created.error()));
         renderer = std::move(created).value();

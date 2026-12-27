@@ -52,7 +52,7 @@ Make a folder named `firefly-island`, and three files in it.
   "dimension": "3d",
   "entities": [
     { "name": "environment", "components": {
-        "Environment": { "ground_color": [60, 120, 160], "exposure": 0.4 } } },
+        "Environment": { "sky_color": [110, 160, 220], "horizon_color": [200, 215, 230], "ground_color": [60, 120, 160], "exposure": 0.4 } } },
     { "name": "sun", "components": {
         "Transform": { "rotation": [-45, 30, 0] },
         "DirectionalLight": {} } },
@@ -77,7 +77,7 @@ maze_player firefly-island
 
 ![A flat green island with one block under a blue sky](images/tutorial-3d-1.png)
 
-`Environment` is the sky, which also gives light from all sides. `ground_color` is what you see below the horizon: here the sea. `exposure` makes the picture a little brighter, as on a camera. `DirectionalLight` is the sun. `MeshRenderer` draws something: here a box, which is 1 metre in size until `scale` makes it larger.
+`Environment` is the sky, which also gives light from all sides: `sky_color` is above, `horizon_color` far away, and `ground_color` is what you see below the horizon: here the sea. `exposure` makes the picture a little brighter, as on a camera. `DirectionalLight` is the sun. `MeshRenderer` draws something: here a box, which is 1 metre in size until `scale` makes it larger.
 
 ### Where is what?
 
@@ -458,7 +458,7 @@ And six fireflies, two texts and the rules to `scenes/island.json`:
     "Script": { "script": "scripts/game" } } }
 ```
 
-The engine has a small font of its own for texts in 3D projects. It knows the letters of European languages; for other letters or another look, add a font file as in the [2D tutorial](tutorial.md#step-3-stars). Text lies flat on the screen and has nothing to do with metres. The screen is 1280 units wide and 720 high in every window, 0, 0 is the top left corner, and y points **down** there, as in a 2D game.
+The engine has a small font of its own for texts in 3D projects. It knows the letters of European languages; for other letters or another look, add a font file as in the [2D tutorial](tutorial.md#step-3-stars). Text lies flat on the screen and has nothing to do with metres. The screen is 1280 units wide and 720 high here, whatever the size of the window, 0, 0 is the top left corner, and y points **down** there, as in a 2D game.
 
 Run it. You have a game with a goal!
 

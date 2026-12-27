@@ -57,7 +57,9 @@ struct World {
     AssetManager assets{jobs, events};
     Registry registry;
     AssetId shown{"models/body"};  // for all entities
-    AnimationSystem3D system{registry, assets, jobs, [this](const Registry&, Entity) { return shown; }};
+    Vec3 offset;
+    AnimationSystem3D system{registry, assets, jobs,
+                             [this](const Registry&, Entity) { return AnimationSystem3D::ShownModel(shown, offset); }};
     Entity e = registry.create();
 
     explicit World(unsigned threads = 2) : jobs(threads) {
@@ -619,6 +621,17 @@ TEST_CASE_FIXTURE(World, "an entity follows a node of its parent") {
             transform_point(world_pose(registry, e).matrix(), system.node_matrices(e, 0.25f)[3].column(3).xyz());
         CHECK(near(drawn.get(sword).position, node + Vec3{0, 0.5f, 0}, 1e-3f));
     }
+
+    // The model is drawn higher than its entity: what it holds moves along.
+    registry.get<Animator>(e).playing = false;
+    frame();
+    const Vec3 still = world_pose(registry, sword).position;
+    offset = {0, 1, 0.5f};
+    frame();
+    CHECK(near(world_pose(registry, sword).position, still + Vec3{0.5f, 1, 0}));  // the entity is turned by 90 degrees
+    offset = {};
+    registry.get<Animator>(e).playing = true;
+    frame();
 
     // Let go: it stays where it is.
     const Transform held = registry.get<Transform>(sword);

@@ -220,7 +220,7 @@ void EditorUi::save_material() {
     material_changed_ = false;
     material_saved_ = ImGui::GetTime();
     const std::filesystem::path file = session_->engine().assets().root() / path_from_utf8(info->path);
-    if (!check(write_text(file, material_.dump(2) + "\n"))) return;
+    if (!check(write_text(file, format_json(material_)))) return;
     std::error_code error;
     material_time_ = std::filesystem::last_write_time(file, error);
     session_->engine().assets().reload(material_id_);

@@ -1,9 +1,13 @@
 // 2D and 3D scenes in one engine. The 3D modules are replaced by a recorder, so this also runs without them.
+#include <SDL3/SDL.h>
+
 #include "game.hpp"
 #include "maze/assets/asset_manager.hpp"
 #include "maze/ecs/component_registry.hpp"
 #include "maze/ecs/hierarchy.hpp"
 #include "maze/physics2d/physics_world.hpp"
+#include "maze/platform/input.hpp"
+#include "maze/platform/window.hpp"
 #include "maze/runtime/engine.hpp"
 #include "maze/runtime/player.hpp"
 #include "maze/scene/scene_manager.hpp"
@@ -165,6 +169,73 @@ TEST_CASE_FIXTURE(Fixture, "2D elements lie on top of the 3D picture, in screen 
     e.set_view_override_3d(mine);
     e.frame();
     CHECK(record.view->position == Vec3{1, 2, 3});
+}
+
+TEST_CASE_FIXTURE(Fixture, "the screen fills the window when the project wants it") {
+    std::string text = dir.read("project.json");
+    text.replace(text.find("\"height\": 100"), 13, "\"height\": 100, \"fit\": \"expand\"");
+    dir.write("project.json", text);
+    dir.write("player.lua", R"(
+        local Player = { runs_when_paused = true }
+        function Player:on_start()
+            maze.scene.set_paused(true)
+            maze.state.width, maze.state.height = maze.camera.screen_size()
+            maze.state.changes = 0
+            maze.events.on("screen:resized", function(width, height)
+                local w, h = maze.camera.screen_size()
+                assert(w == width and h == height)
+                maze.state.width, maze.state.height = w, h
+                maze.state.changes = maze.state.changes + 1
+            end, self.entity)
+        end
+        function Player:on_update()
+            maze.scene.set_paused(true)
+            maze.input.capture_mouse(maze.state.changes == 1 and maze.state.width == 200 and maze.state.height == 300)
+        end
+        return Player)");
+    dir.write("other.json", R"({"version": 2, "dimension": "3d", "entities": [
+        {"name": "eye", "components": {"Transform": {}, "Eye": {}}},
+        {"name": "player", "components": {"Script": {"script": "scripts/player"}}},
+        {"name": "label", "components": {"Transform": {"position": [190, 90]},
+            "Shape": {"size": [20, 20], "color": [0, 255, 0], "space": "screen", "anchor": [1, 1]}}}]})");
+    EngineConfig c = config();
+    c.start_scene = AssetId("scenes/other");
+    c.window_size = Vec2{400, 100};
+    Engine& e = start(c);
+    const auto corner = [&] {
+        e.request_screenshot(dir / "shot.png");
+        e.frame();
+        const std::string file = dir.read("shot.png");
+        const Image picture = decode_image(reinterpret_cast<const std::byte*>(file.data()), file.size()).value();
+        return picture.rgba[picture.rgba.size() - 4 * 5 + 1];
+    };
+    CHECK(corner() == 255);
+    CHECK(record.view->viewport == Vec2{400, 100});
+    CHECK(e.state().view.viewport == Vec2{400, 100});
+    SDL_Event move = {};
+    move.type = SDL_EVENT_MOUSE_MOTION;
+    move.motion.x = 390;
+    move.motion.y = 50;
+    SDL_PushEvent(&move);
+    e.frame();
+    CHECK(e.input().mouse() == Vec2{390, 50});
+    CHECK_FALSE(e.input().mouse_captured());
+
+    // Another shape while the game runs: scripts hear of it once, also in a pause.
+    REQUIRE(SDL_SetWindowSize(e.window().native(), 100, 150));
+    CHECK(corner() == 255);
+    CHECK(record.view->viewport == Vec2{200, 300});
+    e.frame();
+    CHECK(e.state().view.viewport == Vec2{200, 300});
+    CHECK(e.input().mouse_captured());
+    e.frame();
+    CHECK(e.input().mouse_captured());
+    CHECK(e.scripts().error_count() == 0);
+
+    // The editor gives the game the size from the project.
+    engine.reset();
+    c.mode = EngineMode::Edit;
+    CHECK(start(c).renderer().virtual_size() == Vec2{200, 100});
 }
 
 TEST_CASE_FIXTURE(Fixture, "edit, play and stop in a 3D scene") {

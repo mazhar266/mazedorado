@@ -11,11 +11,26 @@ These are the components that scene and prefab files can use under `components`,
 | asset | an asset ID, or `""` for none |
 | asset list | a list of asset IDs |
 
-Units in 2D scenes: lengths are world units, which are pixels at zoom 1. y points down. Angles are degrees, clockwise. Times are seconds. With `"space": "screen"`, positions are screen units: 0, 0 is the top left corner and the size is the project's `window.width` and `window.height`.
+Units in 2D scenes: lengths are world units, which are pixels at zoom 1. y points down. Angles are degrees, clockwise. Times are seconds. With `"space": "screen"`, positions are screen units: 0, 0 is the top left corner and the size is the project's `window.width` and `window.height`, or more with [`"fit": "expand"`](architecture.md#window-shapes).
 
 A *pivot* is the point of the picture that is placed at the entity's position: `[0, 0]` is the top left corner, `[0.5, 0.5]` the centre, `[1, 1]` the bottom right corner.
 
 Draw order: everything in world space, then everything in screen space. Inside each: smaller `layer` first, then smaller position z, then file order.
+
+### Anchor
+
+Only for things with `"space": "screen"` in projects with [`"fit": "expand"`](architecture.md#window-shapes); in others it changes nothing. It needs a scene file of version 2. In Lua, `entity:get("Sprite").anchor` is `nil` while it has its default.
+
+Place a thing for the size in the project, such as 1280 x 720. When the window has another shape, the screen is larger on one side. `anchor` says with which point of the screen the thing moves then:
+
+| `anchor` | Stays with |
+|---|---|
+| `[0, 0]` (default) | the top left corner |
+| `[1, 0]` | the top right corner |
+| `[0.5, 0.5]` | the middle: menus, headlines |
+| `[0.5, 1]` | the middle of the lower edge: hints, subtitles |
+
+A lantern at `[1186, 46]` with `"anchor": [1, 0]` is 94 units from the right edge in every window. The anchor does not change the size, and it does not count for the entities below: give each thing on a panel the same anchor. Something that covers the whole screen, such as a fade to black, gets its size from a script ([example](lua-api.md#mazeevents)).
 
 ## Transform
 
@@ -40,6 +55,7 @@ If the entity has a parent, all three are relative to it: see [parents and child
 | `layer` | int | `0` | |
 | `visible` | bool | `true` | |
 | `space` | `"world"`, `"screen"` | `"world"` | |
+| `anchor` | vec2 | `[0, 0]` | for things on the screen, see [anchor](#anchor) |
 
 ## SpriteAnimation
 
@@ -61,7 +77,7 @@ Needs a `Sprite` on the same entity.
 | `pivot` | vec2 | `[0.5, 0.5]` | |
 | `color` | color | white | |
 | `filled` | bool | `true` | false: outline only |
-| `layer`, `visible`, `space` | | as in Sprite | |
+| `layer`, `visible`, `space`, `anchor` | | as in Sprite | |
 
 ## Text
 
@@ -75,7 +91,7 @@ Needs a `Sprite` on the same entity.
 | `direction` | `"auto"`, `"ltr"`, `"rtl"` | `"auto"` | reading direction; auto: from the first letter of each paragraph |
 | `align` | `"start"`, `"left"`, `"center"`, `"right"` | `"start"` | place of the lines, see below |
 | `color` | color | white | |
-| `layer`, `visible`, `space` | | as in Sprite | |
+| `layer`, `visible`, `space`, `anchor` | | as in Sprite | |
 
 Text can be in any script of Unicode, also mixed: joined letters (Arabic), conjuncts and vowel signs (Bengali, Hindi), right-to-left text (Arabic, Hebrew), and Chinese and Japanese, which wrap between letters. Wrong UTF-8 shows as `�`.
 
@@ -244,6 +260,9 @@ Looks forward. To let it follow something, give it a parent.
 | `visible` | bool | `true` | |
 | `cast_shadows`, `receive_shadows` | bool | `true` | |
 | `draw_distance` | float | `0` | at least 0; metres. Further away it is not drawn and casts no shadow; 0: no limit |
+| `offset` | vec3 | `[0, 0, 0]` | moves the shape or model relative to the entity, along its axes. The scale of the `Transform` multiplies it, as in `Collider3D` |
+
+`offset` lifts a shape whose position is not its middle. A box with `"offset": [0, 0.5, 0]` stands on its position, and a capsule with `"offset": [0, 1, 0]` has its feet there, like a character. What a `NodeAttachment` holds moves along.
 
 ## Animator
 
@@ -361,14 +380,14 @@ Settings of the whole scene. Needs no `Transform`.
 | Field | Type | Default | Meaning |
 |---|---|---|---|
 | `sky` | `"color"`, `"gradient"`, `"texture"` | `"gradient"` | |
-| `sky_color` | color | `[110, 160, 220]` | everywhere, or above in a gradient |
-| `horizon_color`, `ground_color` | color | `[200, 215, 230]`, `[90, 85, 80]` | gradient: at eye level and below |
+| `sky_color` | color | `[44, 112, 216]` | everywhere, or above in a gradient |
+| `horizon_color`, `ground_color` | color | `[190, 220, 250]`, `[170, 196, 220]` | gradient: at eye level and below |
 | `sky_texture` | asset `image` | `""` | a picture of 360 by 180 degrees |
 | `sky_rotation` | float | `0` | turns the texture about y. The middle of the picture is forward, -z |
 | `sky_intensity` | float | `1` | at least 0; brightness of the sky and of its light |
 | `ambient_color` | color | white | multiplied with the light that the sky gives from all sides |
 | `ambient_intensity` | float | `1` | at least 0 |
-| `fog_color` | color | `[200, 215, 230]` | as bright as a sky of this colour: also multiplied with `sky_intensity`. Fog covers the sky at the horizon, and less above |
+| `fog_color` | color | `[190, 220, 250]` | as bright as a sky of this colour: also multiplied with `sky_intensity`. Fog covers the sky at the horizon, and less above |
 | `fog_density` | float | `0` | at least 0, per metre; 0: no fog |
 | `fog_start` | float | `0` | at least 0; no fog up to this distance |
 | `exposure` | float | `0` | -24 to 24; +1 is twice as bright |

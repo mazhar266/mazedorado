@@ -145,7 +145,8 @@ public:
     const ComponentInfo* find(std::string_view name) const;
     std::vector<const ComponentInfo*> all() const;  // sorted by name
 
-    // All fields of one component. The entity must have it.
+    // All fields of one component. The entity must have it. A field that came after its component is left out while it
+    // has its default, so scripts of older games find what they always found.
     Json save(const Registry& registry, Entity e, const ComponentInfo& info) const;
     // Sets the given fields, adding the component with defaults when missing. Fields not in `fields` keep their
     // value. An unknown field or a wrong type is an error, and then nothing is changed.

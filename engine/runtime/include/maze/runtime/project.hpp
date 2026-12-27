@@ -9,12 +9,15 @@
 #include "maze/ecs/component_registry.hpp"
 #include "maze/physics2d/physics_world.hpp"
 #include "maze/platform/input.hpp"
+#include "maze/render2d/renderer.hpp"
 
 namespace maze {
 
 struct ProjectWindow {
     int width = 1280;                // virtual resolution: the size of the screen in screen units
     int height = 720;
+    // Only in 3D projects can it be Expand: then the screen can have more units than that on one side.
+    ScreenFit fit = ScreenFit::Bars;
     float scale = 1.0f;              // window size = virtual resolution * scale
     bool resizable = true;
     bool fullscreen = false;

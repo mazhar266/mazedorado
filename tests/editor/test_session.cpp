@@ -126,6 +126,8 @@ TEST_CASE("a small level is made, saved, opened again and played") {
         Result<AssetId> prefab = session->save_as_prefab(crate.value(), "Crate");
         REQUIRE_OK(prefab);
         CHECK(prefab.value().str() == "prefabs/crate");
+        const std::string text = read_text(game / "prefabs" / "crate.json").value();
+        CHECK(text.find("\"size\": [8.0, 8.0]") != std::string::npos);  // short lists stay on one line
         CHECK(doc.position(crate.value()) == Vec2{100.0f, 40.0f});
         REQUIRE_OK(session->place_asset(prefab.value(), {140.0f, 20.0f}));
         doc.select(doc.primary());

@@ -40,6 +40,7 @@ struct MeshRenderer {
     bool cast_shadows = true;
     bool receive_shadows = true;
     float draw_distance = 0.0f;  // metres; further away it is not drawn and casts no shadow; 0: no limit
+    Vec3 offset;  // moves the picture relative to the entity, along its axes and with its scale, as in Collider3D
     bool operator==(const MeshRenderer&) const = default;
 };
 
@@ -76,9 +77,9 @@ enum class ToneMapping { None, Aces, Agx };
 // Settings of the whole scene. The one with the lowest entity index is used; without one, the defaults here.
 struct Environment {
     SkyKind sky = SkyKind::Gradient;
-    Color sky_color{110, 160, 220, 255};  // Color: everywhere. Gradient: above
-    Color horizon_color{200, 215, 230, 255};  // Gradient: at eye level
-    Color ground_color{90, 85, 80, 255};  // Gradient: below
+    Color sky_color{44, 112, 216, 255};  // Color: everywhere. Gradient: above
+    Color horizon_color{190, 220, 250, 255};  // Gradient: at eye level
+    Color ground_color{170, 196, 220, 255};  // Gradient: below; near the horizon colour it looks like haze
     AssetId sky_texture;  // Texture: manifest type "image" with the width of 360 degrees, usage "hdr" or "color"
     float sky_rotation = 0.0f;  // turns the texture about y
     float sky_intensity = 1.0f;  // brightness of the background and of the light from the sky
@@ -86,7 +87,7 @@ struct Environment {
     Color ambient_color;
     float ambient_intensity = 1.0f;
 
-    Color fog_color{200, 215, 230, 255};
+    Color fog_color{190, 220, 250, 255};
     float fog_density = 0.0f;  // part of the light that is lost per metre: 1 - exp(-density * distance); 0: no fog
     float fog_start = 0.0f;  // no fog up to this distance
 

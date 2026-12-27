@@ -173,6 +173,25 @@ TEST_CASE("the virtual screen is scaled with bars, and drawing stays inside") {
     s->present();
 }
 
+TEST_CASE("a screen that fills the window has more units on the longer side") {
+    Screen s(200, 100, 50, 50, ScreenFit::Expand);
+    CHECK(s->virtual_size() == Vec2{100.0f, 50.0f});
+    CHECK(s->screen_rect_in_window() == Rect{0.0f, 0.0f, 200.0f, 100.0f});
+    s->begin_frame({10, 20, 30, 255});
+    s->fill_rect({-20.0f, 10.0f, 115.0f, 10.0f}, 0.0f, kRed);
+    const Image image = s.shot("expand");
+    CHECK(pixel(image, 0, 30) == kRed);
+    CHECK(pixel(image, 189, 39) == kRed);
+    CHECK(pixel(image, 190, 30) == Color{10, 20, 30, 255});
+    CHECK(pixel(image, 199, 99) == Color{10, 20, 30, 255});
+    s->present();
+
+    CHECK(Screen(90, 120, 30, 20, ScreenFit::Expand)->virtual_size() == Vec2{30.0f, 40.0f});
+    CHECK(Screen(192, 108, 128, 72, ScreenFit::Expand)->virtual_size() == Vec2{128.0f, 72.0f});
+    // No rounding on the side that keeps its size.
+    CHECK(Screen(683, 384, 1280, 720, ScreenFit::Expand)->virtual_size().y == 720.0f);
+}
+
 TEST_CASE("views: centre and zoom, then back to the screen") {
     Screen s;
     s->begin_frame(kBlack);

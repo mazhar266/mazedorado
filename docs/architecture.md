@@ -111,7 +111,7 @@ One step in play mode:
 2. `Input::begin_step`.
 3. `store_previous_transforms`.
 4. Systems of phase `BeforeScripts`.
-5. `ScriptSystem::update`: `on_start` of new scripts, events of the window (`"window:focus_lost"`), timers, `on_update`.
+5. `ScriptSystem::update`: `on_start` of new scripts, events of the window (`"window:focus_lost"`, `"screen:resized"`), timers, `on_update`.
 6. `Registry::flush_destroyed`.
 7. Systems of phase `BeforePhysics`, then `PhysicsWorld::step`.
 8. `ScriptSystem::dispatch_contacts`.
@@ -211,7 +211,8 @@ A 3D project has version 2 and up to four more keys:
 
 `version`, `name`, `id` and `start_scene` are required. Defaults for the others: 1280 x 720 at scale 1, black, 60 steps, `assets.json`, no startup script, no gravity, full volume, no input. An unknown key is an error.
 
-- `window.width` and `height` are the *virtual resolution*: the screen always has this many screen units. It is scaled to the real window, with bars when the shape differs.
+- `window.width` and `height` are the *virtual resolution*: the screen has this many screen units, whatever the size of the window. It is scaled to the real window, with bars when the shape differs.
+- `window.fit` (version 2, 3D projects) says what happens in a window of another shape: `"bars"` (default) or `"expand"`. See [window shapes](#window-shapes).
 - `id` names the folder for saved games. Changing it loses them.
 - `startup_script` runs once before the first scene. Use it to fill `maze.state`.
 - `window.fullscreen` starts the game in full screen: it fills the screen where the window is, without changing the resolution of the screen. See [full screen](#full-screen).
@@ -488,6 +489,26 @@ With `--fixed`, each step first waits until everything that was requested is loa
 
 Without a display, set `SDL_VIDEODRIVER=dummy` and `SDL_AUDIODRIVER=dummy`. The log also goes to `log.txt` in the preference folder. Its first line names the version of the engine, the kind of build and the system.
 
+### Window shapes
+
+`"window": { "width": 1280, "height": 720, "fit": "expand" }` in a 3D project lets the picture fill every window, without black bars. The scale is the same as with bars, so 1280 x 720 units always fit into the window. What is left over on the longer side becomes more screen units there:
+
+| Window | Screen in units with `"expand"` |
+|---|---|
+| 1920 x 1080 (16:9) | 1280 x 720 |
+| 1920 x 1200 (16:10) | 1280 x 800 |
+| 2560 x 1080 (21:9) | 1707 x 720 |
+| 1024 x 768 (4:3) | 1280 x 960 |
+
+- **3D picture**: `fov` of a `Camera3D`, or `height` of an orthographic one, is for the height in the project. A wider window shows more at the sides, a higher one more above and below. So everybody sees at least what the project's own shape shows. In a very high and narrow window the angle stops at 170 degrees.
+- **Screen elements** are placed for the size in the project. Their field [`anchor`](components.md#anchor) says with which edge they move when the screen is larger. Scripts ask for the size with `maze.camera.screen_size()` and hear of changes with the event [`"screen:resized"`](lua-api.md#mazeevents).
+- **2D scenes** of the project show more of the world on the longer side.
+- Mouse positions, `to_screen` and `to_ray` use the larger screen: 0, 0 is always the top left corner of the window.
+- The size of the window must not change the rules of the game, or a replay with `--input` would give another result. Mouse *positions* in an input file are screen units, so play such a file with the shape of window it was made for. `mouse:motion_x` and keys do not depend on it.
+- The editor always plays with the size in the project, and its camera preview has that shape too. To try others, start `maze_player` with `--window 1720x720`.
+
+In C++ this is `ScreenFit` in `RendererConfig`; `Renderer2D::virtual_size` is the size now.
+
 ### Full screen
 
 Alt+Enter and F11 switch full screen in every game, and scripts can do it with [`maze.window`](lua-api.md#mazewindow). Leaving full screen gives the window its old size and place. A key that the project uses stays with the project:
@@ -649,10 +670,13 @@ std::span<const Mat4> node_matrices(Entity e, float alpha) const;     // relativ
 void prepare_matrices(float alpha);                                   // optional, before drawing
 ```
 
-`model_of` gives the model of an entity. This module cannot see `MeshRenderer`, because `render3d` uses it and not the other way round. The runtime connects them:
+`model_of` gives the model of an entity, and how far it is moved from the entity. This module cannot see `MeshRenderer`, because `render3d` uses it and not the other way round. The runtime connects them:
 
 ```cpp
-[](const Registry& r, Entity e) { const auto* m = r.try_get<MeshRenderer>(e); return m ? m->model : AssetId{}; }
+[](const Registry& r, Entity e) {
+    const auto* m = r.try_get<MeshRenderer>(e);
+    return m ? AnimationSystem3D::ShownModel(m->model, m->offset) : AnimationSystem3D::ShownModel();
+}
 ```
 
 How a pose is made, for each entity with an `Animator`:

@@ -413,7 +413,7 @@ struct AnimationSystem3D::Impl {
 
     // The state of an entity for the model as it is now, or nullptr without a loaded model.
     State* sync(Entity e, Animator& animator) {
-        const AssetId id = model_of ? model_of(registry, e) : AssetId{};
+        const AssetId id = model_of ? model_of(registry, e).model : AssetId{};
         State& state = states[e.index];
         if (id != state.id || !state.handle.id().index()) {
             state.handle = id.empty() ? AssetHandle<ModelData>() : assets.load<ModelData>(id);
@@ -427,13 +427,19 @@ struct AnimationSystem3D::Impl {
 
     // The model that an entity has now, with or without an Animator.
     AssetHandle<ModelData> model(Entity e) const {
-        const AssetId id = model_of && registry.valid(e) ? model_of(registry, e) : AssetId{};
+        const AssetId id = model_of && registry.valid(e) ? model_of(registry, e).model : AssetId{};
         return id.empty() ? AssetHandle<ModelData>() : assets.load<ModelData>(id);
     }
 
     enum class Found { NoModel, NoNode, Yes };
     // Relative to the entity, after the last step.
     Found node_pose(Entity e, std::string_view name, Pose& pose) {
+        const Found found = pose_in_model(e, name, pose);
+        if (found != Found::Yes) return found;
+        if (const Vec3 offset = model_of(registry, e).offset; offset != Vec3{}) pose.position = pose.position + offset;
+        return found;
+    }
+    Found pose_in_model(Entity e, std::string_view name, Pose& pose) {
         const AssetHandle<ModelData> data = model(e);
         if (!data) return Found::NoModel;
         const int node = data->find_node(name);

@@ -328,6 +328,10 @@ void EditorUi::draw_component(EntityKey key, const ComponentInfo& info) {
         const void* data = info.const_data(session_->engine().registry(), doc().entity(key));
         for (const FieldInfo& field : info.fields) {
             const Json value = field.get(data);
+            // It only moves things in games that fill the window, and those are 3D projects.
+            const bool useless = field.name == "anchor" && value == Json(Vec2{}) &&
+                                 session_->engine().project().dimension != Dimension::Three;
+            if (useless) continue;
             if (info.name == "Script" && field.type == FieldType::Json)
                 draw_script_properties(key, value);
             else

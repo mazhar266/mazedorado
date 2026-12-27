@@ -214,7 +214,7 @@ Result<void> EditorSession::open_scene(AssetId scene) {
 }
 
 Result<void> EditorSession::write_scene(const std::filesystem::path& file) {
-    return write_text(file, document_->to_json().dump(2) + "\n");
+    return write_text(file, format_json(document_->to_json()));
 }
 
 Result<void> EditorSession::save() {
@@ -233,7 +233,7 @@ Result<void> EditorSession::save_as(std::string_view name) {
     if (Result<void> ok = need_edit_mode(); !ok) return ok;
     if (name.empty()) return Error{"give the scene a name"};
     Result<AssetId> id =
-        create_text_asset(engine_->assets(), "scene", name, ".json", document_->to_json().dump(2) + "\n");
+        create_text_asset(engine_->assets(), "scene", name, ".json", format_json(document_->to_json()));
     if (!id) return Error{id.error()};
     document_->mark_saved(id.value());
     log::info("saved scene {}", id.value().str());
@@ -399,7 +399,7 @@ Result<AssetId> EditorSession::save_as_prefab(EntityKey entity, std::string_view
     if (name.empty()) return Error{"give the prefab a name"};
     Json prefab = engine_->scenes().serializer().make_prefab(registry, e);
     if (registry.has<Transform>(e)) prefab["components"]["Transform"].erase("position");  // belongs to the instance
-    Result<AssetId> id = create_text_asset(engine_->assets(), "prefab", name, ".json", prefab.dump(2) + "\n");
+    Result<AssetId> id = create_text_asset(engine_->assets(), "prefab", name, ".json", format_json(prefab));
     if (!id) return id;
     const Transform* transform = registry.try_get<Transform>(e);
     if (Result<void> done =
@@ -496,7 +496,7 @@ Result<void> EditorSession::apply_to_prefab(EntityKey instance) {
     const Result<std::string> old_text = read_text(file);
     if (!old_text) return Error{old_text.error()};
     std::vector<std::string> lost = part_paths(id);
-    if (Result<void> written = write_text(file, prefab.dump(2) + "\n"); !written) return written;
+    if (Result<void> written = write_text(file, format_json(prefab)); !written) return written;
     reload_prefab(id);
     Result<void> done;
     const std::vector<std::string> parts = part_paths(id);

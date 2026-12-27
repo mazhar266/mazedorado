@@ -131,6 +131,13 @@ struct Engine::Impl {
         audio->set_listener(ears);
     }
 
+    // How much larger the screen is than project.json says, see ScreenFit::Expand. The editor's target never is.
+    Vec2 more_screen() const {
+        if (scene_target || project.window.fit == ScreenFit::Bars) return {};
+        return renderer->virtual_size() -
+               Vec2{static_cast<float>(project.window.width), static_cast<float>(project.window.height)};
+    }
+
     // The 2D camera. In 3D scenes there is none, and 2D elements are placed in screen units.
     CameraView scene_view(Vec2 viewport, float alpha) {
         if (!in_3d()) return active_camera_view(registry(), viewport, alpha);
@@ -265,6 +272,7 @@ struct Engine::Impl {
         if (screen.empty()) return;
         const Vec2 size = renderer->virtual_size();
         input->set_mouse_mapping({screen.x, screen.y}, {size.x / screen.w, size.y / screen.h});
+        if (size != state.view.viewport) update_views();  // the window has another shape since the last picture
     }
 
     // The player, the system or a key of Window can change it, too.
@@ -357,7 +365,7 @@ struct Engine::Impl {
                             state.show_colliders});
         }
         const CameraView view = view_override && !is_3d ? *view_override : scene_view(viewport, alpha);
-        render_scene(*renderer, *assets, registry(), view, alpha, default_font.get());
+        render_scene(*renderer, *assets, registry(), view, alpha, default_font.get(), more_screen());
         if (!default_font && mode == EngineMode::Play) report_missing_fonts();
         if (state.show_colliders && !is_3d) {
             renderer->set_view(view);
@@ -445,7 +453,9 @@ Result<std::unique_ptr<Engine>> Engine::create(const EngineConfig& config, const
     e.input = std::make_unique<Input>();
     if (Result<void> r = e.input->set_map(p.input); !r) return Error{r.error()};
 
-    RendererConfig renderer_config{p.window.width, p.window.height, p.window.vsync && !config.one_step_per_frame};
+    // In the editor the game has the size from the project: its window says nothing about that of the player.
+    const ScreenFit fit = config.mode == EngineMode::Play ? p.window.fit : ScreenFit::Bars;
+    RendererConfig renderer_config{p.window.width, p.window.height, p.window.vsync && !config.one_step_per_frame, fit};
     if (!config.graphics.empty() && p.dimension != Dimension::Three)
         return Error{"graphics settings are only for 3D projects"};
     if (p.dimension == Dimension::Three) {

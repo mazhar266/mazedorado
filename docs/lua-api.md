@@ -229,7 +229,7 @@ maze.audio.play("sounds/explosion", { x = x, y = y, z = z, min_distance = 5, max
 | `to_screen(x, y)` | x, y | from world units. In 3D `to_screen(x, y, z)`, and `nil` for a point behind the camera |
 | `to_ray(x, y)` | x, y, z, dx, dy, dz | 3D only: where the line through this point of the screen starts, and its direction with length 1. `nil` without a camera |
 | `bounds()` | x, y, width, height | 2D only: the visible part of the world |
-| `screen_size()` | width, height | |
+| `screen_size()` | width, height | the size of the screen in units. It is that of the project, and only with [`"fit": "expand"`](architecture.md#window-shapes) can it be larger and change while the game runs |
 
 They use the camera as it was after the last step. What is under the mouse in a 3D scene:
 
@@ -277,15 +277,28 @@ Messages between scripts. Handlers end when the scene changes, and with `owner` 
 | `off(handler)` | | |
 | `emit(name, ...)` | | calls all handlers at once with the arguments |
 
-The engine sends two events itself, at the start of a step and also while the game is paused:
+The engine sends three events itself, at the start of a step and also while the game is paused:
 
 | Event | When |
 |---|---|
 | `"window:focus_lost"` | the player went to another window. All keys are released then, and `maze.input.capture_mouse` has ended |
 | `"window:focus_gained"` | the player came back |
+| `"screen:resized"` | `maze.camera.screen_size()` has changed, which happens only with [`"fit": "expand"`](architecture.md#window-shapes). The arguments are the new width and height |
 
 ```lua
 maze.events.on("window:focus_lost", function() maze.scene.set_paused(true) end)
+```
+
+Most things on the screen only need an [`anchor`](components.md#anchor) to look right in every window. A script is for what must cover the whole screen, here a black `Shape` with `"space": "screen"` and the pivot 0, 0:
+
+```lua
+function Fade:on_start()
+    local function cover(width, height)
+        self.entity:set("Shape", { size = { width, height } })
+    end
+    cover(maze.camera.screen_size())
+    maze.events.on("screen:resized", cover, self.entity)
+end
 ```
 
 ## maze.window

@@ -69,6 +69,18 @@ TEST_CASE_FIXTURE(Fixture, "every field type survives a round trip") {
     CHECK(registry.get<Everything>(other).mode == Mode::Fast);
 }
 
+TEST_CASE_FIXTURE(Fixture, "a field that is newer than its component is saved only when it is used") {
+    struct Old {
+        int first = 1, added = 5;
+    };
+    components.add<Old>("Old").field("first", &Old::first).field("added", &Old::added, {.since = 2});
+    const ComponentInfo& old = *components.find("Old");
+    REQUIRE(components.apply(registry, entity, old, Json::object()).ok());
+    CHECK(components.save(registry, entity, old) == Json{{"first", 1}});
+    REQUIRE(components.apply(registry, entity, old, {{"added", 6}}).ok());
+    CHECK(components.save(registry, entity, old) == Json{{"first", 1}, {"added", 6}});
+}
+
 TEST_CASE_FIXTURE(Fixture, "missing fields have defaults, and later keep their value") {
     REQUIRE(components.apply(registry, entity, info(), Json::object()).ok());
     CHECK(registry.get<Everything>(entity).count == 3);

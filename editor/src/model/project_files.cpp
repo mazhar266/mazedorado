@@ -285,7 +285,7 @@ Result<void> create_project(const NewProject& options) {
            {{"position", {static_cast<float>(options.width) / 2.0f, static_cast<float>(options.height) / 2.0f}}}},
           {"Camera", Json::object()}}}};
     const std::string scene = is_3d ? std::string(playground_scene())
-                                    : Json{{"version", 1}, {"entities", Json::array({camera})}}.dump(2) + "\n";
+                                    : format_json(Json{{"version", 1}, {"entities", Json::array({camera})}});
 
     std::error_code error;
     std::vector<std::string> files = {"assets.json", "scenes/main.json"};
@@ -294,7 +294,7 @@ Result<void> create_project(const NewProject& options) {
     for (const std::string& file : files)
         if (fs::exists(options.dir / file, error))
             return Error{path_to_utf8(options.dir) + " already contains " + file + ". Choose an empty folder."};
-    if (Result<void> r = write_text(options.dir / "assets.json", manifest.dump(2) + "\n"); !r) return r;
+    if (Result<void> r = write_text(options.dir / "assets.json", format_json(manifest)); !r) return r;
     if (Result<void> r = write_text(options.dir / "scenes" / "main.json", scene); !r) return r;
     for (const auto& [name, text] : scripts)
         if (Result<void> r = write_text(options.dir / "scripts" / (name + ".lua"), text); !r) return r;
@@ -344,8 +344,7 @@ bool is_material(const Json& json) {
 }
 
 std::string material_template() {
-    return Json{{"version", 1}, {"base_color", {200, 200, 200, 255}}, {"metallic", 0}, {"roughness", 0.6}}.dump(2) +
-           "\n";
+    return format_json(Json{{"version", 1}, {"base_color", {200, 200, 200, 255}}, {"metallic", 0}, {"roughness", 0.6}});
 }
 
 std::string guess_image_usage(std::string_view file_name) {
