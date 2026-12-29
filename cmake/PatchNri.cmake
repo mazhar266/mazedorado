@@ -4,6 +4,10 @@
 # a constant is missing in d3d12.h. Newer versions of the Windows SDK 10.0.26100
 # have the structures but not the constant. MazeGpu.cmake tests for the structures.
 #
+# Also Windows: the memory allocator gives every small buffer a memory block of its
+# own if the driver has no "tight alignment". A block can take 4 MB (measured with
+# WARP), so a scene with 2000 small buffers needed 8 GB. Now they share blocks.
+#
 # macOS:
 #
 # We ship MoltenVK next to the program and load it directly, without the Vulkan
@@ -43,3 +47,6 @@ replace_once(Source/VK/DeviceVK.hpp
 replace_once(Source/D3D12/SharedD3D12.h
     "BYTE_ALIGNMENT 128\n\nstruct D3D12_RAYTRACING_GEOMETRY_OMM_LINKAGE_DESC {\n    bool unused;\n};\n\nstruct D3D12_RAYTRACING_OPACITY_MICROMAP_HISTOGRAM_ENTRY {\n    bool unused;\n};\n#endif"
     "BYTE_ALIGNMENT 128\n#    ifndef MAZE_D3D12_HAS_MICROMAPS // patched\nstruct D3D12_RAYTRACING_GEOMETRY_OMM_LINKAGE_DESC {\n    bool unused;\n};\n\nstruct D3D12_RAYTRACING_OPACITY_MICROMAP_HISTOGRAM_ENTRY {\n    bool unused;\n};\n#    endif\n#endif")
+replace_once(Source/D3D12/DeviceD3D12.hpp
+    "| (m_TightAlignmentTier != 0 ? D3D12MA::ALLOCATOR_FLAG_DONT_PREFER_SMALL_BUFFERS_COMMITTED : 0)"
+    "| D3D12MA::ALLOCATOR_FLAG_DONT_PREFER_SMALL_BUFFERS_COMMITTED // patched: always")
