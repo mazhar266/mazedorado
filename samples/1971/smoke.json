@@ -1,0 +1,16 @@
+[
+  {"frame":8,"binding":"key:return","value":1},
+  {"frame":10,"binding":"key:return","value":0},
+  {"frame":38,"binding":"key:return","value":1},
+  {"frame":40,"binding":"key:return","value":0},
+  {"frame":65,"binding":"key:w","value":1},
+  {"frame":65,"binding":"key:f","value":1},
+  {"frame":70,"binding":"key:left_shift","value":1},
+  {"frame":260,"binding":"key:left_shift","value":0},
+  {"frame":550,"binding":"key:e","value":1},
+  {"frame":552,"binding":"key:e","value":0},
+  {"frame":785,"binding":"key:e","value":1},
+  {"frame":787,"binding":"key:e","value":0},
+  {"frame":875,"binding":"key:w","value":0},
+  {"frame":875,"binding":"key:f","value":0}
+]

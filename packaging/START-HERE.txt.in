@@ -22,7 +22,10 @@ the handbrake, R puts the car back on the road, C changes the camera.
 Run @player_command@ samples/skyhop to play Skyhop. Move with W A S D or
 the arrow keys. Press Space to jump and again in midair to double jump.
 
-The other five games are 2D. The keys of all eight are in samples/README.md.
+Run @player_command@ samples/1971 to play The Last Ferry. Press L for English,
+Enter to start, W A S D to move, F to focus and E to interact.
+
+The other five games are 2D. The keys of all nine are in samples/README.md.
 
 
 MAKE A GAME
@@ -77,7 +80,7 @@ Warm by Nightfall it is
 WHAT IS IN THIS FOLDER
 ----------------------
 maze_player      runs a game        docs      the documentation
-maze_editor      makes a game       samples   eight games to play and change
+maze_editor      makes a game       samples   nine games to play and change
 maze_gpu_demo    tests the card     licenses  licences of all libraries
 maze_model_info  lists what is in a 3D model (.glb, .gltf)
 

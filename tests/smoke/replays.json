@@ -1,4 +1,7 @@
 [
+  { "game": "1971", "name": "ferry", "frames": 38900, "expect": ["on the path", "objective 5", "objective 7", "checkpoint 6", "checkpoint 7", "all aboard"] },
+  { "game": "1971", "name": "retry", "frames": 3500, "expect": ["checkpoint 2", "return to checkpoint", "resumed chapter 2"] },
+  { "game": "1971", "name": "letter", "frames": 1350, "expect": ["on the path", "letter recovered"] },
   { "game": "tank", "name": "level1", "frames": 1900, "expect": ["landed in scenes/level1"] },
   { "game": "tank", "name": "level2", "frames": 6500, "scene": "scenes/level2", "expect": ["landed in scenes/level2"] },
   { "game": "tank", "name": "gameover", "frames": 900, "expect": ["player destroyed"] },

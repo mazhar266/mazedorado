@@ -1,0 +1,706 @@
+{
+  "version": 1,
+  "assets": [
+    {
+      "id": "scenes/shalukdia",
+      "type": "scene",
+      "path": "scenes/shalukdia.json"
+    },
+    {
+      "id": "scripts/cast",
+      "type": "script",
+      "path": "scripts/cast.lua"
+    },
+    {
+      "id": "scripts/controller",
+      "type": "script",
+      "path": "scripts/controller.lua"
+    },
+    {
+      "id": "scripts/display",
+      "type": "script",
+      "path": "scripts/display.lua"
+    },
+    {
+      "id": "scripts/film",
+      "type": "script",
+      "path": "scripts/film.lua"
+    },
+    {
+      "id": "scripts/hud",
+      "type": "script",
+      "path": "scripts/hud.lua"
+    },
+    {
+      "id": "scripts/menu",
+      "type": "script",
+      "path": "scripts/menu.lua"
+    },
+    {
+      "id": "scripts/mission",
+      "type": "script",
+      "path": "scripts/mission.lua"
+    },
+    {
+      "id": "scripts/navigation",
+      "type": "script",
+      "path": "scripts/navigation.lua"
+    },
+    {
+      "id": "scripts/profile",
+      "type": "script",
+      "path": "scripts/profile.lua"
+    },
+    {
+      "id": "scripts/sound",
+      "type": "script",
+      "path": "scripts/sound.lua"
+    },
+    {
+      "id": "scripts/stage",
+      "type": "script",
+      "path": "scripts/stage.lua"
+    },
+    {
+      "id": "scripts/story",
+      "type": "script",
+      "path": "scripts/story.lua"
+    },
+    {
+      "id": "scripts/weather",
+      "type": "script",
+      "path": "scripts/weather.lua"
+    },
+    {
+      "id": "models/amina",
+      "type": "model",
+      "path": "models/amina.glb"
+    },
+    {
+      "id": "models/bags",
+      "type": "model",
+      "path": "models/bags.glb"
+    },
+    {
+      "id": "models/bamboo",
+      "type": "model",
+      "path": "models/bamboo.glb"
+    },
+    {
+      "id": "models/banana",
+      "type": "model",
+      "path": "models/banana.glb"
+    },
+    {
+      "id": "models/boat",
+      "type": "model",
+      "path": "models/boat.glb"
+    },
+    {
+      "id": "models/book",
+      "type": "model",
+      "path": "models/book.glb"
+    },
+    {
+      "id": "models/carbine",
+      "type": "model",
+      "path": "models/carbine.glb"
+    },
+    {
+      "id": "models/cart",
+      "type": "model",
+      "path": "models/cart.glb"
+    },
+    {
+      "id": "models/clinic",
+      "type": "model",
+      "path": "models/clinic.glb"
+    },
+    {
+      "id": "models/crate",
+      "type": "model",
+      "path": "models/crate.glb"
+    },
+    {
+      "id": "models/farmer",
+      "type": "model",
+      "path": "models/farmer.glb"
+    },
+    {
+      "id": "models/fence",
+      "type": "model",
+      "path": "models/fence.glb"
+    },
+    {
+      "id": "models/grass",
+      "type": "model",
+      "path": "models/grass.glb"
+    },
+    {
+      "id": "models/hasan",
+      "type": "model",
+      "path": "models/hasan.glb"
+    },
+    {
+      "id": "models/home",
+      "type": "model",
+      "path": "models/home.glb"
+    },
+    {
+      "id": "models/hut",
+      "type": "model",
+      "path": "models/hut.glb"
+    },
+    {
+      "id": "models/jetty",
+      "type": "model",
+      "path": "models/jetty.glb"
+    },
+    {
+      "id": "models/jute",
+      "type": "model",
+      "path": "models/jute.glb"
+    },
+    {
+      "id": "models/land",
+      "type": "model",
+      "path": "models/land.glb"
+    },
+    {
+      "id": "models/lantern",
+      "type": "model",
+      "path": "models/lantern.glb"
+    },
+    {
+      "id": "models/line",
+      "type": "model",
+      "path": "models/line.glb"
+    },
+    {
+      "id": "models/mango",
+      "type": "model",
+      "path": "models/mango.glb"
+    },
+    {
+      "id": "models/market",
+      "type": "model",
+      "path": "models/market.glb"
+    },
+    {
+      "id": "models/medic",
+      "type": "model",
+      "path": "models/medic.glb"
+    },
+    {
+      "id": "models/medicine",
+      "type": "model",
+      "path": "models/medicine.glb"
+    },
+    {
+      "id": "models/mosque",
+      "type": "model",
+      "path": "models/mosque.glb"
+    },
+    {
+      "id": "models/paddy",
+      "type": "model",
+      "path": "models/paddy.glb"
+    },
+    {
+      "id": "models/palm",
+      "type": "model",
+      "path": "models/palm.glb"
+    },
+    {
+      "id": "models/paths",
+      "type": "model",
+      "path": "models/paths.glb"
+    },
+    {
+      "id": "models/patrol",
+      "type": "model",
+      "path": "models/patrol.glb"
+    },
+    {
+      "id": "models/porter",
+      "type": "model",
+      "path": "models/porter.glb"
+    },
+    {
+      "id": "models/rafiq",
+      "type": "model",
+      "path": "models/rafiq.glb"
+    },
+    {
+      "id": "models/river",
+      "type": "model",
+      "path": "models/river.glb"
+    },
+    {
+      "id": "models/school",
+      "type": "model",
+      "path": "models/school.glb"
+    },
+    {
+      "id": "models/stall",
+      "type": "model",
+      "path": "models/stall.glb"
+    },
+    {
+      "id": "models/station",
+      "type": "model",
+      "path": "models/station.glb"
+    },
+    {
+      "id": "models/track",
+      "type": "model",
+      "path": "models/track.glb"
+    },
+    {
+      "id": "models/truss",
+      "type": "model",
+      "path": "models/truss.glb"
+    },
+    {
+      "id": "models/weaver",
+      "type": "model",
+      "path": "models/weaver.glb"
+    },
+    {
+      "id": "models/wreck",
+      "type": "model",
+      "path": "models/wreck.glb"
+    },
+    {
+      "id": "materials/bark",
+      "type": "material",
+      "path": "materials/bark.json"
+    },
+    {
+      "id": "materials/clinic",
+      "type": "material",
+      "path": "materials/clinic.json"
+    },
+    {
+      "id": "materials/field",
+      "type": "material",
+      "path": "materials/field.json"
+    },
+    {
+      "id": "materials/foliage",
+      "type": "material",
+      "path": "materials/foliage.json"
+    },
+    {
+      "id": "materials/grass",
+      "type": "material",
+      "path": "materials/grass.json"
+    },
+    {
+      "id": "materials/lamp",
+      "type": "material",
+      "path": "materials/lamp.json"
+    },
+    {
+      "id": "materials/market",
+      "type": "material",
+      "path": "materials/market.json"
+    },
+    {
+      "id": "materials/mud",
+      "type": "material",
+      "path": "materials/mud.json"
+    },
+    {
+      "id": "materials/paddy",
+      "type": "material",
+      "path": "materials/paddy.json"
+    },
+    {
+      "id": "materials/paint",
+      "type": "material",
+      "path": "materials/paint.json"
+    },
+    {
+      "id": "materials/palm",
+      "type": "material",
+      "path": "materials/palm.json"
+    },
+    {
+      "id": "materials/paper",
+      "type": "material",
+      "path": "materials/paper.json"
+    },
+    {
+      "id": "materials/puddle",
+      "type": "material",
+      "path": "materials/puddle.json"
+    },
+    {
+      "id": "materials/scarf",
+      "type": "material",
+      "path": "materials/scarf.json"
+    },
+    {
+      "id": "materials/school",
+      "type": "material",
+      "path": "materials/school.json"
+    },
+    {
+      "id": "materials/station",
+      "type": "material",
+      "path": "materials/station.json"
+    },
+    {
+      "id": "materials/straw",
+      "type": "material",
+      "path": "materials/straw.json"
+    },
+    {
+      "id": "materials/tin",
+      "type": "material",
+      "path": "materials/tin.json"
+    },
+    {
+      "id": "materials/wall",
+      "type": "material",
+      "path": "materials/wall.json"
+    },
+    {
+      "id": "materials/water",
+      "type": "material",
+      "path": "materials/water.json"
+    },
+    {
+      "id": "materials/weave",
+      "type": "material",
+      "path": "materials/weave.json"
+    },
+    {
+      "id": "materials/wood",
+      "type": "material",
+      "path": "materials/wood.json"
+    },
+    {
+      "id": "images/bark_willow",
+      "type": "image",
+      "path": "images/bark_willow.jpg"
+    },
+    {
+      "id": "images/brown_mud",
+      "type": "image",
+      "path": "images/brown_mud.jpg"
+    },
+    {
+      "id": "images/brown_mud_normal",
+      "type": "image",
+      "path": "images/brown_mud_normal.jpg",
+      "options": {
+        "usage": "normal"
+      }
+    },
+    {
+      "id": "images/chart",
+      "type": "texture",
+      "path": "images/chart.png",
+      "options": {
+        "filter": "linear"
+      }
+    },
+    {
+      "id": "images/clay_plaster",
+      "type": "image",
+      "path": "images/clay_plaster.jpg"
+    },
+    {
+      "id": "images/dark_planks",
+      "type": "image",
+      "path": "images/dark_planks.jpg"
+    },
+    {
+      "id": "images/foliage",
+      "type": "image",
+      "path": "images/foliage.png"
+    },
+    {
+      "id": "images/gamcha",
+      "type": "image",
+      "path": "images/gamcha.png"
+    },
+    {
+      "id": "images/grass",
+      "type": "image",
+      "path": "images/grass.png"
+    },
+    {
+      "id": "images/grass_ground",
+      "type": "image",
+      "path": "images/grass_ground.jpg"
+    },
+    {
+      "id": "images/landing",
+      "type": "texture",
+      "path": "images/landing.png",
+      "options": {
+        "filter": "linear"
+      }
+    },
+    {
+      "id": "images/overcast_soil_puresky",
+      "type": "image",
+      "path": "images/overcast_soil_puresky.hdr",
+      "options": {
+        "usage": "hdr"
+      }
+    },
+    {
+      "id": "images/paddy",
+      "type": "image",
+      "path": "images/paddy.png"
+    },
+    {
+      "id": "images/page",
+      "type": "image",
+      "path": "images/page.png"
+    },
+    {
+      "id": "images/palm",
+      "type": "image",
+      "path": "images/palm.png"
+    },
+    {
+      "id": "images/reed_roof_03",
+      "type": "image",
+      "path": "images/reed_roof_03.jpg"
+    },
+    {
+      "id": "images/ripple",
+      "type": "image",
+      "path": "images/ripple.png",
+      "options": {
+        "usage": "normal"
+      }
+    },
+    {
+      "id": "images/sign_clinic",
+      "type": "image",
+      "path": "images/sign_clinic.png"
+    },
+    {
+      "id": "images/sign_market",
+      "type": "image",
+      "path": "images/sign_market.png"
+    },
+    {
+      "id": "images/sign_school",
+      "type": "image",
+      "path": "images/sign_school.png"
+    },
+    {
+      "id": "images/sign_station",
+      "type": "image",
+      "path": "images/sign_station.png"
+    },
+    {
+      "id": "images/weave",
+      "type": "image",
+      "path": "images/weave.png"
+    },
+    {
+      "id": "images/worn_corrugated_iron",
+      "type": "image",
+      "path": "images/worn_corrugated_iron.jpg"
+    },
+    {
+      "id": "images/worn_corrugated_iron_normal",
+      "type": "image",
+      "path": "images/worn_corrugated_iron_normal.jpg",
+      "options": {
+        "usage": "normal"
+      }
+    },
+    {
+      "id": "fonts/bold",
+      "type": "font",
+      "path": "fonts/NotoSans-Bold.ttf",
+      "options": {
+        "fallbacks": [
+          "fonts/heavy"
+        ]
+      }
+    },
+    {
+      "id": "fonts/ui",
+      "type": "font",
+      "path": "fonts/NotoSans-Regular.ttf",
+      "options": {
+        "fallbacks": [
+          "fonts/bn"
+        ]
+      }
+    },
+    {
+      "id": "fonts/heavy",
+      "type": "font",
+      "path": "fonts/NotoSansBengali-Bold.ttf"
+    },
+    {
+      "id": "fonts/bn",
+      "type": "font",
+      "path": "fonts/NotoSansBengali-Regular.ttf"
+    },
+    {
+      "id": "fonts/serif",
+      "type": "font",
+      "path": "fonts/NotoSerif-Bold.ttf"
+    },
+    {
+      "id": "sounds/action",
+      "type": "sound",
+      "path": "sounds/action.ogg"
+    },
+    {
+      "id": "sounds/amina1",
+      "type": "sound",
+      "path": "sounds/amina1.ogg"
+    },
+    {
+      "id": "sounds/amina2",
+      "type": "sound",
+      "path": "sounds/amina2.ogg"
+    },
+    {
+      "id": "sounds/amina3",
+      "type": "sound",
+      "path": "sounds/amina3.ogg"
+    },
+    {
+      "id": "sounds/amina4",
+      "type": "sound",
+      "path": "sounds/amina4.ogg"
+    },
+    {
+      "id": "sounds/amina5",
+      "type": "sound",
+      "path": "sounds/amina5.ogg"
+    },
+    {
+      "id": "sounds/amina6",
+      "type": "sound",
+      "path": "sounds/amina6.ogg"
+    },
+    {
+      "id": "sounds/birds",
+      "type": "sound",
+      "path": "sounds/birds.ogg"
+    },
+    {
+      "id": "sounds/boat",
+      "type": "sound",
+      "path": "sounds/boat.ogg"
+    },
+    {
+      "id": "sounds/cloth",
+      "type": "sound",
+      "path": "sounds/cloth.ogg"
+    },
+    {
+      "id": "sounds/crossing",
+      "type": "sound",
+      "path": "sounds/crossing.ogg",
+      "options": {
+        "stream": true
+      }
+    },
+    {
+      "id": "sounds/hit",
+      "type": "sound",
+      "path": "sounds/hit.ogg"
+    },
+    {
+      "id": "sounds/insects",
+      "type": "sound",
+      "path": "sounds/insects.ogg"
+    },
+    {
+      "id": "sounds/mud",
+      "type": "sound",
+      "path": "sounds/mud.ogg"
+    },
+    {
+      "id": "sounds/rafiq1",
+      "type": "sound",
+      "path": "sounds/rafiq1.ogg"
+    },
+    {
+      "id": "sounds/rafiq2",
+      "type": "sound",
+      "path": "sounds/rafiq2.ogg"
+    },
+    {
+      "id": "sounds/rafiq3",
+      "type": "sound",
+      "path": "sounds/rafiq3.ogg"
+    },
+    {
+      "id": "sounds/rafiq4",
+      "type": "sound",
+      "path": "sounds/rafiq4.ogg"
+    },
+    {
+      "id": "sounds/rafiq5",
+      "type": "sound",
+      "path": "sounds/rafiq5.ogg"
+    },
+    {
+      "id": "sounds/rafiq6",
+      "type": "sound",
+      "path": "sounds/rafiq6.ogg"
+    },
+    {
+      "id": "sounds/rain",
+      "type": "sound",
+      "path": "sounds/rain.ogg"
+    },
+    {
+      "id": "sounds/report",
+      "type": "sound",
+      "path": "sounds/report.ogg"
+    },
+    {
+      "id": "sounds/river",
+      "type": "sound",
+      "path": "sounds/river.ogg"
+    },
+    {
+      "id": "sounds/select",
+      "type": "sound",
+      "path": "sounds/select.ogg"
+    },
+    {
+      "id": "sounds/splash",
+      "type": "sound",
+      "path": "sounds/splash.ogg"
+    },
+    {
+      "id": "sounds/step",
+      "type": "sound",
+      "path": "sounds/step.ogg"
+    },
+    {
+      "id": "sounds/thunder",
+      "type": "sound",
+      "path": "sounds/thunder.ogg"
+    },
+    {
+      "id": "sounds/wind",
+      "type": "sound",
+      "path": "sounds/wind.ogg"
+    },
+    {
+      "id": "sounds/wood",
+      "type": "sound",
+      "path": "sounds/wood.ogg"
+    }
+  ]
+}

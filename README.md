@@ -6,7 +6,7 @@ A game is a folder with data files and Lua scripts. The engine knows nothing abo
 
 ![Warm by Nightfall, the 3D sample game: a small stove has lit a fire in a mountain village](docs/images/warm-by-nightfall.png)
 
-*Warm by Nightfall* is one of three 3D [samples](samples/README.md) made with data and Lua. Race against the clock over 2.4 kilometres in *Kadamati Rally* or jump between floating gardens in *Skyhop*.
+*Warm by Nightfall* is one of four 3D [samples](samples/README.md) made with data and Lua. Race against the clock over 2.4 kilometres in *Kadamati Rally*, jump between floating gardens in *Skyhop* or lead three families to a river landing in [*1971*](samples/1971/README.md).
 
 **For 2D and 3D games**
 
@@ -39,7 +39,7 @@ A game is a folder with data files and Lua scripts. The engine knows nothing abo
 
 ## Start with a package
 
-A package contains the player, the editor, eight sample games and the documentation. Unpack it and read `START-HERE.txt`. Packages of finished versions are on the page [Releases](https://github.com/mazhar266/mazedorado/releases).
+A package contains the player, the editor, nine sample games and the documentation. Unpack it and read `START-HERE.txt`. Packages of finished versions are on the page [Releases](https://github.com/mazhar266/mazedorado/releases).
 
 | System | Needs |
 |---|---|

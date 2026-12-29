@@ -1,0 +1,13 @@
+{
+  "version": 1,
+  "base_color": [
+    255,
+    255,
+    255
+  ],
+  "roughness": 0.53,
+  "metallic": 0.35,
+  "normal_image": "images/worn_corrugated_iron_normal",
+  "normal_scale": 0.68,
+  "base_color_image": "images/worn_corrugated_iron"
+}

@@ -1,0 +1,96 @@
+{
+  "brown_mud.jpg": {
+    "size": 501955,
+    "md5": "b141af27b413db140818d0a4998c394c",
+    "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/brown_mud/brown_mud_diff_1k.jpg",
+    "authors": {
+      "Rob Tuytel": "All"
+    },
+    "asset": "Brown Mud"
+  },
+  "brown_mud_normal.jpg": {
+    "size": 1011780,
+    "md5": "62df05266fa5a0adc7733a7184a15dea",
+    "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/brown_mud/brown_mud_nor_gl_1k.jpg",
+    "authors": {
+      "Rob Tuytel": "All"
+    },
+    "asset": "Brown Mud"
+  },
+  "grass_ground.jpg": {
+    "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/grass_ground/grass_ground_diff_1k.jpg",
+    "md5": "299047258586c762735b7284d3c662c3",
+    "size": 876584,
+    "authors": {
+      "Charlotte Baglioni": "All"
+    },
+    "asset": "Grass Ground"
+  },
+  "dark_planks.jpg": {
+    "size": 379047,
+    "md5": "8fcc9957942c4a187269030c2cdf1342",
+    "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/dark_planks/dark_planks_diff_1k.jpg",
+    "authors": {
+      "Rob Tuytel": "All"
+    },
+    "asset": "Dark Planks"
+  },
+  "clay_plaster.jpg": {
+    "size": 354209,
+    "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/clay_plaster/clay_plaster_diff_1k.jpg",
+    "md5": "aab6ac83dcf134a370279825de143c26",
+    "authors": {
+      "Amal Kumar": "All"
+    },
+    "asset": "Clay Plaster"
+  },
+  "reed_roof_03.jpg": {
+    "size": 661238,
+    "md5": "04a976b9cce671035a35f74d5c24bdf4",
+    "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/reed_roof_03/reed_roof_03_diff_1k.jpg",
+    "authors": {
+      "Rob Tuytel": "All"
+    },
+    "asset": "Reed Roof 03"
+  },
+  "worn_corrugated_iron.jpg": {
+    "size": 868207,
+    "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/worn_corrugated_iron/worn_corrugated_iron_diff_1k.jpg",
+    "md5": "dee4306e2c337afcb3a815eb3345c7bd",
+    "authors": {
+      "Jenelle van Heerden": "Processing",
+      "Dimitrios Savva": "Photography"
+    },
+    "asset": "Worn Corrugated Iron"
+  },
+  "worn_corrugated_iron_normal.jpg": {
+    "size": 1032507,
+    "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/worn_corrugated_iron/worn_corrugated_iron_nor_gl_1k.jpg",
+    "md5": "b1fdf9a7fa3ca2764fe1621a6bdea0db",
+    "authors": {
+      "Jenelle van Heerden": "Processing",
+      "Dimitrios Savva": "Photography"
+    },
+    "asset": "Worn Corrugated Iron"
+  },
+  "bark_willow.jpg": {
+    "size": 779438,
+    "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/bark_willow/bark_willow_diff_1k.jpg",
+    "md5": "792d4f8467fe360092eee335ee60b698",
+    "authors": {
+      "Dario Barresi": "Processing",
+      "Dimitrios Savva": "Photography"
+    },
+    "asset": "Bark Willow"
+  },
+  "overcast_soil_puresky.hdr": {
+    "size": 1195816,
+    "url": "https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/1k/overcast_soil_puresky_1k.hdr",
+    "md5": "7fbca6264f4618a787092b9e1679a578",
+    "authors": {
+      "Jarod Guest": "Sky Edits",
+      "Sergej Majboroda": "Original"
+    },
+    "asset": "Overcast Soil (Pure Sky)"
+  }
+}

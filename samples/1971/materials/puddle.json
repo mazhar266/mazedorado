@@ -1,0 +1,14 @@
+{
+  "version": 1,
+  "base_color": [
+    98,
+    91,
+    67,
+    155
+  ],
+  "roughness": 0.105,
+  "metallic": 0.46,
+  "normal_image": "images/ripple",
+  "normal_scale": 0.19,
+  "alpha_mode": "blend"
+}

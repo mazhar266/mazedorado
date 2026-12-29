@@ -1,0 +1,45 @@
+{
+  "version": 2,
+  "dimension": "3d",
+  "name": "1971",
+  "organization": "mazedorado",
+  "id": "liberation-1971",
+  "window": { "width": 1280, "height": 720, "resizable": true },
+  "start_scene": "scenes/shalukdia",
+  "physics_3d": { "gravity": [0, -18, 0] },
+  "graphics": { "quality": "high", "shadow_distance": 54, "local_shadow_size": 0, "bloom": 0.045 },
+  "input": {
+    "dead_zone": 0.17,
+    "actions": {
+      "start": ["key:return", "pad:south"],
+      "pause": ["key:escape", "pad:start"],
+      "back": ["key:escape", "pad:east"],
+      "click": ["mouse:left"],
+      "up": ["key:up", "key:w", "pad:dpad_up"],
+      "down": ["key:down", "key:s", "pad:dpad_down"],
+      "left": ["key:left", "key:a", "pad:dpad_left"],
+      "right": ["key:right", "key:d", "pad:dpad_right"],
+      "interact": ["key:e", "pad:north"],
+      "cover": ["key:c", "pad:east"],
+      "jump": ["key:space", "pad:south"],
+      "run": ["key:left_shift", "pad:left_stick"],
+      "prone": ["key:z", "pad:dpad_down"],
+      "aim": ["mouse:right", "pad:left_trigger"],
+      "fire": ["mouse:left", "pad:right_trigger"],
+      "swap": ["key:q", "pad:right_shoulder"],
+      "shoulder": ["key:v", "pad:left_shoulder"],
+      "reload": ["key:r", "pad:west"],
+      "map": ["key:tab", "pad:back"],
+      "focus": ["key:f", "pad:right_stick"],
+      "debug": ["key:f3"],
+      "language": ["key:l"],
+      "skip": ["key:return", "pad:start"]
+    },
+    "axes": {
+      "x": {"negative": ["key:a"], "positive": ["key:d"], "analog": ["pad:left_x"]},
+      "z": {"negative": ["key:w"], "positive": ["key:s"], "analog": ["pad:left_y"]},
+      "look_x": {"negative": ["key:left"], "positive": ["key:right"], "analog": ["pad:right_x"]},
+      "look_y": {"negative": ["key:up"], "positive": ["key:down"], "analog": ["pad:right_y"]}
+    }
+  }
+}

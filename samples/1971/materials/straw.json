@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "base_color": [
+    255,
+    255,
+    255
+  ],
+  "roughness": 0.87,
+  "base_color_image": "images/reed_roof_03"
+}

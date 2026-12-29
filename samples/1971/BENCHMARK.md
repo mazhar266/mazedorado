@@ -1,0 +1,23 @@
+# Native frame timing
+
+Measured on Linux x86-64 with an AMD Ryzen 7 7730U, its integrated AMD Radeon Graphics adapter (RADV RENOIR), Vulkan and the Mazedorado 3.0.0 release player. There was no browser. The output window was 1920 × 1080. The game uses a fixed internal 3D scale for each preset. Menus and text render at output resolution.
+
+Each run played [smoke.json](smoke.json) once with a fresh preference folder, dummy SDL video and audio devices, fixed input, no vertical synchronization and real GPU drawing on every frame. The first 60 of 900 frames warmed up the engine. The remaining 840 cover the path to the school, the first interaction, weather and dialogue. This is a repeatable opening segment. The full evacuation replay checks game state with rendering disabled and supplies no FPS data.
+
+| Preset | 3D scale | Average FPS | Mean ms | Median ms | p95 ms | p99 ms | Max ms |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Low | 0.63 | 151.76 | 6.59 | 6.25 | 9.07 | 11.11 | 24.30 |
+| Medium | 0.80 | 78.34 | 12.76 | 12.72 | 14.23 | 15.10 | 17.44 |
+| High | 1.00 | 49.77 | 20.09 | 20.24 | 22.20 | 22.93 | 25.56 |
+| Ultra | 1.00 | 38.27 | 26.13 | 26.38 | 28.86 | 29.95 | 31.72 |
+| Cinematic | 1.25 | 25.90 | 38.61 | 38.84 | 41.08 | 45.58 | 112.58 |
+
+**Medium is the default.** It stayed under the 16.67 ms target through the 99th percentile in this segment. Full internal 1080p on High fell short of 60 FPS. Lower quality first if frame pacing suffers. Hardware, display, thermal load and scene complexity can change these results. No Windows, macOS or physical controller measurements were made.
+
+To reproduce from the repository root after building Release, run
+
+```sh
+python3 samples/1971/source/check.py --benchmark build/1971-check
+```
+
+The check writes individual `quality-1.json` through `quality-5.json` reports with frame and subsystem timings. Rerun after changing graphics, map density, timing or the input file.

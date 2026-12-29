@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "base_color": [
+    161,
+    197,
+    138
+  ],
+  "roughness": 0.87,
+  "base_color_image": "images/grass_ground"
+}
