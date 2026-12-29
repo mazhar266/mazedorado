@@ -1,0 +1,14 @@
+{
+ "version": 2,
+ "name": "person_5",
+ "components": {
+  "Transform": {},
+  "MeshRenderer": {
+   "model": "models/person_5",
+   "materials": [
+    "materials/cloth"
+   ],
+   "draw_distance": 150
+  }
+ }
+}

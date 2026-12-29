@@ -1,0 +1,14 @@
+{
+ "version": 2,
+ "name": "rock_b",
+ "components": {
+  "Transform": {},
+  "MeshRenderer": {
+   "model": "models/rock_b",
+   "materials": [
+    "materials/rock"
+   ],
+   "draw_distance": 220
+  }
+ }
+}

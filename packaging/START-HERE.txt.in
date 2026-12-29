@@ -16,7 +16,10 @@ Warm by Nightfall is the 3D sample game.
   Gamepad   plug it in at any time
   Screen    Alt+Enter or F11 switches full screen on and off
 
-The other five games are 2D. The keys of all six are in samples/README.md.
+Kadamati Rally is the other 3D game: W A S D or the arrow keys drive, Space is
+the handbrake, R puts the car back on the road, C changes the camera.
+
+The other five games are 2D. The keys of all seven are in samples/README.md.
 
 
 MAKE A GAME
@@ -71,7 +74,7 @@ Warm by Nightfall it is
 WHAT IS IN THIS FOLDER
 ----------------------
 maze_player      runs a game        docs      the documentation
-maze_editor      makes a game       samples   six games to play and change
+maze_editor      makes a game       samples   seven games to play and change
 maze_gpu_demo    tests the card     licenses  licences of all libraries
 maze_model_info  lists what is in a 3D model (.glb, .gltf)
 

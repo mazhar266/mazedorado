@@ -1,0 +1,12 @@
+{
+ "version": 1,
+ "base_color": [
+  226,
+  206,
+  186,
+  255
+ ],
+ "roughness": 0.95,
+ "metallic": 0.0,
+ "base_color_image": "images/bark"
+}

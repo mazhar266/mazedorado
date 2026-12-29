@@ -1,0 +1,17 @@
+{
+ "version": 1,
+ "base_color": [
+  245,
+  245,
+  238,
+  255
+ ],
+ "roughness": 0.12,
+ "metallic": 0.0,
+ "emissive": [
+  255,
+  236,
+  190
+ ],
+ "emissive_strength": 9
+}

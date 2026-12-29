@@ -1,0 +1,15 @@
+{
+ "version": 2,
+ "name": "palm_b",
+ "components": {
+  "Transform": {},
+  "MeshRenderer": {
+   "model": "models/palm_b",
+   "materials": [
+    "materials/bark",
+    "materials/palm_leaf"
+   ],
+   "draw_distance": 380
+  }
+ }
+}

@@ -158,6 +158,11 @@ struct AudioSystem::Impl {
         return std::min(1.0f, static_cast<float>(out.freq) / (64.0f * static_cast<float>(in.freq)));
     }
 
+    float safe_pitch(const Playback& p) const {
+        const float pitch = p.options.pitch;
+        return std::isfinite(pitch) ? std::clamp(pitch, lowest_pitch(p.sound->audio()), 100.0f) : 1.0f;
+    }
+
     void try_start(Playback& p) {
         if (p.started || p.ended) return;
         if (p.handle.state() == AssetState::Failed) {
@@ -173,12 +178,10 @@ struct AudioSystem::Impl {
         if (p.fade_in > 0.0f) {
             SDL_SetNumberProperty(play, MIX_PROP_PLAY_FADE_IN_MILLISECONDS_NUMBER, std::lround(p.fade_in * 1000.0f));
         }
-        const float pitch =
-            std::isfinite(p.options.pitch) ? std::clamp(p.options.pitch, lowest_pitch(p.sound->audio()), 100.0f) : 1.0f;
         apply_volume(p);
         apply_position(p);
         p.started = p.track && MIX_SetTrackAudio(p.track.get(), p.sound->audio()) &&
-                    MIX_SetTrackFrequencyRatio(p.track.get(), pitch) && MIX_PlayTrack(p.track.get(), play);
+                    MIX_SetTrackFrequencyRatio(p.track.get(), safe_pitch(p)) && MIX_PlayTrack(p.track.get(), play);
         SDL_DestroyProperties(play);
         if (!p.started) {
             log::warn("audio: cannot play '{}': {}", p.handle.id().str(), SDL_GetError());
@@ -305,6 +308,14 @@ void AudioSystem::set_volume(VoiceId voice, float volume) {
     if (Impl::Playback* p = impl_->find(voice)) {
         p->options.volume = clamp_volume(volume);
         impl_->apply_volume(*p);
+    }
+}
+
+void AudioSystem::set_pitch(VoiceId voice, float pitch) {
+    if (Impl::Playback* p = impl_->find(voice)) {
+        impl_->run_silently();  // the time until now had the old pitch
+        p->options.pitch = pitch;
+        if (p->started) MIX_SetTrackFrequencyRatio(p->track.get(), impl_->safe_pitch(*p));
     }
 }
 

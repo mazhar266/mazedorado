@@ -1,0 +1,14 @@
+{
+ "version": 2,
+ "name": "gate_finish",
+ "components": {
+  "Transform": {},
+  "MeshRenderer": {
+   "model": "models/gate_finish",
+   "materials": [
+    "materials/wood",
+    "materials/banner"
+   ]
+  }
+ }
+}

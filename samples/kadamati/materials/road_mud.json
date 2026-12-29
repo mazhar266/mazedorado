@@ -1,0 +1,15 @@
+{
+ "version": 1,
+ "base_color": [
+  255,
+  255,
+  255,
+  255
+ ],
+ "roughness": 1.0,
+ "metallic": 0.0,
+ "base_color_image": "images/road_mud",
+ "normal_image": "images/road_mud_bumps",
+ "normal_scale": 1.0,
+ "metallic_roughness_image": "images/road_mud_gloss"
+}

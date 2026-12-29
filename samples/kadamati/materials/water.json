@@ -1,0 +1,14 @@
+{
+ "version": 1,
+ "base_color": [
+  88,
+  96,
+  74,
+  168
+ ],
+ "roughness": 0.05,
+ "metallic": 0.0,
+ "normal_image": "images/water_bumps",
+ "normal_scale": 0.5,
+ "alpha_mode": "blend"
+}

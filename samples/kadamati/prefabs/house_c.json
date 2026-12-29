@@ -1,0 +1,16 @@
+{
+ "version": 2,
+ "name": "house_c",
+ "components": {
+  "Transform": {},
+  "MeshRenderer": {
+   "model": "models/house_c",
+   "materials": [
+    "materials/wall",
+    "materials/tin",
+    "materials/wood",
+    "materials/dark"
+   ]
+  }
+ }
+}

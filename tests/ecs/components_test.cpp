@@ -69,6 +69,32 @@ TEST_CASE_FIXTURE(Fixture, "every field type survives a round trip") {
     CHECK(registry.get<Everything>(other).mode == Mode::Fast);
 }
 
+TEST_CASE("asset fields give their IDs without JSON") {
+    struct Look {
+        AssetId model{"models/a"};
+        std::vector<AssetId> materials{AssetId("materials/a"), AssetId(), AssetId("materials/b")};
+        std::string text = "models/a";
+    };
+    ComponentRegistry components;
+    components.add<Look>("Look")
+        .field("model", &Look::model, {.asset_type = "model"})
+        .field("materials", &Look::materials, {.asset_type = "material"})
+        .field("text", &Look::text);
+    const ComponentInfo& look = *components.find("Look");
+    const Look value;
+    for (const char* name : {"model", "materials"}) {
+        CAPTURE(name);
+        const FieldInfo& field = *look.find_field(name);
+        REQUIRE(field.asset_ids);
+        std::vector<std::string> ids;
+        for (const AssetId id : field.asset_ids(&value))
+            ids.push_back(id.str());
+        const Json json = field.get(&value);
+        CHECK(ids == (json.is_array() ? json.get<std::vector<std::string>>() : std::vector{json.get<std::string>()}));
+    }
+    CHECK_FALSE(look.find_field("text")->asset_ids);
+}
+
 TEST_CASE_FIXTURE(Fixture, "a field that is newer than its component is saved only when it is used") {
     struct Old {
         int first = 1, added = 5;

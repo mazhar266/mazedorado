@@ -88,6 +88,7 @@ public:
     VoiceId play(AssetId sound, const PlayOptions& options = {});
     void stop(VoiceId voice);  // finished or unknown voices are ignored
     void set_volume(VoiceId voice, float volume);
+    void set_pitch(VoiceId voice, float pitch);  // while it plays, for engines; the limits of PlayOptions::pitch
     void set_position(VoiceId voice, Vec3 position);  // also for a voice that had none
     bool playing(VoiceId voice) const;
     StereoVolume stereo_volume(VoiceId voice) const;  // what its position does to it now

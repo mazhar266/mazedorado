@@ -1,0 +1,15 @@
+{
+ "version": 2,
+ "name": "sal_b",
+ "components": {
+  "Transform": {},
+  "MeshRenderer": {
+   "model": "models/sal_b",
+   "materials": [
+    "materials/bark_grey",
+    "materials/leaves"
+   ],
+   "draw_distance": 330
+  }
+ }
+}

@@ -1,0 +1,14 @@
+{
+ "version": 2,
+ "name": "tea",
+ "components": {
+  "Transform": {},
+  "MeshRenderer": {
+   "model": "models/tea",
+   "materials": [
+    "materials/tea"
+   ],
+   "draw_distance": 260
+  }
+ }
+}

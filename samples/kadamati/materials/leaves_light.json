@@ -1,0 +1,15 @@
+{
+ "version": 1,
+ "base_color": [
+  236,
+  232,
+  160,
+  255
+ ],
+ "roughness": 0.8,
+ "metallic": 0.0,
+ "base_color_image": "images/leaves",
+ "alpha_mode": "mask",
+ "alpha_cutoff": 0.4,
+ "double_sided": true
+}

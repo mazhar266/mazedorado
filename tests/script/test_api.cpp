@@ -317,6 +317,22 @@ TEST_CASE("an entity in on_destroy is not found by queries") {
              assert(math.abs(maze.state.hit.distance - 284) < 0.1))");
 }
 
+TEST_CASE("maze.audio.set_pitch") {
+    World w;
+    w.asset("sounds/a", "sound", "a.wav", wav());
+    w.lua(R"(
+        local v = maze.audio.play("sounds/a", { loop = true })
+        maze.audio.set_pitch(v, 1.3)
+        maze.audio.set_pitch(v, 0.001)
+        assert(maze.audio.playing(v))
+        maze.audio.stop(v)
+        maze.audio.set_pitch(v, 1)
+    )");
+    w.fails("maze.audio.set_pitch(1)", "maze.audio.set_pitch: argument 2 (pitch)");
+    w.fails("maze.audio.set_pitch(1, 0)", "pitch must be more than 0");
+    w.fails("maze.audio.set_pitch('x', 1)", "maze.audio.set_pitch: argument 1 (voice)");
+}
+
 TEST_CASE("maze.audio") {
     World w;
     w.asset("sounds/a", "sound", "a.wav", wav());

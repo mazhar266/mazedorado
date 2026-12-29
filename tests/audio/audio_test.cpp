@@ -6,6 +6,7 @@
 #include <cmath>
 #include <filesystem>
 #include <functional>
+#include <limits>
 #include <memory>
 #include <string>
 #include <thread>
@@ -141,6 +142,24 @@ static void check_playback(const char* driver) {
         s.run(0.4);
         CHECK(audio.playing(voice));
         CHECK(s.until([&] { return !audio.playing(voice); }) < 4.0);
+    }
+    SUBCASE("pitch can be changed while a sound plays") {
+        PlayOptions slow;
+        slow.pitch = 0.1f;  // 2 seconds
+        const VoiceId voice = audio.play(kShort, slow);
+        s.run(0.3);
+        REQUIRE(audio.playing(voice));
+        audio.set_pitch(voice, 4.0f);  // the rest takes less than 0.05 seconds
+        CHECK(s.until([&] { return !audio.playing(voice); }) < 1.0);
+        audio.set_pitch(voice, 2.0f);  // over: ignored
+        audio.set_pitch(0, 2.0f);
+        slow.loop = true;
+        const VoiceId loop = audio.play(kShort, slow);
+        for (const float pitch : {0.0f, -1.0f, 1e9f, std::numeric_limits<float>::quiet_NaN(), 1.0f}) {
+            audio.set_pitch(loop, pitch);
+            s.run(0.05);
+        }
+        CHECK(audio.playing(loop));
     }
     SUBCASE("loops play until they are stopped") {
         PlayOptions loop;

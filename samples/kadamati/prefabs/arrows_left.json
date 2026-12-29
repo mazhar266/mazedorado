@@ -1,0 +1,15 @@
+{
+ "version": 2,
+ "name": "arrows_left",
+ "components": {
+  "Transform": {},
+  "MeshRenderer": {
+   "model": "models/arrows_left",
+   "materials": [
+    "materials/chevron",
+    "materials/wood"
+   ],
+   "draw_distance": 260
+  }
+ }
+}

@@ -1,0 +1,15 @@
+{
+ "version": 2,
+ "name": "haystack",
+ "components": {
+  "Transform": {},
+  "MeshRenderer": {
+   "model": "models/haystack",
+   "materials": [
+    "materials/straw",
+    "materials/wood"
+   ],
+   "draw_distance": 300
+  }
+ }
+}

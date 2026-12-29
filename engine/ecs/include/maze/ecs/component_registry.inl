@@ -29,6 +29,16 @@ ComponentBuilder<T>& ComponentBuilder<T>::field(std::string name, M T::*member, 
             return value;
         }
     };
+    if constexpr (std::is_same_v<M, AssetId> || std::is_same_v<M, std::vector<AssetId>>) {
+        field.asset_ids = [member](const void* component) -> std::span<const AssetId> {
+            const M& value = static_cast<const T*>(component)->*member;
+            if constexpr (std::is_same_v<M, AssetId>) {
+                return {&value, 1};
+            } else {
+                return value;
+            }
+        };
+    }
 
     FieldInfo description = field;
     description.get = nullptr;

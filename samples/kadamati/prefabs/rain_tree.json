@@ -1,0 +1,15 @@
+{
+ "version": 2,
+ "name": "rain_tree",
+ "components": {
+  "Transform": {},
+  "MeshRenderer": {
+   "model": "models/rain_tree",
+   "materials": [
+    "materials/bark_grey",
+    "materials/leaves"
+   ],
+   "draw_distance": 420
+  }
+ }
+}

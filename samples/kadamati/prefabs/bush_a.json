@@ -1,0 +1,14 @@
+{
+ "version": 2,
+ "name": "bush_a",
+ "components": {
+  "Transform": {},
+  "MeshRenderer": {
+   "model": "models/bush_a",
+   "materials": [
+    "materials/leaves"
+   ],
+   "draw_distance": 130
+  }
+ }
+}

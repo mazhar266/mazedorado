@@ -1,0 +1,14 @@
+{
+ "version": 2,
+ "name": "bale",
+ "components": {
+  "Transform": {},
+  "MeshRenderer": {
+   "model": "models/bale",
+   "materials": [
+    "materials/straw"
+   ],
+   "draw_distance": 200
+  }
+ }
+}

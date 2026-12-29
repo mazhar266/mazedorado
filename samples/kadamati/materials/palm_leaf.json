@@ -1,0 +1,14 @@
+{
+ "version": 1,
+ "base_color": [
+  232,
+  234,
+  188,
+  255
+ ],
+ "roughness": 0.6,
+ "metallic": 0.0,
+ "base_color_image": "images/palm_leaf",
+ "alpha_mode": "mask",
+ "alpha_cutoff": 0.35
+}

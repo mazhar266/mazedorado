@@ -1,0 +1,12 @@
+{
+ "version": 1,
+ "base_color": [
+  255,
+  255,
+  255,
+  255
+ ],
+ "roughness": 0.5,
+ "metallic": 0.25,
+ "base_color_image": "images/tin"
+}

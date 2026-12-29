@@ -306,10 +306,6 @@ struct Engine::Impl {
     // frame that is not drawn asks for the same ones: the pictures and fonts of all components, and every asset of
     // those that can be seen. Other systems load what they use themselves.
     void request_drawn_assets() {
-        const auto load = [&](const Json& id) {
-            const auto& text = id.get_ref<const std::string&>();
-            if (!text.empty()) assets->preload(AssetId(text));
-        };
         const auto only_drawn = [](const std::string& type) {
             return type == "texture" || type == "font" || type == "image" || type == "material";
         };
@@ -319,19 +315,15 @@ struct Engine::Impl {
             std::vector<const FieldInfo*> fields;
             for (const FieldInfo& field : info->fields) {
                 const std::string& type = field.options.asset_type;
-                if (!type.empty() && (visible || only_drawn(type))) fields.push_back(&field);
+                if (field.asset_ids && !type.empty() && (visible || only_drawn(type))) fields.push_back(&field);
             }
             if (fields.empty()) continue;
             for (const Entity e : entities) {
                 const void* component = info->const_data(registry(), e);
                 if (!component || (visible && visible->get(component) == false)) continue;
-                for (const FieldInfo* field : fields) {
-                    const Json value = field->get(component);
-                    if (value.is_string()) load(value);
-                    if (value.is_array())
-                        for (const Json& id : value)
-                            load(id);
-                }
+                for (const FieldInfo* field : fields)
+                    for (const AssetId id : field->asset_ids(component))
+                        if (!id.empty()) assets->preload(id);
             }
         }
     }

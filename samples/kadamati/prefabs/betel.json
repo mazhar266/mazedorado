@@ -1,0 +1,15 @@
+{
+ "version": 2,
+ "name": "betel",
+ "components": {
+  "Transform": {},
+  "MeshRenderer": {
+   "model": "models/betel",
+   "materials": [
+    "materials/bark",
+    "materials/palm_leaf"
+   ],
+   "draw_distance": 330
+  }
+ }
+}

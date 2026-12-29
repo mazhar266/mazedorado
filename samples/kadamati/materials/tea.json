@@ -1,0 +1,12 @@
+{
+ "version": 1,
+ "base_color": [
+  214,
+  226,
+  180,
+  255
+ ],
+ "roughness": 0.8,
+ "metallic": 0.0,
+ "base_color_image": "images/tea"
+}

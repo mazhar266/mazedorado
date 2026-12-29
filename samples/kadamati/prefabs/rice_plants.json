@@ -1,0 +1,15 @@
+{
+ "version": 2,
+ "name": "rice_plants",
+ "components": {
+  "Transform": {},
+  "MeshRenderer": {
+   "model": "models/rice_plants",
+   "materials": [
+    "materials/rice"
+   ],
+   "cast_shadows": false,
+   "draw_distance": 120
+  }
+ }
+}

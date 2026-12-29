@@ -1,0 +1,15 @@
+{
+ "version": 2,
+ "name": "flags",
+ "components": {
+  "Transform": {},
+  "MeshRenderer": {
+   "model": "models/flags",
+   "materials": [
+    "materials/wood",
+    "materials/cloth"
+   ],
+   "draw_distance": 180
+  }
+ }
+}

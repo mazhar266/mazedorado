@@ -1,0 +1,17 @@
+{
+ "version": 2,
+ "name": "tea_stall",
+ "components": {
+  "Transform": {},
+  "MeshRenderer": {
+   "model": "models/tea_stall",
+   "materials": [
+    "materials/wood",
+    "materials/tin",
+    "materials/cloth",
+    "materials/metal"
+   ],
+   "draw_distance": 250
+  }
+ }
+}

@@ -1,0 +1,14 @@
+{
+ "version": 2,
+ "name": "fence",
+ "components": {
+  "Transform": {},
+  "MeshRenderer": {
+   "model": "models/fence",
+   "materials": [
+    "materials/wood"
+   ],
+   "draw_distance": 170
+  }
+ }
+}

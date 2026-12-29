@@ -1,0 +1,39 @@
+{
+  "version": 2,
+  "dimension": "3d",
+  "name": "Kadamati Rally",
+  "id": "kadamati-rally",
+  "organization": "mazedorado",
+  "window": { "width": 1280, "height": 720, "fit": "expand", "resizable": true },
+  "clear_color": [16, 14, 12],
+  "icon": "images/icon.png",
+  "start_scene": "scenes/stage",
+  "audio": { "max_voices": 40 },
+  "graphics": { "quality": "high", "shadow_distance": 110 },
+  "input": {
+    "dead_zone": 0.12,
+    "actions": {
+      "handbrake": ["key:space", "pad:south", "pad:east"],
+      "camera": ["key:c", "pad:north"],
+      "reset": ["key:r", "pad:back", "pad:west"],
+      "lights": ["key:l", "pad:dpad_up"],
+      "pause": ["key:escape", "key:p", "pad:start"],
+      "confirm": ["key:return", "key:space", "pad:south"],
+      "back": ["key:escape", "pad:east"],
+      "click": ["mouse:left"],
+      "menu_up": ["key:up", "key:w", "pad:dpad_up"],
+      "menu_down": ["key:down", "key:s", "pad:dpad_down"],
+      "menu_left": ["key:left", "key:a", "pad:dpad_left"],
+      "menu_right": ["key:right", "key:d", "pad:dpad_right"],
+      "any_key": ["key:w", "key:a", "key:s", "key:d", "key:up", "key:down", "key:left", "key:right", "key:space", "key:return", "key:c", "key:r"],
+      "any_button": ["pad:south", "pad:east", "pad:west", "pad:north", "pad:start", "pad:dpad_up", "pad:dpad_down", "pad:dpad_left", "pad:dpad_right"]
+    },
+    "axes": {
+      "steer": { "negative": ["key:left", "key:a", "pad:dpad_left"], "positive": ["key:right", "key:d", "pad:dpad_right"], "analog": ["pad:left_x"] },
+      "throttle": { "positive": ["key:up", "key:w"], "analog": ["pad:right_trigger"] },
+      "brake": { "positive": ["key:down", "key:s"], "analog": ["pad:left_trigger"] },
+      "stick_x": { "analog": ["pad:left_x"] },
+      "stick_z": { "analog": ["pad:left_y"] }
+    }
+  }
+}

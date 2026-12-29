@@ -1,0 +1,12 @@
+{
+ "version": 1,
+ "base_color": [
+  255,
+  255,
+  255,
+  255
+ ],
+ "roughness": 0.32,
+ "metallic": 0.0,
+ "base_color_image": "images/livery_shalik"
+}

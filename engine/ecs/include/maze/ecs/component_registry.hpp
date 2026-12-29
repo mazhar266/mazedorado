@@ -10,6 +10,7 @@
 #include <functional>
 #include <memory>
 #include <optional>
+#include <span>
 #include <string>
 #include <string_view>
 #include <type_traits>
@@ -46,6 +47,8 @@ struct FieldInfo {
     FieldOptions options;
     std::vector<std::string> enum_values;
     std::function<Json(const void* component)> get;
+    // Only for fields that hold asset IDs: the same without JSON, for loops over many entities.
+    std::function<std::span<const AssetId>(const void* component)> asset_ids;
     // Leaves the component unchanged on error. The message names the field, the problem and allowed values.
     std::function<Result<void>(void* component, const Json& value)> set;
 };

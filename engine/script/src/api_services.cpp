@@ -78,6 +78,14 @@ int set_volume(Args& a) {
     return a.none();
 }
 
+int set_pitch(Args& a) {
+    const VoiceId id = voice(a);
+    const float pitch = a.number(2, "pitch");
+    if (pitch <= 0.0f) a.fail("pitch must be more than 0");
+    a.host.services.audio.set_pitch(id, pitch);
+    return a.none();
+}
+
 int set_position(Args& a) {
     a.need_3d();
     const VoiceId id = voice(a);
@@ -404,6 +412,7 @@ constexpr Binding kAudio[] = {
     {"maze.audio.play", play},
     {"maze.audio.stop", stop},
     {"maze.audio.set_volume", set_volume},
+    {"maze.audio.set_pitch", set_pitch},
     {"maze.audio.set_position", set_position},
     {"maze.audio.playing", playing},
     {"maze.audio.play_music", play_music},

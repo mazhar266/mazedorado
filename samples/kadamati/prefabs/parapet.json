@@ -1,0 +1,14 @@
+{
+ "version": 2,
+ "name": "parapet",
+ "components": {
+  "Transform": {},
+  "MeshRenderer": {
+   "model": "models/parapet",
+   "materials": [
+    "materials/wall"
+   ],
+   "draw_distance": 300
+  }
+ }
+}

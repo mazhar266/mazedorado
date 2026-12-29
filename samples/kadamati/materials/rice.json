@@ -1,0 +1,14 @@
+{
+ "version": 1,
+ "base_color": [
+  240,
+  250,
+  220,
+  255
+ ],
+ "roughness": 0.8,
+ "metallic": 0.0,
+ "base_color_image": "images/rice",
+ "alpha_mode": "mask",
+ "alpha_cutoff": 0.35
+}

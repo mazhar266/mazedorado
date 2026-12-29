@@ -1,0 +1,15 @@
+{
+ "version": 2,
+ "name": "barrier",
+ "components": {
+  "Transform": {},
+  "MeshRenderer": {
+   "model": "models/barrier",
+   "materials": [
+    "materials/barrier",
+    "materials/wood"
+   ],
+   "draw_distance": 220
+  }
+ }
+}

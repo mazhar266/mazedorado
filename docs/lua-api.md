@@ -199,6 +199,7 @@ local on_ground = #maze.physics.overlap_box(x, y + 17, 20, 4, { ignore = self.en
 | `set_position(voice, x, y, z)` | | 3D only |
 | `stop(voice)` | | |
 | `set_volume(voice, volume)` | | |
+| `set_pitch(voice, pitch)` | | while the sound plays, for example for an engine. Limits as in `play` |
 | `playing(voice)` | bool | |
 | `play_music(sound, options?)` | | options: `volume` (1), `fade` (0 seconds), `loop` (true). Continues across scenes |
 | `stop_music(fade?)` | | |

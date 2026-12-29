@@ -1,0 +1,15 @@
+{
+ "version": 2,
+ "name": "bamboo",
+ "components": {
+  "Transform": {},
+  "MeshRenderer": {
+   "model": "models/bamboo",
+   "materials": [
+    "materials/bark",
+    "materials/leaves_light"
+   ],
+   "draw_distance": 300
+  }
+ }
+}

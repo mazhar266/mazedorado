@@ -1,0 +1,15 @@
+{
+ "version": 2,
+ "name": "grass_a",
+ "components": {
+  "Transform": {},
+  "MeshRenderer": {
+   "model": "models/grass_a",
+   "materials": [
+    "materials/blades"
+   ],
+   "cast_shadows": false,
+   "draw_distance": 80
+  }
+ }
+}
