@@ -1,0 +1,7 @@
+{
+  "version": 1,
+  "base_color": [0, 0, 0],
+  "emissive": [255, 255, 255],
+  "emissive_image": "images/sky",
+  "roughness": 1
+}

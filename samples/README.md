@@ -1,6 +1,6 @@
 # Samples
 
-Seven small games, five in 2D and two in 3D. Each is a folder of data and Lua scripts and runs with the same `maze_player`:
+Eight small games, five in 2D and three in 3D. Each is a folder of data and Lua scripts and runs with the same `maze_player`:
 
 ```
 maze_player samples/platformer
@@ -15,6 +15,7 @@ In a package, `maze_player` is beside the folder `samples`: write `./maze_player
 | [`platformer`](platformer) | *Coin Runner*: two levels with moving platforms, slimes and spikes | Tiled maps, jump with coyote time and jump buffer, checkpoints, scrolling background |
 | [`rpg`](rpg) | *The Sun Stone*: a short quest in two maps | Dialogue with choices, bag, quest, doors, save and load |
 | [`beat-them-up`](beat-them-up) | *Fossil Street*: one level against a gang that sells dinosaurs. The dinosaurs bite everybody | Close combat with height and depth, chained blows, enemies that take turns, fights that lock the camera, a boss |
+| [`skyhop`](skyhop) | *Skyhop*, a 3D platformer. Follow 24 sun coins across the floating gardens of Sunbell Ridge and ring the bell | Double jumps, moving islands, beetle bounces, a checkpoint and a landing shadow |
 | [`warm-by-nightfall`](warm-by-nightfall) | *Warm by Nightfall*, a 3D game: Fenn, the smallest stove, carries the fire through a snowed-in mountain village before night comes | Third person camera, carrying things, moving platforms, a puzzle with mirrors, machines that calm down, light and sky that change with the story, sounds with a place, graphics settings in the menu |
 | [`kadamati`](kadamati) | *Kadamati Rally*, a 3D game: against the clock through tea hills, a ford, forest mud and rice fields, with a car of the best run to chase | Driving with a physics of its own in Lua, a road and land made by scripts, many thousands of plants, calls of a co-driver, tyre tracks, dust and water, an engine sound that follows the revs, three times of the day, saved best run |
 
@@ -29,6 +30,7 @@ All games also work with a gamepad. Alt+Enter or F11 switches to full screen and
 | Coin Runner | Arrow keys or A, D: run. Space, W or up: jump, hold for a higher jump. P: pause. Escape: title |
 | The Sun Stone | Arrow keys or WASD: walk. Space or Enter: talk and choose. X: swing the sword. I: bag. Escape: menu with save and load |
 | Fossil Street | Arrow keys or WASD: walk. J or X: hit; four hits in a row knock down. K or Space: jump, and J in the air: kick. L or C: throw the enemy in front of you at the others. Enter: pause. Escape: pause, then title |
+| Skyhop | Move with WASD or arrows. Press Space to jump and again in the air for a second jump. Land on beetles to bounce. M toggles sound. Escape opens the pause menu. Use arrows and Enter or click a button. |
 | Kadamati Rally | WASD or arrow keys: throttle, brake, steer. Space: handbrake. R: back on the road. C: camera. L: headlights. Escape or P: pause |
 | Warm by Nightfall | WASD or arrow keys: walk. Mouse: look. Space: jump, hold for a higher jump. E or right button: take, put down, use. F or left button: warm breath. Escape or P: pause |
 
@@ -59,6 +61,8 @@ Input replays play the games without a person. They are in the repository; packa
 | `rpg/tests/faint.json` | 900 | `scenes/cave` | is hurt, drinks a potion, faints | `player fainted` |
 | `beat-them-up/tests/win.json` | 10374 | title | wins all five fights | `stage clear` |
 | `beat-them-up/tests/continue.json` | 4182 | title | is defeated and goes on | `continued` |
+| `skyhop/tests/win.json` | 960 | `scenes/ridge` | collects every sun and rings the bell | `bell rung with 24 coins` |
+| `skyhop/tests/retry.json` | 1240 | `scenes/ridge` | returns to the flag, loses all hearts, restarts and bounces on a beetle | `beetle bounce` |
 | `warm-by-nightfall/tests/win.json` | 14430 | title | lights all fires and the great furnace | `the evening is over` |
 | `warm-by-nightfall/tests/continue.json` | 2150 | title | falls until the fire is out, goes on, leaves and comes back | `continued` |
 | `kadamati/tests/run.json` | 6000 | title | drives the whole stage and sets a best time | `finish after` |
@@ -74,6 +78,7 @@ A replay depends on the exact positions in the game. After a change to a level o
 
 - Pictures, helicopter sound and maps in `tank`: version 1 of this repository. The pictures, sounds and maps of `shooter`, `platformer` and `rpg` were made for these samples and have the licence of this repository.
 - Pictures and sounds in `beat-them-up`: public domain (CC0) from OpenGameArt.org, listed in [CREDITS.md](beat-them-up/CREDITS.md).
+- `skyhop` has original 3D models, a painted sky, synthesized effects, CC0 birdsong and the Lilita One font. See [CREDITS.md](skyhop/CREDITS.md).
 - Everything in `warm-by-nightfall`: public domain (CC0). The models, pictures and some sounds are made by the scripts in its `source` folder; the authors of the music, the other sounds and the fonts are in [CREDITS.md](warm-by-nightfall/CREDITS.md).
 - `kadamati`: built on the author's own Godot project, with models, land and pictures made by the scripts in its `source` folder, and CC0 music and sounds. All of it is listed in [CREDITS.md](kadamati/CREDITS.md).
 - Fonts of the other games: *Press Start 2P*, *Silkscreen* and *VT323*, SIL Open Font License 1.1. The licence is next to each font file.

@@ -1,0 +1,26 @@
+{
+  "version": 2,
+  "name": "pilot",
+  "components": {
+    "Transform": {},
+    "CharacterController3D": {
+      "radius": 0.33,
+      "height": 1.49,
+      "step_height": 0.16
+    },
+    "Script": {
+      "script": "scripts/pilot"
+    }
+  },
+  "children": [
+    {"name": "body", "components": {"Transform": {"position": [0, 0, 0]}, "MeshRenderer": {"model": "models/jacket"}}, "id": "body"},
+    {"name": "head", "components": {"Transform": {"position": [0, 1.102, 0.024]}, "MeshRenderer": {"model": "models/head"}}, "parent": "body", "id": "head"},
+    {"name": "scarf", "components": {"Transform": {"position": [0.209, 0.762, -0.15]}, "MeshRenderer": {"model": "models/scarf"}}, "parent": "body", "id": "scarf"},
+    {"name": "left ear", "components": {"Transform": {"position": [-0.195, 0.31, -0.064], "rotation": [-13, 0, 13]}, "MeshRenderer": {"model": "models/ear"}}, "parent": "head", "id": "left_ear"},
+    {"name": "left paw", "components": {"Transform": {"position": [-0.29, 0.64, 0.02], "rotation": [0, 0, -18]}, "MeshRenderer": {"model": "models/paw"}}, "parent": "body", "id": "left_paw"},
+    {"name": "left boot", "components": {"Transform": {"position": [-0.162, 0.312, 0]}, "MeshRenderer": {"model": "models/boot"}}, "parent": "body", "id": "left_boot"},
+    {"name": "right ear", "components": {"Transform": {"position": [0.195, 0.31, -0.064], "rotation": [-13, 0, -13]}, "MeshRenderer": {"model": "models/ear"}}, "parent": "head", "id": "right_ear"},
+    {"name": "right paw", "components": {"Transform": {"position": [0.29, 0.64, 0.02], "rotation": [0, 0, 18]}, "MeshRenderer": {"model": "models/paw"}}, "parent": "body", "id": "right_paw"},
+    {"name": "right boot", "components": {"Transform": {"position": [0.162, 0.312, 0]}, "MeshRenderer": {"model": "models/boot"}}, "parent": "body", "id": "right_boot"}
+  ]
+}

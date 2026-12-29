@@ -1,0 +1,27 @@
+{
+  "version": 2,
+  "dimension": "3d",
+  "name": "Skyhop - Sunbell Ridge",
+  "id": "skyhop",
+  "organization": "mazedorado",
+  "window": { "width": 1280, "height": 720, "fit": "expand", "resizable": true },
+  "start_scene": "scenes/ridge",
+  "physics_3d": { "gravity": [0, -23, 0] },
+  "graphics": { "quality": "high", "shadow_distance": 42, "local_shadow_size": 0 },
+  "input": {
+    "dead_zone": 0.18,
+    "actions": {
+      "jump": ["key:space", "pad:south"],
+      "pause": ["key:escape", "key:p", "pad:start"],
+      "mute": ["key:m", "pad:west"],
+      "click": ["mouse:left"],
+      "confirm": ["key:return", "key:space", "pad:south"],
+      "up": ["key:up", "key:w", "pad:dpad_up"],
+      "down": ["key:down", "key:s", "pad:dpad_down"]
+    },
+    "axes": {
+      "move_x": { "negative": ["key:a", "key:left", "pad:dpad_left"], "positive": ["key:d", "key:right", "pad:dpad_right"], "analog": ["pad:left_x"] },
+      "move_z": { "negative": ["key:w", "key:up", "pad:dpad_up"], "positive": ["key:s", "key:down", "pad:dpad_down"], "analog": ["pad:left_y"] }
+    }
+  }
+}
