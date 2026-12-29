@@ -1,71 +1,53 @@
-name: CI
+name: Diagnosis
 
 on:
   push:
-    branches: ["**"]
-  pull_request:
-  workflow_dispatch:
-
-concurrency:
-  group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: true
+    branches: ["claude/elegant-hamilton-5kuits"]
 
 permissions:
   contents: read
 
 jobs:
-  format:
-    name: Formatting
-    runs-on: ubuntu-24.04
-    steps:
-      - uses: actions/checkout@v6
-      - name: Check with clang-format 18
-        run: |
-          clang-format-18 --version || (sudo apt-get update && sudo apt-get install -y clang-format-18)
-          cmake -P cmake/Format.cmake
-
-  build:
-    name: ${{ matrix.name }}
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - { name: Linux GCC, os: ubuntu-24.04, preset: debug, jobs: 4, flags: "-DMAZE_WARNINGS_AS_ERRORS=ON" }
-          - { name: Linux Clang, os: ubuntu-24.04, preset: release, jobs: 4, flags: "-DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++" }
-          - { name: Linux without 3D, os: ubuntu-24.04, preset: release-2d, jobs: 4, flags: "" }
-          - { name: Windows MSVC, os: windows-2022, preset: release, jobs: 4, flags: "-DCMAKE_C_COMPILER=cl -DCMAKE_CXX_COMPILER=cl" }
-          - { name: macOS, os: macos-15, preset: release, jobs: 3, flags: "" }
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 60
+  windows:
+    name: Windows editor memory
+    runs-on: windows-2022
+    timeout-minutes: 50
     steps:
       - uses: actions/checkout@v6
       - uses: ./.github/actions/setup
         with:
-          cache-key: ${{ matrix.name }}
-      - name: Configure
-        run: cmake --preset ${{ matrix.preset }} ${{ matrix.flags }}
+          cache-key: release-windows-diagnosis
       - name: Build
-        run: cmake --build --preset ${{ matrix.preset }}
-      # Labels: compat, smoke and replay prove that version 2 projects work as before (preset "compat").
-      - name: Test
-        run: ctest --preset ${{ matrix.preset }} --parallel ${{ matrix.jobs }}
-      - name: Did the GPU tests run?
-        if: success() || failure()
-        run: cmake -DBUILD_DIR=build/${{ matrix.preset }} -P tests/smoke/check_gpu_tests.cmake
-      - name: Keep pictures that are wrong
-        if: failure()
-        uses: actions/upload-artifact@v6
-        with:
-          name: pictures-${{ matrix.name }}
-          path: build/*/tests/**/data/**/*.png
-          if-no-files-found: ignore
-      - name: Compiler cache statistics
-        if: always()
-        run: ccache --show-stats
-
-  # Test packages without a release: a push whose commit message contains [package]. They are at the bottom of the page
-  # of the run, for people who are signed in to GitHub.
-  package:
-    name: Test packages
-    if: github.event_name == 'push' && contains(github.event.head_commit.message, '[package]')
-    uses: ./.github/workflows/package.yml
+        shell: bash
+        run: |
+          cmake --preset release -DCMAKE_C_COMPILER=cl -DCMAKE_CXX_COMPILER=cl -DMAZE_BUILD_TESTS=OFF
+          cmake --build --preset release --target maze_editor maze_player
+      - name: Measure
+        shell: pwsh
+        env:
+          SDL_VIDEODRIVER: dummy
+          SDL_AUDIODRIVER: dummy
+        run: |
+          function Measure-Run($label, $exe, $arguments) {
+            $p = Start-Process $exe -ArgumentList $arguments -PassThru -NoNewWindow -RedirectStandardError "$label.txt" -RedirectStandardOutput "$label.out"
+            $null = $p.Handle
+            $private = 0; $virtual = 0; $commit = 0; $t = Get-Date
+            while (-not $p.HasExited) {
+              $p.Refresh()
+              try { $private = [Math]::Max($private, $p.PrivateMemorySize64); $virtual = [Math]::Max($virtual, $p.VirtualMemorySize64) } catch {}
+              $os = Get-CimInstance Win32_OperatingSystem
+              $commit = [Math]::Max($commit, $os.TotalVirtualMemorySize - $os.FreeVirtualMemory)
+              Start-Sleep -Milliseconds 300
+            }
+            $oom = (Select-String -Path "$label.txt" -Pattern "out of memory" | Measure-Object).Count
+            "{0}: exit {1}, {2:n0} s, private {3:n0} MB, handles, commit of the machine {4:n0} MB, out of memory lines {5}" -f $label, $p.ExitCode, ((Get-Date) - $t).TotalSeconds, ($private / 1MB), ($commit / 1KB), $oom
+            Select-String -Path "$label.txt" -Pattern "error|warn" | Select-Object -First 4 | ForEach-Object { "    " + $_.Line }
+          }
+          $os = Get-CimInstance Win32_OperatingSystem
+          "RAM {0:n0} MB, commit limit {1:n0} MB, free {2:n0} MB" -f ($os.TotalVisibleMemorySize / 1KB), ($os.TotalVirtualMemorySize / 1KB), ($os.FreeVirtualMemory / 1KB)
+          $e = "build/release/bin/maze_editor.exe"; $g = "build/release/bin/maze_player.exe"
+          Measure-Run "editor-warm" $e "samples/warm-by-nightfall --frames 30"
+          Measure-Run "editor-rally" $e "samples/kadamati --frames 30"
+          Measure-Run "editor-rally-5-frames" $e "samples/kadamati --frames 5"
+          Measure-Run "player-rally-60" $g "samples/kadamati --hidden --fixed --window 320x180 --frames 60"
+          Measure-Run "player-rally-300" $g "samples/kadamati --hidden --fixed --window 320x180 --frames 300"
