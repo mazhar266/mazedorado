@@ -15,7 +15,7 @@ This game is built on [Sega-Rally-Demo](https://github.com/mazhar266/Sega-Rally-
 | Shape of the rocks, the palm trunk and the palm leaf in `models/rock_*.glb`, `palm_*.glb`, `betel.glb` | `rock.glb`, `palm_trunk.glb`, `palm_frond.glb` |
 | `sounds/pop_1.ogg` to `pop_4.ogg`, and the noise in `engine_*.wav`, `gravel.wav`, `mud.wav`, `grass.wav`, `water.wav`, `slide.wav`, `wind.wav` | `pop_0.wav` to `pop_3.wav`, `noise_loop.wav` |
 
-Mazhar Ahmed generated these files with AI for that project, so they were not taken from anyone else's work. The parts used here have the licence of this repository. The project's cars, liveries, banners, tyres and stage are not used here.
+Mazhar Ahmed generated these files with AI for that project. The parts used here have the licence of this repository. The project's cars, liveries, banners, tyres and stage are not used here.
 
 ## Made for this game
 
