@@ -576,6 +576,13 @@ The only module that knows a graphics API, through the library NRI. Everything e
 
 **Shaders** are written in Slang and compiled while the engine is built; a game has no shader compiler. `maze_add_shaders(<target> <file.slang> ENTRIES <function>:<stage>...)` in `cmake/MazeShaders.cmake` embeds SPIR-V, and DXIL on Windows, and makes the header `shaders/<file>.hpp`.
 
+A shader that works with one driver may fail with another. Four rules, each from a real fault:
+
+- **A position is the same in every pass.** Drivers may round two shaders differently, and then a surface fails the depth test against itself. Slang drops `precise`, so the engine marks the position of every vertex shader as invariant for Vulkan (`src/spirv.cpp`), and the build compiles them strictly for Direct3D.
+- **A vertex shader names only the attributes that its pipeline has**, used or not. Vulkan forgives it, Direct3D refuses the pipeline.
+- **No type of Metal as a name**: `half`, `char`, `short`, `long` and their unsigned kinds. CMake stops at them.
+- **Random patterns come from whole numbers**, never from `frac(sin(x) * 43758)`: the sine of a large number is another one on every card.
+
 **The window.** `SwapChain` follows the size of its window. `acquire` gives no texture when there is nothing to draw on, such as a minimised window. That is not an error.
 
 **Errors.** `Device::create` fails with a message when there is no usable driver. A software driver is accepted, with a warning in the log. When the card is lost, because its driver crashed or was replaced, or when the driver refuses a command list, `end_frame` returns an error and `lost()` is true from then on. The reason is in the log once. Later commands do nothing, and `create_*` fails. There is no way back for this device.
