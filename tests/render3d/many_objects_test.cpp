@@ -257,7 +257,13 @@ struct Twins {
         world.registry.get<Transform>(e) = t;
         world.registry.get<PreviousTransform>(e).value = t;
     }
-    // `change` gets 0, 0.05, 0.1 and so on. Gives the largest difference between the two in these pictures.
+    // How much one colour of one pixel may differ. Nothing, if the processor makes the lists. The graphics card writes
+    // its lists with many threads at once, so equal things come in another order each time. Some cards then round a
+    // pixel in another way, also without kept shadows: seen on Apple's, one pixel of 14,400 by 0.0005. Allowed is half
+    // of the smallest step that a screen shows. Real faults: 0.16 for cloth whose shadow stands still, 0.7 for shadows
+    // that are never drawn again.
+    float allowed() const { return on_card ? 0.5f / 255 : 0.0f; }
+    // `change` gets 0, 0.05, 0.1 and so on. Gives the largest difference of any pixel between the two.
     template <class F> float run(int pictures, const F& change) {
         float largest = 0;
         for (int i = 0; i < pictures; ++i, ++picture) {
@@ -271,7 +277,12 @@ struct Twins {
                 work[w] += on_card ? static_cast<std::uint64_t>(stats.draw_calls) : stats.triangles;
             });
             const Picture a = worlds[0]->lit(), b = worlds[1]->lit();
-            const float off = difference(a, b);
+            float off = 0;
+            for (std::size_t n = 0; n < a.pixels.size(); ++n) {
+                for (std::size_t c = 0; c < 3; ++c)
+                    off = std::max(off, std::abs(a.pixels[n][c] - b.pixels[n][c]));
+            }
+            different += off > 0;
             if (off > 0 && largest == 0) where(a, b);
             largest = std::max(largest, off);
         }
@@ -295,9 +306,9 @@ struct Twins {
     }
     // Draws until everything else is known to stand still, and says whether that saves work now.
     bool saves() {
-        CHECK(run(14) == 0);
+        CHECK(run(14) <= allowed());
         work = {};
-        CHECK(run(4) == 0);
+        CHECK(run(4) <= allowed());
         MESSAGE("work ", work[0], ", with kept shadows ", work[1]);
         return work[1] < work[0] * 4 / 5;
     }
@@ -307,6 +318,7 @@ struct Twins {
     std::array<Entity, 2> balls, boxes, wheels;
     std::array<std::uint64_t, 2> work{};
     int picture = 0;
+    int different = 0;  // so many pictures were not exactly equal
 };
 
 }  // namespace
@@ -318,7 +330,8 @@ TEST_CASE("the same scene twice gives the same picture twice") {
     SUBCASE("chosen by the processor") {}
     SUBCASE("chosen by the graphics card") { on_card = true; }
     Twins twins(*d, on_card, false);
-    CHECK(twins.run(20) == 0);
+    CHECK(twins.run(60) <= twins.allowed());
+    MESSAGE(twins.different, " of 60 pictures differ");
 }
 
 TEST_CASE("still_shadows: kept shadows of still things give the same picture with less work") {
@@ -331,19 +344,19 @@ TEST_CASE("still_shadows: kept shadows of still things give the same picture wit
     const auto rolls = [&](World& world, std::size_t w, float t) {
         Twins::put(world, twins.balls[w], {{t, 1.5f, 8}, {}, {1, 1, 1}});
     };
-    CHECK(twins.run(6) == 0);
+    CHECK(twins.run(6) <= twins.allowed());
     CHECK(twins.saves());
-    CHECK(twins.run(12, rolls) == 0);  // starts to move
-    CHECK(twins.saves());              // and is a still thing again
+    CHECK(twins.run(12, rolls) <= twins.allowed());  // starts to move
+    CHECK(twins.saves());  // and is a still thing again
     CHECK(twins.run(12, [&](World& world, std::size_t w, float t) {  // the camera travels, first within the metre
         world.look({t * 4, 4, 22}, {t * 4, 0, 0});
         rolls(world, w, t);
-    }) == 0);
+    }) <= twins.allowed());
     twins.both([&](World& world, std::size_t w) { world.registry.destroy(twins.boxes[w]); });
-    CHECK(twins.run(3) == 0);
+    CHECK(twins.run(3) <= twins.allowed());
     twins.both(
         [&](World& world, std::size_t w) { twins.boxes[w] = world.shape(MeshShape::Box, {1, 2.5f, 9}, {2, 1, 1}); });
-    CHECK(twins.run(3) == 0);
+    CHECK(twins.run(3) <= twins.allowed());
     CHECK(twins.saves());
     // A door that opens, stays open for a moment and closes.
     const auto door = [&](float degrees) {
@@ -351,9 +364,9 @@ TEST_CASE("still_shadows: kept shadows of still things give the same picture wit
             Twins::put(world, twins.boxes[w], {{1, 2.5f, 9}, {0, std::abs(degrees - t * 200), 0}, {2, 1, 1}});
         };
     };
-    CHECK(twins.run(9, door(0)) == 0);
-    CHECK(twins.run(5) == 0);
-    CHECK(twins.run(9, door(80)) == 0);
+    CHECK(twins.run(9, door(0)) <= twins.allowed());
+    CHECK(twins.run(5) <= twins.allowed());
+    CHECK(twins.run(9, door(80)) <= twins.allowed());
 }
 
 TEST_CASE("still_shadows: with other lights, another scene and other settings") {
@@ -375,9 +388,9 @@ TEST_CASE("still_shadows: with other lights, another scene and other settings") 
     const auto walks = [&](World& world, std::size_t w, float t) {
         Twins::put(world, lamps[w], {{t, 5, 8}, {-90, 0, 0}, {1, 1, 1}});
     };
-    CHECK(twins.run(6, walks) == 0);
+    CHECK(twins.run(6, walks) <= twins.allowed());
     CHECK(twins.saves());
-    CHECK(twins.run(6, walks) == 0);
+    CHECK(twins.run(6, walks) <= twins.allowed());
 
     // The sun goes on, and stops.
     CHECK(twins.run(6, [](World& world, std::size_t, float t) {
@@ -385,7 +398,7 @@ TEST_CASE("still_shadows: with other lights, another scene and other settings") 
             [t](DirectionalLight&, Transform& at) { at.rotation = {-50 - t * 20, 30, 0}; });
         world.registry.view<DirectionalLight, PreviousTransform>().each(
             [t](DirectionalLight&, PreviousTransform& at) { at.value.rotation = {-50 - t * 20, 30, 0}; });
-    }) == 0);
+    }) <= twins.allowed());
     CHECK(twins.saves());
 
     // Other settings while something stands in the kept maps.
@@ -401,19 +414,19 @@ TEST_CASE("still_shadows: with other lights, another scene and other settings") 
         s.shadow_cascades = 2;
         s.shadow_distance = 30;
     });
-    CHECK(twins.run(3) == 0);
+    CHECK(twins.run(3) <= twins.allowed());
     CHECK(twins.saves());
     set([](RenderSettings3D& s, std::size_t) { s.shadow_size = 0; });
-    CHECK(twins.run(2) == 0);
+    CHECK(twins.run(2) <= twins.allowed());
     set([](RenderSettings3D& s, std::size_t) {
         s.shadow_size = 1024;
         s.shadow_cascades = 4;
     });
-    CHECK(twins.run(3) == 0);
+    CHECK(twins.run(3) <= twins.allowed());
     set([](RenderSettings3D& s, std::size_t w) { s.still_shadows = w == 1 ? 0.0f : 1.0f; });  // the other one now
-    CHECK(twins.run(5) == 0);
+    CHECK(twins.run(5) <= twins.allowed());
     set([](RenderSettings3D& s, std::size_t w) { s.still_shadows = w == 1 ? 1.0f : 0.0f; });
-    CHECK(twins.run(3) == 0);
+    CHECK(twins.run(3) <= twins.allowed());
 
     // Another scene at the same place: most things are gone, and others stand elsewhere.
     twins.both([&](World& world, std::size_t w) {
@@ -428,7 +441,7 @@ TEST_CASE("still_shadows: with other lights, another scene and other settings") 
                         {0.8f, 2, 0.8f}, "m1");
         twins.wheels[w] = world.shape(MeshShape::Cylinder, {4, 1.5f, 8});
     });
-    CHECK(twins.run(3) == 0);
+    CHECK(twins.run(3) <= twins.allowed());
     CHECK(twins.saves());
 }
 
