@@ -57,7 +57,7 @@ local function arrival(g,t)
         g.hero:stop_animation(.3)
         -- Ends exactly where the camera of the game begins.
         local e=ease(9.8,14,t)
-        look(g,M.lerp(-2.5,.62,e),M.lerp(3.7,2.13,e),M.lerp(46.4,39.08,e),M.lerp(.2,.62,e),M.lerp(1.5,1.64,e),M.lerp(24,36,e),M.lerp(44,56,e))
+        look(g,M.lerp(1.7,.62,e),M.lerp(3.5,2.13,e),M.lerp(47.2,39.08,e),M.lerp(-.5,.62,e),M.lerp(1.4,1.64,e),M.lerp(24,36,e),M.lerp(42,56,e))
     end
 end
 
@@ -80,8 +80,8 @@ local function departure(g,t)
         g.ally.body:set_position(-1.45,.01,53.1)
         g.ally.body:set_rotation(0,170,0)
         -- Over his shoulder to her face, the lamp between them, the evening behind.
-        local cx,cy,cz=2.05-.05*t,1.5-.012*t,55.75-.02*t
-        look(g,cx,cy,cz,-.36,1.2,54.42,36-.4*t,far(cx,cy,cz,-.52,1.42,54.32),1.5)
+        local cx,cy,cz=2.02-.035*t,1.56-.01*t,56.02-.02*t
+        look(g,cx,cy,cz,-.24,1.23,54.42,36-.3*t,far(cx,cy,cz,-.52,1.42,54.32),1.5)
         return
     end
     local s=t-8
@@ -120,7 +120,7 @@ function Film.start(g,id)
     Sound.say(g,id=="arrival" and {"rafiq1"} or {"amina6","rafiq6"})
     if id=="departure" then
         g.signal:set("MeshRenderer",{visible=true})
-        g.signal:add("PointLight",{range=9,intensity=16,color={255,158,73},cast_shadows=true})
+        g.signal:add("PointLight",{range=9,intensity=9,color={255,158,73},cast_shadows=true})
         Sound.effect(g,"boat",.65)
     end
 end

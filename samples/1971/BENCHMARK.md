@@ -16,7 +16,7 @@ It plays two places without a window, the opening and the market road in the rai
 
 ## Frame times before the change
 
-All numbers of this part belong to the first version of the sample. Medium has a smaller 3D scale now (0.67 with temporal upscaling instead of 0.80), High 0.8 instead of 1.
+All numbers of this part belong to the first version of the sample. Medium has a smaller 3D scale now (0.62 with temporal upscaling instead of 0.80), High 0.8 instead of 1.
 
 Measured on Linux x86-64 with an AMD Ryzen 7 7730U, its integrated AMD Radeon Graphics adapter (RADV RENOIR), Vulkan and the Mazedorado 3.0.0 release player. There was no browser. The output window was 1920 × 1080. The game uses a fixed internal 3D scale for each preset. Menus and text render at output resolution.
 

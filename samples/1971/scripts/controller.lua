@@ -202,7 +202,10 @@ function C.camera(g,dt)
     end
     g.zoom=damp(g.zoom,g.aim and 1 or 0,g.aim and 13 or 7,dt)
     g.side=damp(g.side,g.shoulder,7,dt)
-    g.hero:set_position(x,y-(g.wet and .44 or 0),z)
+    -- In the water he lies lower than the capsule; where he stands up again the feet find the ground first.
+    local sink=g.sink or 0
+    g.sink=damp(sink,g.wet and .44 or sink>.01 and M.clamp(y-N.ground(x,z),0,1) or 0,12,dt)
+    g.hero:set_position(x,y-g.sink,z)
     g.hero:set_rotation(0,g.facing,0)
     local stiff=9+30*g.zoom
     c.x,c.y,c.z=damp(c.x,x,stiff,dt),damp(c.y,y,6+30*g.zoom,dt),damp(c.z,z,stiff,dt)
@@ -212,7 +215,7 @@ function C.camera(g,dt)
     local yaw,pitch=g.yaw,g.pitch+g.shot*g.opt.shake*.62
     local dist=3.12-1.42*g.zoom+.42*c.run-1.25*c.near*(1-g.zoom)
     local rx,rz=M.ground_move(1,0,yaw)
-    local offset=g.side*(.62-.13*g.zoom-.14*c.near*(1-g.zoom))
+    local offset=g.side*(.62-.13*g.zoom)
     local pivot=c.y+g.eye+.16-.12*c.run
     local cx,cy,cz=M.orbit(c.x+rx*offset,pivot,c.z+rz*offset,yaw,pitch,dist)
     local hit=maze.physics.sphere_cast(x,pivot,z,cx,cy,cz,.146,{ignore=g.player})

@@ -89,12 +89,13 @@ def water():
     """One level everywhere; the land decides where water is seen."""
     def surface(name, x, z, w, d, **fields):
         add(name, (x, WATER, z), Water=dict(size=[w, d], **fields))
-    surface("river", 0, 147, 560, 202, color=[92, 98, 78], clearness=.55, wave_height=.05, wave_length=5.5, wave_direction=70, ripples=.5, flow=[.35, 0], foam=.35, shore=.22, refraction=.5, roughness=.06)
+    # Only the river has waves that are more than ripples: each wave form costs up to 50,000 triangles.
+    surface("river", 0, 147, 560, 202, color=[92, 98, 78], clearness=.55, wave_height=.05, wave_length=5.5, wave_direction=70, ripples=.5, flow=[.35, 0], foam=.35, shore=.22, refraction=.5, roughness=.09)
     px, pz, pr, ps = POND
-    surface("pond", px, pz, pr * 2 + 5, ps * 2 + 5, color=[66, 82, 56], clearness=.6, wave_height=.008, wave_length=1.6, ripples=.22, foam=.0, shore=.2, refraction=.5, roughness=.04)
-    surface("canal", 4, -128, 38, 122, color=[84, 90, 66], clearness=.55, wave_height=.012, wave_length=2., ripples=.3, flow=[0, .12], foam=.1, shore=.2, refraction=.5, roughness=.05)
+    surface("pond", px, pz, pr * 2 + 5, ps * 2 + 5, color=[66, 82, 56], clearness=.6, wave_height=0., ripples=.24, foam=.0, shore=.2, refraction=.5, roughness=.04)
+    surface("canal", 4, -128, 38, 122, color=[84, 90, 66], clearness=.55, wave_height=0., ripples=.32, flow=[0, .12], foam=.1, shore=.2, refraction=.5, roughness=.05)
     lx, lz, lr, ls = LILY
-    surface("lily pond", lx - 3, lz - 2, lr * 2 + 12, ls * 2 + 12, color=[70, 84, 56], clearness=.6, wave_height=.004, wave_length=1.4, ripples=.15, foam=0., shore=.2, refraction=.5, roughness=.04)
+    surface("lily pond", lx - 3, lz - 2, lr * 2 + 12, ls * 2 + 12, color=[70, 84, 56], clearness=.6, wave_height=0., ripples=.16, foam=0., shore=.2, refraction=.5, roughness=.04)
     for i, (kind, x0, x1, z0, z1, _) in enumerate(FIELDS):
         if kind == "rice":
             surface(f"field {i}", (x0 + x1) / 2, (z0 + z1) / 2, x1 - x0 + 2, z1 - z0 + 2, color=[104, 100, 74], clearness=.4, wave_height=.0, wave_length=1.2, ripples=.12, foam=0., shore=.06, refraction=.3, roughness=.04)
@@ -193,9 +194,8 @@ def house(model, x, z, turn, w, d):
     part(0, -d / 2, w, .2, 3, FLOOR)
     part(0, .3, w + .8, d + 1.8, .18, 3.05, "roof")
     if model in ("school", "clinic", "station", "market"):           # daylight from the yard, which door and windows let in
-        for dz, tall, reach, strong in ((d / 2 - 1.1, 2.1, 6, 3.2), (d / 2 + 1.7, 2.3, 4.5, 1.3)):
-            a, b = turned(x, z, turn, .5, dz)
-            add("daylight", (a, tall, b), PointLight={"color": [222, 230, 236], "range": reach, "intensity": strong}, tags=["daylight"])
+        a, b = turned(x, z, turn, .5, d / 2 - 1.1)
+        add("daylight", (a, 1.95, b), PointLight={"color": [222, 230, 236], "range": 6, "intensity": 3.4}, tags=["daylight"])
     for s in (-1, 1):
         part(s * w / 2, 0, .2, d, 3, FLOOR)
         door = .98 if model not in ("hut", "home") else .55
@@ -272,7 +272,7 @@ def village():
         y, lean = seat(x, z, 0, 3.4, 2)
         prop("wreck", x, z, y, tilt=lean, distance=80)
         block(x, z, 4, 2.4, 1.36, -.1)
-    prop("book", 0, 1.72, FLOOR + .745, yaw=-6, name="register")
+    prop("book", 0, 1.72, FLOOR + .745, yaw=-6, scale=1.2, name="register")
     block(0, 1.72, .98, .68, .72, FLOOR)
     prop("medicine", -87, -58, .785)
     prop("letter", -9, 6, .785, yaw=24, name="letter")
@@ -344,6 +344,15 @@ def rooms():
     # Belongings of the people who wait: before the school, at the landing, in the station, before three houses
     for x, z, a, y in ((3.9, 3.95, 8, FLOOR), (-2.9, 4.1, -20, FLOOR), (-5.2, 7.4, 60, None), (-1.15, 50.5, 84, .12), (80.2, -152.6, 95, FLOOR), (87.6, -147.3, 172, FLOOR), (81.6, -147.2, 10, FLOOR), (-86.6, -148.4, 30, FLOOR)):
         prop("luggage", x, z, y, yaw=a, distance=60, scale=f(.92, 1.04), tint=[(255, 255, 255), (255, 214, 190), (214, 226, 255)][round(abs(x)) % 3])
+    # The market was left in a hurry, only a dog stayed.
+    for model, x, z, a, y in (("spilled", -87.2, -142.7, 35, None), ("umbrella_left", -93.2, -143.1, -140, None), ("stove", -87.8, -145.4, 200, None), ("dog", -92.5, -146.75, 78, FLOOR),
+                              ("spilled", -73.4, -142.6, -60, None), ("dog", -30.3, 13.6, -40, None), ("dog", 82.4, -147.2, 100, FLOOR)):
+        level, lean = (y, (0, 0)) if y is not None else seat(x, z, a, .9, .9)
+        prop(model, x, z, level, yaw=a, tilt=lean, distance=55)
+    add("smoke", (-87.8, float(height(-87.8, -145.4)) + .5, -145.4), tags=["smoke"], ParticleEmitter3D=dict(rate=6, max_particles=60, box=[.1, .05, .1], direction=[.1, 1, 0], speed=.5, speed_random=.4, spread=12,
+        lifetime=5, lifetime_random=.3, size_start=.1, size_end=1.1, size_random=.4, drag=.3, wind=[.6, .2, .2], color_start=[212, 212, 208, 70], color_end=[206, 208, 206, 0], fade_in=.1, spin=14, lit=True, softness=.5))
+    for x, z in ((-94.6, -143.8), (-82.6, -143.8), (-71.4, -143.8)):    # lamps that still burn on the tables of the stalls
+        lamp(x, z, float(height(x, z)) + .86, .62)
     n = 0                                                           # hens in the yards, ducks on the pond, moved by scripts/life.lua
     brown, white, dark = (214, 138, 84), (255, 250, 240), (112, 92, 84)
     for x, z in ((-13.2, 3.9), (15.2, 12.9), (13.3, 4.6), (-54.8, 4.4), (72.4, 4.8), (-86.4, -146.2), (-97.5, -146.4), (-98.4, -90.8), (81.5, -146), (-32.6, 16.4)):
@@ -524,8 +533,8 @@ def grow():
     carpet("turf", .86, turf, (6, 13), 30, (.8, 1.35), green=(.84, .08), shades=3)
     carpet("tall", 3.1, tall, (11, 26), 60, (.7, 1.25), green=(.74, .14))
     carpet("reeds", 1.9, reeds, (13, 30), 75, (.75, 1.25), lift=-.12, green=(.8, .12))
-    carpet("bush", 5.2, bushes, (13, 32), 80, (.7, 1.5), green=(.74, .1))
-    carpet("scrub", 6.1, bushes, (13, 32), 75, (.7, 1.35), green=(.74, .1))
+    carpet("bush", 5.2, bushes, (18, 34), 80, (.7, 1.5), green=(.74, .1))
+    carpet("scrub", 6.1, bushes, (18, 34), 75, (.7, 1.35), green=(.74, .1))
     carpet("taro", 3.4, lambda x, z: 0 if (k := info(x, z))["h"] < WATER - .05 or k["road"] < .7 or k["rice"] > .1 or k["clay"] > .3 or k["houses"] < .35 or k["feet"] < .4
            else (.4 if k["shore"] < 2.4 or 0.35 < k["houses"] < 1.3 else .16 * k["crown"]), (10, 24), 46, (.8, 1.5), green=(.8, .08))
     def under(x, z):

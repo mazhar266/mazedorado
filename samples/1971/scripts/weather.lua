@@ -15,12 +15,12 @@ local function sky(rain,sun,color,more)
 end
 local open=sky(.3,3.2,{255,234,204},{lamps=.62,exposure=.18,ambient=1.18,fog=.0074,light=.9,warm=.04,rich=1.03,tall=-41,turn=-132,top={118,140,160},edge={204,210,208},cover=.84,thick=.54,cloud={222,223,220}})
 local grey=sky(.62,1.8,{218,224,230},{exposure=.5,ambient=1.42,fog=.0092,warm=-.07,rich=.98,lamps=.74,cover=.96,thick=.7})
-local dark=sky(1,.95,{204,214,226},{exposure=.68,ambient=1.55,fog=.0112,light=1.2,warm=-.15,rich=.93,lamps=1.9,tall=-52,turn=-120,cover=1,thick=.86,cloud={186,197,207},top={100,116,132},edge={174,185,190}})
+local dark=sky(1,.95,{204,214,226},{contrast=1.14,exposure=.7,ambient=1.55,fog=.0112,light=1.2,warm=-.15,rich=.93,lamps=1.9,tall=-52,turn=-120,cover=1,thick=.86,cloud={186,197,207},top={100,116,132},edge={174,185,190}})
 local gold=sky(.08,5,{255,212,160},{exposure=-.26,ambient=1.28,light=.78,forward=.5,warm=.19,rich=1.08,contrast=1.04,gamma=evening,gain={1,.985,.95},lamps=1.9,tall=-15,turn=-112,
     cover=.66,thick=.5,cloud={228,210,192},top={118,140,166},edge={234,210,178},haze={190,190,182}})
 -- Dusk: only the sun and what it touches is orange; the shade stays cool, so that clothes and river keep their own colours.
-local dusk=sky(.03,4.4,{255,194,138},{exposure=-.02,ambient=1.28,fog=.0085,light=.75,forward=.5,warm=.17,rich=1.1,contrast=1.1,gamma=evening,gain={1,.975,.92},lamps=2.4,tall=-9.5,turn=-108,
-    cover=.6,thick=.55,cloud={220,192,172},top={104,126,162},edge={238,194,150},haze={188,184,180}})
+local dusk=sky(.03,4.1,{255,204,156},{exposure=-.02,ambient=1.28,fog=.0085,light=.75,forward=.5,warm=.17,rich=1.1,contrast=1.1,gamma=evening,gain={1,.975,.92},lamps=2.4,tall=-9.5,turn=-108,
+    cover=.6,thick=.55,cloud={224,203,192},top={98,126,170},edge={236,198,160},haze={174,180,190}})
 local dawn=sky(0,4,{255,206,150},{exposure=-.12,ambient=.8,fog=.0125,light=1,warm=.18,rich=1.06,contrast=1.04,lamps=1.6,tall=-11,turn=-206,cover=.62,thick=.45,cloud={232,210,190},top={116,140,166},edge={236,212,182},haze={190,186,178}})
 -- From one beat to the next it only grows darker until the bridge, and lighter from there on: one line through the story.
 local function between(a,b,k)
@@ -154,9 +154,9 @@ function W.update(g,dt)
     local x,y,z=g.camera:position()
     local roof=maze.physics.raycast(g.x,g.y+1,g.z,g.x,g.y+4,g.z,{ignore=g.player})
     g.inside=roof~=nil and roof.entity:name()=="roof"
-    -- The camera may still stand outside of the door; then the eye opens only part of the way, or the yard would turn white.
+    -- The camera may still stand outside of the door; then the eye opens a little less, or the yard would turn white.
     local above=g.inside and not g.film and maze.physics.raycast(x,y,z,x,y+4,z,{ignore=g.player})
-    local open_eye=above and (above.entity:name()=="roof" and 1 or .6) or g.inside and not g.film and .6 or 0
+    local open_eye=above and (above.entity:name()=="roof" and 1 or .85) or g.inside and not g.film and .85 or g.moment and g.moment.shade and .55 or 0
     g.adapted=M.approach(g.adapted or 0,open_eye,.08*.9)
     g.rain=M.clamp(s.rain+.22*math.sin(t*.091)*(s.rain>.2 and 1 or .2),0,1)
     g.storm:set_position(x,y+5,z)

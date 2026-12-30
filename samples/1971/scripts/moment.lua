@@ -73,6 +73,11 @@ function Moment.update(g,dt)
         end
     end
     if not m.x then stop(g) return end
+    -- A house in the shade behind the speaker fills the picture; there the eye opens, as it does in a room.
+    local d=math.max(N.distance(m.x,m.z,speaks.x,speaks.z),.1)
+    local dx,dz=(speaks.x-m.x)/d,(speaks.z-m.z)/d
+    m.shade=maze.physics.raycast(speaks.x+dx,g.y+1.9,speaks.z+dz,speaks.x+dx*13,g.y+1.9,speaks.z+dz*13,{ignore=g.player})~=nil
+    g.adapted=m.shade and .55 or 0
     m.u,m.h,m.v=speaks.x,(speaks.y or g.y)+(speaks==amina and 1.4 or 1.5),speaks.z
 end
 

@@ -4,6 +4,7 @@
 #include <array>
 #include <cmath>
 #include <initializer_list>
+#include <memory>
 #include <tuple>
 
 #include "demo_scene.hpp"
@@ -546,6 +547,137 @@ TEST_CASE("things that move leave no trail") {
 
 // 120 degrees per second at 60 pictures per second: 10 pixels per picture here. Posts before a wall, and a thing that
 // moves with the camera, as a rifle in the hands does.
+TEST_CASE("a body with joints that walks past leaves nothing behind and is not transparent") {
+    gpu::Device* d = device();
+    if (!d) return;
+    constexpr int kWide = 480, kHigh = 270;
+    // The body shines blue, the wall behind it has small spots of red and green: neither has anything of the other.
+    const auto shines = [](Vec3 light, int spots) {
+        return [=] {
+            MaterialData m = make_material({0, 0, 0}, 0, 1);
+            m.emissive = light;
+            if (spots > 0) {
+                m.uv_scale = {30, 30};
+                m.emissive_image.embedded =
+                    std::make_shared<const ImageData>(make_image(64, 64, ImageUsage::Color, [spots](int x, int y) {
+                        const bool one = (x / spots + y / spots) % 2 == 0;
+                        return one ? Color{255, 60, 0, 255} : Color{20, 255, 0, 255};
+                    }));
+            }
+            return Result<MaterialData>(m);
+        };
+    };
+    for (const auto& [upscaling, scale, levels] : {std::tuple{Upscaling3D::Simple, 1.0f, false},
+                                                   {Upscaling3D::Temporal, 1.0f, false},
+                                                   {Upscaling3D::Temporal, 0.67f, false},
+                                                   {Upscaling3D::Simple, 1.0f, true},
+                                                   {Upscaling3D::Temporal, 1.0f, true},
+                                                   {Upscaling3D::Temporal, 0.67f, true}}) {
+        CAPTURE(static_cast<int>(upscaling));
+        CAPTURE(scale);
+        CAPTURE(levels);
+        RenderSettings3D settings;
+        settings.upscaling = upscaling;
+        settings.render_scale = scale;
+        settings.bloom = 0;
+        settings.sharpness = 0;
+        settings.ambient_occlusion = false;
+        World world(*d, kWide, kHigh, settings);
+        world.material("wall", shines({0.6f, 0.6f, 0}, 16));
+        for (const char* id : {"body", "body_far"})
+            world.model(id, [&shines] {
+                ModelData m = bending_rod(1.8f, 0.5f);
+                m.materials = {shines({0, 0, 0.6f}, 0)().value()};
+                m.meshes[0].parts[0].material = 0;
+                return Result<ModelData>(m);
+            });
+        world.open_assets();
+        world.dark();
+        world.shape(MeshShape::Box, {0, 0, -9}, {30, 30, 0.1f}, "wall");
+        for (const char* id : {"body", "body_far"})
+            world.assets.load_now<ModelData>(AssetId(id));
+        world.look({}, {0, 0, -1}, 50);
+        const Entity body = world.add({0, 40, -5});
+        MeshRenderer mesh = model_renderer("body");
+        // Between two levels of detail both are drawn, each with a part of the pixels.
+        if (levels) {
+            mesh.lod_models = {AssetId("body_far")};
+            mesh.lod_distances = {5.35f, 0, 0};
+        }
+        world.registry.add(body, mesh);
+        std::vector<Mat4> pose(3);
+        world.node_matrices = [&](Entity) { return std::span<const Mat4>(pose); };
+        world.assets.wait_all();
+        world.draw(30);
+        const Picture empty = world.finished();
+        const auto step = [&](int i) {
+            const float t = static_cast<float>(i);
+            const Vec3 at{-1.2f + 0.035f * t, -0.9f, -5};
+            world.registry.get<Transform>(body).position = at;
+            world.registry.get<PreviousTransform>(body).value.position = at;
+            // It leans to and fro, and its upper half swings.
+            pose[1] = Mat4::rotation(Quat::from_euler({0, 0, 12 * std::sin(t * 0.13f)}));
+            pose[2] = pose[1] * Mat4::translation({0, 0.9f, 0}) *
+                      Mat4::rotation(Quat::from_euler({0, 0, 35 * std::sin(t * 0.21f)}));
+        };
+        for (int i = 0; i <= 40; ++i) {
+            step(i);
+            world.draw();
+        }
+        const Picture with = world.finished();
+        settings.anti_aliasing = AntiAliasing3D::None;
+        settings.render_scale = 1;
+        world.renderer->set_settings(settings);
+        // Where the body is now, and where it has been.
+        std::vector<bool> now, ever(static_cast<std::size_t>(kWide * kHigh));
+        for (int i = 0; i <= 40; ++i) {
+            step(i);
+            world.draw();
+            const Picture p = world.finished();
+            now.assign(ever.size(), false);
+            for (std::size_t k = 0; k < ever.size(); ++k) {
+                now[k] = p.pixels[k][2] > 0.3f;
+                ever[k] = ever[k] || now[k];
+            }
+        }
+        const Picture sharp = world.finished();
+        float shines_through = 0, inside_off = 0, behind = 0, wall_off = 0;
+        int inside = 0, outside = 0;
+        for (int y = 6; y < kHigh - 6; ++y) {
+            for (int x = 6; x < kWide - 6; ++x) {
+                int covered = 0, around = 0;
+                for (int j = -5; j <= 5; ++j)
+                    for (int i = -5; i <= 5; ++i) {
+                        const bool here = now[static_cast<std::size_t>((y + j) * kWide + x + i)];
+                        around += here;
+                        if (std::abs(i) <= 2 && std::abs(j) <= 2) covered += here;
+                    }
+                const std::size_t k = static_cast<std::size_t>(y * kWide + x);
+                const auto &p = with.pixels[k], &e = empty.pixels[k];
+                if (covered == 25) {
+                    ++inside;
+                    shines_through = std::max({shines_through, p[0], p[1]});
+                    inside_off = std::max(inside_off, std::abs(p[2] - sharp.pixels[k][2]));
+                } else if (around == 0 && ever[k]) {
+                    ++outside;
+                    behind = std::max(behind, p[2]);
+                    wall_off += (std::abs(p[0] - e[0]) + std::abs(p[1] - e[1])) * 0.5f;
+                }
+            }
+        }
+        wall_off /= static_cast<float>(std::max(outside, 1));
+        MESSAGE("upscaling ", static_cast<int>(upscaling), " scale ", scale, " levels ", levels,
+                ": wall seen through it ", shines_through, ", inside off by ", inside_off, " (", inside,
+                "), body left behind ", behind, ", wall off by ", wall_off, " (", outside, ")");
+        CHECK(inside > 1000);
+        CHECK(outside > 1000);
+        CHECK(shines_through < 0.03f);
+        CHECK(inside_off < 0.03f);
+        CHECK(behind < 0.03f);
+        CHECK(wall_off < 0.03f);
+    }
+}
+
 TEST_CASE("a fast turn leaves no trail, and what moves with the camera stays sharp") {
     gpu::Device* d = device();
     if (!d) return;

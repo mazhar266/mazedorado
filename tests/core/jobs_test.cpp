@@ -181,3 +181,35 @@ TEST_CASE("parallel_for does not run other jobs while it waits") {
         jobs.wait(handle);
     CHECK(others == 20);
 }
+
+TEST_CASE("many short loops while long jobs run, with loops inside of these") {
+    JobSystem jobs(3);
+    std::atomic<int> inside{0}, running{0};
+    std::vector<JobHandle> loading;
+    for (int i = 0; i < 12; ++i)
+        loading.push_back(jobs.submit([&] {
+            ++running;
+            for (int k = 0; k < 20; ++k)
+                jobs.parallel_for(16, 2, [&](std::size_t begin, std::size_t end) {
+                    for (std::size_t row = begin; row < end; ++row)
+                        jobs.parallel_for(
+                            5, 1, [&](std::size_t from, std::size_t to) { inside += static_cast<int>(to - from); });
+                });
+        }));
+    while (running == 0)
+        std::this_thread::yield();
+    int wrong = 0;
+    for (int k = 0; k < 3000; ++k) {
+        std::vector<int> seen(18, 0);  // is gone after each loop: no helper may come later
+        jobs.parallel_for(seen.size(), 2, [&seen](std::size_t begin, std::size_t end) {
+            for (std::size_t i = begin; i < end; ++i)
+                ++seen[i];
+        });
+        for (const int times : seen)
+            wrong += times == 1 ? 0 : 1;
+    }
+    CHECK(wrong == 0);
+    for (const JobHandle& handle : loading)
+        jobs.wait(handle);
+    CHECK(inside == 12 * 20 * 16 * 5);
+}

@@ -846,10 +846,79 @@ def poultry():
     finish("duck", m, cell=.04, floor=False)
 
 
+def haste():
+    """The market was left in a hurry: a basket that fell over, an open umbrella, a stove still warm. And a dog that stayed."""
+    m = Build(181)
+    k = Mesh()
+    k.rng = m.rng
+    basket(k, 0, 0, 0, .33, .24, (244, 226, 190))
+    m.merge(k, (-.2, .3, -.1), (74, 0, 8))
+    for i in range(16):                                              # the aubergines and limes roll away from it
+        a, d = m.rng.normal(0, .5), m.rng.uniform(.18, 1.25)
+        long = i % 3 > 0
+        ball(1, 1, material="paint", smooth_angle=100, color=np.array((98, 50, 110) if long else (166, 190, 66)) * m.rng.uniform(.85, 1.12), mesh=m,
+             at=(-.2 + math.sin(a) * d, .036 if long else .03, .02 + math.cos(a) * d), scale=(.095, .036, .036) if long else (.032, .03, .032))
+    m.merge(pillow(m.rng, .34, .035, .26, np.array([206, 96, 74.]), 0), (.62, .02, .1), (0, 34, 0))
+    finish("spilled", m, cell=.05)
+    m = Build(182)
+    k, n = Mesh(), 8
+    rim = [(.52 * math.cos(a), 0, .52 * math.sin(a)) for a in np.linspace(0, TAU, n + 1)]
+    for a, b in zip(rim, rim[1:]):                                   # eight cloths, hollow between their ribs
+        u, v = np.meshgrid(np.linspace(0, 1, 5), np.linspace(0, 1, 7))
+        flat = np.asarray(a) * (1 - u[..., None]) + np.asarray(b) * u[..., None]
+        q = flat * v[..., None]
+        q[..., 1] = .21 * (1 - v ** 2.1) - .035 * np.sin(u * math.pi) * v
+        for flip in (False, True):
+            k.grid("cloth_line", q, np.stack([u * .4, v * .52], -1), np.zeros((*u.shape, 3)) + (62, 60, 66), flip=flip)
+        k.merge(_rib(a), (0, 0, 0))
+    k.merge(_shaft(), (0, 0, 0))
+    m.merge(k, (0, .335, 0), (62, 0, 0))
+    finish("umbrella_left", m, cell=.05)
+    m = Build(183)
+    lathe([(.34, 0), (.33, .14), (.25, .24), (.17, .26), (.14, .2), (.13, .02)], 18, (0, 0, 0), material="plinth", color=(206, 178, 156), mesh=m, caps=False, uv=(2, 1), angle=60)
+    pot(m, 0, .235, 0, .2, "dark_clay", "hari")
+    for i in range(4):
+        m.round((-.03 + .03 * i, .05 + .02 * (i % 2), .22), (-.12 + .1 * i, .035, .72 + .05 * (i % 2)), .02, "wood", (176, 148, 120), sides=5, pieces=3)
+    m.bar((.12, .03, .07), (0, .06, .25), mat="lamp", shade=(210, 104, 48), jitter=.01)
+    m.bar((.3, .035, .22), (.62, .1, .1), (0, 20, 82), shade=(206, 176, 140), jitter=.004)      # a low stool on its side
+    for z in (-.07, .07):
+        m.bar((.02, .1, .2), (.68, .1, .1 + z), (0, 20, 82), shade=(190, 160, 126), jitter=.003)
+    finish("stove", m, cell=.05)
+    m = Build(184)                                                   # asleep, the head on its paws
+    coat, dark = np.array([204, 156, 102.]), np.array([120, 86, 62.])
+    tube(m, "paint", [(0, .1, .36), (0, .125, .26), (0, .135, .08), (0, .135, -.1), (0, .13, -.2), (0, .115, -.29)], [.03, .1, .112, .118, .092, .05], 14, coat, (.1, 1))
+    for q in (-1, 1):
+        m.merge(ball(1, 2, material="paint", color=coat * .96, smooth_angle=100, scale=(.05, .088, .125)), (q * .088, .09, .22), (-14, 0, q * 8))
+        tube(m, "paint", [(q * .125, .035, .3), (q * .14, .028, .2), (q * .142, .022, .06), (q * .14, .016, .02)], [.026, .024, .022, .012], 7, coat * .92, (.1, 1))
+        tube(m, "paint", [(q * .07, .12, -.13), (q * .078, .045, -.16), (q * .075, .028, -.3), (q * .062, .024, -.43), (q * .06, .018, -.47)], [.045, .032, .022, .024, .012], 8, coat * .97, (.1, 1))
+        m.merge(ball(1, 1, material="paint", color=dark, smooth_angle=90, scale=(.024, .045, .012)), (q * .052, .135, -.335), (-34, q * 22, q * 38))
+    m.merge(ball(1, 2, material="paint", color=coat, smooth_angle=100, scale=(.056, .052, .078)), (0, .096, -.38))
+    tube(m, "paint", [(0, .09, -.41), (0, .076, -.48), (0, .068, -.535)], [.04, .029, .02], 9, np.array([coat, coat * .8, dark]), (.1, 1))
+    m.merge(ball(1, 1, material="ink", color=(26, 22, 22), smooth_angle=90, scale=(.012, .01, .009)), (0, .078, -.553))
+    for q in (-1, 1):
+        m.bar((.004, .004, .024), (q * .041, .112, -.43), (0, q * 24, 0), "ink", (30, 24, 22), 0, 0)
+    tube(m, "paint", [(0, .1, .35), (.05, .05, .44), (.15, .026, .44), (.23, .024, .34), (.25, .024, .22)], [.026, .024, .024, .02, .008], 7, coat * .9, (.1, 1))
+    finish("dog", m, cell=.04)
+
+
+def _rib(end):
+    k = Mesh()
+    a = np.asarray(end, float)
+    tube(k, "iron", [(0, .208, 0), a * .5 + (0, .155, 0), a * 1.02 + (0, -.004, 0)], np.full(3, .0035), 4, (150, 146, 140), (.1, 1))
+    tube(k, "iron", [(0, -.03, 0), a * .5 + (0, .15, 0)], np.full(2, .003), 4, (150, 146, 140), (.1, 1))
+    return k
+
+
+def _shaft():
+    k = Mesh()
+    tube(k, "pole", [(0, .27, 0), (0, 0, 0), (0, -.44, 0), (.02, -.5, 0), (.07, -.505, 0), (.085, -.45, 0)], np.full(6, .009), 6, (206, 166, 120), (.1, 1))
+    return k
+
+
 def build(only=()):
     jobs = dict(stall=stall, bags=bags, fence=fence, crate=crate, papers=papers, boats=boats, jetty=jetty, nets=nets, track=track, truss=truss, signal=signal,
                 cart=cart, line=washing, wreck=wreck, tubewell=tubewell, haystack=haystack, bicycle=bicycle, trellis=trellis, ghat=ghat, small=small, egrets=egrets,
-                luggage=luggage, poultry=poultry)
+                luggage=luggage, poultry=poultry, haste=haste)
     for name, job in jobs.items():
         if not only or name in only:
             job()

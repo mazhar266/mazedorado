@@ -373,6 +373,11 @@
       "path": "models/dinghy.glb"
     },
     {
+      "id": "models/dog",
+      "type": "model",
+      "path": "models/dog.glb"
+    },
+    {
       "id": "models/drying",
       "type": "model",
       "path": "models/drying.glb"
@@ -1411,6 +1416,11 @@
       "path": "models/signal.glb"
     },
     {
+      "id": "models/spilled",
+      "type": "model",
+      "path": "models/spilled.glb"
+    },
+    {
       "id": "models/stall",
       "type": "model",
       "path": "models/stall.glb"
@@ -1436,6 +1446,11 @@
       "path": "models/stool.glb"
     },
     {
+      "id": "models/stove",
+      "type": "model",
+      "path": "models/stove.glb"
+    },
+    {
       "id": "models/track",
       "type": "model",
       "path": "models/track.glb"
@@ -1454,6 +1469,11 @@
       "id": "models/tubewell",
       "type": "model",
       "path": "models/tubewell.glb"
+    },
+    {
+      "id": "models/umbrella_left",
+      "type": "model",
+      "path": "models/umbrella_left.glb"
     },
     {
       "id": "models/wreck",

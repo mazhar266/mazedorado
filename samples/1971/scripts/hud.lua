@@ -33,12 +33,13 @@ local function film(g,d,t)
     d:box(d.w/2,bar/2-1,d.w+4,bar+2,{3,5,5},1)
     d:box(d.w/2,d.h-bar/2+1,d.w+4,bar+2,{3,5,5},1)
     if g.film=="arrival" then
-        d.fade=M.clamp(math.min(g.elapsed-1.2,7-g.elapsed),0,1)
+        d.fade=M.clamp(math.min(g.elapsed-1.2,(5.5-g.elapsed)*1.6),0,1)  -- gone before the cut
         if d.fade>0 then
             local x,y=d.w*.27,bar+(d.h-2*bar)*.3
+            d:shade(x,y+36,620,250,.5)
             d:label(x,y,t("শালুকদিয়া","Shalukdia"),46,d.ivory,"center",g.opt.lang==1 and "heavy" or "serif")
             d:picture(x,y+46,340,42,"ui_ornament",d.gold,5)
-            d:label(x,y+82,t("আগস্ট ১৯৭১","August 1971"),21,d.faint,"center","bold")
+            d:label(x,y+82,t("আগস্ট ১৯৭১","August 1971"),23,d.ivory,"center","bold")
         end
         d.fade=1
     end
@@ -174,7 +175,7 @@ function H.frame(g,d)
         d:prompt(640,g.line and g.opt.size>0 and 520 or 604,items)
     end
     -- Strength and breath, only while they matter
-    d.fade=show(g,"body",g.hp<99.5 or g.stamina<99 or g.threats>0,dt)
+    d.fade=show(g,"body",not close and (g.hp<99.5 or g.stamina<99 or g.threats>0),dt)
     if d.fade>0 and not open then
         d:pin(0,1)
         d:shade(128,668,330,64,.4)

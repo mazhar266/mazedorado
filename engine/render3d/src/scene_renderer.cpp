@@ -142,9 +142,14 @@ struct SceneRenderer3D::Impl {
     gpu::Texture sky_drawn_texture;
 
     std::array<gpu::Texture, 2> history;
+    // Only for temporal upscaling: what was uncovered since the last picture has nothing in the history.
+    std::array<gpu::Texture, 2> depths;
+    int depths_width = 0, depths_height = 0;
+    bool depths_valid = false;
     int history_width = 0, history_height = 0;
     bool history_valid = false;
     bool last_view_valid = false;  // previous_view_projection is that of the picture before this one
+    Vec3 last_position, last_forward;
     Float2 jitter;  // of this picture, in its pixels: what is at x is drawn at x + jitter
     float seconds = 0;  // of the game, since the last picture
     float history_exposure = 1;
@@ -187,6 +192,7 @@ struct SceneRenderer3D::Impl {
     Result<gpu::Pipeline> post_pipeline(const gpu::ShaderCode& fragment, int id, Format format);
     Result<void> make_samplers();
     Result<void> resize_history(int width, int height);
+    Result<void> resize_depths(int width, int height);
     Result<gpu::Texture> make_target(Format format, int width, int height, const char* name,
                                      TextureUsage more = TextureUsage::None);
     void release_pictures();
@@ -198,7 +204,8 @@ struct SceneRenderer3D::Impl {
                    gpu::BindGroup light_group);
     void fullscreen(PassContext& pass, const gpu::ShaderCode& fragment, int id, const PostPush& push,
                     gpu::Texture target, Format view_format, Rect area, gpu::Load load, gpu::Texture picture,
-                    gpu::Texture second = {}, gpu::Texture motion = {}, gpu::Texture depth = {});
+                    gpu::Texture second = {}, gpu::Texture motion = {}, gpu::Texture depth = {},
+                    gpu::Texture last_depth = {});
     CullView picture_cull;
     void draw_decals(PassContext& pass, GeometryPass kind, gpu::BindGroup light_group, gpu::Texture depth);
     void cull_field(gpu::CommandList& commands, const CullView& view, Field::Target target);
@@ -249,12 +256,12 @@ SceneRenderer3D::Impl::~Impl() {
 }
 
 void SceneRenderer3D::Impl::release_pictures() {
-    for (gpu::Texture* t : {&history[0], &history[1], &lit}) {
+    for (gpu::Texture* t : {&history[0], &history[1], &depths[0], &depths[1], &lit}) {
         if (*t) device.destroy(*t);
         *t = {};
     }
-    history_width = history_height = lit_width = lit_height = 0;
-    history_valid = false;
+    history_width = history_height = depths_width = depths_height = lit_width = lit_height = 0;
+    history_valid = depths_valid = false;
 }
 
 Result<gpu::Texture> SceneRenderer3D::Impl::make_target(Format format, int width, int height, const char* name,
@@ -313,12 +320,12 @@ Result<void> SceneRenderer3D::Impl::init() {
         !r)
         return r;
     if (Result<void> r =
-            layout(post_layout,
-                   {.push_constants = sizeof(PostPush),
-                    .groups = {{{binding(B::ConstantBuffer, 0), binding(B::ConstantBuffer, 1)}},
-                               {{binding(B::Texture, 0), binding(B::Texture, 1), binding(B::Texture, 2),
-                                 binding(B::Texture, 3), binding(B::StructuredBuffer, 4), binding(B::Sampler, 0)}}},
-                    .name = "post"});
+            layout(post_layout, {.push_constants = sizeof(PostPush),
+                                 .groups = {{{binding(B::ConstantBuffer, 0), binding(B::ConstantBuffer, 1)}},
+                                            {{binding(B::Texture, 0), binding(B::Texture, 1), binding(B::Texture, 2),
+                                              binding(B::Texture, 3), binding(B::StructuredBuffer, 4),
+                                              binding(B::Texture, 5), binding(B::Sampler, 0)}}},
+                                 .name = "post"});
         !r)
         return r;
     if (Result<void> r = layout(line_layout, {.push_constants = sizeof(Mat4), .groups = {}, .name = "lines"}); !r)
@@ -569,6 +576,31 @@ Result<void> SceneRenderer3D::Impl::resize_history(int width, int height) {
     return {};
 }
 
+// Without a size they are given back.
+Result<void> SceneRenderer3D::Impl::resize_depths(int width, int height) {
+    if (depths_width == width && depths_height == height) return {};
+    for (gpu::Texture& t : depths) {
+        if (t) device.destroy(t);
+        t = {};
+    }
+    depths_valid = false;
+    depths_width = depths_height = 0;
+    if (width == 0) return {};
+    for (gpu::Texture& t : depths) {
+        Result<gpu::Texture> made =
+            device.create_texture({.format = kDepth,
+                                   .width = width,
+                                   .height = height,
+                                   .usage = TextureUsage::DepthTarget | TextureUsage::ShaderRead,
+                                   .name = "depth"});
+        if (!made) return Error{made.error()};
+        t = made.value();
+    }
+    depths_width = width;
+    depths_height = height;
+    return {};
+}
+
 // --- pipelines -----------------------------------------------------------------------
 
 // `partly`: it dissolves. `wet`: this thing alone.
@@ -746,7 +778,7 @@ enum PostId { kTemporal, kUpscale, kBloomDown, kBloomUp, kShow, kEncode, kSmooth
 void SceneRenderer3D::Impl::fullscreen(PassContext& pass, const gpu::ShaderCode& fragment, int id, const PostPush& push,
                                        gpu::Texture target, Format view_format, Rect area, gpu::Load load,
                                        gpu::Texture picture, gpu::Texture second, gpu::Texture motion,
-                                       gpu::Texture depth) {
+                                       gpu::Texture depth, gpu::Texture last_depth) {
     const Result<gpu::Pipeline> pipeline = post_pipeline(fragment, id, view_format);
     const gpu::Texture white = resources.white();
     const std::array entries{BindGroupEntry::sampled(0, {.texture = picture}),
@@ -754,6 +786,7 @@ void SceneRenderer3D::Impl::fullscreen(PassContext& pass, const gpu::ShaderCode&
                              BindGroupEntry::sampled(2, {.texture = motion ? motion : white}),
                              BindGroupEntry::sampled(3, {.texture = depth ? depth : white}),
                              BindGroupEntry::structured(4, exposure_binding),
+                             BindGroupEntry::sampled(5, {.texture = last_depth ? last_depth : white}),
                              BindGroupEntry::sampling(0, smooth_sampler)};
     const std::array frame_entry{BindGroupEntry::constants(0, frame_binding),
                                  BindGroupEntry::constants(1, finish_binding)};
@@ -1159,6 +1192,19 @@ Result<void> SceneRenderer3D::Impl::draw(const Registry& registry, const View3D&
     if (Result<void> r = make_samplers(); !r) return r;
     if (Result<void> r = prepare_shadow_maps(); !r) return r;
     ExtractView extract_view = make_view(view, width, height);
+    // A cut to another place. Nobody turns by 30 degrees or moves by 4 metres from one picture to the next, and nothing of
+    // the last pictures is of use then.
+    const bool cut = last_view_valid &&
+                     (dot(extract_view.forward, last_forward) < 0.866f || length(view.position - last_position) > 4.0f);
+    last_position = view.position;
+    last_forward = extract_view.forward;
+    if (cut) {
+        fog.forget();
+        near_light.forget();
+        reflections.forget();
+        if (upscaling) history_valid = false;
+        if (upscaling || shutter > 0.0f) last_view_valid = false;
+    }
     scene = &extractor.extract(registry, extract_view, alpha, settings);
     water.collect(registry, extract_view, alpha, extractor.seconds(alpha), settings.reflections);
     if (!cover_map && !scene->cover.empty()) {
@@ -1223,6 +1269,7 @@ Result<void> SceneRenderer3D::Impl::draw(const Registry& registry, const View3D&
     } else {
         history_valid = false;
     }
+    if (Result<void> r = resize_depths(upscaling ? width : 0, upscaling ? height : 0); !r) return r;
     // What the scene asks for and the settings allow.
     const bool reflecting = environment.reflections > 0.0f && settings.reflections > 0;
     // Without its setting, `bounce_light` still gives the better ambient occlusion.
@@ -1404,7 +1451,8 @@ Result<void> SceneRenderer3D::Impl::draw(const Registry& registry, const View3D&
     }
 
     // Depth first, so that each pixel is lit only once.
-    const GraphTexture depth_id = picture(kDepth, width, height, "depth");
+    const GraphTexture depth_id =
+        upscaling ? graph.import("depth", depths[frame_number & 1], true) : picture(kDepth, width, height, "depth");
     GraphTexture motion_id;
     {
         auto pass = graph.add_pass("depth");
@@ -1660,6 +1708,10 @@ Result<void> SceneRenderer3D::Impl::draw(const Registry& registry, const View3D&
         push.first = history_valid ? 0 : 1;
         push.history_scale = extract_view.exposure / std::max(history_exposure, 1e-30f);
         push.jitter = jitter;
+        const bool knows_depth = upscaling && history_valid && depths_valid;
+        GraphTexture last_depth_id;
+        if (knows_depth) last_depth_id = graph.import("last depth", depths[1 - now]);
+        push.knows_depth = knows_depth ? 1 : 0;
         auto pass = graph.add_pass(upscaling ? "temporal upscaling" : "temporal anti-aliasing");
         pass.read(lit_id, State::ShaderReadGraphics)
             .read(motion_id, State::ShaderReadGraphics)
@@ -1667,11 +1719,13 @@ Result<void> SceneRenderer3D::Impl::draw(const Registry& registry, const View3D&
             .write(new_id, State::ColorTarget);
         const bool valid = history_valid;
         if (valid) pass.read(old_id, State::ShaderReadGraphics);
+        if (knows_depth) pass.read(last_depth_id, State::ShaderReadGraphics);
         pass.run([=, this](PassContext& p) {
             fullscreen(p, upscaling ? shaders::post::upscaleFragment : shaders::post::temporalFragment,
                        upscaling ? kUpscale : kTemporal, push, p.texture(new_id), kPicture,
                        {0, 0, push.size.x, push.size.y}, gpu::Load::Clear, p.texture(lit_id),
-                       valid ? p.texture(old_id) : gpu::Texture{}, p.texture(motion_id), p.texture(depth_id));
+                       valid ? p.texture(old_id) : gpu::Texture{}, p.texture(motion_id), p.texture(depth_id),
+                       knows_depth ? p.texture(last_depth_id) : gpu::Texture{});
         });
         current = new_id;
     }
@@ -1804,7 +1858,7 @@ Result<void> SceneRenderer3D::Impl::draw(const Registry& registry, const View3D&
         stats.passes = static_cast<int>(passes.size());
         result = pool.execute(graph, device, commands);
         stats.picture_memory = pool.memory() + fog.memory() + near_light.memory() + reflections.memory();
-        for (const gpu::Texture t : history)
+        for (const gpu::Texture t : {history[0], history[1], depths[0], depths[1]})
             stats.picture_memory += texture_bytes(device, t);
         stats.texture_memory = resources.texture_memory();
         stats.mesh_memory = resources.mesh_memory();
@@ -1828,6 +1882,7 @@ Result<void> SceneRenderer3D::Impl::draw(const Registry& registry, const View3D&
     near_light.finished(opening);
     reflections.finished(reflecting);
     history_valid = temporal;
+    depths_valid = upscaling;
     last_view_valid = true;
     seconds = 0;
     history_exposure = extract_view.exposure;

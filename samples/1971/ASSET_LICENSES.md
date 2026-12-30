@@ -79,10 +79,11 @@ The following groups are supplied with the sample under the repository's [GPL v3
 |---|---|
 | Lungi, sari, gamcha, veil, caps, belts, bag, hair, moustaches, rifle, carbine, umbrella and register of the people | [people.py](source/people.py) with [people_cloth.py](source/people_cloth.py) (cloth simulation), [people_wear.py](source/people_wear.py), [people_hair.py](source/people_hair.py) and [people_arms.py](source/people_arms.py). Original geometry and pictures. The weapons show the general form of their time and copy no maker's model or marks. |
 | Buildings (school, clinic, market, station, mosque, huts, homes, kitchen, shed) | [houses.py](source/houses.py). Original geometry with baked shade, on the surfaces above. |
-| Boats, jetty, track, bridge, signal, carts, stalls, tube well, bicycle, nets, haystack, jars and other things, egrets | [things.py](source/things.py). Original geometry. |
+| Boats, jetty, track, bridge, signal, carts, stalls, tube well, bicycle, nets, haystack, jars, luggage, fallen basket, umbrella, stove and other things, egrets, hens, ducks, dog | [things.py](source/things.py). Original geometry. |
 | Trees, palms, bamboo, banana, crops, grass, reeds, water plants (also `set_*`, `bank_*`) | [plants.py](source/plants.py). Original geometry, grown by a program, with the leaf pictures above. |
 | land, bank, materials and scene | [land.py](source/land.py), [layout.py](source/layout.py), [surfaces.py](source/surfaces.py), [build.py](source/build.py). Own heights, masks, seeded places. |
-| board, ledger, page, net, grain, limewash, weave, sign_*, track_cart, track_feet | [patterns.py](source/patterns.py). Original pictures; lettering in Noto. |
+| board, ledger, page, net, grain, limewash, weave, notice_*, drawings, sign_*, track_cart, track_feet | [patterns.py](source/patterns.py). Original pictures; lettering in Noto. The children's drawings and the notices are ours and name no real person. |
+| limewash_old | [patterns.py](source/patterns.py). Our stains and tints on the fine structure of worn_mossy_plasterwall, see above. |
 | chart, ui_* | [interface.py](source/interface.py). Original ink map on folded paper, key and pad symbols, ornament, shades. |
 | trees_far | Pictures of our own trees from several sides, drawn by [views.py](source/views.py). |
 | action, boat, cloth, hit, insects, mud, rain, report, river, select, splash, step, thunder, wind, wood | [Audio builder](source/audio.py). Original filtered noise, tones, envelopes, delays and Vorbis encoding. |

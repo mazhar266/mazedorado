@@ -172,8 +172,9 @@ struct PostPush {
     std::uint32_t first = 0, tone_mapping = 0;
     float sharpen = 0;
     Float2 offset = {};
-    float history_scale = 1, unused = 0;
-    Float2 jitter = {}, unused2 = {};
+    float history_scale = 1;
+    std::uint32_t knows_depth = 0;
+    Float2 jitter = {}, unused = {};
 };
 // The last look of the picture: `Finish` in post.slang.
 struct FinishConstants {

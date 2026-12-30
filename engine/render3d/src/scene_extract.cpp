@@ -433,6 +433,15 @@ void Extractor::place_items(const ExtractView& view, const Frustum& frustum, con
                 (r.level_start > 0.0f && away < r.level_start) || (r.level_end > 0.0f && away > r.level_end * 0.9f);
             if (mixes && !item.material->ground) item.flags |= kPartly;
         }
+        // Shadows that are kept are decided where the camera stood when they were made.
+        bool casts_there = true;
+        if (still_shadows_ > 0.0f) {
+            const Vec3 stands = draw.place >= 0 ? column3(item.world, 3) : column3(r.world, 3);
+            const float away = length(stands - still_camera_);
+            casts_there =
+                away >= r.level_start * 0.95f && (r.level_end <= 0.0f || away < r.level_end * 0.95f) &&
+                (mesh.draw_distance <= 0.0f || distance_to(item.bounds, still_camera_) <= mesh.draw_distance * reach_);
+        }
         const float draw_distance = mesh.draw_distance * reach_, fade_distance = mesh.fade_distance * reach_;
         if (draw_distance > 0.0f && fade_distance > 0.0f) {
             item.fade_end = draw_distance;
@@ -440,9 +449,9 @@ void Extractor::place_items(const ExtractView& view, const Frustum& frustum, con
             const float furthest = distance + 2.0f * length(item.bounds.half_size());
             if (furthest > draw_distance - fade_distance && !item.material->ground) item.flags |= kPartly;
         }
-        if (!shown || (draw_distance > 0.0f && distance > draw_distance)) {
-            item.casts = false;
-        } else {
+        const bool too_far = !shown || (draw_distance > 0.0f && distance > draw_distance);
+        if (still_shadows_ > 0.0f ? !casts_there : too_far) item.casts = false;
+        if (!too_far) {
             item.in_picture = frustum.intersects(item.bounds) &&
                               2.0f * length(item.bounds.half_size()) * detail >= settings.min_pixels;
         }
@@ -450,7 +459,7 @@ void Extractor::place_items(const ExtractView& view, const Frustum& frustum, con
         // at the border does not change back and forth.
         item.scale = largest_scale(item.world);
         const float scale = item.scale * detail;
-        if (item.material->full_mesh) continue;
+        if (item.material->cloth) continue;
         const std::vector<MeshLod>& lods = item.part->lods;
         const auto error = [&](std::size_t lod) { return lods[lod].error * scale; };
         std::size_t lod = r.known ? std::min<std::size_t>(past_lods_[past_item], lods.size() - 1) : 0;
@@ -501,7 +510,9 @@ void Extractor::feed_field(const Registry& registry) {
         const PreviousTransform* before = registry.try_get<PreviousTransform>(r.entity);
         if (!now || (before && !(*now == before->value))) continue;
         const std::span<const Item> items = std::span(scene_.items).subspan(r.first_item, count);
-        const bool solid = std::ranges::none_of(items, [](const Item& i) { return i.part && i.material->blend; });
+        const bool solid = std::ranges::none_of(items, [&](const Item& i) {
+            return i.part && (i.material->blend || (i.material->cloth && still_shadows_ > 0.0f));
+        });
         const bool any = std::ranges::any_of(items, [](const Item& i) { return i.part != nullptr; });
         if (solid && any)
             candidates_.push_back(
@@ -968,24 +979,30 @@ void Extractor::make_lists(Vec3 camera) {
             if (splits) {
                 const auto moving = std::ranges::stable_partition(list, [&](const Entry& entry) {
                     const Item& item = items[entry.item];
-                    return !item.moves && !(moves && item.material->wind);
+                    // Leaves move so little that their shadow may stand still; that of cloth would leave its foot.
+                    return !item.moves && !(moves && item.material->wind) && !item.material->cloth;
                 });
                 still = still_count[n - FirstMap] = list.size() - moving.size();
             }
-            for (std::size_t i = 0; i <= list.size(); ++i) {
-                if (splits && i == still) map.still_contents = map.contents | 1;  // never 0
-                if (i == list.size()) break;
-                const Entry& entry = list[i];
-                const Item& item = items[entry.item];
-                map.contents = mix(mix(map.contents, entry.key), item.world.m);
-                if (item.material->mask) map.contents = mix(map.contents, std::array{item.color.w});
-                if (moves && item.material->wind) map.contents = mix(map.contents, wind_time);
-                if (item.skin == kNoSkin) continue;
-                for (std::uint32_t row = 0; row < item.skin_rows; ++row) {
+            // Sums, because the order does not matter in a map, and it is another one when something comes to rest.
+            // What stands still counts without its level of detail, which is hardly seen in a shadow and changes often.
+            std::uint64_t all = map.contents, standing = map.contents;
+            for (std::size_t i = 0; i < list.size(); ++i) {
+                const Item& item = items[list[i].item];
+                std::uint64_t hash = mix(mix(0, list[i].key), item.world.m);
+                if (item.material->mask) hash = mix(hash, std::array{item.color.w});
+                if (moves && item.material->wind) hash = mix(hash, wind_time);
+                for (std::uint32_t row = 0; item.skin != kNoSkin && row < item.skin_rows; ++row) {
                     const Vec4& v = scene_.skin_rows[item.skin + row];
-                    map.contents = mix(map.contents, std::array{v.x, v.y, v.z, v.w});
+                    hash = mix(hash, std::array{v.x, v.y, v.z, v.w});
                 }
+                all += hash;
+                if (splits && i < still)
+                    standing +=
+                        mix(mix(mix(0, list[i].key & ~std::uint64_t{0xFF}), item.world.m), std::array{item.color.w});
             }
+            map.contents = all;
+            if (splits) map.still_contents = standing | 1;  // never 0
         }
     });
 
@@ -1008,14 +1025,15 @@ void Extractor::make_lists(Vec3 camera) {
         std::span<const Entry> list = entries[FirstMap + i];
         if (i < first_local) {
             StillMap& kept = still_maps_[i];
-            const bool again = kept.seen == map.still_contents;
+            const bool again = kept.seen == map.still_contents, was_calm = kept.same >= 3;
             kept.seen = map.still_contents;
+            kept.same = again ? kept.same + 1 : 0;
             if (map.unchanged) continue;
             if (map.still_contents != 0) {
-                // Drawn for keeping only when they are the same for the second time: in a flight that is never the case.
+                // While they change in every picture, as in a flight, they are not drawn for keeping.
                 if (kept.drawn == map.still_contents) {
                     map.still = ShadowMap::Still::Keep;
-                } else if (again) {
+                } else if (again || was_calm) {
                     map.still = ShadowMap::Still::Draw;
                     kept.drawn = map.still_contents;
                 }

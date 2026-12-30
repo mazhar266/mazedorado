@@ -7,7 +7,7 @@
   "occlusion_image": "images/people_hasan_head_packed",
   "roughness": 1,
   "normal_scale": 0.8,
-  "translucency": 0.6,
+  "translucency": 0.3,
   "translucency_image": "images/people_glow_data",
   "detail_normal_image": "images/people_pores_normal",
   "detail_uv_scale": [

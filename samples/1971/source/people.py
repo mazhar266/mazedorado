@@ -4,6 +4,7 @@ import sys
 import time
 from pathlib import Path
 import numpy as np
+import people_far
 import people_hair as hair
 import people_human as human
 import people_skin as skin
@@ -208,6 +209,8 @@ class Person:
             f = b.groups[group][0]
             used, at = np.unique(f, return_inverse=True)
             p = self.p[used] + [0, 0, .0028]
+            p = p * [.88, 1, 1] + [0, -.0022 * (row == 0), 0]  # the upper row shows a little below the lip
+            if row == 2: p = (p - p.min(0) * [0, 1, 0]) * [.92, .72, 1] + p.min(0) * [0, 1, 0] + [0, 0, .007]  # the tongue rests low and behind
             mid = p.mean(0)
             a = np.arctan2(p[:, 0] - mid[0], -(p[:, 2] - p[:, 2].max()))
             u = .5 + a / 2.6
@@ -304,6 +307,7 @@ class Person:
         up = np.array([0, -self.floor, 0])
         g.skeleton(s.names, s.parent, {k: v + up for k, v in s.head.items()}, {k: v + up for k, v in s.tail.items()})
         for q in self.parts: q.p = q.p + up
+        people_far.tuck([q for q in self.parts if q.material.endswith(("_skin", "_head"))], [q for q in self.parts if q.material.endswith("_clothes")], self.skeleton.index["head"])
         g.mesh(self.name, self.parts, skin=0)
         g.write(MODELS / f"people_{self.name}.glb")
         surface.person(MATERIALS, self.name, self.parts)
@@ -838,7 +842,6 @@ outfits = dict(fighter=fighter, comrade=comrade, soldier=soldier, farmer=farmer,
 def main(names):
     """`people.py` makes everything; `people.py rafiq amina` only these people again."""
     import people_arms
-    import people_far
     import people_moves
     if not names or not (IMAGES / "people_hair.png").exists():  # what all share
         hair.paint(IMAGES)

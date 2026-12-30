@@ -404,7 +404,7 @@ void Resources::rebuild(GpuMaterial& m, const MaterialData& data, bool fade) {
     m.rich = data.rich() && !m.ground;
     m.leaves = m.rich && data.kind == MaterialKind::Foliage;
     m.wind = data.wind != WindKind::None;
-    m.full_mesh = data.wind == WindKind::Cloth;
+    m.cloth = data.wind == WindKind::Cloth;
     // A tree moves its leaves by some decimetres; everything else can lie down flat.
     m.reach = data.wind == WindKind::None   ? 0.0f
               : data.wind == WindKind::Tree ? 0.3f + 0.12f * std::abs(data.wind_height)

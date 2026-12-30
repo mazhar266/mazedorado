@@ -221,17 +221,29 @@ TEST_CASE("still_shadows: kept shadows of still things give the same picture wit
     SUBCASE("chosen by the graphics card") { on_card = true; }
     // Two worlds with the same history; only one keeps shadows.
     std::array<std::unique_ptr<World>, 2> worlds;
-    std::array<Entity, 2> balls, boxes;
+    std::array<Entity, 2> balls, boxes, wheels;  // the wheels never stand still
     for (std::size_t w = 0; w < 2; ++w) {
         RenderSettings3D settings = plain_settings();
         settings.gpu_culling = on_card;
         settings.lod_pixels = 0;
         settings.still_shadows = w == 1 ? 1.0f : 0.0f;
-        worlds[w] = std::make_unique<World>(*d, 240, 135, settings);
+        worlds[w] = std::make_unique<World>(*d, 160, 90, settings);
         World& world = *worlds[w];
-        build_field(world, 1200);
+        world.material("cloth", [] {
+            MaterialData m = make_material({150, 40, 30, 255}, 0, 0.8f);
+            m.wind = WindKind::Cloth;
+            return Result<MaterialData>(m);
+        });
+        build_field(world, 300);  // enough equal ones for the lists of the graphics card
         balls[w] = world.shape(MeshShape::Sphere, {0, 1.5f, 8});
         boxes[w] = world.shape(MeshShape::Box, {2, 1.5f, 8});
+        wheels[w] = world.shape(MeshShape::Cylinder, {4, 1.5f, 8});
+        // Cloth swings far in the wind: its shadow must not stand still.
+        settings.wind_shadows = false;
+        world.renderer->set_settings(settings);
+        world.registry.add(world.registry.create(), Weather{.wind_speed = 9});
+        world.assets.load_now<MaterialData>(AssetId("cloth"));
+        world.shape(MeshShape::Box, {-2, 2, 9}, {1.5f, 1.5f, 0.1f}, "cloth");
         world.look({0, 4, 22}, {0, 0, 0});
     }
     const auto both = [&](const auto& change) {
@@ -241,20 +253,23 @@ TEST_CASE("still_shadows: kept shadows of still things give the same picture wit
     // Triangles, or draw calls where the graphics card alone knows the triangles.
     std::array<std::uint64_t, 2> work{};
     float largest = 0;
+    const auto put = [](World& world, Entity e, Vec3 position) {
+        world.registry.get<Transform>(e).position = position;
+        world.registry.get<PreviousTransform>(e).value.position = position;
+    };
+    int picture = 0;
     const auto run = [&](int pictures, const auto& change) {
-        for (int i = 0; i < pictures; ++i) {
+        for (int i = 0; i < pictures; ++i, ++picture) {
             both([&](World& world, std::size_t w) {
                 change(world, w, static_cast<float>(i) * 0.05f);
+                put(world, wheels[w], {4 + static_cast<float>(picture) * 0.01f, 1.5f, 8});
+                world.renderer->step(world.registry, 1.0f / 60);
                 world.draw();
                 const RenderStats3D& stats = world.renderer->stats();
                 work[w] += on_card ? static_cast<std::uint64_t>(stats.draw_calls) : stats.triangles;
             });
             largest = std::max(largest, difference(worlds[0]->lit(), worlds[1]->lit()));
         }
-    };
-    const auto put = [](World& world, Entity e, Vec3 position) {
-        world.registry.get<Transform>(e).position = position;
-        world.registry.get<PreviousTransform>(e).value.position = position;
     };
     const auto rolls = [&](World& world, std::size_t w, float t) { put(world, balls[w], {t, 1.5f, 8}); };
     run(20, rolls);

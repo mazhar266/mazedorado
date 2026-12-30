@@ -245,7 +245,7 @@ Result<void> Field::build() {
         CullGroup& group = groups.emplace_back();
         group.first_command = static_cast<std::uint32_t>(commands.size());
         group.lods = static_cast<std::uint32_t>(std::min(first.part->lods.size(), kMaxLods));
-        if (first.material->full_mesh) group.lods = 1;
+        if (first.material->cloth) group.lods = 1;
         group.first_place = places;
         group.room = static_cast<std::uint32_t>(end - begin);
         for (std::uint32_t l = 0; l < group.lods; ++l) {

@@ -63,21 +63,22 @@ def fewer_cards(s, share):
     return Shape(s.material, p, s.n, s.t, s.uv, s.w, s.color, s.tris[keep[card[s.tris[:, 0]]]])
 
 
-def uncovered(parts, reach=.035):
-    """Leaves out what lies close under another layer that moves in the same way, as the blouse under the sari. When both
-    have fewer points, the lower one would come through."""
-    p, n, w = (np.concatenate([getattr(s, k) for s in parts]) for k in "pnw")
-    first = np.cumsum([0] + [len(s.p) for s in parts])
-    tris = np.concatenate([s.tris + f for s, f in zip(parts, first)])
-    a, e, f = p[tris[:, 0]], p[tris[:, 1]] - p[tris[:, 0]], p[tris[:, 2]] - p[tris[:, 0]]
-    face, middle = np.cross(e, f), w[tris].mean(1)
-    low, high = p[tris][:, :, 1].min(1) - reach, p[tris][:, :, 1].max(1) + reach
-    under = np.zeros(len(p), bool)
-    order = np.argsort(p[:, 1])
-    for some in np.array_split(order, max(len(p) // 60, 1)):
+def covered(parts, reach, over=None, unlike=.8):
+    """For the corners of all parts: whether another surface that moves in the same way lies close above them, and how that
+    one follows the joints."""
+    over = parts if over is None else over
+    wide = max(s.w.shape[1] for s in [*parts, *over])
+    p, n = (np.concatenate([getattr(s, k) for s in parts]) for k in "pn")
+    q = np.concatenate([s.p for s in over])
+    w, v = (np.concatenate([np.pad(s.w, ((0, 0), (0, wide - s.w.shape[1]))) for s in some]) for some in (parts, over))
+    tris = np.concatenate([s.tris + f for s, f in zip(over, np.cumsum([0] + [len(s.p) for s in over]))])
+    a, e, f = q[tris[:, 0]], q[tris[:, 1]] - q[tris[:, 0]], q[tris[:, 2]] - q[tris[:, 0]]
+    face, middle = np.cross(e, f), v[tris].mean(1)
+    low, high = q[tris].min(1) - reach, q[tris].max(1) + reach
+    under, follow = np.zeros(len(p), bool), w.copy()
+    for some in np.array_split(np.argsort(p[:, 1]), max(len(p) // 60, 1)):
         o, d = p[some] + n[some] * .0012, n[some] * reach
-        box = o.min(0) - reach, o.max(0) + reach
-        near = np.flatnonzero((high >= o[:, 1].min()) & (low <= o[:, 1].max()) & (a[:, 0] > box[0][0] - .05) & (a[:, 0] < box[1][0] + .05))
+        near = np.flatnonzero((high >= o.min(0)).all(1) & (low <= o.max(0)).all(1))
         if not len(near): continue
         E, F, A = e[near][None], f[near][None], a[near][None]
         h = np.cross(d[:, None], F)
@@ -85,18 +86,52 @@ def uncovered(parts, reach=.035):
         det = np.where(np.abs(det) < 1e-14, 1e-14, det)
         s = o[:, None] - A
         u = (s * h).sum(-1) / det
-        q = np.cross(s, E)
-        v, t = (d[:, None] * q).sum(-1) / det, (F * q).sum(-1) / det
-        hit = (u >= -.01) & (v >= -.01) & (u + v <= 1.01) & (t > 0) & (t < 1) & ((face[near][None] * d[:, None]).sum(-1) > 0)
+        c = np.cross(s, E)
+        g, t = (d[:, None] * c).sum(-1) / det, (F * c).sum(-1) / det
+        hit = (u >= -.01) & (g >= -.01) & (u + g <= 1.01) & (t > 0) & (t < 1) & ((face[near][None] * d[:, None]).sum(-1) > 0)
         i, k = np.nonzero(hit)
-        same = np.abs(w[some[i]] - middle[near[k]]).sum(1) < .8
-        under[some[i[same]]] = True
-    # One row of triangles stays below the edge of the upper layer.
+        alike = np.abs(w[some[i]] - middle[near[k]]).sum(1) < unlike
+        i, k = i[alike], k[alike]
+        i, k = (x[np.argsort(-t[i, k])] for x in (i, k))  # the closest one last, so that it stays
+        under[some[i]] = True
+        share = np.stack([1 - u[i, k] - g[i, k], u[i, k], g[i, k]], 1).clip(0, 1)
+        follow[some[i]] = np.einsum("ij,ijk->ik", share / share.sum(1, keepdims=True), v[tris[near[k]]])
+    return under, follow
+
+
+def rings(parts, under, most):
+    """How many rows of points each corner is away from the next one that is not `under`."""
+    p, first = np.concatenate([s.p for s in parts]), np.cumsum([0] + [len(s.p) for s in parts])
     place = np.unique(np.round(p * 1e5), axis=0, return_inverse=True)[1].reshape(-1)
-    seen = np.zeros(place.max() + 1, bool)
-    seen[place[tris[(~under[tris]).any(1)]].reshape(-1)] = True
-    under = ~seen[place]
-    return [Shape(s.material, s.p, s.n, s.t, s.uv, s.w, s.color, s.tris[~under[s.tris + f].all(1)]) for s, f in zip(parts, first)]
+    tris = place[np.concatenate([s.tris + f for s, f in zip(parts, first)])]
+    row = np.full(place.max() + 1, most)
+    row[place[~under]] = 0
+    for _ in range(most):
+        least = row[tris].min(1) + 1
+        for k in range(3): np.minimum.at(row, tris[:, k], least)
+    return row[place]
+
+
+def uncovered(parts):
+    """Leaves out what lies below another layer, as the blouse under the sari. When both have fewer points, the lower one
+    would come through. One row of points stays below the edge of the upper layer."""
+    row, first = rings(parts, covered(parts, .035)[0], 2), np.cumsum([0] + [len(s.p) for s in parts])
+    return [Shape(s.material, s.p, s.n, s.t, s.uv, s.w, s.color, s.tris[~(row[s.tris + f] > 1).all(1)]) for s, f in zip(parts, first)]
+
+
+def tuck(skin, clothes, head, depth=(0, .0025, .005, .0075, .009, .010)):
+    """Skin below close cloth lies deeper the further it is from the hem, so that it stays inside in every pose, and
+    moves with the cloth. What is deeper than five rows goes, as nobody sees it. `head`: number of the joint of the head, where skin only sinks."""
+    under, follow = covered(skin, .032, clothes, 1.2)
+    row, first = rings(skin, under, len(depth) - 1), 0
+    for s in skin:
+        r, w = row[first:first + len(s.p)], follow[first:first + len(s.p)]
+        first += len(s.p)
+        face = s.w[:, head] > .5
+        part = np.where(face, 0, np.clip(r / 2, 0, 1))[:, None]
+        s.w = np.pad(s.w, ((0, 0), (0, w.shape[1] - s.w.shape[1]))) * (1 - part) + w * part
+        s.p = s.p - s.n * np.where(face, 0, np.array(depth)[r])[:, None]
+        s.tris = s.tris[~((r == len(depth) - 1) & ~face)[s.tris].all(1)]
 
 
 def simpler(parts, target, matters):

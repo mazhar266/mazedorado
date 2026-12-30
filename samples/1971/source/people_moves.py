@@ -335,21 +335,18 @@ class Moves:
         return m
 
     def vault(self):
-        """One hand on the wall, both legs over it."""
+        """A leap over the wall: the right leg goes first, the left one follows bent, the free hand keeps the balance."""
         a = self.take("jump-start", .1, .60)
         b = self.take("jump-air").still(0, 6, .15)
         m = a.then(b, .12).sample(21, .66)
         t = np.linspace(0, 1, m.count)
-        up = np.sin(np.pi * t)
-        at = m.figure.solve(m)
-        m.bend("hips", euler(-22, 0, -16), amount=up).bend("chest", euler(6, 0, 12), amount=up)
-        for s, o in (("l", (-.22, .32, -.22)), ("r", (.10, .30, -.02))):
-            hip = m.figure.solve(m)[f"thigh_{s}"]
-            goal = hip + np.array([o[0], -.52, o[2]])
-            m.reach(s, goal, amount=up * .9)
+        first, second = np.sin(np.pi * np.clip(t / .86, 0, 1)), np.sin(np.pi * np.clip((t - .06) / .94, 0, 1))
+        m.bend("hips", euler(-15, 10, 0), amount=first).bend("chest", euler(-5, -16, 0), amount=first).bend("head", euler(12, 6, 0), amount=first)
+        for s, o, amount, pole in (("r", (.02, -.50, -.40), first, (.12, .5, -1)), ("l", (-.13, -.36, .30), second, (-.55, -.45, -1))):
+            m.reach(s, m.figure.solve(m)[f"thigh_{s}"] + np.array(o), amount=np.clip(amount * 1.1, 0, 1), pole=pole)
         q = self.armed.hold(m, [(0, *PORT)], .7, left=[(0, 1), (.12, 0), (.45, 0), (.66, 1)])
-        side = q.figure.solve(q)["chest"] + [-.42, -.42, -.24]
-        q.reach("l", side, "arm", amount=up, pole=(-.6, -.3, .6))
+        side = q.figure.solve(q)["chest"] + [-.46, -.20, -.10]
+        q.reach("l", side, "arm", amount=second, pole=(-.6, -.6, .6))
         return q
 
     def swim(self):
@@ -360,7 +357,9 @@ class Moves:
         c = m.turns["chest"]
         m.turns["weapon"] = c @ (turn([0, 0, 1.], 32) @ turn([1., 0, 0], 90) @ turn([0, 0, 1.], 90))
         m.places["weapon"] = np.tile([.10, -.16, .175], (n, 1))
-        m.hips = m.hips - [0, m.hips[:, 1].mean() - .56, 0]
+        m.bend("hips", euler(9)).bend("neck", euler(7)).bend("head", euler(8))  # the legs lie deeper, the face looks over the water
+        # The game puts the origin .24 m below the surface: water up to the chin.
+        m.hips = m.hips - [0, m.figure.solve(m)["head"][:, 1].mean() - .28, 0]
         return m
 
     def people(self, woman=False):

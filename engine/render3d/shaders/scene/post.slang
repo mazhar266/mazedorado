@@ -7,6 +7,7 @@ Texture2D<float4> second : register(t1, space2);
 Texture2D<float2> motion : register(t2, space2);
 Texture2D<float> depth_picture : register(t3, space2);
 StructuredBuffer<float> exposure : register(t4, space2);  // see camera.slang
+Texture2D<float> last_depth : register(t5, space2);  // of the last picture, small like depth_picture
 SamplerState smooth_sampler : register(s0, space2);  // linear, clamp
 
 // The last look of the picture. Without changes `active` is 0.
@@ -34,9 +35,9 @@ struct Options {
     float sharpen;
     float2 offset;       // show: corner of the area in the target
     float history_scale; // temporal: exposure now / exposure then
-    float unused;
+    uint knows_depth;    // upscale: 1 if there is a `last_depth`
     float2 jitter;       // upscale: where this picture was taken inside of its pixels, in pixels
-    float2 unused2;
+    float2 unused;
 };
 [[vk::push_constant]] ConstantBuffer<Options> options : register(b0, space0);
 
@@ -53,16 +54,18 @@ float3 to_ycocg(float3 c) {
 }
 float3 from_ycocg(float3 c) { return float3(c.x + c.y - c.z, c.x + c.z, c.x - c.y - c.z); }
 
-// Catmull-Rom with 5 bilinear samples: sharper than one bilinear sample. `middle`: alpha of the one in the middle.
-float4 sample_history(float2 uv, out float middle) {
+// The last pictures at a place between their pixels, with 5 bilinear samples: sharper than one. `sharp`: 0.5 is the curve
+// of Catmull and Rom. More makes up for what is lost when a thing moves by parts of a pixel and is taken from there again
+// and again. `middle`: alpha of the sample in the middle.
+float4 sample_history(float2 uv, float sharp, out float middle) {
     float2 size = options.size.xy;
     float2 place = uv * size;
     float2 center = floor(place - 0.5) + 0.5;
     float2 f = place - center;
-    float2 w0 = f * (-0.5 + f * (1.0 - 0.5 * f));
-    float2 w1 = 1.0 + f * f * (-2.5 + 1.5 * f);
-    float2 w2 = f * (0.5 + f * (2.0 - 1.5 * f));
-    float2 w3 = f * f * (-0.5 + 0.5 * f);
+    float2 w0 = f * (-sharp + f * (2.0 * sharp - sharp * f));
+    float2 w1 = 1.0 + f * f * (sharp - 3.0 + (2.0 - sharp) * f);
+    float2 w2 = f * (sharp + f * (3.0 - 2.0 * sharp + (sharp - 2.0) * f));
+    float2 w3 = f * f * (-sharp + sharp * f);
     float2 w12 = w1 + w2;
     float2 at0 = (center - 1.0) / size, at3 = (center + 2.0) / size, at12 = (center + w2 / w12) / size;
     float4 center_sample = second.SampleLevel(smooth_sampler, at12, 0);
@@ -77,7 +80,7 @@ float4 sample_history(float2 uv, out float middle) {
 }
 float4 sample_history(float2 uv) {
     float middle;
-    return sample_history(uv, middle);
+    return sample_history(uv, 0.5, middle);
 }
 
 [shader("fragment")]
@@ -156,6 +159,25 @@ float2 motion_at(float2 uv, int2 pixel, out float depth) {
     return (now.xy / now.w - before.xy / before.w) * float2(0.5, -0.5);
 }
 
+// Metres in front of the camera. 0: the sky.
+float metres_of(float depth) { return frame.projection[2].w / max(depth + frame.projection[2].z, 1e-7); }
+// Whether something else was in front of this place in the last picture. Then its colours have to go, also when they
+// would fit: a leg in front of leaves is as dark as some of the leaves. `depth`: now, of the closest thing around.
+bool was_covered(float2 uv, float2 old_uv, float depth) {
+    if (options.knows_depth == 0 || frame.camera.w > 0.0) return false;
+    float metres = 1e6;
+    if (depth > 0.0) {
+        float4 world = mul(frame.inverse_view_projection, float4(uv.x * 2.0 - 1.0, 1.0 - uv.y * 2.0, depth, 1.0));
+        metres = mul(frame.previous_steady_view_projection, world / world.w).w;
+    }
+    // All four pixels there: half covered ones have a part of this place, and thin leaves come and go.
+    int2 corner = int2(floor(old_uv * frame.size.xy - 0.5)), limit = int2(frame.size.xy) - 1;
+    float furthest = 1.0;
+    for (int i = 0; i < 4; ++i)
+        furthest = min(furthest, last_depth.Load(int3(clamp(corner + int2(i & 1, i >> 1), 0, limit), 0)));
+    return furthest > 0.0 && metres_of(furthest) < metres * 0.9 - 0.05;
+}
+
 // Anti-aliasing and scaling at once: every picture has its samples at other places, and here they are put where they
 // belong in a picture of full size. Alpha remembers how much has been collected at a place, so that a new place takes
 // what is there and an old one stays calm, also with leaves and grass that are thinner than a pixel.
@@ -173,12 +195,15 @@ float4 upscaleFragment(Fullscreen v) : SV_Target {
     away_x /= scale.x;
     away_y /= scale.y;
     float3 own_x = exp(-3.5 * away_x * away_x), own_y = exp(-3.5 * away_y * away_y);
-    float3 mean = 0.0, squares = 0.0, sum = 0.0;
+    float3 mean = 0.0, squares = 0.0, sum = 0.0, low = 1.0, high = 0.0;
     float weight = 0.0, box_weight = 0.0, closest = 0.0;
     for (int y = -1; y <= 1; ++y) {
         for (int x = -1; x <= 1; ++x) {
             int2 at = pixel + int2(x, y);
-            float3 c = to_ycocg(squeeze(picture.Load(int3(clamp(at, 0, limit), 0)).rgb));
+            float3 c = squeeze(picture.Load(int3(clamp(at, 0, limit), 0)).rgb);
+            low = min(low, c);
+            high = max(high, c);
+            c = to_ycocg(c);
             float w = own_x[x + 1] * own_y[y + 1];
             sum += c * w;
             weight += w;
@@ -193,21 +218,28 @@ float4 upscaleFragment(Fullscreen v) : SV_Target {
     mean /= box_weight;
     float3 deviation = sqrt(max(squares / box_weight - mean * mean, 0.0));
     float share = clamp(closest, 0.02, 1.0);
-    if (options.first != 0) return float4(max(unsqueeze(from_ycocg(now)), 0.0), share);
 
     float depth;
     int2 middle = clamp(int2(v.uv * frame.size.xy), 0, int2(frame.size.xy) - 1);
     float2 moved = motion_at(v.uv, middle, depth);
     float2 old_uv = v.uv - moved;
-    if (any(old_uv < 0.0) || any(old_uv > 1.0)) return float4(max(unsqueeze(from_ycocg(now)), 0.0), share);
+    if (options.first != 0 || any(old_uv < 0.0) || any(old_uv > 1.0) || was_covered(v.uv, old_uv, depth)) {
+        // One picture alone has steps along its edges and single dots in hair. The pixels around make them soft.
+        return float4(max(unsqueeze(from_ycocg(lerp(mean, now, 0.4))), 0.0), share);
+    }
+    // What moves by parts of a pixel gets softer each time it is taken from the last picture. Then the memory is shorter,
+    // and the samples from it are sharper.
+    float2 way = frac(moved * options.size.xy);
+    way = 4.0 * way * (1.0 - way);
+    float between = max(way.x, way.y);
     float collected;
-    float4 before = sample_history(old_uv, collected);
-    collected = min(collected, 16.0);
+    float4 before = sample_history(old_uv, lerp(0.5, 0.75, between), collected);
     float3 history = to_ycocg(squeeze(before.rgb * options.history_scale));
     float speed = length(moved * options.size.xy);
     // Old light that does not fit to anything here is pulled towards what is here now. Where nothing moves and much has
-    // been collected, more is allowed: thin leaves are in one picture and not in the next.
-    float calm = saturate(collected / 12.0) * saturate(1.0 - speed * 2.0);
+    // been collected, more is allowed: thin leaves are in one picture and not in the next. Things that move collect less
+    // than that, so the places that they leave get no such permission.
+    float calm = saturate((collected - 6.0) / 3.0) * saturate(1.0 - speed * 2.0);
     float3 room = deviation * lerp(1.0, 2.5, calm) + 1e-4;
     float3 away = history - mean;
     float3 units = abs(away) / room;
@@ -216,7 +248,9 @@ float4 upscaleFragment(Fullscreen v) : SV_Target {
         history = mean + away / most;
         collected *= lerp(1.0, 0.4, saturate((most - 1.0) * 0.5));
     }
-    collected = min(collected, lerp(16.0, 5.0, saturate(speed * 0.3)));
+    // The limits above allow colours that are nowhere around, such as blue between red and green spots.
+    history = to_ycocg(clamp(from_ycocg(history), low - calm, high + calm));
+    collected = min(collected, min(lerp(16.0, 5.0, saturate(speed)), lerp(16.0, 4.0, between)));
     float3 result = lerp(history, now, share / (collected + share));
     return float4(max(unsqueeze(from_ycocg(result)), 0.0), collected + share);
 }

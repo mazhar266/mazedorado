@@ -7,8 +7,8 @@ local keys={"interact","focus","cover","prone","reload","swap","shoulder"}
 local settings={
     {quality="low",render_scale=.63,anti_aliasing="fast",upscaling="simple",texture_detail=.5,shadow_size=1024,shadow_cascades=2,shadow_distance=26,local_shadow_size=0,bloom=0,
         detail_distance=.5,volumetric_fog=0,reflections=0,contact_shadows=false,depth_of_field=0,motion_blur=false,ambient_occlusion=false},
-    {quality="medium",render_scale=.67,anti_aliasing="temporal",upscaling="temporal",texture_detail=.5,shadow_size=1024,shadow_cascades=2,shadow_distance=38,local_shadow_size=0,bloom=.038,
-        detail_distance=.72,volumetric_fog=1,reflections=1,contact_shadows=false,depth_of_field=1,motion_blur=false,ambient_occlusion=true},
+    {quality="medium",render_scale=.62,anti_aliasing="temporal",upscaling="temporal",texture_detail=.5,shadow_size=1024,shadow_cascades=2,shadow_distance=30,local_shadow_size=0,bloom=.038,
+        detail_distance=.62,volumetric_fog=1,reflections=1,contact_shadows=false,depth_of_field=1,motion_blur=false,ambient_occlusion=true},
     {quality="high",render_scale=.8,anti_aliasing="temporal",upscaling="temporal",texture_detail=1,shadow_size=1536,shadow_cascades=3,shadow_distance=56,local_shadow_size=1024,bloom=.05,
         detail_distance=1,volumetric_fog=2,reflections=2,contact_shadows=true,depth_of_field=2,motion_blur=true,ambient_occlusion=true},
     {quality="ultra",render_scale=1,anti_aliasing="temporal",upscaling="temporal",texture_detail=1,shadow_size=2048,shadow_cascades=4,shadow_distance=80,local_shadow_size=2048,bloom=.06,

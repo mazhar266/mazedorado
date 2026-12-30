@@ -213,6 +213,7 @@ private:
     struct StillMap {
         std::uint64_t seen = 0;  // still_contents of the last picture
         std::uint64_t drawn = 0;  // in the second texture
+        int same = 0;  // pictures in a row with the same `seen`
     };
     std::array<StillMap, kMaxCascades> still_maps_{};
     std::uint64_t frame_ = 1;

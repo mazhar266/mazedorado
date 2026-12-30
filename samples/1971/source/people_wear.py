@@ -725,11 +725,11 @@ def fitted(person, choose, shade, offset=.004, steps=10, scale=1., loosen=0.):
     q = smooth(q, t, steps, .5, rim)
     if loosen: q = q + normals(q, t) * loosen * (1 - rim)[:, None]
     g.p = push_out(q, person.body, offset, .06, 3)
-    g.w = smooth(g.w, t, 2, .4)
     e = np.nonzero(rim)[0]  # the hem lies on the skin, so that nobody looks in
     _, _, place, n, _ = person.body.find(g.p[e])
     g.p[e] = place + n * .0035
     g.p = push_out(smooth(g.p, t, 2, .5, rim), person.body, .0035, .06, 2)
+    g.w = person.body.take(person.w, *person.body.find(g.p)[:2])  # it follows exactly what lies below it
     inner = rim.copy()
     for _ in range(3): np.maximum.at(inner, t.ravel(), np.repeat(inner[t].max(1), 3))
     g.under = used[inner == 0]  # points of the body that nobody sees

@@ -57,7 +57,7 @@ struct GpuMaterial {
     bool leaves = false;  // rich, and nothing but a plant
     bool ground = false;  // has layers
     bool wind = false;    // moves in the wind
-    bool full_mesh = false;  // no simpler meshes: a flat sheet would become two triangles, which cannot have folds
+    bool cloth = false;  // no simpler meshes: a flat sheet would become two triangles, which cannot have folds
     float reach = 0;      // metres that the wind can move a vertex, for an object without scale
     std::weak_ptr<const MaterialData> source;
     std::vector<const ImageData*> images;  // that the group was made with
