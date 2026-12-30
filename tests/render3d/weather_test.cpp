@@ -210,6 +210,7 @@ TEST_CASE("puddles are level mirrors on flat ground that can hold them") {
             same += std::abs(a - b) < 0.02f;
             bright += b > a * 1.15f;
         }
+    MESSAGE("water on ", 100 * bright / all, " % of the ground, dry ", 100 * same / all, " %");
     CHECK(bright > all / 6);  // there is water
     CHECK(same > all / 8);    // and ground between it
 }

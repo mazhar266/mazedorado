@@ -40,12 +40,20 @@ float dither(float2 pixel, bool moving, float shift) {
     return gradient_noise(moving && shift >= 0.0 ? pixel + shift : pixel);
 }
 
-float hash_of(float2 p) { return frac(sin(dot(p, float2(127.1, 311.7))) * 43758.5453); }
+// 0 to 1 for a cell. Only whole numbers: the sine of a large number is another one on every graphics card, and then
+// puddles lie somewhere else.
+float hash_of(int2 cell, uint salt) {
+    uint h = uint(cell.x) * 374761393u + uint(cell.y) * 668265263u + salt * 2654435761u;
+    h = (h ^ (h >> 15)) * 2246822519u;
+    h = (h ^ (h >> 13)) * 3266489917u;
+    return float((h ^ (h >> 16)) & 0xFFFF) / 65535.0;
+}
 float value_noise(float2 p) {
-    float2 i = floor(p), f = p - i;
+    int2 cell = int2(floor(p));
+    float2 f = p - floor(p);
     f = f * f * (3.0 - 2.0 * f);
-    return lerp(lerp(hash_of(i), hash_of(i + float2(1, 0)), f.x),
-                lerp(hash_of(i + float2(0, 1)), hash_of(i + float2(1, 1)), f.x), f.y);
+    return lerp(lerp(hash_of(cell, 0), hash_of(cell + int2(1, 0), 0), f.x),
+                lerp(hash_of(cell + int2(0, 1), 0), hash_of(cell + int2(1, 1), 0), f.x), f.y);
 }
 
 // --- rain ---
@@ -59,11 +67,12 @@ float2 rain_rings(float2 place, float time, float amount) {
         float size = 0.55 - 0.12 * float(layer);
         float2 p = place / size + float2(17.3, 41.7) * float(layer);
         float2 cell = floor(p);
-        float start = hash_of(cell + 0.5 * float(layer));
+        float start = hash_of(int2(cell), layer);
         float beat = time * 1.15 + start;
         float number = floor(beat), age = beat - number;
-        float2 chance = float2(hash_of(cell + number * 0.37), hash_of(cell.yx + number * 0.71 + 3.1));
-        if (hash_of(chance * 91.7) > amount) continue;
+        uint drop = 3 + 9 * uint(number) + 3 * layer;
+        float2 chance = float2(hash_of(int2(cell), drop), hash_of(int2(cell), drop + 1));
+        if (hash_of(int2(cell), drop + 2) > amount) continue;
         float2 away = (p - cell - lerp(0.3, 0.7, chance)) * size;
         float distance = length(away), radius = age * 0.17;
         float inside = (distance - radius) * 110.0;

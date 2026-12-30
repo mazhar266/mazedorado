@@ -244,6 +244,12 @@ struct SolidVertex {
     [[vk::location(0)]] float3 position : ATTR0;
     [[vk::location(4)]] uint object : ATTR4;
 };
+// For the "Wind" versions without holes. Direct3D refuses a shader that names data it does not get, used or not.
+struct WindVertex {
+    [[vk::location(0)]] float3 position : ATTR0;
+    [[vk::location(2)]] uint color : ATTR2;
+    [[vk::location(4)]] uint object : ATTR4;
+};
 struct MaskVertex {
     [[vk::location(0)]] float3 position : ATTR0;
     [[vk::location(2)]] uint color : ATTR2;
@@ -285,7 +291,9 @@ DepthVarying depth_mask(MaskVertex v, float3 position) { return depth_mask_at(v,
 Blown blown_now(uint object, float3 position, uint color) {
     return blow(objects[object].world, position, color, weather.wind, weather.benders);
 }
-Placed place_blown(MaskVertex v) { return place_at(objects[v.object], blown_now(v.object, v.position, v.color).world); }
+Placed place_blown(uint object, float3 position, uint color) {
+    return place_at(objects[object], blown_now(object, position, color).world);
+}
 [shader("vertex")]
 float4 depthVertex(SolidVertex v) : SV_Position { return place(objects[v.object], v.position).clip; }
 [shader("vertex")]
@@ -299,9 +307,11 @@ DepthVarying depthMaskSkinnedVertex(MaskVertex v, [[vk::location(5)]] uint4 join
     return depth_mask(v, skinned(objects[v.object].skin, v.position, joints));
 }
 [shader("vertex")]
-float4 depthWindVertex(MaskVertex v) : SV_Position { return place_blown(v).clip; }
+float4 depthWindVertex(WindVertex v) : SV_Position { return place_blown(v.object, v.position, v.color).clip; }
 [shader("vertex")]
-DepthVarying depthMaskWindVertex(MaskVertex v) { return depth_mask_at(v, place_blown(v)); }
+DepthVarying depthMaskWindVertex(MaskVertex v) {
+    return depth_mask_at(v, place_blown(v.object, v.position, v.color));
+}
 
 bool is_empty(float4 uv, float2 alpha, float2 pixel, bool moving) {
     if (is_gone(alpha.y, pixel)) return true;
@@ -361,15 +371,18 @@ MotionMaskVarying moved_mask(MaskVertex v, float3 position, float3 previous) {
     return with_mask(moved(v.object, position, previous), v,
                      transform_rows(objects[v.object].world, float4(position, 1.0)));
 }
-float3 blown_before(MaskVertex v) {
-    return blow(objects[v.object].previous, v.position, v.color, weather.wind_before, weather.benders_before).world;
+MotionVarying moved_by_wind(Placed p, uint object, float3 position, uint color) {
+    Blown before = blow(objects[object].previous, position, color, weather.wind_before, weather.benders_before);
+    return moved_from(p, before.world);
 }
 [shader("vertex")]
-MotionVarying motionWindVertex(MaskVertex v) { return moved_from(place_blown(v), blown_before(v)); }
+MotionVarying motionWindVertex(WindVertex v) {
+    return moved_by_wind(place_blown(v.object, v.position, v.color), v.object, v.position, v.color);
+}
 [shader("vertex")]
 MotionMaskVarying motionMaskWindVertex(MaskVertex v) {
-    Placed p = place_blown(v);
-    return with_mask(moved_from(p, blown_before(v)), v, p.world);
+    Placed p = place_blown(v.object, v.position, v.color);
+    return with_mask(moved_by_wind(p, v.object, v.position, v.color), v, p.world);
 }
 [shader("vertex")]
 MotionVarying motionVertex(SolidVertex v) { return moved(v.object, v.position, v.position); }
