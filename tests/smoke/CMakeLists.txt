@@ -102,8 +102,9 @@ foreach(i RANGE ${last})
             set_tests_properties(replay_${game}_${name} PROPERTIES COST ${frames})
         endif()
         if(frames GREATER 20000)
-            # Minutes of play, in a debug build on a busy machine: 30 ms for each step instead of 10 minutes for all.
-            math(EXPR seconds "${frames} * 30 / 1000")
+            # Minutes of play, in a debug build on a busy machine: 60 ms for each step instead of 10 minutes for all.
+            # The slowest run so far needed 28 ms.
+            math(EXPR seconds "${frames} * 60 / 1000")
             set_tests_properties(replay_${game}_${name} PROPERTIES TIMEOUT ${seconds})
         endif()
     endif()

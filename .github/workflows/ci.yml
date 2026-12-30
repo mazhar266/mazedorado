@@ -61,7 +61,7 @@ jobs:
           name: pictures-${{ matrix.name }}
           path: |
             build/*/tests/**/data/**/*.png
-            build/*/tests/work/render3d/*.png
+            build/*/tests/work/render3d*/*.png
           if-no-files-found: ignore
       - name: Compiler cache statistics
         if: always()
