@@ -1,0 +1,1 @@
+[Repository](https://github.com/mazhar266/mazedorado) · [Releases](https://github.com/mazhar266/mazedorado/releases) · [Report a problem](https://github.com/mazhar266/mazedorado/issues) · [Troubleshooting](Troubleshooting)

@@ -68,7 +68,7 @@ endfunction()
 # maze_add_tests(<name> <library>)
 #
 # Test program maze_test_<name> from tests/<name>/, if that directory has sources.
-# It can also use the private headers and libraries of the tested library.
+# It can also use the private headers and libraries of the tested library. More arguments are passed to the program.
 function(maze_add_tests name library)
     set(directory "${CMAKE_CURRENT_SOURCE_DIR}/${name}")
     maze_glob(sources "${directory}")
@@ -91,7 +91,7 @@ function(maze_add_tests name library)
     # Files written with a relative path end up in the build directory.
     set(work "${CMAKE_CURRENT_BINARY_DIR}/work/${name}")
     file(MAKE_DIRECTORY "${work}")
-    add_test(NAME ${name} COMMAND ${target} WORKING_DIRECTORY "${work}")
+    add_test(NAME ${name} COMMAND ${target} ${ARGN} WORKING_DIRECTORY "${work}")
     set_tests_properties(${name} PROPERTIES
         TIMEOUT 300
         ENVIRONMENT "${maze_headless_environment}")

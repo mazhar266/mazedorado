@@ -161,6 +161,8 @@ On GitHub, a push with `[package]` in the commit message builds test packages fo
 - [Lua API](docs/lua-api.md)
 - [Roadmap](docs/plan.md)
 
+The [wiki](https://github.com/mazhar266/mazedorado/wiki) has the same pages in smaller parts, and an overview of all games. It is made from these files, see [wiki/README.md](wiki/README.md).
+
 ## Credits
 
 - Mazhar Ahmed
