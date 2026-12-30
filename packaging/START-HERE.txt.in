@@ -44,10 +44,10 @@ MAKE A GAME
 
 THE FIRST EVENING: TEST AND MEASURE
 -----------------------------------
-Automatic tests check the 3D part, but without real graphics cards. The goal
-is 60 frames per second in 1920 x 1080 on an NVIDIA RTX 3060. 1971 has more
-than twice that on an RTX 3060 Laptop. For other cards, and for a Mac with
-Apple silicon, every number helps.
+Automatic tests check the 3D part, but without real graphics cards. On an
+NVIDIA RTX 3060 Laptop, in 1920 x 1080, Warm by Nightfall has 435 frames per
+second and 1971 at least 140. For other cards, and for a Mac with Apple
+silicon, every number helps.
 
 1. Play 1971 for ten minutes. Then try, and note what happens:
    [ ] make the window larger and smaller with the mouse

@@ -6,7 +6,7 @@ Last updated: 30 December 2026.
 |---|---|---|
 | Mazedorado 1 | 2D engine in C++17, SDL2 and Lua | Done, branch `v1` |
 | Mazedorado 2 | General purpose **2D** engine | Released as [2.0.0](https://github.com/mazhar266/mazedorado/releases/tag/v2.0.0) on 30 December 2026. Branch `v2` |
-| Mazedorado 3 | General purpose **2D and 3D** engine. Extends version 2, does not replace it | All parts of 3.0 are written and tested on software drivers. *1971* runs at 140 to 171 pictures per second on an NVIDIA RTX 3060 Laptop. Branch `main` |
+| Mazedorado 3 | General purpose **2D and 3D** engine. Extends version 2, does not replace it | All parts of 3.0 are written and tested on software drivers. On an NVIDIA RTX 3060 Laptop, *Warm by Nightfall* runs at 435 pictures per second and *1971* at 140 to 171. Branch `main` |
 
 "General purpose" here means that one engine can make a shooter, a platformer, an RPG or a puzzle game **without changing C++ code**.
 
@@ -230,7 +230,7 @@ As of 30 December 2026. CI builds the engine and passes all tests on Linux, Wind
 | N8 | Partly met | `gpu_culling` gives the same picture as culling on the processor. A test with 100,000 objects can be started by hand | A measured gain on a real card; until then it is off by default |
 | N9 | Met | `tests/animation3d`: blending, mixes, overlays and events; particles in `tests/render3d`. Particles are calculated on the processor | |
 | N10 | Partly met | `tests/editor3d` makes, saves and plays a 3D level through the editor; the tests of 2D projects pass | A person making a 3D level with the mouse |
-| N11 | Partly met | Warm by Nightfall, without C++ of its own. A replay plays it from the title to the end. Packages for all three systems start it in CI | A measurement of this game on the RTX 3060 (the goal is 60 frames per second in 1920 x 1080; *1971* has more than twice that); a person who plays it to the end; the 3.0 tag |
+| N11 | Partly met | Warm by Nightfall, without C++ of its own. A replay plays it from the title to the end. Packages for all three systems start it in CI. On an RTX 3060 Laptop with Direct3D 12 the whole recorded game, 14,700 pictures in 1920 x 1080 on High, took 2.30 ms per picture on average, which is 435 per second; the goal was 60 | A person who plays it to the end; the 3.0 tag |
 
 N12 to N14 are not started; they belong to version 3.x.
 
@@ -240,9 +240,9 @@ What the review before the release candidate left for later, in this order:
 
 1. **Physics joints in 3D**: hinge, slider, fixed, spring; for doors, wheels and ropes.
 2. **Text and pictures that stand in the 3D world**, such as labels over heads. `"space": "world"` is reserved for them in 3D scenes.
-3. **Reflections of the surroundings.** Metal shows only the sky today.
-4. **Light that bounces**, and occlusion culling.
-5. **Root motion, inverse kinematics and additive animations.**
+3. **Reflections of what is outside of the picture.** Smooth surfaces mirror what the camera sees, and the sky.
+4. **Occlusion culling.** Light that bounces is done.
+5. **Root motion.** Inverse kinematics for feet and hands, and additive animations are done.
 6. **Navigation and paths** for 3D characters.
 7. **A memory limit for Lua** and a stop for slow library calls (also on the list after 2.0).
 8. **Export from the editor**: a button that makes a game folder with the player, the project, the licences and a launcher.
@@ -277,7 +277,7 @@ What the review before the release candidate left for later, in this order:
 | File versions | A file is version 2 only when it uses something new; version 2 names its dimension | Decided |
 | Vendor SDKs (DLSS, XeSS) | Not included: their terms have to be accepted by the person who publishes a game | Decided |
 | Licence | MIT, so that people can make closed games and sell them. Libraries must allow that too | Decided |
-| Reference PC for speed | NVIDIA RTX 3060: the sample game of 3.0 runs at 60 frames per second in 1920 x 1080 | Decided |
+| Reference PC for speed | NVIDIA RTX 3060: the sample game of 3.0 runs at 60 frames per second in 1920 x 1080 | Decided, and met on 30 December 2026 |
 | 3D rendering | Own renderer on NRI, shaders in Slang, compiled while the engine is built | Decided in N1 |
 | Graphics APIs | Vulkan on Linux, Direct3D 12 on Windows (Vulkan can be chosen), Vulkan through MoltenVK on macOS 13.3 and newer | Decided |
 | Results of recorded games | The same on all systems: no fused multiply-add in our code | Decided |

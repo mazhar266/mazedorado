@@ -28,7 +28,10 @@ The others: race against the clock over 2.4 kilometres in *Kadamati Rally*, jump
 - Models, materials and animations from glTF files
 - Physics and a character controller with Jolt
 - Sun, point and spot lights with shadows, sky and fog, HDR, bloom, ambient occlusion, temporal anti-aliasing
-- Blended skeletal animations, particles
+- Reflections, light that bounces, light in fog, depth of field and motion blur, with settings for slow and fast computers
+- Weather, wet surfaces, water, and plants and cloth in the wind
+- Blended skeletal animations; feet, hands, heads and eyes that reach or follow their place; faces, swinging hair and cloth
+- Particles
 - Levels of detail, instancing, and culling on the processor or on the graphics card
 - Vulkan on Linux, Direct3D 12 or Vulkan on Windows, Metal through MoltenVK on macOS
 - 2D sprites, shapes and text on top, for menus and scores
@@ -37,7 +40,7 @@ The others: race against the clock over 2.4 kilometres in *Kadamati Rally*, jump
 
 **Projects of version 2 run unchanged** in version 3 and stay 2D. [Version 1](https://github.com/mazhar266/mazedorado/tree/v1) is separate code on the `v1` branch.
 
-3.0 is new. The 3D part passes its tests on all three systems, but those run on computers without a graphics card. On a real one, an NVIDIA RTX 3060 Laptop with Direct3D 12, *1971* runs at 140 to 171 pictures per second in 1920 × 1080; see [the benchmark](samples/1971/BENCHMARK.md). The [roadmap](docs/plan.md#status-1) says what is proven and what is not.
+3.0 is new. The 3D part passes its tests on all three systems, but those run on computers without a graphics card. On a real one, an NVIDIA RTX 3060 Laptop with Direct3D 12, *Warm by Nightfall* runs at 435 pictures per second in 1920 × 1080 and *1971* at 140 to 171; see [the benchmark](samples/1971/BENCHMARK.md) of *1971*. The [roadmap](docs/plan.md#status-1) says what is proven and what is not.
 
 ## Start with a package
 
