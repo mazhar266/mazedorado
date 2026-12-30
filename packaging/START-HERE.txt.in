@@ -9,22 +9,24 @@ this folder together and start the programs in it.
 
 PLAY
 ----
-Warm by Nightfall is a 3D adventure.
+1971: The Last Ferry is a 3D adventure in a Bengali village in August 1971.
+Bring three families to the last boat, in 10 to 15 minutes. It starts in
+Bangla: press L for English, then Enter.
 
-  Keys      W A S D walk, mouse looks, Space jumps, E takes and uses,
-            F or the left button breathes warm air, Escape pauses
+  Keys      W A S D walk, mouse looks, Shift runs, Space jumps, E interacts,
+            F shows the way, Tab shows the map, Escape pauses
   Gamepad   plug it in at any time
   Screen    Alt+Enter or F11 switches full screen on and off
+  Graphics  under Settings. Medium is the default; try High on a strong card
+
+In Warm by Nightfall you carry the fire through a mountain village. W A S D
+walk, Space jumps, E takes and uses, F or the left button breathes warm air.
 
 In Kadamati Rally, W A S D or the arrow keys drive, Space is
 the handbrake, R puts the car back on the road, C changes the camera.
 
 Run @player_command@ samples/skyhop to play Skyhop. Move with W A S D or
 the arrow keys. Press Space to jump and again in midair to double jump.
-
-In 1971: The Last Ferry, press L for English and Enter to start. W A S D
-move, F shows the way and E interacts. Choose the graphics under Settings;
-Medium is the default. samples/1971/BENCHMARK.md tells how to measure it.
 
 The other five games are 2D. The keys of all nine are in samples/README.md.
 
@@ -43,10 +45,11 @@ MAKE A GAME
 THE FIRST EVENING: TEST AND MEASURE
 -----------------------------------
 Automatic tests check the 3D part, but without real graphics cards. The goal
-is 60 frames per second in 1920 x 1080 on an NVIDIA RTX 3060. For a Mac with
-Apple silicon there is no goal yet: every number helps.
+is 60 frames per second in 1920 x 1080 on an NVIDIA RTX 3060. 1971 has more
+than twice that on an RTX 3060 Laptop. For other cards, and for a Mac with
+Apple silicon, every number helps.
 
-1. Play Warm by Nightfall for ten minutes. Then try, and note what happens:
+1. Play 1971 for ten minutes. Then try, and note what happens:
    [ ] make the window larger and smaller with the mouse
    [ ] minimise the window and bring it back
    [ ] switch to another program and back while the mouse turns the camera
@@ -54,11 +57,12 @@ Apple silicon there is no goal yet: every number helps.
    [ ] pull the gamepad out and plug it in again
 2. Close other programs and start the benchmark:
       @benchmark_command@
-   It plays the whole game by itself three times: without a window, the same
-   with "gpu_culling" (the graphics card decides what is drawn), and in full
-   screen. This takes up to 15 minutes, on a slow computer longer. Your
-   saved game is not touched.
-3. Open the 3D game in the editor, press Play, stop it, and move something
+   It plays all of Warm by Nightfall by itself three times: without a window,
+   the same with "gpu_culling" (the graphics card decides what is drawn), and
+   in full screen. This takes up to 15 minutes, on a slow computer longer.
+   Your saved game is not touched. samples/1971/BENCHMARK.md tells how to
+   measure 1971.
+3. Open 1971 in the editor, press Play, stop it, and move something
    with the mouse.
 4. Send back: the folder "benchmark-results", the file log.txt (its place is
    below), your notes from step 1, and the names of your graphics card, its
@@ -67,9 +71,10 @@ Apple silicon there is no goal yet: every number helps.
 
 WHEN SOMETHING GOES WRONG
 -------------------------
-A message on the screen gives the reason, and the log of the game says more. For
-Warm by Nightfall it is
+A message on the screen gives the reason, and the log of the game says more.
+For 1971 it is
    @log_file@
+The other games have folders of their own beside it.
 
 @trouble@
 - To test only the graphics card, run maze_gpu_demo. It shows a turning

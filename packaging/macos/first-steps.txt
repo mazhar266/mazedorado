@@ -9,13 +9,13 @@ space, drop this folder on the window, press Enter.
 
 Then double click in this folder. A window of Terminal opens too: leave it.
 
-   Play the 3D game        play-warm-by-nightfall.command
-   Drive the 3D rally      play-kadamati-rally.command
    Play 1971               play-1971.command
+   Drive the 3D rally      play-kadamati-rally.command
+   Play Warm by Nightfall  play-warm-by-nightfall.command
    Start the editor        editor.command
 
 For commands, type cd and a space in Terminal, drop this folder on it, press
 Enter. Then:
 
-   Open the 3D game        ./editor.command samples/warm-by-nightfall
+   Open 1971 in the editor ./editor.command samples/1971
    Play another game       ./maze_player samples/platformer

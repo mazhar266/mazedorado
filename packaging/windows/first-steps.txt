@@ -4,11 +4,11 @@ graphics card (NVIDIA, AMD or Intel).
 Unpack the whole ZIP file first (right click, "Extract All..."). Then double
 click in this folder:
 
-   Play the 3D game        play-warm-by-nightfall.bat
-   Drive the 3D rally      play-kadamati-rally.bat
    Play 1971               play-1971.bat
+   Drive the 3D rally      play-kadamati-rally.bat
+   Play Warm by Nightfall  play-warm-by-nightfall.bat
    Start the editor        editor.bat
-   Open the 3D game        drop the folder samples\warm-by-nightfall
+   Open 1971               drop the folder samples\1971
    in the editor           on editor.bat
 
 The programs are not signed. If Windows "protected your PC", click "More

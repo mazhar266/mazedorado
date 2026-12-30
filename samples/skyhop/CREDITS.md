@@ -1,6 +1,6 @@
 # Skyhop · Sunbell Ridge
 
-The movement, collectibles and bell objective take inspiration from [Pip’s Skyhop](https://pips-skyhop.netlify.app/). The course, pilot, props, interface and sound effects were made for this Mazedorado sample.
+The movement, collectibles and bell objective take inspiration from [Pip’s Skyhop](https://pips-skyhop.netlify.app/). The course, pilot, props, interface and sound effects were made for this Mazedorado sample by Mazhar Ahmed with ChatGPT. The sample has the [GNU General Public License, version 3](LICENSE).
 
 ## Sources
 

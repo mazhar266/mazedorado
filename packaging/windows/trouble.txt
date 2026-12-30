@@ -2,11 +2,11 @@
   graphics card, then restart the computer. If that does not help, use Vulkan
   instead of Direct3D 12. Type both lines in the command window:
      set MAZE_GPU_BACKEND=vulkan
-     play-warm-by-nightfall.bat
+     play-1971.bat
 - Two graphics cards, and the wrong one is used. In the command window:
      set MAZE_GPU_ADAPTER=NVIDIA
-     play-warm-by-nightfall.bat
+     play-1971.bat
 - Wrong colours or flickering: add the Windows feature "Graphics Tools", type
   these two lines, and send log.txt:
      set MAZE_GPU_VALIDATION=1
-     play-warm-by-nightfall.bat
+     play-1971.bat
