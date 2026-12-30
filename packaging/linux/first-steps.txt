@@ -4,9 +4,9 @@ from NVIDIA ("Additional Drivers" in Ubuntu), not "nouveau".
 
 Open a terminal in this folder:
 
-   Play the 3D game        ./play-warm-by-nightfall.sh
-   Drive the 3D rally      ./play-kadamati-rally.sh
    Play 1971               ./play-1971.sh
-   Open it in the editor   ./editor.sh samples/warm-by-nightfall
+   Drive the 3D rally      ./play-kadamati-rally.sh
+   Play Warm by Nightfall  ./play-warm-by-nightfall.sh
+   Open 1971 in the editor ./editor.sh samples/1971
    Start the editor        ./editor.sh
    Play another game       ./maze_player samples/platformer

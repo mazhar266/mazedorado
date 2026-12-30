@@ -1,6 +1,8 @@
 Mazedorado is a general purpose 2D and 3D game engine in C++20 with Lua, for Linux, Windows and macOS. A game is a folder with data files and Lua scripts. The engine knows nothing about the rules of a game, so nobody has to change C++ to make one.
 
-![Warm by Nightfall, a 3D sample game](images/warm-by-nightfall.png)
+![1971, a 3D sample game: Rafiq meets the teacher Amina in front of the village school](images/1971.jpg)
+
+*[1971: The Last Ferry](1971-The-Last-Ferry)* is one of the nine [sample games](Sample-Games): in a Bengali village in August 1971, Rafiq helps the teacher Amina reunite three families and bring them to the last boat.
 
 ## Where to start
 
@@ -55,4 +57,4 @@ Run the game with `maze_player my-game`, or open it with `maze_editor my-game`. 
 
 ## State of the project
 
-Version 3 is on the branch `main`. Automatic tests build it and play its sample games on Linux, Windows and macOS. The computers of those tests have no graphics card, so little is proven about speed; the [roadmap](Roadmap) says for each part what is proven and what is not. [Versions and branches](Versions-and-Branches) explains the older versions.
+Version 3 is on the branch `main`. Automatic tests build it and play its sample games on Linux, Windows and macOS. The computers of those tests have no graphics card. On a real one, an NVIDIA RTX 3060 Laptop, 1971 runs at 140 to 171 pictures per second in 1920 × 1080. The [roadmap](Roadmap) says for each part what is proven and what is not. [Versions and branches](Versions-and-Branches) explains the older versions.

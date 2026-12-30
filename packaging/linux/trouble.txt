@@ -2,10 +2,10 @@
   restart the computer. "vulkaninfo --summary" (package vulkan-tools) must
   show your card.
 - Two graphics cards, and the wrong one is used:
-     MAZE_GPU_ADAPTER=NVIDIA ./play-warm-by-nightfall.sh
+     MAZE_GPU_ADAPTER=NVIDIA ./play-1971.sh
 - No window, or a broken one, on a Wayland desktop:
-     SDL_VIDEODRIVER=x11 ./play-warm-by-nightfall.sh
+     SDL_VIDEODRIVER=x11 ./play-1971.sh
 - "GLIBC not found": this Linux is too old for the package.
 - Wrong colours or flickering: install "vulkan-validationlayers", run this,
   and send log.txt:
-     MAZE_GPU_VALIDATION=1 ./play-warm-by-nightfall.sh
+     MAZE_GPU_VALIDATION=1 ./play-1971.sh

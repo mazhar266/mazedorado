@@ -37,7 +37,7 @@ The others: race against the clock over 2.4 kilometres in *Kadamati Rally*, jump
 
 **Projects of version 2 run unchanged** in version 3 and stay 2D. [Version 1](https://github.com/mazhar266/mazedorado/tree/v1) is separate code on the `v1` branch.
 
-3.0 is new: the 3D part passes its tests on all three systems, but those run on computers without a graphics card. The [roadmap](docs/plan.md#status-1) says what is proven and what is not.
+3.0 is new. The 3D part passes its tests on all three systems, but those run on computers without a graphics card. On a real one, an NVIDIA RTX 3060 Laptop with Direct3D 12, *1971* runs at 140 to 171 pictures per second in 1920 × 1080; see [the benchmark](samples/1971/BENCHMARK.md). The [roadmap](docs/plan.md#status-1) says what is proven and what is not.
 
 ## Start with a package
 
