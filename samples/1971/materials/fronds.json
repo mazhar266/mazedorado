@@ -1,0 +1,28 @@
+{
+  "version": 1,
+  "base_color": [
+    255,
+    255,
+    255
+  ],
+  "roughness": 0.5,
+  "metallic": 0.0,
+  "base_color_image": "images/fronds",
+  "normal_image": "images/fronds_normal",
+  "normal_scale": 1.0,
+  "kind": "foliage",
+  "alpha_mode": "mask",
+  "alpha_cutoff": 0.4,
+  "double_sided": true,
+  "translucency": 0.5,
+  "scatter_color": [
+    196,
+    226,
+    96
+  ],
+  "porosity": 0,
+  "wind": "tree",
+  "wind_data": "alpha",
+  "wind_height": 10,
+  "wind_strength": 1.0
+}

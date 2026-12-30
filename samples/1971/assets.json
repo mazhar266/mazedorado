@@ -7,6 +7,11 @@
       "path": "scenes/shalukdia.json"
     },
     {
+      "id": "scripts/body",
+      "type": "script",
+      "path": "scripts/body.lua"
+    },
+    {
       "id": "scripts/cast",
       "type": "script",
       "path": "scripts/cast.lua"
@@ -32,6 +37,11 @@
       "path": "scripts/hud.lua"
     },
     {
+      "id": "scripts/life",
+      "type": "script",
+      "path": "scripts/life.lua"
+    },
+    {
       "id": "scripts/menu",
       "type": "script",
       "path": "scripts/menu.lua"
@@ -40,6 +50,11 @@
       "id": "scripts/mission",
       "type": "script",
       "path": "scripts/mission.lua"
+    },
+    {
+      "id": "scripts/moment",
+      "type": "script",
+      "path": "scripts/moment.lua"
     },
     {
       "id": "scripts/navigation",
@@ -72,11 +87,6 @@
       "path": "scripts/weather.lua"
     },
     {
-      "id": "models/amina",
-      "type": "model",
-      "path": "models/amina.glb"
-    },
-    {
       "id": "models/bags",
       "type": "model",
       "path": "models/bags.glb"
@@ -84,12 +94,166 @@
     {
       "id": "models/bamboo",
       "type": "model",
-      "path": "models/bamboo.glb"
+      "path": "models/bamboo.glb",
+      "options": {
+        "simplify": false
+      }
+    },
+    {
+      "id": "models/bamboo_far",
+      "type": "model",
+      "path": "models/bamboo_far.glb",
+      "options": {
+        "simplify": false
+      }
+    },
+    {
+      "id": "models/bamboo_mid",
+      "type": "model",
+      "path": "models/bamboo_mid.glb",
+      "options": {
+        "simplify": false
+      }
     },
     {
       "id": "models/banana",
       "type": "model",
-      "path": "models/banana.glb"
+      "path": "models/banana.glb",
+      "options": {
+        "simplify": false
+      }
+    },
+    {
+      "id": "models/banana_far",
+      "type": "model",
+      "path": "models/banana_far.glb",
+      "options": {
+        "simplify": false
+      }
+    },
+    {
+      "id": "models/banana_mid",
+      "type": "model",
+      "path": "models/banana_mid.glb",
+      "options": {
+        "simplify": false
+      }
+    },
+    {
+      "id": "models/bank",
+      "type": "model",
+      "path": "models/bank.glb"
+    },
+    {
+      "id": "models/bank_bamboo_far",
+      "type": "model",
+      "path": "models/bank_bamboo_far.glb",
+      "options": {
+        "simplify": false
+      }
+    },
+    {
+      "id": "models/bank_banana_far",
+      "type": "model",
+      "path": "models/bank_banana_far.glb",
+      "options": {
+        "simplify": false
+      }
+    },
+    {
+      "id": "models/bank_betel_far",
+      "type": "model",
+      "path": "models/bank_betel_far.glb",
+      "options": {
+        "simplify": false
+      }
+    },
+    {
+      "id": "models/bank_coconut_b_far",
+      "type": "model",
+      "path": "models/bank_coconut_b_far.glb",
+      "options": {
+        "simplify": false
+      }
+    },
+    {
+      "id": "models/bank_coconut_far",
+      "type": "model",
+      "path": "models/bank_coconut_far.glb",
+      "options": {
+        "simplify": false
+      }
+    },
+    {
+      "id": "models/bank_jackfruit_far",
+      "type": "model",
+      "path": "models/bank_jackfruit_far.glb",
+      "options": {
+        "simplify": false
+      }
+    },
+    {
+      "id": "models/bank_mango_b_far",
+      "type": "model",
+      "path": "models/bank_mango_b_far.glb",
+      "options": {
+        "simplify": false
+      }
+    },
+    {
+      "id": "models/bank_mango_far",
+      "type": "model",
+      "path": "models/bank_mango_far.glb",
+      "options": {
+        "simplify": false
+      }
+    },
+    {
+      "id": "models/bank_raintree_far",
+      "type": "model",
+      "path": "models/bank_raintree_far.glb",
+      "options": {
+        "simplify": false
+      }
+    },
+    {
+      "id": "models/basket_lid",
+      "type": "model",
+      "path": "models/basket_lid.glb"
+    },
+    {
+      "id": "models/basket_wide",
+      "type": "model",
+      "path": "models/basket_wide.glb"
+    },
+    {
+      "id": "models/betel",
+      "type": "model",
+      "path": "models/betel.glb",
+      "options": {
+        "simplify": false
+      }
+    },
+    {
+      "id": "models/betel_far",
+      "type": "model",
+      "path": "models/betel_far.glb",
+      "options": {
+        "simplify": false
+      }
+    },
+    {
+      "id": "models/betel_mid",
+      "type": "model",
+      "path": "models/betel_mid.glb",
+      "options": {
+        "simplify": false
+      }
+    },
+    {
+      "id": "models/bicycle",
+      "type": "model",
+      "path": "models/bicycle.glb"
     },
     {
       "id": "models/boat",
@@ -102,9 +266,14 @@
       "path": "models/book.glb"
     },
     {
-      "id": "models/carbine",
+      "id": "models/bowl",
       "type": "model",
-      "path": "models/carbine.glb"
+      "path": "models/bowl.glb"
+    },
+    {
+      "id": "models/brass_pot",
+      "type": "model",
+      "path": "models/brass_pot.glb"
     },
     {
       "id": "models/cart",
@@ -112,9 +281,62 @@
       "path": "models/cart.glb"
     },
     {
+      "id": "models/chopping",
+      "type": "model",
+      "path": "models/chopping.glb"
+    },
+    {
       "id": "models/clinic",
       "type": "model",
       "path": "models/clinic.glb"
+    },
+    {
+      "id": "models/coconut",
+      "type": "model",
+      "path": "models/coconut.glb",
+      "options": {
+        "simplify": false
+      }
+    },
+    {
+      "id": "models/coconut_b",
+      "type": "model",
+      "path": "models/coconut_b.glb",
+      "options": {
+        "simplify": false
+      }
+    },
+    {
+      "id": "models/coconut_b_far",
+      "type": "model",
+      "path": "models/coconut_b_far.glb",
+      "options": {
+        "simplify": false
+      }
+    },
+    {
+      "id": "models/coconut_b_mid",
+      "type": "model",
+      "path": "models/coconut_b_mid.glb",
+      "options": {
+        "simplify": false
+      }
+    },
+    {
+      "id": "models/coconut_far",
+      "type": "model",
+      "path": "models/coconut_far.glb",
+      "options": {
+        "simplify": false
+      }
+    },
+    {
+      "id": "models/coconut_mid",
+      "type": "model",
+      "path": "models/coconut_mid.glb",
+      "options": {
+        "simplify": false
+      }
     },
     {
       "id": "models/crate",
@@ -122,9 +344,68 @@
       "path": "models/crate.glb"
     },
     {
-      "id": "models/farmer",
+      "id": "models/date",
       "type": "model",
-      "path": "models/farmer.glb"
+      "path": "models/date.glb",
+      "options": {
+        "simplify": false
+      }
+    },
+    {
+      "id": "models/date_far",
+      "type": "model",
+      "path": "models/date_far.glb",
+      "options": {
+        "simplify": false
+      }
+    },
+    {
+      "id": "models/date_mid",
+      "type": "model",
+      "path": "models/date_mid.glb",
+      "options": {
+        "simplify": false
+      }
+    },
+    {
+      "id": "models/dinghy",
+      "type": "model",
+      "path": "models/dinghy.glb"
+    },
+    {
+      "id": "models/dog",
+      "type": "model",
+      "path": "models/dog.glb"
+    },
+    {
+      "id": "models/drying",
+      "type": "model",
+      "path": "models/drying.glb"
+    },
+    {
+      "id": "models/duck",
+      "type": "model",
+      "path": "models/duck.glb"
+    },
+    {
+      "id": "models/egret",
+      "type": "model",
+      "path": "models/egret.glb"
+    },
+    {
+      "id": "models/egret_body",
+      "type": "model",
+      "path": "models/egret_body.glb"
+    },
+    {
+      "id": "models/egret_left",
+      "type": "model",
+      "path": "models/egret_left.glb"
+    },
+    {
+      "id": "models/egret_right",
+      "type": "model",
+      "path": "models/egret_right.glb"
     },
     {
       "id": "models/fence",
@@ -132,14 +413,29 @@
       "path": "models/fence.glb"
     },
     {
-      "id": "models/grass",
+      "id": "models/floor",
       "type": "model",
-      "path": "models/grass.glb"
+      "path": "models/floor.glb"
     },
     {
-      "id": "models/hasan",
+      "id": "models/ghat",
       "type": "model",
-      "path": "models/hasan.glb"
+      "path": "models/ghat.glb"
+    },
+    {
+      "id": "models/haystack",
+      "type": "model",
+      "path": "models/haystack.glb"
+    },
+    {
+      "id": "models/hen",
+      "type": "model",
+      "path": "models/hen.glb"
+    },
+    {
+      "id": "models/hen_legs",
+      "type": "model",
+      "path": "models/hen_legs.glb"
     },
     {
       "id": "models/home",
@@ -147,9 +443,48 @@
       "path": "models/home.glb"
     },
     {
+      "id": "models/home_b",
+      "type": "model",
+      "path": "models/home_b.glb"
+    },
+    {
       "id": "models/hut",
       "type": "model",
       "path": "models/hut.glb"
+    },
+    {
+      "id": "models/hut_b",
+      "type": "model",
+      "path": "models/hut_b.glb"
+    },
+    {
+      "id": "models/jackfruit",
+      "type": "model",
+      "path": "models/jackfruit.glb",
+      "options": {
+        "simplify": false
+      }
+    },
+    {
+      "id": "models/jackfruit_far",
+      "type": "model",
+      "path": "models/jackfruit_far.glb",
+      "options": {
+        "simplify": false
+      }
+    },
+    {
+      "id": "models/jackfruit_mid",
+      "type": "model",
+      "path": "models/jackfruit_mid.glb",
+      "options": {
+        "simplify": false
+      }
+    },
+    {
+      "id": "models/jars",
+      "type": "model",
+      "path": "models/jars.glb"
     },
     {
       "id": "models/jetty",
@@ -157,9 +492,9 @@
       "path": "models/jetty.glb"
     },
     {
-      "id": "models/jute",
+      "id": "models/kitchen",
       "type": "model",
-      "path": "models/jute.glb"
+      "path": "models/kitchen.glb"
     },
     {
       "id": "models/land",
@@ -172,24 +507,72 @@
       "path": "models/lantern.glb"
     },
     {
+      "id": "models/letter",
+      "type": "model",
+      "path": "models/letter.glb"
+    },
+    {
       "id": "models/line",
       "type": "model",
       "path": "models/line.glb"
     },
     {
+      "id": "models/luggage",
+      "type": "model",
+      "path": "models/luggage.glb"
+    },
+    {
       "id": "models/mango",
       "type": "model",
-      "path": "models/mango.glb"
+      "path": "models/mango.glb",
+      "options": {
+        "simplify": false
+      }
+    },
+    {
+      "id": "models/mango_b",
+      "type": "model",
+      "path": "models/mango_b.glb",
+      "options": {
+        "simplify": false
+      }
+    },
+    {
+      "id": "models/mango_b_far",
+      "type": "model",
+      "path": "models/mango_b_far.glb",
+      "options": {
+        "simplify": false
+      }
+    },
+    {
+      "id": "models/mango_b_mid",
+      "type": "model",
+      "path": "models/mango_b_mid.glb",
+      "options": {
+        "simplify": false
+      }
+    },
+    {
+      "id": "models/mango_far",
+      "type": "model",
+      "path": "models/mango_far.glb",
+      "options": {
+        "simplify": false
+      }
+    },
+    {
+      "id": "models/mango_mid",
+      "type": "model",
+      "path": "models/mango_mid.glb",
+      "options": {
+        "simplify": false
+      }
     },
     {
       "id": "models/market",
       "type": "model",
       "path": "models/market.glb"
-    },
-    {
-      "id": "models/medic",
-      "type": "model",
-      "path": "models/medic.glb"
     },
     {
       "id": "models/medicine",
@@ -202,39 +585,292 @@
       "path": "models/mosque.glb"
     },
     {
-      "id": "models/paddy",
+      "id": "models/nets",
       "type": "model",
-      "path": "models/paddy.glb"
+      "path": "models/nets.glb"
     },
     {
-      "id": "models/palm",
+      "id": "models/people_amina",
       "type": "model",
-      "path": "models/palm.glb"
+      "path": "models/people_amina.glb"
     },
     {
-      "id": "models/paths",
+      "id": "models/people_amina_far",
       "type": "model",
-      "path": "models/paths.glb"
+      "path": "models/people_amina_far.glb"
     },
     {
-      "id": "models/patrol",
+      "id": "models/people_amina_mid",
       "type": "model",
-      "path": "models/patrol.glb"
+      "path": "models/people_amina_mid.glb"
     },
     {
-      "id": "models/porter",
+      "id": "models/people_boy",
       "type": "model",
-      "path": "models/porter.glb"
+      "path": "models/people_boy.glb"
     },
     {
-      "id": "models/rafiq",
+      "id": "models/people_boy_far",
       "type": "model",
-      "path": "models/rafiq.glb"
+      "path": "models/people_boy_far.glb"
     },
     {
-      "id": "models/river",
+      "id": "models/people_boy_mid",
       "type": "model",
-      "path": "models/river.glb"
+      "path": "models/people_boy_mid.glb"
+    },
+    {
+      "id": "models/people_carbine",
+      "type": "model",
+      "path": "models/people_carbine.glb"
+    },
+    {
+      "id": "models/people_elder",
+      "type": "model",
+      "path": "models/people_elder.glb"
+    },
+    {
+      "id": "models/people_elder_far",
+      "type": "model",
+      "path": "models/people_elder_far.glb"
+    },
+    {
+      "id": "models/people_elder_mid",
+      "type": "model",
+      "path": "models/people_elder_mid.glb"
+    },
+    {
+      "id": "models/people_farmer",
+      "type": "model",
+      "path": "models/people_farmer.glb"
+    },
+    {
+      "id": "models/people_farmer_far",
+      "type": "model",
+      "path": "models/people_farmer_far.glb"
+    },
+    {
+      "id": "models/people_farmer_mid",
+      "type": "model",
+      "path": "models/people_farmer_mid.glb"
+    },
+    {
+      "id": "models/people_hasan",
+      "type": "model",
+      "path": "models/people_hasan.glb"
+    },
+    {
+      "id": "models/people_hasan_far",
+      "type": "model",
+      "path": "models/people_hasan_far.glb"
+    },
+    {
+      "id": "models/people_hasan_mid",
+      "type": "model",
+      "path": "models/people_hasan_mid.glb"
+    },
+    {
+      "id": "models/people_medic",
+      "type": "model",
+      "path": "models/people_medic.glb"
+    },
+    {
+      "id": "models/people_medic_far",
+      "type": "model",
+      "path": "models/people_medic_far.glb"
+    },
+    {
+      "id": "models/people_medic_mid",
+      "type": "model",
+      "path": "models/people_medic_mid.glb"
+    },
+    {
+      "id": "models/people_mother",
+      "type": "model",
+      "path": "models/people_mother.glb"
+    },
+    {
+      "id": "models/people_mother_far",
+      "type": "model",
+      "path": "models/people_mother_far.glb"
+    },
+    {
+      "id": "models/people_mother_mid",
+      "type": "model",
+      "path": "models/people_mother_mid.glb"
+    },
+    {
+      "id": "models/people_motion",
+      "type": "model",
+      "path": "models/people_motion.glb"
+    },
+    {
+      "id": "models/people_motion_rifle",
+      "type": "model",
+      "path": "models/people_motion_rifle.glb"
+    },
+    {
+      "id": "models/people_motion_sari",
+      "type": "model",
+      "path": "models/people_motion_sari.glb"
+    },
+    {
+      "id": "models/people_patrol",
+      "type": "model",
+      "path": "models/people_patrol.glb"
+    },
+    {
+      "id": "models/people_patrol2",
+      "type": "model",
+      "path": "models/people_patrol2.glb"
+    },
+    {
+      "id": "models/people_patrol2_far",
+      "type": "model",
+      "path": "models/people_patrol2_far.glb"
+    },
+    {
+      "id": "models/people_patrol2_mid",
+      "type": "model",
+      "path": "models/people_patrol2_mid.glb"
+    },
+    {
+      "id": "models/people_patrol3",
+      "type": "model",
+      "path": "models/people_patrol3.glb"
+    },
+    {
+      "id": "models/people_patrol3_far",
+      "type": "model",
+      "path": "models/people_patrol3_far.glb"
+    },
+    {
+      "id": "models/people_patrol3_mid",
+      "type": "model",
+      "path": "models/people_patrol3_mid.glb"
+    },
+    {
+      "id": "models/people_patrol_far",
+      "type": "model",
+      "path": "models/people_patrol_far.glb"
+    },
+    {
+      "id": "models/people_patrol_mid",
+      "type": "model",
+      "path": "models/people_patrol_mid.glb"
+    },
+    {
+      "id": "models/people_porter",
+      "type": "model",
+      "path": "models/people_porter.glb"
+    },
+    {
+      "id": "models/people_porter_far",
+      "type": "model",
+      "path": "models/people_porter_far.glb"
+    },
+    {
+      "id": "models/people_porter_mid",
+      "type": "model",
+      "path": "models/people_porter_mid.glb"
+    },
+    {
+      "id": "models/people_rafiq",
+      "type": "model",
+      "path": "models/people_rafiq.glb"
+    },
+    {
+      "id": "models/people_rafiq_far",
+      "type": "model",
+      "path": "models/people_rafiq_far.glb"
+    },
+    {
+      "id": "models/people_rafiq_mid",
+      "type": "model",
+      "path": "models/people_rafiq_mid.glb"
+    },
+    {
+      "id": "models/people_register",
+      "type": "model",
+      "path": "models/people_register.glb"
+    },
+    {
+      "id": "models/people_rifle",
+      "type": "model",
+      "path": "models/people_rifle.glb"
+    },
+    {
+      "id": "models/people_umbrella",
+      "type": "model",
+      "path": "models/people_umbrella.glb"
+    },
+    {
+      "id": "models/people_weaver",
+      "type": "model",
+      "path": "models/people_weaver.glb"
+    },
+    {
+      "id": "models/people_weaver_far",
+      "type": "model",
+      "path": "models/people_weaver_far.glb"
+    },
+    {
+      "id": "models/people_weaver_mid",
+      "type": "model",
+      "path": "models/people_weaver_mid.glb"
+    },
+    {
+      "id": "models/pumpkins",
+      "type": "model",
+      "path": "models/pumpkins.glb"
+    },
+    {
+      "id": "models/raintree",
+      "type": "model",
+      "path": "models/raintree.glb",
+      "options": {
+        "simplify": false
+      }
+    },
+    {
+      "id": "models/raintree_far",
+      "type": "model",
+      "path": "models/raintree_far.glb",
+      "options": {
+        "simplify": false
+      }
+    },
+    {
+      "id": "models/raintree_mid",
+      "type": "model",
+      "path": "models/raintree_mid.glb",
+      "options": {
+        "simplify": false
+      }
+    },
+    {
+      "id": "models/sapling",
+      "type": "model",
+      "path": "models/sapling.glb",
+      "options": {
+        "simplify": false
+      }
+    },
+    {
+      "id": "models/sapling_far",
+      "type": "model",
+      "path": "models/sapling_far.glb",
+      "options": {
+        "simplify": false
+      }
+    },
+    {
+      "id": "models/sapling_mid",
+      "type": "model",
+      "path": "models/sapling_mid.glb",
+      "options": {
+        "simplify": false
+      }
     },
     {
       "id": "models/school",
@@ -242,9 +878,562 @@
       "path": "models/school.glb"
     },
     {
+      "id": "models/set_arum0",
+      "type": "model",
+      "path": "models/set_arum0.glb",
+      "options": {
+        "simplify": false
+      }
+    },
+    {
+      "id": "models/set_arum0_far",
+      "type": "model",
+      "path": "models/set_arum0_far.glb",
+      "options": {
+        "simplify": false
+      }
+    },
+    {
+      "id": "models/set_arum0_mid",
+      "type": "model",
+      "path": "models/set_arum0_mid.glb",
+      "options": {
+        "simplify": false
+      }
+    },
+    {
+      "id": "models/set_bush0",
+      "type": "model",
+      "path": "models/set_bush0.glb",
+      "options": {
+        "simplify": false
+      }
+    },
+    {
+      "id": "models/set_bush0_far",
+      "type": "model",
+      "path": "models/set_bush0_far.glb",
+      "options": {
+        "simplify": false
+      }
+    },
+    {
+      "id": "models/set_bush0_mid",
+      "type": "model",
+      "path": "models/set_bush0_mid.glb",
+      "options": {
+        "simplify": false
+      }
+    },
+    {
+      "id": "models/set_fern0",
+      "type": "model",
+      "path": "models/set_fern0.glb",
+      "options": {
+        "simplify": false
+      }
+    },
+    {
+      "id": "models/set_fern0_far",
+      "type": "model",
+      "path": "models/set_fern0_far.glb",
+      "options": {
+        "simplify": false
+      }
+    },
+    {
+      "id": "models/set_fern0_mid",
+      "type": "model",
+      "path": "models/set_fern0_mid.glb",
+      "options": {
+        "simplify": false
+      }
+    },
+    {
+      "id": "models/set_grass0",
+      "type": "model",
+      "path": "models/set_grass0.glb",
+      "options": {
+        "simplify": false
+      }
+    },
+    {
+      "id": "models/set_grass0_far",
+      "type": "model",
+      "path": "models/set_grass0_far.glb",
+      "options": {
+        "simplify": false
+      }
+    },
+    {
+      "id": "models/set_grass0_mid",
+      "type": "model",
+      "path": "models/set_grass0_mid.glb",
+      "options": {
+        "simplify": false
+      }
+    },
+    {
+      "id": "models/set_grass1",
+      "type": "model",
+      "path": "models/set_grass1.glb",
+      "options": {
+        "simplify": false
+      }
+    },
+    {
+      "id": "models/set_grass1_far",
+      "type": "model",
+      "path": "models/set_grass1_far.glb",
+      "options": {
+        "simplify": false
+      }
+    },
+    {
+      "id": "models/set_grass1_mid",
+      "type": "model",
+      "path": "models/set_grass1_mid.glb",
+      "options": {
+        "simplify": false
+      }
+    },
+    {
+      "id": "models/set_grass2",
+      "type": "model",
+      "path": "models/set_grass2.glb",
+      "options": {
+        "simplify": false
+      }
+    },
+    {
+      "id": "models/set_grass2_far",
+      "type": "model",
+      "path": "models/set_grass2_far.glb",
+      "options": {
+        "simplify": false
+      }
+    },
+    {
+      "id": "models/set_grass2_mid",
+      "type": "model",
+      "path": "models/set_grass2_mid.glb",
+      "options": {
+        "simplify": false
+      }
+    },
+    {
+      "id": "models/set_hyacinth0",
+      "type": "model",
+      "path": "models/set_hyacinth0.glb",
+      "options": {
+        "simplify": false
+      }
+    },
+    {
+      "id": "models/set_hyacinth0_far",
+      "type": "model",
+      "path": "models/set_hyacinth0_far.glb",
+      "options": {
+        "simplify": false
+      }
+    },
+    {
+      "id": "models/set_hyacinth0_mid",
+      "type": "model",
+      "path": "models/set_hyacinth0_mid.glb",
+      "options": {
+        "simplify": false
+      }
+    },
+    {
+      "id": "models/set_jute0",
+      "type": "model",
+      "path": "models/set_jute0.glb",
+      "options": {
+        "simplify": false
+      }
+    },
+    {
+      "id": "models/set_jute0_far",
+      "type": "model",
+      "path": "models/set_jute0_far.glb",
+      "options": {
+        "simplify": false
+      }
+    },
+    {
+      "id": "models/set_jute0_mid",
+      "type": "model",
+      "path": "models/set_jute0_mid.glb",
+      "options": {
+        "simplify": false
+      }
+    },
+    {
+      "id": "models/set_jute1",
+      "type": "model",
+      "path": "models/set_jute1.glb",
+      "options": {
+        "simplify": false
+      }
+    },
+    {
+      "id": "models/set_jute1_far",
+      "type": "model",
+      "path": "models/set_jute1_far.glb",
+      "options": {
+        "simplify": false
+      }
+    },
+    {
+      "id": "models/set_jute1_mid",
+      "type": "model",
+      "path": "models/set_jute1_mid.glb",
+      "options": {
+        "simplify": false
+      }
+    },
+    {
+      "id": "models/set_lilies0",
+      "type": "model",
+      "path": "models/set_lilies0.glb",
+      "options": {
+        "simplify": false
+      }
+    },
+    {
+      "id": "models/set_lilies0_far",
+      "type": "model",
+      "path": "models/set_lilies0_far.glb",
+      "options": {
+        "simplify": false
+      }
+    },
+    {
+      "id": "models/set_lilies0_mid",
+      "type": "model",
+      "path": "models/set_lilies0_mid.glb",
+      "options": {
+        "simplify": false
+      }
+    },
+    {
+      "id": "models/set_nettle0",
+      "type": "model",
+      "path": "models/set_nettle0.glb",
+      "options": {
+        "simplify": false
+      }
+    },
+    {
+      "id": "models/set_nettle0_far",
+      "type": "model",
+      "path": "models/set_nettle0_far.glb",
+      "options": {
+        "simplify": false
+      }
+    },
+    {
+      "id": "models/set_nettle0_mid",
+      "type": "model",
+      "path": "models/set_nettle0_mid.glb",
+      "options": {
+        "simplify": false
+      }
+    },
+    {
+      "id": "models/set_reeds0",
+      "type": "model",
+      "path": "models/set_reeds0.glb",
+      "options": {
+        "simplify": false
+      }
+    },
+    {
+      "id": "models/set_reeds0_far",
+      "type": "model",
+      "path": "models/set_reeds0_far.glb",
+      "options": {
+        "simplify": false
+      }
+    },
+    {
+      "id": "models/set_reeds0_mid",
+      "type": "model",
+      "path": "models/set_reeds0_mid.glb",
+      "options": {
+        "simplify": false
+      }
+    },
+    {
+      "id": "models/set_rice0",
+      "type": "model",
+      "path": "models/set_rice0.glb",
+      "options": {
+        "simplify": false
+      }
+    },
+    {
+      "id": "models/set_rice0_far",
+      "type": "model",
+      "path": "models/set_rice0_far.glb",
+      "options": {
+        "simplify": false
+      }
+    },
+    {
+      "id": "models/set_rice0_mid",
+      "type": "model",
+      "path": "models/set_rice0_mid.glb",
+      "options": {
+        "simplify": false
+      }
+    },
+    {
+      "id": "models/set_rice1",
+      "type": "model",
+      "path": "models/set_rice1.glb",
+      "options": {
+        "simplify": false
+      }
+    },
+    {
+      "id": "models/set_rice1_far",
+      "type": "model",
+      "path": "models/set_rice1_far.glb",
+      "options": {
+        "simplify": false
+      }
+    },
+    {
+      "id": "models/set_rice1_mid",
+      "type": "model",
+      "path": "models/set_rice1_mid.glb",
+      "options": {
+        "simplify": false
+      }
+    },
+    {
+      "id": "models/set_rice2",
+      "type": "model",
+      "path": "models/set_rice2.glb",
+      "options": {
+        "simplify": false
+      }
+    },
+    {
+      "id": "models/set_rice2_far",
+      "type": "model",
+      "path": "models/set_rice2_far.glb",
+      "options": {
+        "simplify": false
+      }
+    },
+    {
+      "id": "models/set_rice2_mid",
+      "type": "model",
+      "path": "models/set_rice2_mid.glb",
+      "options": {
+        "simplify": false
+      }
+    },
+    {
+      "id": "models/set_scrub0",
+      "type": "model",
+      "path": "models/set_scrub0.glb",
+      "options": {
+        "simplify": false
+      }
+    },
+    {
+      "id": "models/set_scrub0_far",
+      "type": "model",
+      "path": "models/set_scrub0_far.glb",
+      "options": {
+        "simplify": false
+      }
+    },
+    {
+      "id": "models/set_scrub0_mid",
+      "type": "model",
+      "path": "models/set_scrub0_mid.glb",
+      "options": {
+        "simplify": false
+      }
+    },
+    {
+      "id": "models/set_tall0",
+      "type": "model",
+      "path": "models/set_tall0.glb",
+      "options": {
+        "simplify": false
+      }
+    },
+    {
+      "id": "models/set_tall0_far",
+      "type": "model",
+      "path": "models/set_tall0_far.glb",
+      "options": {
+        "simplify": false
+      }
+    },
+    {
+      "id": "models/set_tall0_mid",
+      "type": "model",
+      "path": "models/set_tall0_mid.glb",
+      "options": {
+        "simplify": false
+      }
+    },
+    {
+      "id": "models/set_taro0",
+      "type": "model",
+      "path": "models/set_taro0.glb",
+      "options": {
+        "simplify": false
+      }
+    },
+    {
+      "id": "models/set_taro0_far",
+      "type": "model",
+      "path": "models/set_taro0_far.glb",
+      "options": {
+        "simplify": false
+      }
+    },
+    {
+      "id": "models/set_taro0_mid",
+      "type": "model",
+      "path": "models/set_taro0_mid.glb",
+      "options": {
+        "simplify": false
+      }
+    },
+    {
+      "id": "models/set_turf0",
+      "type": "model",
+      "path": "models/set_turf0.glb",
+      "options": {
+        "simplify": false
+      }
+    },
+    {
+      "id": "models/set_turf0_far",
+      "type": "model",
+      "path": "models/set_turf0_far.glb",
+      "options": {
+        "simplify": false
+      }
+    },
+    {
+      "id": "models/set_turf0_mid",
+      "type": "model",
+      "path": "models/set_turf0_mid.glb",
+      "options": {
+        "simplify": false
+      }
+    },
+    {
+      "id": "models/set_turf1",
+      "type": "model",
+      "path": "models/set_turf1.glb",
+      "options": {
+        "simplify": false
+      }
+    },
+    {
+      "id": "models/set_turf1_far",
+      "type": "model",
+      "path": "models/set_turf1_far.glb",
+      "options": {
+        "simplify": false
+      }
+    },
+    {
+      "id": "models/set_turf1_mid",
+      "type": "model",
+      "path": "models/set_turf1_mid.glb",
+      "options": {
+        "simplify": false
+      }
+    },
+    {
+      "id": "models/set_turf2",
+      "type": "model",
+      "path": "models/set_turf2.glb",
+      "options": {
+        "simplify": false
+      }
+    },
+    {
+      "id": "models/set_turf2_far",
+      "type": "model",
+      "path": "models/set_turf2_far.glb",
+      "options": {
+        "simplify": false
+      }
+    },
+    {
+      "id": "models/set_turf2_mid",
+      "type": "model",
+      "path": "models/set_turf2_mid.glb",
+      "options": {
+        "simplify": false
+      }
+    },
+    {
+      "id": "models/set_weed0",
+      "type": "model",
+      "path": "models/set_weed0.glb",
+      "options": {
+        "simplify": false
+      }
+    },
+    {
+      "id": "models/set_weed0_far",
+      "type": "model",
+      "path": "models/set_weed0_far.glb",
+      "options": {
+        "simplify": false
+      }
+    },
+    {
+      "id": "models/set_weed0_mid",
+      "type": "model",
+      "path": "models/set_weed0_mid.glb",
+      "options": {
+        "simplify": false
+      }
+    },
+    {
+      "id": "models/shed",
+      "type": "model",
+      "path": "models/shed.glb"
+    },
+    {
+      "id": "models/signal",
+      "type": "model",
+      "path": "models/signal.glb"
+    },
+    {
+      "id": "models/spilled",
+      "type": "model",
+      "path": "models/spilled.glb"
+    },
+    {
       "id": "models/stall",
       "type": "model",
       "path": "models/stall.glb"
+    },
+    {
+      "id": "models/stall_cloth",
+      "type": "model",
+      "path": "models/stall_cloth.glb"
+    },
+    {
+      "id": "models/stall_spice",
+      "type": "model",
+      "path": "models/stall_spice.glb"
     },
     {
       "id": "models/station",
@@ -252,9 +1441,24 @@
       "path": "models/station.glb"
     },
     {
+      "id": "models/stool",
+      "type": "model",
+      "path": "models/stool.glb"
+    },
+    {
+      "id": "models/stove",
+      "type": "model",
+      "path": "models/stove.glb"
+    },
+    {
       "id": "models/track",
       "type": "model",
       "path": "models/track.glb"
+    },
+    {
+      "id": "models/trellis",
+      "type": "model",
+      "path": "models/trellis.glb"
     },
     {
       "id": "models/truss",
@@ -262,9 +1466,14 @@
       "path": "models/truss.glb"
     },
     {
-      "id": "models/weaver",
+      "id": "models/tubewell",
       "type": "model",
-      "path": "models/weaver.glb"
+      "path": "models/tubewell.glb"
+    },
+    {
+      "id": "models/umbrella_left",
+      "type": "model",
+      "path": "models/umbrella_left.glb"
     },
     {
       "id": "models/wreck",
@@ -272,9 +1481,59 @@
       "path": "models/wreck.glb"
     },
     {
-      "id": "materials/bark",
+      "id": "materials/ballast",
       "type": "material",
-      "path": "materials/bark.json"
+      "path": "materials/ballast.json"
+    },
+    {
+      "id": "materials/bamboo",
+      "type": "material",
+      "path": "materials/bamboo.json"
+    },
+    {
+      "id": "materials/banana",
+      "type": "material",
+      "path": "materials/banana.json"
+    },
+    {
+      "id": "materials/bark_brown_02",
+      "type": "material",
+      "path": "materials/bark_brown_02.json"
+    },
+    {
+      "id": "materials/bark_willow",
+      "type": "material",
+      "path": "materials/bark_willow.json"
+    },
+    {
+      "id": "materials/bera",
+      "type": "material",
+      "path": "materials/bera.json"
+    },
+    {
+      "id": "materials/blades",
+      "type": "material",
+      "path": "materials/blades.json"
+    },
+    {
+      "id": "materials/board",
+      "type": "material",
+      "path": "materials/board.json"
+    },
+    {
+      "id": "materials/brass",
+      "type": "material",
+      "path": "materials/brass.json"
+    },
+    {
+      "id": "materials/cement",
+      "type": "material",
+      "path": "materials/cement.json"
+    },
+    {
+      "id": "materials/clay",
+      "type": "material",
+      "path": "materials/clay.json"
     },
     {
       "id": "materials/clinic",
@@ -282,19 +1541,74 @@
       "path": "materials/clinic.json"
     },
     {
-      "id": "materials/field",
+      "id": "materials/cloth_line",
       "type": "material",
-      "path": "materials/field.json"
+      "path": "materials/cloth_line.json"
     },
     {
-      "id": "materials/foliage",
+      "id": "materials/dark_clay",
       "type": "material",
-      "path": "materials/foliage.json"
+      "path": "materials/dark_clay.json"
     },
     {
-      "id": "materials/grass",
+      "id": "materials/deck",
       "type": "material",
-      "path": "materials/grass.json"
+      "path": "materials/deck.json"
+    },
+    {
+      "id": "materials/door",
+      "type": "material",
+      "path": "materials/door.json"
+    },
+    {
+      "id": "materials/drawings",
+      "type": "material",
+      "path": "materials/drawings.json"
+    },
+    {
+      "id": "materials/enamel",
+      "type": "material",
+      "path": "materials/enamel.json"
+    },
+    {
+      "id": "materials/far_bank",
+      "type": "material",
+      "path": "materials/far_bank.json"
+    },
+    {
+      "id": "materials/floor",
+      "type": "material",
+      "path": "materials/floor.json"
+    },
+    {
+      "id": "materials/fronds",
+      "type": "material",
+      "path": "materials/fronds.json"
+    },
+    {
+      "id": "materials/glass",
+      "type": "material",
+      "path": "materials/glass.json"
+    },
+    {
+      "id": "materials/grain",
+      "type": "material",
+      "path": "materials/grain.json"
+    },
+    {
+      "id": "materials/grass_blades",
+      "type": "material",
+      "path": "materials/grass_blades.json"
+    },
+    {
+      "id": "materials/ink",
+      "type": "material",
+      "path": "materials/ink.json"
+    },
+    {
+      "id": "materials/iron",
+      "type": "material",
+      "path": "materials/iron.json"
     },
     {
       "id": "materials/lamp",
@@ -302,19 +1616,64 @@
       "path": "materials/lamp.json"
     },
     {
+      "id": "materials/land",
+      "type": "material",
+      "path": "materials/land.json"
+    },
+    {
+      "id": "materials/ledger",
+      "type": "material",
+      "path": "materials/ledger.json"
+    },
+    {
+      "id": "materials/limewash",
+      "type": "material",
+      "path": "materials/limewash.json"
+    },
+    {
+      "id": "materials/linen",
+      "type": "material",
+      "path": "materials/linen.json"
+    },
+    {
       "id": "materials/market",
       "type": "material",
       "path": "materials/market.json"
     },
     {
-      "id": "materials/mud",
+      "id": "materials/mat",
       "type": "material",
-      "path": "materials/mud.json"
+      "path": "materials/mat.json"
     },
     {
-      "id": "materials/paddy",
+      "id": "materials/mud_wall",
       "type": "material",
-      "path": "materials/paddy.json"
+      "path": "materials/mud_wall.json"
+    },
+    {
+      "id": "materials/net",
+      "type": "material",
+      "path": "materials/net.json"
+    },
+    {
+      "id": "materials/notice_clinic",
+      "type": "material",
+      "path": "materials/notice_clinic.json"
+    },
+    {
+      "id": "materials/notice_station",
+      "type": "material",
+      "path": "materials/notice_station.json"
+    },
+    {
+      "id": "materials/old_lime",
+      "type": "material",
+      "path": "materials/old_lime.json"
+    },
+    {
+      "id": "materials/pads",
+      "type": "material",
+      "path": "materials/pads.json"
     },
     {
       "id": "materials/paint",
@@ -322,9 +1681,14 @@
       "path": "materials/paint.json"
     },
     {
-      "id": "materials/palm",
+      "id": "materials/painted",
       "type": "material",
-      "path": "materials/palm.json"
+      "path": "materials/painted.json"
+    },
+    {
+      "id": "materials/palm_bark",
+      "type": "material",
+      "path": "materials/palm_bark.json"
     },
     {
       "id": "materials/paper",
@@ -332,14 +1696,344 @@
       "path": "materials/paper.json"
     },
     {
-      "id": "materials/puddle",
+      "id": "materials/people_amina_clothes",
       "type": "material",
-      "path": "materials/puddle.json"
+      "path": "materials/people_amina_clothes.json"
     },
     {
-      "id": "materials/scarf",
+      "id": "materials/people_amina_head",
       "type": "material",
-      "path": "materials/scarf.json"
+      "path": "materials/people_amina_head.json"
+    },
+    {
+      "id": "materials/people_amina_skin",
+      "type": "material",
+      "path": "materials/people_amina_skin.json"
+    },
+    {
+      "id": "materials/people_arms_wood",
+      "type": "material",
+      "path": "materials/people_arms_wood.json"
+    },
+    {
+      "id": "materials/people_boy_clothes",
+      "type": "material",
+      "path": "materials/people_boy_clothes.json"
+    },
+    {
+      "id": "materials/people_boy_head",
+      "type": "material",
+      "path": "materials/people_boy_head.json"
+    },
+    {
+      "id": "materials/people_boy_skin",
+      "type": "material",
+      "path": "materials/people_boy_skin.json"
+    },
+    {
+      "id": "materials/people_brows_001",
+      "type": "material",
+      "path": "materials/people_brows_001.json"
+    },
+    {
+      "id": "materials/people_brows_004",
+      "type": "material",
+      "path": "materials/people_brows_004.json"
+    },
+    {
+      "id": "materials/people_brows_008",
+      "type": "material",
+      "path": "materials/people_brows_008.json"
+    },
+    {
+      "id": "materials/people_brows_009",
+      "type": "material",
+      "path": "materials/people_brows_009.json"
+    },
+    {
+      "id": "materials/people_brows_010",
+      "type": "material",
+      "path": "materials/people_brows_010.json"
+    },
+    {
+      "id": "materials/people_brows_011",
+      "type": "material",
+      "path": "materials/people_brows_011.json"
+    },
+    {
+      "id": "materials/people_elder_clothes",
+      "type": "material",
+      "path": "materials/people_elder_clothes.json"
+    },
+    {
+      "id": "materials/people_elder_head",
+      "type": "material",
+      "path": "materials/people_elder_head.json"
+    },
+    {
+      "id": "materials/people_elder_skin",
+      "type": "material",
+      "path": "materials/people_elder_skin.json"
+    },
+    {
+      "id": "materials/people_eyes",
+      "type": "material",
+      "path": "materials/people_eyes.json"
+    },
+    {
+      "id": "materials/people_farmer_clothes",
+      "type": "material",
+      "path": "materials/people_farmer_clothes.json"
+    },
+    {
+      "id": "materials/people_farmer_head",
+      "type": "material",
+      "path": "materials/people_farmer_head.json"
+    },
+    {
+      "id": "materials/people_farmer_skin",
+      "type": "material",
+      "path": "materials/people_farmer_skin.json"
+    },
+    {
+      "id": "materials/people_hair",
+      "type": "material",
+      "path": "materials/people_hair.json"
+    },
+    {
+      "id": "materials/people_hair_grey",
+      "type": "material",
+      "path": "materials/people_hair_grey.json"
+    },
+    {
+      "id": "materials/people_hasan_clothes",
+      "type": "material",
+      "path": "materials/people_hasan_clothes.json"
+    },
+    {
+      "id": "materials/people_hasan_head",
+      "type": "material",
+      "path": "materials/people_hasan_head.json"
+    },
+    {
+      "id": "materials/people_hasan_skin",
+      "type": "material",
+      "path": "materials/people_hasan_skin.json"
+    },
+    {
+      "id": "materials/people_lashes",
+      "type": "material",
+      "path": "materials/people_lashes.json"
+    },
+    {
+      "id": "materials/people_medic_clothes",
+      "type": "material",
+      "path": "materials/people_medic_clothes.json"
+    },
+    {
+      "id": "materials/people_medic_head",
+      "type": "material",
+      "path": "materials/people_medic_head.json"
+    },
+    {
+      "id": "materials/people_medic_skin",
+      "type": "material",
+      "path": "materials/people_medic_skin.json"
+    },
+    {
+      "id": "materials/people_mother_clothes",
+      "type": "material",
+      "path": "materials/people_mother_clothes.json"
+    },
+    {
+      "id": "materials/people_mother_head",
+      "type": "material",
+      "path": "materials/people_mother_head.json"
+    },
+    {
+      "id": "materials/people_mother_skin",
+      "type": "material",
+      "path": "materials/people_mother_skin.json"
+    },
+    {
+      "id": "materials/people_patrol2_clothes",
+      "type": "material",
+      "path": "materials/people_patrol2_clothes.json"
+    },
+    {
+      "id": "materials/people_patrol2_head",
+      "type": "material",
+      "path": "materials/people_patrol2_head.json"
+    },
+    {
+      "id": "materials/people_patrol2_skin",
+      "type": "material",
+      "path": "materials/people_patrol2_skin.json"
+    },
+    {
+      "id": "materials/people_patrol3_clothes",
+      "type": "material",
+      "path": "materials/people_patrol3_clothes.json"
+    },
+    {
+      "id": "materials/people_patrol3_head",
+      "type": "material",
+      "path": "materials/people_patrol3_head.json"
+    },
+    {
+      "id": "materials/people_patrol3_skin",
+      "type": "material",
+      "path": "materials/people_patrol3_skin.json"
+    },
+    {
+      "id": "materials/people_patrol_clothes",
+      "type": "material",
+      "path": "materials/people_patrol_clothes.json"
+    },
+    {
+      "id": "materials/people_patrol_head",
+      "type": "material",
+      "path": "materials/people_patrol_head.json"
+    },
+    {
+      "id": "materials/people_patrol_skin",
+      "type": "material",
+      "path": "materials/people_patrol_skin.json"
+    },
+    {
+      "id": "materials/people_porter_clothes",
+      "type": "material",
+      "path": "materials/people_porter_clothes.json"
+    },
+    {
+      "id": "materials/people_porter_head",
+      "type": "material",
+      "path": "materials/people_porter_head.json"
+    },
+    {
+      "id": "materials/people_porter_skin",
+      "type": "material",
+      "path": "materials/people_porter_skin.json"
+    },
+    {
+      "id": "materials/people_rafiq_clothes",
+      "type": "material",
+      "path": "materials/people_rafiq_clothes.json"
+    },
+    {
+      "id": "materials/people_rafiq_head",
+      "type": "material",
+      "path": "materials/people_rafiq_head.json"
+    },
+    {
+      "id": "materials/people_rafiq_skin",
+      "type": "material",
+      "path": "materials/people_rafiq_skin.json"
+    },
+    {
+      "id": "materials/people_teeth",
+      "type": "material",
+      "path": "materials/people_teeth.json"
+    },
+    {
+      "id": "materials/people_weaver_clothes",
+      "type": "material",
+      "path": "materials/people_weaver_clothes.json"
+    },
+    {
+      "id": "materials/people_weaver_head",
+      "type": "material",
+      "path": "materials/people_weaver_head.json"
+    },
+    {
+      "id": "materials/people_weaver_skin",
+      "type": "material",
+      "path": "materials/people_weaver_skin.json"
+    },
+    {
+      "id": "materials/plaster",
+      "type": "material",
+      "path": "materials/plaster.json"
+    },
+    {
+      "id": "materials/plinth",
+      "type": "material",
+      "path": "materials/plinth.json"
+    },
+    {
+      "id": "materials/pole",
+      "type": "material",
+      "path": "materials/pole.json"
+    },
+    {
+      "id": "materials/rail",
+      "type": "material",
+      "path": "materials/rail.json"
+    },
+    {
+      "id": "materials/rail_top",
+      "type": "material",
+      "path": "materials/rail_top.json"
+    },
+    {
+      "id": "materials/rust_tin",
+      "type": "material",
+      "path": "materials/rust_tin.json"
+    },
+    {
+      "id": "materials/sack",
+      "type": "material",
+      "path": "materials/sack.json"
+    },
+    {
+      "id": "materials/scan_arum",
+      "type": "material",
+      "path": "materials/scan_arum.json"
+    },
+    {
+      "id": "materials/scan_basket_lid",
+      "type": "material",
+      "path": "materials/scan_basket_lid.json"
+    },
+    {
+      "id": "materials/scan_basket_wide",
+      "type": "material",
+      "path": "materials/scan_basket_wide.json"
+    },
+    {
+      "id": "materials/scan_bowl",
+      "type": "material",
+      "path": "materials/scan_bowl.json"
+    },
+    {
+      "id": "materials/scan_brass_pot",
+      "type": "material",
+      "path": "materials/scan_brass_pot.json"
+    },
+    {
+      "id": "materials/scan_fern",
+      "type": "material",
+      "path": "materials/scan_fern.json"
+    },
+    {
+      "id": "materials/scan_lantern",
+      "type": "material",
+      "path": "materials/scan_lantern.json"
+    },
+    {
+      "id": "materials/scan_nettle",
+      "type": "material",
+      "path": "materials/scan_nettle.json"
+    },
+    {
+      "id": "materials/scan_stool",
+      "type": "material",
+      "path": "materials/scan_stool.json"
+    },
+    {
+      "id": "materials/scan_weed",
+      "type": "material",
+      "path": "materials/scan_weed.json"
     },
     {
       "id": "materials/school",
@@ -352,9 +2046,34 @@
       "path": "materials/station.json"
     },
     {
+      "id": "materials/station_wall",
+      "type": "material",
+      "path": "materials/station_wall.json"
+    },
+    {
+      "id": "materials/steel",
+      "type": "material",
+      "path": "materials/steel.json"
+    },
+    {
+      "id": "materials/sticks",
+      "type": "material",
+      "path": "materials/sticks.json"
+    },
+    {
+      "id": "materials/still",
+      "type": "material",
+      "path": "materials/still.json"
+    },
+    {
       "id": "materials/straw",
       "type": "material",
       "path": "materials/straw.json"
+    },
+    {
+      "id": "materials/thatch",
+      "type": "material",
+      "path": "materials/thatch.json"
     },
     {
       "id": "materials/tin",
@@ -362,19 +2081,59 @@
       "path": "materials/tin.json"
     },
     {
-      "id": "materials/wall",
+      "id": "materials/track_cart",
       "type": "material",
-      "path": "materials/wall.json"
+      "path": "materials/track_cart.json"
     },
     {
-      "id": "materials/water",
+      "id": "materials/track_feet",
       "type": "material",
-      "path": "materials/water.json"
+      "path": "materials/track_feet.json"
     },
     {
-      "id": "materials/weave",
+      "id": "materials/trees_far",
       "type": "material",
-      "path": "materials/weave.json"
+      "path": "materials/trees_far.json"
+    },
+    {
+      "id": "materials/tufts",
+      "type": "material",
+      "path": "materials/tufts.json"
+    },
+    {
+      "id": "materials/twig_bamboo",
+      "type": "material",
+      "path": "materials/twig_bamboo.json"
+    },
+    {
+      "id": "materials/twig_bush",
+      "type": "material",
+      "path": "materials/twig_bush.json"
+    },
+    {
+      "id": "materials/twig_fine",
+      "type": "material",
+      "path": "materials/twig_fine.json"
+    },
+    {
+      "id": "materials/twig_jack",
+      "type": "material",
+      "path": "materials/twig_jack.json"
+    },
+    {
+      "id": "materials/twig_jute",
+      "type": "material",
+      "path": "materials/twig_jute.json"
+    },
+    {
+      "id": "materials/twig_mango",
+      "type": "material",
+      "path": "materials/twig_mango.json"
+    },
+    {
+      "id": "materials/weave_dry",
+      "type": "material",
+      "path": "materials/weave_dry.json"
     },
     {
       "id": "materials/wood",
@@ -382,21 +2141,178 @@
       "path": "materials/wood.json"
     },
     {
+      "id": "images/bamboo_culm",
+      "type": "image",
+      "path": "images/bamboo_culm.jpg"
+    },
+    {
+      "id": "images/bamboo_culm_normal",
+      "type": "image",
+      "path": "images/bamboo_culm_normal.jpg",
+      "options": {
+        "usage": "normal"
+      }
+    },
+    {
+      "id": "images/bamboo_dry",
+      "type": "image",
+      "path": "images/bamboo_dry.jpg"
+    },
+    {
+      "id": "images/bamboo_wall",
+      "type": "image",
+      "path": "images/bamboo_wall.jpg"
+    },
+    {
+      "id": "images/bamboo_wall_02",
+      "type": "image",
+      "path": "images/bamboo_wall_02.jpg"
+    },
+    {
+      "id": "images/bamboo_wall_02_normal",
+      "type": "image",
+      "path": "images/bamboo_wall_02_normal.jpg",
+      "options": {
+        "usage": "normal"
+      }
+    },
+    {
+      "id": "images/bamboo_wall_02_packed",
+      "type": "image",
+      "path": "images/bamboo_wall_02_packed.jpg",
+      "options": {
+        "usage": "data"
+      }
+    },
+    {
+      "id": "images/bamboo_wall_03",
+      "type": "image",
+      "path": "images/bamboo_wall_03.jpg"
+    },
+    {
+      "id": "images/bamboo_wall_03_normal",
+      "type": "image",
+      "path": "images/bamboo_wall_03_normal.jpg",
+      "options": {
+        "usage": "normal"
+      }
+    },
+    {
+      "id": "images/bamboo_wall_03_packed",
+      "type": "image",
+      "path": "images/bamboo_wall_03_packed.jpg",
+      "options": {
+        "usage": "data"
+      }
+    },
+    {
+      "id": "images/bamboo_wall_normal",
+      "type": "image",
+      "path": "images/bamboo_wall_normal.jpg",
+      "options": {
+        "usage": "normal"
+      }
+    },
+    {
+      "id": "images/bamboo_wall_packed",
+      "type": "image",
+      "path": "images/bamboo_wall_packed.jpg",
+      "options": {
+        "usage": "data"
+      }
+    },
+    {
+      "id": "images/banana",
+      "type": "image",
+      "path": "images/banana.jpg"
+    },
+    {
+      "id": "images/banana_normal",
+      "type": "image",
+      "path": "images/banana_normal.jpg",
+      "options": {
+        "usage": "normal"
+      }
+    },
+    {
+      "id": "images/bark_brown_02",
+      "type": "image",
+      "path": "images/bark_brown_02.jpg"
+    },
+    {
+      "id": "images/bark_brown_02_normal",
+      "type": "image",
+      "path": "images/bark_brown_02_normal.jpg",
+      "options": {
+        "usage": "normal"
+      }
+    },
+    {
+      "id": "images/bark_brown_02_packed",
+      "type": "image",
+      "path": "images/bark_brown_02_packed.jpg",
+      "options": {
+        "usage": "data"
+      }
+    },
+    {
       "id": "images/bark_willow",
       "type": "image",
       "path": "images/bark_willow.jpg"
     },
     {
-      "id": "images/brown_mud",
+      "id": "images/bark_willow_normal",
       "type": "image",
-      "path": "images/brown_mud.jpg"
-    },
-    {
-      "id": "images/brown_mud_normal",
-      "type": "image",
-      "path": "images/brown_mud_normal.jpg",
+      "path": "images/bark_willow_normal.jpg",
       "options": {
         "usage": "normal"
+      }
+    },
+    {
+      "id": "images/bark_willow_packed",
+      "type": "image",
+      "path": "images/bark_willow_packed.jpg",
+      "options": {
+        "usage": "data"
+      }
+    },
+    {
+      "id": "images/blades",
+      "type": "image",
+      "path": "images/blades.jpg"
+    },
+    {
+      "id": "images/blades_normal",
+      "type": "image",
+      "path": "images/blades_normal.jpg",
+      "options": {
+        "usage": "normal"
+      }
+    },
+    {
+      "id": "images/board",
+      "type": "image",
+      "path": "images/board.jpg"
+    },
+    {
+      "id": "images/brown_mud_leaves_01",
+      "type": "image",
+      "path": "images/brown_mud_leaves_01.jpg"
+    },
+    {
+      "id": "images/brown_mud_leaves_01_normal",
+      "type": "image",
+      "path": "images/brown_mud_leaves_01_normal.jpg",
+      "options": {
+        "usage": "normal"
+      }
+    },
+    {
+      "id": "images/brown_mud_leaves_01_packed",
+      "type": "image",
+      "path": "images/brown_mud_leaves_01_packed.jpg",
+      "options": {
+        "usage": "data"
       }
     },
     {
@@ -408,34 +2324,161 @@
       }
     },
     {
+      "id": "images/clay_floor_001",
+      "type": "image",
+      "path": "images/clay_floor_001.jpg"
+    },
+    {
+      "id": "images/clay_floor_001_normal",
+      "type": "image",
+      "path": "images/clay_floor_001_normal.jpg",
+      "options": {
+        "usage": "normal"
+      }
+    },
+    {
+      "id": "images/clay_floor_001_packed",
+      "type": "image",
+      "path": "images/clay_floor_001_packed.jpg",
+      "options": {
+        "usage": "data"
+      }
+    },
+    {
       "id": "images/clay_plaster",
       "type": "image",
       "path": "images/clay_plaster.jpg"
     },
     {
-      "id": "images/dark_planks",
+      "id": "images/clay_plaster_normal",
       "type": "image",
-      "path": "images/dark_planks.jpg"
+      "path": "images/clay_plaster_normal.jpg",
+      "options": {
+        "usage": "normal"
+      }
     },
     {
-      "id": "images/foliage",
+      "id": "images/clay_plaster_packed",
       "type": "image",
-      "path": "images/foliage.png"
+      "path": "images/clay_plaster_packed.jpg",
+      "options": {
+        "usage": "data"
+      }
     },
     {
-      "id": "images/gamcha",
+      "id": "images/distressed_painted_planks",
       "type": "image",
-      "path": "images/gamcha.png"
+      "path": "images/distressed_painted_planks.jpg"
     },
     {
-      "id": "images/grass",
+      "id": "images/distressed_painted_planks_normal",
       "type": "image",
-      "path": "images/grass.png"
+      "path": "images/distressed_painted_planks_normal.jpg",
+      "options": {
+        "usage": "normal"
+      }
     },
     {
-      "id": "images/grass_ground",
+      "id": "images/distressed_painted_planks_packed",
       "type": "image",
-      "path": "images/grass_ground.jpg"
+      "path": "images/distressed_painted_planks_packed.jpg",
+      "options": {
+        "usage": "data"
+      }
+    },
+    {
+      "id": "images/drawings",
+      "type": "image",
+      "path": "images/drawings.jpg"
+    },
+    {
+      "id": "images/fronds",
+      "type": "image",
+      "path": "images/fronds.png"
+    },
+    {
+      "id": "images/fronds_normal",
+      "type": "image",
+      "path": "images/fronds_normal.jpg",
+      "options": {
+        "usage": "normal"
+      }
+    },
+    {
+      "id": "images/grain",
+      "type": "image",
+      "path": "images/grain.jpg"
+    },
+    {
+      "id": "images/grass004",
+      "type": "image",
+      "path": "images/grass004.jpg"
+    },
+    {
+      "id": "images/grass004_normal",
+      "type": "image",
+      "path": "images/grass004_normal.jpg",
+      "options": {
+        "usage": "normal"
+      }
+    },
+    {
+      "id": "images/grass004_packed",
+      "type": "image",
+      "path": "images/grass004_packed.jpg",
+      "options": {
+        "usage": "data"
+      }
+    },
+    {
+      "id": "images/ground051",
+      "type": "image",
+      "path": "images/ground051.jpg"
+    },
+    {
+      "id": "images/ground051_normal",
+      "type": "image",
+      "path": "images/ground051_normal.jpg",
+      "options": {
+        "usage": "normal"
+      }
+    },
+    {
+      "id": "images/ground051_packed",
+      "type": "image",
+      "path": "images/ground051_packed.jpg",
+      "options": {
+        "usage": "data"
+      }
+    },
+    {
+      "id": "images/hessian_230",
+      "type": "image",
+      "path": "images/hessian_230.jpg"
+    },
+    {
+      "id": "images/hessian_230_normal",
+      "type": "image",
+      "path": "images/hessian_230_normal.jpg",
+      "options": {
+        "usage": "normal"
+      }
+    },
+    {
+      "id": "images/hessian_230_packed",
+      "type": "image",
+      "path": "images/hessian_230_packed.jpg",
+      "options": {
+        "usage": "data"
+      }
+    },
+    {
+      "id": "images/land_mask",
+      "type": "image",
+      "path": "images/land_mask.png",
+      "options": {
+        "usage": "data"
+      }
     },
     {
       "id": "images/landing",
@@ -446,65 +2489,1664 @@
       }
     },
     {
-      "id": "images/overcast_soil_puresky",
+      "id": "images/ledger",
       "type": "image",
-      "path": "images/overcast_soil_puresky.hdr",
-      "options": {
-        "usage": "hdr"
-      }
+      "path": "images/ledger.jpg"
     },
     {
-      "id": "images/paddy",
+      "id": "images/limewash",
       "type": "image",
-      "path": "images/paddy.png"
+      "path": "images/limewash.jpg"
     },
     {
-      "id": "images/page",
+      "id": "images/limewash_old",
       "type": "image",
-      "path": "images/page.png"
+      "path": "images/limewash_old.jpg"
     },
     {
-      "id": "images/palm",
+      "id": "images/net",
       "type": "image",
-      "path": "images/palm.png"
+      "path": "images/net.png"
     },
     {
-      "id": "images/reed_roof_03",
+      "id": "images/notice_clinic",
       "type": "image",
-      "path": "images/reed_roof_03.jpg"
+      "path": "images/notice_clinic.jpg"
     },
     {
-      "id": "images/ripple",
+      "id": "images/notice_station",
       "type": "image",
-      "path": "images/ripple.png",
+      "path": "images/notice_station.jpg"
+    },
+    {
+      "id": "images/pads",
+      "type": "image",
+      "path": "images/pads.png"
+    },
+    {
+      "id": "images/pads_normal",
+      "type": "image",
+      "path": "images/pads_normal.jpg",
       "options": {
         "usage": "normal"
       }
     },
     {
+      "id": "images/page",
+      "type": "image",
+      "path": "images/page.jpg"
+    },
+    {
+      "id": "images/palm_bark",
+      "type": "image",
+      "path": "images/palm_bark.jpg"
+    },
+    {
+      "id": "images/palm_bark_normal",
+      "type": "image",
+      "path": "images/palm_bark_normal.jpg",
+      "options": {
+        "usage": "normal"
+      }
+    },
+    {
+      "id": "images/palm_bark_packed",
+      "type": "image",
+      "path": "images/palm_bark_packed.jpg",
+      "options": {
+        "usage": "data"
+      }
+    },
+    {
+      "id": "images/people_amina_clothes",
+      "type": "image",
+      "path": "images/people_amina_clothes.jpg"
+    },
+    {
+      "id": "images/people_amina_clothes_normal",
+      "type": "image",
+      "path": "images/people_amina_clothes_normal.jpg",
+      "options": {
+        "usage": "normal"
+      }
+    },
+    {
+      "id": "images/people_amina_clothes_packed",
+      "type": "image",
+      "path": "images/people_amina_clothes_packed.jpg",
+      "options": {
+        "usage": "data"
+      }
+    },
+    {
+      "id": "images/people_amina_head",
+      "type": "image",
+      "path": "images/people_amina_head.jpg"
+    },
+    {
+      "id": "images/people_amina_head_normal",
+      "type": "image",
+      "path": "images/people_amina_head_normal.jpg",
+      "options": {
+        "usage": "normal"
+      }
+    },
+    {
+      "id": "images/people_amina_head_packed",
+      "type": "image",
+      "path": "images/people_amina_head_packed.jpg",
+      "options": {
+        "usage": "data"
+      }
+    },
+    {
+      "id": "images/people_amina_skin",
+      "type": "image",
+      "path": "images/people_amina_skin.jpg"
+    },
+    {
+      "id": "images/people_amina_skin_normal",
+      "type": "image",
+      "path": "images/people_amina_skin_normal.jpg",
+      "options": {
+        "usage": "normal"
+      }
+    },
+    {
+      "id": "images/people_amina_skin_packed",
+      "type": "image",
+      "path": "images/people_amina_skin_packed.jpg",
+      "options": {
+        "usage": "data"
+      }
+    },
+    {
+      "id": "images/people_arms_wood",
+      "type": "image",
+      "path": "images/people_arms_wood.jpg"
+    },
+    {
+      "id": "images/people_arms_wood_normal",
+      "type": "image",
+      "path": "images/people_arms_wood_normal.jpg",
+      "options": {
+        "usage": "normal"
+      }
+    },
+    {
+      "id": "images/people_arms_wood_packed",
+      "type": "image",
+      "path": "images/people_arms_wood_packed.jpg",
+      "options": {
+        "usage": "data"
+      }
+    },
+    {
+      "id": "images/people_boy_clothes",
+      "type": "image",
+      "path": "images/people_boy_clothes.jpg"
+    },
+    {
+      "id": "images/people_boy_clothes_normal",
+      "type": "image",
+      "path": "images/people_boy_clothes_normal.jpg",
+      "options": {
+        "usage": "normal"
+      }
+    },
+    {
+      "id": "images/people_boy_clothes_packed",
+      "type": "image",
+      "path": "images/people_boy_clothes_packed.jpg",
+      "options": {
+        "usage": "data"
+      }
+    },
+    {
+      "id": "images/people_boy_head",
+      "type": "image",
+      "path": "images/people_boy_head.jpg"
+    },
+    {
+      "id": "images/people_boy_head_normal",
+      "type": "image",
+      "path": "images/people_boy_head_normal.jpg",
+      "options": {
+        "usage": "normal"
+      }
+    },
+    {
+      "id": "images/people_boy_head_packed",
+      "type": "image",
+      "path": "images/people_boy_head_packed.jpg",
+      "options": {
+        "usage": "data"
+      }
+    },
+    {
+      "id": "images/people_boy_skin",
+      "type": "image",
+      "path": "images/people_boy_skin.jpg"
+    },
+    {
+      "id": "images/people_boy_skin_normal",
+      "type": "image",
+      "path": "images/people_boy_skin_normal.jpg",
+      "options": {
+        "usage": "normal"
+      }
+    },
+    {
+      "id": "images/people_boy_skin_packed",
+      "type": "image",
+      "path": "images/people_boy_skin_packed.jpg",
+      "options": {
+        "usage": "data"
+      }
+    },
+    {
+      "id": "images/people_brows_001",
+      "type": "image",
+      "path": "images/people_brows_001.png"
+    },
+    {
+      "id": "images/people_brows_004",
+      "type": "image",
+      "path": "images/people_brows_004.png"
+    },
+    {
+      "id": "images/people_brows_008",
+      "type": "image",
+      "path": "images/people_brows_008.png"
+    },
+    {
+      "id": "images/people_brows_009",
+      "type": "image",
+      "path": "images/people_brows_009.png"
+    },
+    {
+      "id": "images/people_brows_010",
+      "type": "image",
+      "path": "images/people_brows_010.png"
+    },
+    {
+      "id": "images/people_brows_011",
+      "type": "image",
+      "path": "images/people_brows_011.png"
+    },
+    {
+      "id": "images/people_elder_clothes",
+      "type": "image",
+      "path": "images/people_elder_clothes.jpg"
+    },
+    {
+      "id": "images/people_elder_clothes_normal",
+      "type": "image",
+      "path": "images/people_elder_clothes_normal.jpg",
+      "options": {
+        "usage": "normal"
+      }
+    },
+    {
+      "id": "images/people_elder_clothes_packed",
+      "type": "image",
+      "path": "images/people_elder_clothes_packed.jpg",
+      "options": {
+        "usage": "data"
+      }
+    },
+    {
+      "id": "images/people_elder_head",
+      "type": "image",
+      "path": "images/people_elder_head.jpg"
+    },
+    {
+      "id": "images/people_elder_head_normal",
+      "type": "image",
+      "path": "images/people_elder_head_normal.jpg",
+      "options": {
+        "usage": "normal"
+      }
+    },
+    {
+      "id": "images/people_elder_head_packed",
+      "type": "image",
+      "path": "images/people_elder_head_packed.jpg",
+      "options": {
+        "usage": "data"
+      }
+    },
+    {
+      "id": "images/people_elder_skin",
+      "type": "image",
+      "path": "images/people_elder_skin.jpg"
+    },
+    {
+      "id": "images/people_elder_skin_normal",
+      "type": "image",
+      "path": "images/people_elder_skin_normal.jpg",
+      "options": {
+        "usage": "normal"
+      }
+    },
+    {
+      "id": "images/people_elder_skin_packed",
+      "type": "image",
+      "path": "images/people_elder_skin_packed.jpg",
+      "options": {
+        "usage": "data"
+      }
+    },
+    {
+      "id": "images/people_eyes",
+      "type": "image",
+      "path": "images/people_eyes.jpg"
+    },
+    {
+      "id": "images/people_farmer_clothes",
+      "type": "image",
+      "path": "images/people_farmer_clothes.jpg"
+    },
+    {
+      "id": "images/people_farmer_clothes_normal",
+      "type": "image",
+      "path": "images/people_farmer_clothes_normal.jpg",
+      "options": {
+        "usage": "normal"
+      }
+    },
+    {
+      "id": "images/people_farmer_clothes_packed",
+      "type": "image",
+      "path": "images/people_farmer_clothes_packed.jpg",
+      "options": {
+        "usage": "data"
+      }
+    },
+    {
+      "id": "images/people_farmer_head",
+      "type": "image",
+      "path": "images/people_farmer_head.jpg"
+    },
+    {
+      "id": "images/people_farmer_head_normal",
+      "type": "image",
+      "path": "images/people_farmer_head_normal.jpg",
+      "options": {
+        "usage": "normal"
+      }
+    },
+    {
+      "id": "images/people_farmer_head_packed",
+      "type": "image",
+      "path": "images/people_farmer_head_packed.jpg",
+      "options": {
+        "usage": "data"
+      }
+    },
+    {
+      "id": "images/people_farmer_skin",
+      "type": "image",
+      "path": "images/people_farmer_skin.jpg"
+    },
+    {
+      "id": "images/people_farmer_skin_normal",
+      "type": "image",
+      "path": "images/people_farmer_skin_normal.jpg",
+      "options": {
+        "usage": "normal"
+      }
+    },
+    {
+      "id": "images/people_farmer_skin_packed",
+      "type": "image",
+      "path": "images/people_farmer_skin_packed.jpg",
+      "options": {
+        "usage": "data"
+      }
+    },
+    {
+      "id": "images/people_glow_data",
+      "type": "image",
+      "path": "images/people_glow_data.jpg",
+      "options": {
+        "usage": "data"
+      }
+    },
+    {
+      "id": "images/people_hair",
+      "type": "image",
+      "path": "images/people_hair.png"
+    },
+    {
+      "id": "images/people_hair_normal",
+      "type": "image",
+      "path": "images/people_hair_normal.jpg",
+      "options": {
+        "usage": "normal"
+      }
+    },
+    {
+      "id": "images/people_hair_packed",
+      "type": "image",
+      "path": "images/people_hair_packed.jpg",
+      "options": {
+        "usage": "data"
+      }
+    },
+    {
+      "id": "images/people_hasan_clothes",
+      "type": "image",
+      "path": "images/people_hasan_clothes.jpg"
+    },
+    {
+      "id": "images/people_hasan_clothes_normal",
+      "type": "image",
+      "path": "images/people_hasan_clothes_normal.jpg",
+      "options": {
+        "usage": "normal"
+      }
+    },
+    {
+      "id": "images/people_hasan_clothes_packed",
+      "type": "image",
+      "path": "images/people_hasan_clothes_packed.jpg",
+      "options": {
+        "usage": "data"
+      }
+    },
+    {
+      "id": "images/people_hasan_head",
+      "type": "image",
+      "path": "images/people_hasan_head.jpg"
+    },
+    {
+      "id": "images/people_hasan_head_normal",
+      "type": "image",
+      "path": "images/people_hasan_head_normal.jpg",
+      "options": {
+        "usage": "normal"
+      }
+    },
+    {
+      "id": "images/people_hasan_head_packed",
+      "type": "image",
+      "path": "images/people_hasan_head_packed.jpg",
+      "options": {
+        "usage": "data"
+      }
+    },
+    {
+      "id": "images/people_hasan_skin",
+      "type": "image",
+      "path": "images/people_hasan_skin.jpg"
+    },
+    {
+      "id": "images/people_hasan_skin_normal",
+      "type": "image",
+      "path": "images/people_hasan_skin_normal.jpg",
+      "options": {
+        "usage": "normal"
+      }
+    },
+    {
+      "id": "images/people_hasan_skin_packed",
+      "type": "image",
+      "path": "images/people_hasan_skin_packed.jpg",
+      "options": {
+        "usage": "data"
+      }
+    },
+    {
+      "id": "images/people_lashes",
+      "type": "image",
+      "path": "images/people_lashes.png"
+    },
+    {
+      "id": "images/people_medic_clothes",
+      "type": "image",
+      "path": "images/people_medic_clothes.jpg"
+    },
+    {
+      "id": "images/people_medic_clothes_normal",
+      "type": "image",
+      "path": "images/people_medic_clothes_normal.jpg",
+      "options": {
+        "usage": "normal"
+      }
+    },
+    {
+      "id": "images/people_medic_clothes_packed",
+      "type": "image",
+      "path": "images/people_medic_clothes_packed.jpg",
+      "options": {
+        "usage": "data"
+      }
+    },
+    {
+      "id": "images/people_medic_head",
+      "type": "image",
+      "path": "images/people_medic_head.jpg"
+    },
+    {
+      "id": "images/people_medic_head_normal",
+      "type": "image",
+      "path": "images/people_medic_head_normal.jpg",
+      "options": {
+        "usage": "normal"
+      }
+    },
+    {
+      "id": "images/people_medic_head_packed",
+      "type": "image",
+      "path": "images/people_medic_head_packed.jpg",
+      "options": {
+        "usage": "data"
+      }
+    },
+    {
+      "id": "images/people_medic_skin",
+      "type": "image",
+      "path": "images/people_medic_skin.jpg"
+    },
+    {
+      "id": "images/people_medic_skin_normal",
+      "type": "image",
+      "path": "images/people_medic_skin_normal.jpg",
+      "options": {
+        "usage": "normal"
+      }
+    },
+    {
+      "id": "images/people_medic_skin_packed",
+      "type": "image",
+      "path": "images/people_medic_skin_packed.jpg",
+      "options": {
+        "usage": "data"
+      }
+    },
+    {
+      "id": "images/people_mother_clothes",
+      "type": "image",
+      "path": "images/people_mother_clothes.jpg"
+    },
+    {
+      "id": "images/people_mother_clothes_normal",
+      "type": "image",
+      "path": "images/people_mother_clothes_normal.jpg",
+      "options": {
+        "usage": "normal"
+      }
+    },
+    {
+      "id": "images/people_mother_clothes_packed",
+      "type": "image",
+      "path": "images/people_mother_clothes_packed.jpg",
+      "options": {
+        "usage": "data"
+      }
+    },
+    {
+      "id": "images/people_mother_head",
+      "type": "image",
+      "path": "images/people_mother_head.jpg"
+    },
+    {
+      "id": "images/people_mother_head_normal",
+      "type": "image",
+      "path": "images/people_mother_head_normal.jpg",
+      "options": {
+        "usage": "normal"
+      }
+    },
+    {
+      "id": "images/people_mother_head_packed",
+      "type": "image",
+      "path": "images/people_mother_head_packed.jpg",
+      "options": {
+        "usage": "data"
+      }
+    },
+    {
+      "id": "images/people_mother_skin",
+      "type": "image",
+      "path": "images/people_mother_skin.jpg"
+    },
+    {
+      "id": "images/people_mother_skin_normal",
+      "type": "image",
+      "path": "images/people_mother_skin_normal.jpg",
+      "options": {
+        "usage": "normal"
+      }
+    },
+    {
+      "id": "images/people_mother_skin_packed",
+      "type": "image",
+      "path": "images/people_mother_skin_packed.jpg",
+      "options": {
+        "usage": "data"
+      }
+    },
+    {
+      "id": "images/people_patrol2_clothes",
+      "type": "image",
+      "path": "images/people_patrol2_clothes.jpg"
+    },
+    {
+      "id": "images/people_patrol2_clothes_normal",
+      "type": "image",
+      "path": "images/people_patrol2_clothes_normal.jpg",
+      "options": {
+        "usage": "normal"
+      }
+    },
+    {
+      "id": "images/people_patrol2_clothes_packed",
+      "type": "image",
+      "path": "images/people_patrol2_clothes_packed.jpg",
+      "options": {
+        "usage": "data"
+      }
+    },
+    {
+      "id": "images/people_patrol2_head",
+      "type": "image",
+      "path": "images/people_patrol2_head.jpg"
+    },
+    {
+      "id": "images/people_patrol2_head_normal",
+      "type": "image",
+      "path": "images/people_patrol2_head_normal.jpg",
+      "options": {
+        "usage": "normal"
+      }
+    },
+    {
+      "id": "images/people_patrol2_head_packed",
+      "type": "image",
+      "path": "images/people_patrol2_head_packed.jpg",
+      "options": {
+        "usage": "data"
+      }
+    },
+    {
+      "id": "images/people_patrol2_skin",
+      "type": "image",
+      "path": "images/people_patrol2_skin.jpg"
+    },
+    {
+      "id": "images/people_patrol2_skin_normal",
+      "type": "image",
+      "path": "images/people_patrol2_skin_normal.jpg",
+      "options": {
+        "usage": "normal"
+      }
+    },
+    {
+      "id": "images/people_patrol2_skin_packed",
+      "type": "image",
+      "path": "images/people_patrol2_skin_packed.jpg",
+      "options": {
+        "usage": "data"
+      }
+    },
+    {
+      "id": "images/people_patrol3_clothes",
+      "type": "image",
+      "path": "images/people_patrol3_clothes.jpg"
+    },
+    {
+      "id": "images/people_patrol3_clothes_normal",
+      "type": "image",
+      "path": "images/people_patrol3_clothes_normal.jpg",
+      "options": {
+        "usage": "normal"
+      }
+    },
+    {
+      "id": "images/people_patrol3_clothes_packed",
+      "type": "image",
+      "path": "images/people_patrol3_clothes_packed.jpg",
+      "options": {
+        "usage": "data"
+      }
+    },
+    {
+      "id": "images/people_patrol3_head",
+      "type": "image",
+      "path": "images/people_patrol3_head.jpg"
+    },
+    {
+      "id": "images/people_patrol3_head_normal",
+      "type": "image",
+      "path": "images/people_patrol3_head_normal.jpg",
+      "options": {
+        "usage": "normal"
+      }
+    },
+    {
+      "id": "images/people_patrol3_head_packed",
+      "type": "image",
+      "path": "images/people_patrol3_head_packed.jpg",
+      "options": {
+        "usage": "data"
+      }
+    },
+    {
+      "id": "images/people_patrol3_skin",
+      "type": "image",
+      "path": "images/people_patrol3_skin.jpg"
+    },
+    {
+      "id": "images/people_patrol3_skin_normal",
+      "type": "image",
+      "path": "images/people_patrol3_skin_normal.jpg",
+      "options": {
+        "usage": "normal"
+      }
+    },
+    {
+      "id": "images/people_patrol3_skin_packed",
+      "type": "image",
+      "path": "images/people_patrol3_skin_packed.jpg",
+      "options": {
+        "usage": "data"
+      }
+    },
+    {
+      "id": "images/people_patrol_clothes",
+      "type": "image",
+      "path": "images/people_patrol_clothes.jpg"
+    },
+    {
+      "id": "images/people_patrol_clothes_normal",
+      "type": "image",
+      "path": "images/people_patrol_clothes_normal.jpg",
+      "options": {
+        "usage": "normal"
+      }
+    },
+    {
+      "id": "images/people_patrol_clothes_packed",
+      "type": "image",
+      "path": "images/people_patrol_clothes_packed.jpg",
+      "options": {
+        "usage": "data"
+      }
+    },
+    {
+      "id": "images/people_patrol_head",
+      "type": "image",
+      "path": "images/people_patrol_head.jpg"
+    },
+    {
+      "id": "images/people_patrol_head_normal",
+      "type": "image",
+      "path": "images/people_patrol_head_normal.jpg",
+      "options": {
+        "usage": "normal"
+      }
+    },
+    {
+      "id": "images/people_patrol_head_packed",
+      "type": "image",
+      "path": "images/people_patrol_head_packed.jpg",
+      "options": {
+        "usage": "data"
+      }
+    },
+    {
+      "id": "images/people_patrol_skin",
+      "type": "image",
+      "path": "images/people_patrol_skin.jpg"
+    },
+    {
+      "id": "images/people_patrol_skin_normal",
+      "type": "image",
+      "path": "images/people_patrol_skin_normal.jpg",
+      "options": {
+        "usage": "normal"
+      }
+    },
+    {
+      "id": "images/people_patrol_skin_packed",
+      "type": "image",
+      "path": "images/people_patrol_skin_packed.jpg",
+      "options": {
+        "usage": "data"
+      }
+    },
+    {
+      "id": "images/people_pores_normal",
+      "type": "image",
+      "path": "images/people_pores_normal.jpg",
+      "options": {
+        "usage": "normal"
+      }
+    },
+    {
+      "id": "images/people_porter_clothes",
+      "type": "image",
+      "path": "images/people_porter_clothes.jpg"
+    },
+    {
+      "id": "images/people_porter_clothes_normal",
+      "type": "image",
+      "path": "images/people_porter_clothes_normal.jpg",
+      "options": {
+        "usage": "normal"
+      }
+    },
+    {
+      "id": "images/people_porter_clothes_packed",
+      "type": "image",
+      "path": "images/people_porter_clothes_packed.jpg",
+      "options": {
+        "usage": "data"
+      }
+    },
+    {
+      "id": "images/people_porter_head",
+      "type": "image",
+      "path": "images/people_porter_head.jpg"
+    },
+    {
+      "id": "images/people_porter_head_normal",
+      "type": "image",
+      "path": "images/people_porter_head_normal.jpg",
+      "options": {
+        "usage": "normal"
+      }
+    },
+    {
+      "id": "images/people_porter_head_packed",
+      "type": "image",
+      "path": "images/people_porter_head_packed.jpg",
+      "options": {
+        "usage": "data"
+      }
+    },
+    {
+      "id": "images/people_porter_skin",
+      "type": "image",
+      "path": "images/people_porter_skin.jpg"
+    },
+    {
+      "id": "images/people_porter_skin_normal",
+      "type": "image",
+      "path": "images/people_porter_skin_normal.jpg",
+      "options": {
+        "usage": "normal"
+      }
+    },
+    {
+      "id": "images/people_porter_skin_packed",
+      "type": "image",
+      "path": "images/people_porter_skin_packed.jpg",
+      "options": {
+        "usage": "data"
+      }
+    },
+    {
+      "id": "images/people_rafiq_clothes",
+      "type": "image",
+      "path": "images/people_rafiq_clothes.jpg"
+    },
+    {
+      "id": "images/people_rafiq_clothes_normal",
+      "type": "image",
+      "path": "images/people_rafiq_clothes_normal.jpg",
+      "options": {
+        "usage": "normal"
+      }
+    },
+    {
+      "id": "images/people_rafiq_clothes_packed",
+      "type": "image",
+      "path": "images/people_rafiq_clothes_packed.jpg",
+      "options": {
+        "usage": "data"
+      }
+    },
+    {
+      "id": "images/people_rafiq_head",
+      "type": "image",
+      "path": "images/people_rafiq_head.jpg"
+    },
+    {
+      "id": "images/people_rafiq_head_normal",
+      "type": "image",
+      "path": "images/people_rafiq_head_normal.jpg",
+      "options": {
+        "usage": "normal"
+      }
+    },
+    {
+      "id": "images/people_rafiq_head_packed",
+      "type": "image",
+      "path": "images/people_rafiq_head_packed.jpg",
+      "options": {
+        "usage": "data"
+      }
+    },
+    {
+      "id": "images/people_rafiq_skin",
+      "type": "image",
+      "path": "images/people_rafiq_skin.jpg"
+    },
+    {
+      "id": "images/people_rafiq_skin_normal",
+      "type": "image",
+      "path": "images/people_rafiq_skin_normal.jpg",
+      "options": {
+        "usage": "normal"
+      }
+    },
+    {
+      "id": "images/people_rafiq_skin_packed",
+      "type": "image",
+      "path": "images/people_rafiq_skin_packed.jpg",
+      "options": {
+        "usage": "data"
+      }
+    },
+    {
+      "id": "images/people_teeth",
+      "type": "image",
+      "path": "images/people_teeth.jpg"
+    },
+    {
+      "id": "images/people_teeth_packed",
+      "type": "image",
+      "path": "images/people_teeth_packed.jpg",
+      "options": {
+        "usage": "data"
+      }
+    },
+    {
+      "id": "images/people_threads",
+      "type": "image",
+      "path": "images/people_threads.jpg"
+    },
+    {
+      "id": "images/people_threads_normal",
+      "type": "image",
+      "path": "images/people_threads_normal.jpg",
+      "options": {
+        "usage": "normal"
+      }
+    },
+    {
+      "id": "images/people_weaver_clothes",
+      "type": "image",
+      "path": "images/people_weaver_clothes.jpg"
+    },
+    {
+      "id": "images/people_weaver_clothes_normal",
+      "type": "image",
+      "path": "images/people_weaver_clothes_normal.jpg",
+      "options": {
+        "usage": "normal"
+      }
+    },
+    {
+      "id": "images/people_weaver_clothes_packed",
+      "type": "image",
+      "path": "images/people_weaver_clothes_packed.jpg",
+      "options": {
+        "usage": "data"
+      }
+    },
+    {
+      "id": "images/people_weaver_head",
+      "type": "image",
+      "path": "images/people_weaver_head.jpg"
+    },
+    {
+      "id": "images/people_weaver_head_normal",
+      "type": "image",
+      "path": "images/people_weaver_head_normal.jpg",
+      "options": {
+        "usage": "normal"
+      }
+    },
+    {
+      "id": "images/people_weaver_head_packed",
+      "type": "image",
+      "path": "images/people_weaver_head_packed.jpg",
+      "options": {
+        "usage": "data"
+      }
+    },
+    {
+      "id": "images/people_weaver_skin",
+      "type": "image",
+      "path": "images/people_weaver_skin.jpg"
+    },
+    {
+      "id": "images/people_weaver_skin_normal",
+      "type": "image",
+      "path": "images/people_weaver_skin_normal.jpg",
+      "options": {
+        "usage": "normal"
+      }
+    },
+    {
+      "id": "images/people_weaver_skin_packed",
+      "type": "image",
+      "path": "images/people_weaver_skin_packed.jpg",
+      "options": {
+        "usage": "data"
+      }
+    },
+    {
+      "id": "images/rocky_gravel",
+      "type": "image",
+      "path": "images/rocky_gravel.jpg"
+    },
+    {
+      "id": "images/rocky_gravel_normal",
+      "type": "image",
+      "path": "images/rocky_gravel_normal.jpg",
+      "options": {
+        "usage": "normal"
+      }
+    },
+    {
+      "id": "images/rocky_gravel_packed",
+      "type": "image",
+      "path": "images/rocky_gravel_packed.jpg",
+      "options": {
+        "usage": "data"
+      }
+    },
+    {
+      "id": "images/rough_plaster_broken",
+      "type": "image",
+      "path": "images/rough_plaster_broken.jpg"
+    },
+    {
+      "id": "images/rough_plaster_broken_normal",
+      "type": "image",
+      "path": "images/rough_plaster_broken_normal.jpg",
+      "options": {
+        "usage": "normal"
+      }
+    },
+    {
+      "id": "images/rough_plaster_broken_packed",
+      "type": "image",
+      "path": "images/rough_plaster_broken_packed.jpg",
+      "options": {
+        "usage": "data"
+      }
+    },
+    {
+      "id": "images/rust_coarse_01",
+      "type": "image",
+      "path": "images/rust_coarse_01.jpg"
+    },
+    {
+      "id": "images/rust_coarse_01_normal",
+      "type": "image",
+      "path": "images/rust_coarse_01_normal.jpg",
+      "options": {
+        "usage": "normal"
+      }
+    },
+    {
+      "id": "images/rust_coarse_01_packed",
+      "type": "image",
+      "path": "images/rust_coarse_01_packed.jpg",
+      "options": {
+        "usage": "data"
+      }
+    },
+    {
+      "id": "images/rusty_corrugated_iron",
+      "type": "image",
+      "path": "images/rusty_corrugated_iron.jpg"
+    },
+    {
+      "id": "images/rusty_corrugated_iron_normal",
+      "type": "image",
+      "path": "images/rusty_corrugated_iron_normal.jpg",
+      "options": {
+        "usage": "normal"
+      }
+    },
+    {
+      "id": "images/rusty_corrugated_iron_packed",
+      "type": "image",
+      "path": "images/rusty_corrugated_iron_packed.jpg",
+      "options": {
+        "usage": "data"
+      }
+    },
+    {
+      "id": "images/rusty_metal_04",
+      "type": "image",
+      "path": "images/rusty_metal_04.jpg"
+    },
+    {
+      "id": "images/rusty_metal_04_normal",
+      "type": "image",
+      "path": "images/rusty_metal_04_normal.jpg",
+      "options": {
+        "usage": "normal"
+      }
+    },
+    {
+      "id": "images/rusty_metal_04_packed",
+      "type": "image",
+      "path": "images/rusty_metal_04_packed.jpg",
+      "options": {
+        "usage": "data"
+      }
+    },
+    {
+      "id": "images/scan_arum",
+      "type": "image",
+      "path": "images/scan_arum.png"
+    },
+    {
+      "id": "images/scan_arum_normal",
+      "type": "image",
+      "path": "images/scan_arum_normal.jpg",
+      "options": {
+        "usage": "normal"
+      }
+    },
+    {
+      "id": "images/scan_arum_packed",
+      "type": "image",
+      "path": "images/scan_arum_packed.jpg",
+      "options": {
+        "usage": "data"
+      }
+    },
+    {
+      "id": "images/scan_basket_lid",
+      "type": "image",
+      "path": "images/scan_basket_lid.jpg"
+    },
+    {
+      "id": "images/scan_basket_lid_normal",
+      "type": "image",
+      "path": "images/scan_basket_lid_normal.jpg",
+      "options": {
+        "usage": "normal"
+      }
+    },
+    {
+      "id": "images/scan_basket_lid_packed",
+      "type": "image",
+      "path": "images/scan_basket_lid_packed.jpg",
+      "options": {
+        "usage": "data"
+      }
+    },
+    {
+      "id": "images/scan_basket_wide",
+      "type": "image",
+      "path": "images/scan_basket_wide.jpg"
+    },
+    {
+      "id": "images/scan_basket_wide_normal",
+      "type": "image",
+      "path": "images/scan_basket_wide_normal.jpg",
+      "options": {
+        "usage": "normal"
+      }
+    },
+    {
+      "id": "images/scan_basket_wide_packed",
+      "type": "image",
+      "path": "images/scan_basket_wide_packed.jpg",
+      "options": {
+        "usage": "data"
+      }
+    },
+    {
+      "id": "images/scan_bowl",
+      "type": "image",
+      "path": "images/scan_bowl.jpg"
+    },
+    {
+      "id": "images/scan_bowl_normal",
+      "type": "image",
+      "path": "images/scan_bowl_normal.jpg",
+      "options": {
+        "usage": "normal"
+      }
+    },
+    {
+      "id": "images/scan_bowl_packed",
+      "type": "image",
+      "path": "images/scan_bowl_packed.jpg",
+      "options": {
+        "usage": "data"
+      }
+    },
+    {
+      "id": "images/scan_brass_pot",
+      "type": "image",
+      "path": "images/scan_brass_pot.jpg"
+    },
+    {
+      "id": "images/scan_brass_pot_normal",
+      "type": "image",
+      "path": "images/scan_brass_pot_normal.jpg",
+      "options": {
+        "usage": "normal"
+      }
+    },
+    {
+      "id": "images/scan_brass_pot_packed",
+      "type": "image",
+      "path": "images/scan_brass_pot_packed.jpg",
+      "options": {
+        "usage": "data"
+      }
+    },
+    {
+      "id": "images/scan_fern",
+      "type": "image",
+      "path": "images/scan_fern.png"
+    },
+    {
+      "id": "images/scan_fern_normal",
+      "type": "image",
+      "path": "images/scan_fern_normal.jpg",
+      "options": {
+        "usage": "normal"
+      }
+    },
+    {
+      "id": "images/scan_fern_packed",
+      "type": "image",
+      "path": "images/scan_fern_packed.jpg",
+      "options": {
+        "usage": "data"
+      }
+    },
+    {
+      "id": "images/scan_lantern",
+      "type": "image",
+      "path": "images/scan_lantern.jpg"
+    },
+    {
+      "id": "images/scan_lantern_normal",
+      "type": "image",
+      "path": "images/scan_lantern_normal.jpg",
+      "options": {
+        "usage": "normal"
+      }
+    },
+    {
+      "id": "images/scan_lantern_packed",
+      "type": "image",
+      "path": "images/scan_lantern_packed.jpg",
+      "options": {
+        "usage": "data"
+      }
+    },
+    {
+      "id": "images/scan_nettle",
+      "type": "image",
+      "path": "images/scan_nettle.png"
+    },
+    {
+      "id": "images/scan_nettle_normal",
+      "type": "image",
+      "path": "images/scan_nettle_normal.jpg",
+      "options": {
+        "usage": "normal"
+      }
+    },
+    {
+      "id": "images/scan_nettle_packed",
+      "type": "image",
+      "path": "images/scan_nettle_packed.jpg",
+      "options": {
+        "usage": "data"
+      }
+    },
+    {
+      "id": "images/scan_stool",
+      "type": "image",
+      "path": "images/scan_stool.jpg"
+    },
+    {
+      "id": "images/scan_stool_normal",
+      "type": "image",
+      "path": "images/scan_stool_normal.jpg",
+      "options": {
+        "usage": "normal"
+      }
+    },
+    {
+      "id": "images/scan_stool_packed",
+      "type": "image",
+      "path": "images/scan_stool_packed.jpg",
+      "options": {
+        "usage": "data"
+      }
+    },
+    {
+      "id": "images/scan_weed",
+      "type": "image",
+      "path": "images/scan_weed.png"
+    },
+    {
+      "id": "images/scan_weed_normal",
+      "type": "image",
+      "path": "images/scan_weed_normal.jpg",
+      "options": {
+        "usage": "normal"
+      }
+    },
+    {
+      "id": "images/scan_weed_packed",
+      "type": "image",
+      "path": "images/scan_weed_packed.jpg",
+      "options": {
+        "usage": "data"
+      }
+    },
+    {
       "id": "images/sign_clinic",
       "type": "image",
-      "path": "images/sign_clinic.png"
+      "path": "images/sign_clinic.jpg"
     },
     {
       "id": "images/sign_market",
       "type": "image",
-      "path": "images/sign_market.png"
+      "path": "images/sign_market.jpg"
     },
     {
       "id": "images/sign_school",
       "type": "image",
-      "path": "images/sign_school.png"
+      "path": "images/sign_school.jpg"
     },
     {
       "id": "images/sign_station",
       "type": "image",
-      "path": "images/sign_station.png"
+      "path": "images/sign_station.jpg"
+    },
+    {
+      "id": "images/thatch_roof_angled",
+      "type": "image",
+      "path": "images/thatch_roof_angled.jpg"
+    },
+    {
+      "id": "images/thatch_roof_angled_normal",
+      "type": "image",
+      "path": "images/thatch_roof_angled_normal.jpg",
+      "options": {
+        "usage": "normal"
+      }
+    },
+    {
+      "id": "images/thatch_roof_angled_packed",
+      "type": "image",
+      "path": "images/thatch_roof_angled_packed.jpg",
+      "options": {
+        "usage": "data"
+      }
+    },
+    {
+      "id": "images/track_cart",
+      "type": "image",
+      "path": "images/track_cart.png"
+    },
+    {
+      "id": "images/track_cart_normal",
+      "type": "image",
+      "path": "images/track_cart_normal.jpg",
+      "options": {
+        "usage": "normal"
+      }
+    },
+    {
+      "id": "images/track_cart_packed",
+      "type": "image",
+      "path": "images/track_cart_packed.jpg",
+      "options": {
+        "usage": "data"
+      }
+    },
+    {
+      "id": "images/track_feet",
+      "type": "image",
+      "path": "images/track_feet.png"
+    },
+    {
+      "id": "images/track_feet_normal",
+      "type": "image",
+      "path": "images/track_feet_normal.jpg",
+      "options": {
+        "usage": "normal"
+      }
+    },
+    {
+      "id": "images/track_feet_packed",
+      "type": "image",
+      "path": "images/track_feet_packed.jpg",
+      "options": {
+        "usage": "data"
+      }
+    },
+    {
+      "id": "images/trees_far",
+      "type": "image",
+      "path": "images/trees_far.png"
+    },
+    {
+      "id": "images/trees_far_normal",
+      "type": "image",
+      "path": "images/trees_far_normal.jpg",
+      "options": {
+        "usage": "normal"
+      }
+    },
+    {
+      "id": "images/tufts",
+      "type": "image",
+      "path": "images/tufts.png"
+    },
+    {
+      "id": "images/tufts_normal",
+      "type": "image",
+      "path": "images/tufts_normal.jpg",
+      "options": {
+        "usage": "normal"
+      }
+    },
+    {
+      "id": "images/twig_bamboo",
+      "type": "image",
+      "path": "images/twig_bamboo.png"
+    },
+    {
+      "id": "images/twig_bamboo_normal",
+      "type": "image",
+      "path": "images/twig_bamboo_normal.jpg",
+      "options": {
+        "usage": "normal"
+      }
+    },
+    {
+      "id": "images/twig_bush",
+      "type": "image",
+      "path": "images/twig_bush.png"
+    },
+    {
+      "id": "images/twig_bush_normal",
+      "type": "image",
+      "path": "images/twig_bush_normal.jpg",
+      "options": {
+        "usage": "normal"
+      }
+    },
+    {
+      "id": "images/twig_fine",
+      "type": "image",
+      "path": "images/twig_fine.png"
+    },
+    {
+      "id": "images/twig_fine_normal",
+      "type": "image",
+      "path": "images/twig_fine_normal.jpg",
+      "options": {
+        "usage": "normal"
+      }
+    },
+    {
+      "id": "images/twig_jack",
+      "type": "image",
+      "path": "images/twig_jack.png"
+    },
+    {
+      "id": "images/twig_jack_normal",
+      "type": "image",
+      "path": "images/twig_jack_normal.jpg",
+      "options": {
+        "usage": "normal"
+      }
+    },
+    {
+      "id": "images/twig_jute",
+      "type": "image",
+      "path": "images/twig_jute.png"
+    },
+    {
+      "id": "images/twig_jute_normal",
+      "type": "image",
+      "path": "images/twig_jute_normal.jpg",
+      "options": {
+        "usage": "normal"
+      }
+    },
+    {
+      "id": "images/twig_mango",
+      "type": "image",
+      "path": "images/twig_mango.png"
+    },
+    {
+      "id": "images/twig_mango_normal",
+      "type": "image",
+      "path": "images/twig_mango_normal.jpg",
+      "options": {
+        "usage": "normal"
+      }
+    },
+    {
+      "id": "images/ui_arrow",
+      "type": "texture",
+      "path": "images/ui_arrow.png",
+      "options": {
+        "filter": "linear"
+      }
+    },
+    {
+      "id": "images/ui_edge",
+      "type": "texture",
+      "path": "images/ui_edge.png",
+      "options": {
+        "filter": "linear"
+      }
+    },
+    {
+      "id": "images/ui_key",
+      "type": "texture",
+      "path": "images/ui_key.png",
+      "options": {
+        "filter": "linear"
+      }
+    },
+    {
+      "id": "images/ui_key_wide",
+      "type": "texture",
+      "path": "images/ui_key_wide.png",
+      "options": {
+        "filter": "linear"
+      }
+    },
+    {
+      "id": "images/ui_mouse_left",
+      "type": "texture",
+      "path": "images/ui_mouse_left.png",
+      "options": {
+        "filter": "linear"
+      }
+    },
+    {
+      "id": "images/ui_mouse_right",
+      "type": "texture",
+      "path": "images/ui_mouse_right.png",
+      "options": {
+        "filter": "linear"
+      }
+    },
+    {
+      "id": "images/ui_ornament",
+      "type": "texture",
+      "path": "images/ui_ornament.png",
+      "options": {
+        "filter": "linear"
+      }
+    },
+    {
+      "id": "images/ui_pad_east",
+      "type": "texture",
+      "path": "images/ui_pad_east.png",
+      "options": {
+        "filter": "linear"
+      }
+    },
+    {
+      "id": "images/ui_pad_north",
+      "type": "texture",
+      "path": "images/ui_pad_north.png",
+      "options": {
+        "filter": "linear"
+      }
+    },
+    {
+      "id": "images/ui_pad_south",
+      "type": "texture",
+      "path": "images/ui_pad_south.png",
+      "options": {
+        "filter": "linear"
+      }
+    },
+    {
+      "id": "images/ui_pad_west",
+      "type": "texture",
+      "path": "images/ui_pad_west.png",
+      "options": {
+        "filter": "linear"
+      }
+    },
+    {
+      "id": "images/ui_shade",
+      "type": "texture",
+      "path": "images/ui_shade.png",
+      "options": {
+        "filter": "linear"
+      }
+    },
+    {
+      "id": "images/ui_side",
+      "type": "texture",
+      "path": "images/ui_side.png",
+      "options": {
+        "filter": "linear"
+      }
+    },
+    {
+      "id": "images/ui_sight",
+      "type": "texture",
+      "path": "images/ui_sight.png",
+      "options": {
+        "filter": "linear"
+      }
+    },
+    {
+      "id": "images/ui_way",
+      "type": "texture",
+      "path": "images/ui_way.png",
+      "options": {
+        "filter": "linear"
+      }
+    },
+    {
+      "id": "images/weathered_planks",
+      "type": "image",
+      "path": "images/weathered_planks.jpg"
+    },
+    {
+      "id": "images/weathered_planks_normal",
+      "type": "image",
+      "path": "images/weathered_planks_normal.jpg",
+      "options": {
+        "usage": "normal"
+      }
+    },
+    {
+      "id": "images/weathered_planks_packed",
+      "type": "image",
+      "path": "images/weathered_planks_packed.jpg",
+      "options": {
+        "usage": "data"
+      }
     },
     {
       "id": "images/weave",
       "type": "image",
-      "path": "images/weave.png"
+      "path": "images/weave.jpg"
     },
     {
       "id": "images/worn_corrugated_iron",
@@ -517,6 +4159,35 @@
       "path": "images/worn_corrugated_iron_normal.jpg",
       "options": {
         "usage": "normal"
+      }
+    },
+    {
+      "id": "images/worn_corrugated_iron_packed",
+      "type": "image",
+      "path": "images/worn_corrugated_iron_packed.jpg",
+      "options": {
+        "usage": "data"
+      }
+    },
+    {
+      "id": "images/worn_mossy_plasterwall",
+      "type": "image",
+      "path": "images/worn_mossy_plasterwall.jpg"
+    },
+    {
+      "id": "images/worn_mossy_plasterwall_normal",
+      "type": "image",
+      "path": "images/worn_mossy_plasterwall_normal.jpg",
+      "options": {
+        "usage": "normal"
+      }
+    },
+    {
+      "id": "images/worn_mossy_plasterwall_packed",
+      "type": "image",
+      "path": "images/worn_mossy_plasterwall_packed.jpg",
+      "options": {
+        "usage": "data"
       }
     },
     {

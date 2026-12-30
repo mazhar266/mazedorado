@@ -1,0 +1,19 @@
+{
+  "version": 1,
+  "base_color": [
+    226,
+    206,
+    172
+  ],
+  "roughness": 1.0,
+  "metallic": 0.0,
+  "base_color_image": "images/thatch_roof_angled",
+  "normal_image": "images/thatch_roof_angled_normal",
+  "normal_scale": 1.3,
+  "metallic_roughness_image": "images/thatch_roof_angled_packed",
+  "occlusion_image": "images/thatch_roof_angled_packed",
+  "uv_scale": [
+    0.58824,
+    0.58824
+  ]
+}

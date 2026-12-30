@@ -13,9 +13,11 @@ StructuredBuffer<Particle> particles : register(t0, space1);
 Texture2D<float> depth_picture : register(t1, space1);
 Texture2DArray<float> sun_shadows : register(t2, space1);
 TextureCube<float4> diffuse_cube : register(t3, space1);
+Texture3D<float4> fog_volume : register(t4, space1);
 SamplerComparisonState shadow_sampler : register(s0, space1);
 SamplerState smooth_sampler : register(s1, space1);  // clamps
 Texture2D<float4> picture : register(t0, space2);
+#include "fog.slang"
 
 struct Options {
     uint first;
@@ -30,7 +32,7 @@ struct Varying {
     float2 uv : TEXCOORD0;
     float depth : TEXCOORD1;
     nointerpolation float4 color : COLOR0;
-    nointerpolation float fog : TEXCOORD2;
+    nointerpolation float4 fog : TEXCOORD2;
 };
 
 float sun_at(float3 world) {
@@ -84,8 +86,9 @@ Varying particleVertex(uint vertex : SV_VertexID) {
     output.depth = dot(world - frame.camera.xyz, frame.forward.xyz);
     output.color = p.color;
     output.color.rgb *= options.intensity * ((options.flags & 2) != 0 ? light_at(p.position) : frame.forward.w);
-    float away = frame.camera.w > 0.0 ? output.depth : distance(p.position, frame.camera.xyz);
-    output.fog = frame.fog.w > 0.0 ? 1.0 - exp(-frame.fog.w * max(away - frame.fog_start, 0.0)) : 0.0;
+    // That of the middle, for the whole particle.
+    float4 middle = mul(frame.view_projection, float4(p.position, 1.0));
+    output.fog = fog_between(p.position, (float2(middle.x, -middle.y) / max(middle.w, 1e-4) * 0.5 + 0.5) * frame.size.xy);
     return output;
 }
 
@@ -107,6 +110,6 @@ float4 particleFragment(Varying v) : SV_Target {
     // And before the camera flies through it.
     color.a = saturate(color.a) * saturate(v.depth * 2.0 - 0.2);
     bool additive = (options.flags & 1) != 0;
-    color.rgb = lerp(color.rgb, additive ? 0.0 : frame.fog.rgb, v.fog) * color.a;
+    color.rgb = (color.rgb * v.fog.a + (additive ? 0.0 : v.fog.rgb)) * color.a;
     return float4(min(color.rgb, 60000.0), additive ? 0.0 : color.a);
 }

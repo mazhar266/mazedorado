@@ -10,6 +10,7 @@
 #include "maze/assets/asset_manager.hpp"
 #include "maze/gpu/device.hpp"
 #include "maze/model/model.hpp"
+#include "scene_pictures.hpp"
 #include "scene_shared.hpp"
 
 namespace maze::scene {
@@ -28,26 +29,39 @@ struct GpuModel {
         int skin = -1;
         int material = -1;
         std::uint32_t part = 0;
+        int place = -1;  // in `places`; -1: at the node itself
     };
     std::weak_ptr<const ModelData> source;  // empty for the simple shapes
     std::string error;                      // nothing could be uploaded
     gpu::Buffer positions, rest, joints, indices;
+    std::uint64_t bytes = 0;  // of the buffers
     std::vector<GpuPart> parts;
     std::vector<Draw> draws;
     std::vector<Mat4> rest_pose;  // of all nodes
+    std::vector<Mat4> places;  // of instances, relative to their node
     // For skins: first joint in the list of all joints of the model.
     std::vector<std::uint32_t> skin_offset;
     std::uint32_t joint_count = 0;
 };
+
+// Places in space2, which all materials share: t0 to t4 are the pictures of glTF.
+inline constexpr std::uint32_t kMaterialPictures = 14;
+gpu::BindGroupLayout material_layout();
 
 struct GpuMaterial {
     std::uint32_t id = 0;
     gpu::BindGroup group;
     gpu::Buffer constants;
     bool mask = false, blend = false, double_sided = false;
+    bool rich = false;    // needs more than the model of glTF
+    bool leaves = false;  // rich, and nothing but a plant
+    bool ground = false;  // has layers
+    bool wind = false;    // moves in the wind
+    bool cloth = false;  // no simpler meshes: a flat sheet would become two triangles, which cannot have folds
+    float reach = 0;      // metres that the wind can move a vertex, for an object without scale
     std::weak_ptr<const MaterialData> source;
-    std::array<const ImageData*, 5> images{};  // that the group was made with
-    std::array<bool, 5> failed{};
+    std::vector<const ImageData*> images;  // that the group was made with
+    std::vector<bool> failed;
     std::uint64_t checked = 0;                 // in this frame already
     bool ready = false;
     bool fade = false;
@@ -55,7 +69,8 @@ struct GpuMaterial {
 
 class Resources {
 public:
-    Resources(gpu::Device& device, AssetManager& assets) : device_(device), assets_(assets) {}
+    Resources(gpu::Device& device, AssetManager& assets)
+        : device_(device), assets_(assets), pictures_(Pictures::of(device)) {}
     ~Resources();
     Resources(const Resources&) = delete;
     Resources& operator=(const Resources&) = delete;
@@ -79,14 +94,15 @@ public:
     enum class Upload { Done, Failed, Later };
     Upload image(const std::shared_ptr<const ImageData>& data, gpu::Texture& texture);
 
+    void set_texture_detail(float detail);  // loads the pictures again if it changes how they look
+
+    std::uint64_t texture_memory() const { return pictures_->bytes(); }  // of everything that uses the device
+    std::uint64_t mesh_memory() const { return mesh_bytes_; }
+
     gpu::Texture white() const { return white_; }
     gpu::Texture missing_picture() const { return magenta_; }
 
 private:
-    struct GpuImage {
-        std::weak_ptr<const ImageData> source;
-        gpu::Texture texture;
-    };
     Result<void> upload(GpuModel& model, std::span<const Mesh* const> meshes);
     void destroy(const GpuModel& model);
     void destroy(const GpuMaterial& material);
@@ -101,7 +117,8 @@ private:
     std::unordered_map<int, GpuModel> shapes_;
     std::unordered_map<const ModelData*, GpuModel> models_;
     std::unordered_map<const MaterialData*, std::array<GpuMaterial, 2>> materials_;
-    std::unordered_map<const ImageData*, GpuImage> images_;
+    std::shared_ptr<Pictures> pictures_;
+    std::uint64_t mesh_bytes_ = 0;
     std::uint32_t next_part_ = 1;
     std::uint32_t next_material_ = 1;
     std::uint64_t frame_ = 0;

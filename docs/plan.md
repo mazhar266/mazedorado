@@ -249,6 +249,10 @@ What the review before the release candidate left for later, in this order:
 9. **Undo for material changes** in the editor, and thumbnails of models in the asset list.
 10. **Linux package as AppImage or Flatpak**, and signed programs for Windows and macOS. Also a package for Macs with an Intel processor, if the libraries allow it.
 11. **Ambient occlusion at silhouettes**: a weak dark rim on round things in front of the sky.
+12. **The first picture prepared behind the loading bar**: the bar is full before the graphics card has made the pipelines of the scene, and then stands still until the first picture is drawn. Making them while the bar is up would use this time.
+13. **The trail behind moving things with `"upscaling": "simple"`.** The filter (`temporalFragment` in `post.slang`) only limits the colours of the last pictures to those around. In front of a pattern a faint trail stays behind things that move, and what moves by parts of a pixel gets soft. `"temporal"` has the correction (`upscaleFragment`: `was_covered`, the limits in red, green and blue, the shorter memory with sharper samples, and the detection of a cut), and the test "a body with joints that walks past" shows both. Using it for `"simple"` as well changes the pictures of finished games behind moving things, so that is for the author to decide. A project can also set `"temporal"` today.
+14. **`warm-by-nightfall` does not draw the same picture every time**: at frames 300 and 900 of its recorded game, one of two pictures appears; at frame 300 they differ by two sparks. The game itself runs the same.
+15. **The saved quality known before the first loading.** The scripts of a game set it after the pictures have been loaded; if its `texture_detail` is not that of `project.json`, all pictures are loaded a second time. In the game 1971 on High, that takes about 1.6 s and leaves half-empty blocks of memory: 1,905 instead of 1,541 MB, measured with the software driver.
 
 ### Choices in version 2 that help version 3
 

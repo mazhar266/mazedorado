@@ -1,0 +1,13 @@
+{
+  "version": 1,
+  "kind": "eye",
+  "base_color_image": "images/people_eyes",
+  "roughness": 0.12,
+  "iris_center": [
+    0.5,
+    0.5
+  ],
+  "iris_radius": 0.186,
+  "iris_depth": 0.3,
+  "iris_rim": 0.5
+}

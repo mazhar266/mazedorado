@@ -45,12 +45,17 @@ struct EngineConfig {
     // Draw only every n-th frame, or none with 0, for tests on computers without a fast graphics card. Everything else
     // happens as if all frames were drawn. A requested screenshot is always drawn.
     std::uint64_t draw_every = 1;
+    std::uint64_t draw_from = UINT64_MAX;  // from this frame on, all are drawn; the first frame is 0
     unsigned worker_threads = 0;  // 0: as many as fit the machine
     AssetId start_scene = {};  // replaces the project's start scene when set
     std::optional<std::string> window_title = {};  // editor
     std::optional<Vec2> window_size = {};  // editor; does not change the virtual resolution
     std::optional<bool> fullscreen =
         {};  // instead of the project's setting. In edit mode the window never fills the screen
+    // For a start in a visible window: when loading takes longer than so many seconds, a picture with a bar appears, and
+    // the window answers the system. Nothing else happens before the first frame, as without it. Only 3D projects in
+    // play mode; empty: never.
+    std::optional<double> loading_picture = {};
     Json graphics = Json::object();  // wins over "graphics" of the project and over scripts; only for 3D projects
     Graphics3DFactory graphics_3d = {};  // for tests, instead of create_graphics_3d; used only by 3D projects
 };

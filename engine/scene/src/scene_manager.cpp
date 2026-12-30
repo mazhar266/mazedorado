@@ -137,17 +137,17 @@ bool SceneManager::update() {
     return true;
 }
 
-Result<void> SceneManager::load_now(AssetId scene) {
+Result<void> SceneManager::load_now(AssetId scene, const AssetManager::Meanwhile& meanwhile) {
     const auto asset = impl_->assets.load_now<SceneAsset>(scene).share();
     if (!asset) return Error{std::format("scene \"{}\" could not be loaded", scene.str())};
-    return load_document(asset->document, scene);
+    return load_document(asset->document, scene, meanwhile);
 }
 
-Result<void> SceneManager::load_document(const Json& scene, AssetId id) {
+Result<void> SceneManager::load_document(const Json& scene, AssetId id, const AssetManager::Meanwhile& meanwhile) {
     const std::string name = id.empty() ? "scene" : std::format("scene \"{}\"", id.str());
     Result<Handles> handles = impl_->prepare(scene);
     if (!handles) return Error{std::format("{}: {}", name, handles.error())};
-    impl_->assets.wait_all();
+    if (!impl_->assets.wait_all(meanwhile)) return Error{std::format("{}: loading was stopped", name)};
     impl_->request.reset();
     if (Result<void> r = impl_->enter(scene, id, std::move(handles).value()); !r)
         return Error{std::format("{}: {}", name, r.error())};

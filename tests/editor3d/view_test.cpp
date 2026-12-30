@@ -2,6 +2,7 @@
 #include <SDL3/SDL_stdinc.h>
 
 #include <cstring>
+#include <fstream>
 #include <span>
 
 #include "support.hpp"
@@ -129,6 +130,42 @@ TEST_CASE("a shape with an offset is picked and saved where it is drawn") {
     const Json scene = read_json(dir.path() / "game/scenes/main.json");
     CHECK(scene["entities"][4]["components"]["MeshRenderer"]["offset"] == Json{0, 2, 0});
     CHECK_FALSE(scene["entities"][2]["components"]["MeshRenderer"].contains("offset"));  // the ground
+}
+
+TEST_CASE("lists of objects are shown, and stay as they are when the scene is saved") {
+    if (!has_card()) return;
+    TempDir dir("lists3d");
+    const std::filesystem::path game = new_game(dir), file = game / "scenes/main.json";
+    const Json parts = Json::parse(R"({
+        "Locomotion": {"feet": ["foot_l", "foot_r"], "stances": [{"name": "stand", "idle": "idle",
+            "moves": [{"animation": "walk"}, {"animation": "run", "speed": 3.5}]}]},
+        "AnimationLayers": {"layers": [{"name": "arm", "mask": [{"node": "arm", "weight": 0.5}], "additive": true}]},
+        "HandIK": {"hands": [{"hand": "arm", "position": [0.0, 1.0, 0.25]}]},
+        "LookAt": {"chain": [{"node": "arm", "share": 0.5}, {"node": "body"}]},
+        "Face": {"shapes": [{"name": "open", "nodes": [{"node": "arm", "rotation": [5.0, 0.0, 0.0]}]}]},
+        "SpringBones": {"chains": [{"root": "arm", "stiffness": 0.25, "linked": true}],
+                        "colliders": [{"node": "body", "radius": 0.125}]}})");
+    Json scene = read_json(file);
+    Json robot = {{"name", "robot"}, {"components", parts}};
+    robot["components"]["Transform"] = Json::object();
+    robot["components"]["MeshRenderer"] = {{"shape", "box"}};
+    robot["components"]["Animator"] = Json::object();
+    const std::size_t at = scene["entities"].size();
+    scene["entities"].push_back(robot);
+    std::ofstream(file) << scene.dump(2);
+
+    CHECK(run_app(game, dir, R"([
+        {"wait": 12}, {"command": "select", "name": "robot"}, {"wait": 6},
+        {"command": "set", "component": "SpringBones", "field": "weight", "value": 0.5}, {"wait": 3},
+        {"key": "ctrl+s"}, {"wait": 3}, {"expect": {"dirty": false}}
+    ])") == 0);
+    const Json saved = read_json(file)["entities"][at]["components"];
+    for (const auto& [name, component] : parts.items())
+        for (const auto& [field, value] : component.items()) {
+            CAPTURE(name + "." + field);
+            CHECK(saved[name][field] == value);
+        }
+    CHECK(saved["SpringBones"]["weight"] == 0.5);
 }
 
 TEST_CASE("the tree: another parent with the mouse, and parts of prefabs") {

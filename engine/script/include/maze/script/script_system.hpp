@@ -63,6 +63,13 @@ struct RuntimeState {
     std::optional<View3D> view_3d;        // of the last step; empty in 2D scenes and without an active Camera3D
 };
 
+// The surface of water at a place, see World3D::water_at.
+struct WaterPlace {
+    float height = 0;  // y in the world
+    Vec3 normal{0, 1, 0};
+    Vec3 flow;  // metres per second
+};
+
 struct ScriptServices {
     SceneManager& scenes;
     const ComponentRegistry& components;
@@ -79,6 +86,7 @@ struct ScriptServices {
     // World3D::graphics_settings and set_graphics_settings; empty in 2D projects.
     std::function<Json()> graphics_settings = {};
     std::function<Result<void>(const Json&)> set_graphics_settings = {};
+    std::function<std::optional<WaterPlace>(Vec3)> water_at = {};
 };
 
 struct ScriptError {

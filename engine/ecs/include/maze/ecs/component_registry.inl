@@ -11,6 +11,10 @@ namespace detail {
 // Is `value` acceptable for this field? Checks the type, the limits and the enum values.
 Result<void> check_field(const FieldInfo& field, const Json& value);
 std::string describe_json(const Json& value);  // for messages: 'string "abc"'
+// For list_field: takes out fields that a list cannot have, and reads and writes one object.
+void check_item_fields(ComponentInfo& item);
+Json save_item(const ComponentInfo& info, const void* item, const void* defaults);
+Result<void> read_item(const ComponentInfo& info, void* item, const Json& value);
 }  // namespace detail
 
 template <class T>
@@ -101,6 +105,48 @@ ComponentBuilder<T>::enum_field(std::string name, E T::*member,
         if (Result<void> checked = detail::check_field(description, value); !checked) return checked;
         for (const auto& [text, e] : values)
             if (text == value.template get_ref<const std::string&>()) static_cast<T*>(component)->*member = e;
+        return {};
+    };
+    info_->fields.push_back(std::move(field));
+    return *this;
+}
+
+template <class T>
+template <class E>
+ComponentBuilder<T>&
+ComponentBuilder<T>::list_field(std::string name, std::vector<E> T::*member,
+                                const std::function<void(ComponentBuilder<std::type_identity_t<E>>&)>& describe,
+                                FieldOptions options) {
+    const auto item = std::make_shared<ComponentInfo>();
+    item->name = name;
+    ComponentBuilder<E> builder(*item);
+    describe(builder);
+    detail::check_item_fields(*item);
+
+    FieldInfo field;
+    field.name = name;
+    field.type = FieldType::Json;
+    field.options = std::move(options);
+    field.only_changed = true;
+    field.get = [member, item](const void* component) -> Json {
+        Json list = Json::array();
+        const E defaults{};
+        for (const E& e : static_cast<const T*>(component)->*member)
+            list.push_back(detail::save_item(*item, &e, &defaults));
+        return list;
+    };
+    field.set = [member, item, name](void* component, const Json& value) -> Result<void> {
+        if (!value.is_array() && !(value.is_object() && value.empty()))  // an empty Lua table can arrive as an object
+            return Error{name + ": expected a list of objects, got " + detail::describe_json(value)};
+        if (value.size() > kMaxListItems)
+            return Error{name + ": has " + std::to_string(value.size()) + " entries, but at most " +
+                         std::to_string(kMaxListItems) + " are allowed"};
+        std::vector<E> list;
+        for (const Json& one : value) {
+            if (const Result<void> read = detail::read_item(*item, &list.emplace_back(), one); !read)
+                return Error{name + "[" + std::to_string(list.size() - 1) + "]" + read.error()};
+        }
+        static_cast<T*>(component)->*member = std::move(list);
         return {};
     };
     info_->fields.push_back(std::move(field));

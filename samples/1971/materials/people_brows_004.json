@@ -1,0 +1,8 @@
+{
+  "version": 1,
+  "kind": "hair",
+  "base_color_image": "images/people_brows_004",
+  "roughness": 0.6,
+  "alpha_mode": "hashed",
+  "double_sided": true
+}

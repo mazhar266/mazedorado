@@ -105,6 +105,8 @@ A 2D camera with `follow` compares places in the world. It does not follow somet
 4. `AudioSystem::update`.
 5. Draw: `render_scene` with interpolation, colliders if switched on, the overlay, then `present`. In 3D projects, wait if `Graphics3D::frame_limit` says so ([speed of the frames](#speed-of-the-frames)).
 
+Before the first frame, `Engine::create` loads the start scene and waits for its assets. In a 3D project, `maze_player` then shows the name of the project and a bar as soon as that takes longer than half a second (`EngineConfig::loading_picture`), and the window answers the system: it can be moved, resized and closed. The bar is the share of finished assets of all that are known. It never goes back when an asset asks for others. No step, no script and no game time passes meanwhile. `Window::keep_alive` leaves all events in the queue, so the first frame gets them as without the picture. After closing, `frame()` returns false at once, and what has not begun to load is left out. The full bar stays until the first frame is drawn: only then the scene is made, its models go to the graphics card and most of its pipelines are created, all on the main thread, so the window does not answer in that short time. There is none with `--hidden`, `--fixed`, `--strict`, `--frames`, `--input` or `--benchmark`, in 2D projects and in the editor. The name is written with the font inside the program, which has only Latin letters: a name with others appears only in the title of the window.
+
 One step in play mode:
 
 1. `SceneManager::update`: switches the scene if a requested one is ready.
@@ -118,7 +120,7 @@ One step in play mode:
 9. Systems of phase `AfterPhysics`.
 10. `update_animations`, `ScriptSystem::dispatch_animations`.
 11. `ScriptSystem::late_update`: `on_late_update`.
-12. `update_cameras`.
+12. `update_cameras`. `AudioSystem::advance`, the time by which the loudness of voices is measured.
 13. `Registry::flush_destroyed`.
 
 In a 3D scene the same steps run, with these differences:
@@ -126,10 +128,11 @@ In a 3D scene the same steps run, with these differences:
 - Step 7: `World3D::step_physics` instead of `PhysicsWorld::step`.
 - Step 8: `World3D::dispatch_contacts`.
 - Step 10: after `update_animations` also `World3D::step_animations`; then `ScriptSystem::dispatch_animations` and `World3D::dispatch_animations`.
-- Step 12: nothing. A 3D camera is moved by scripts or its parent.
+- Before step 12: `World3D::finish_step`. If a script has moved an entity whose feet or hands belong to places in the world, they are placed again.
+- Step 12: no `update_cameras`. A 3D camera is moved by scripts or its parent.
 - Drawing: `World3D::draw` first, then `render_scene` for the 2D elements on top, then the overlay.
 
-While paused, steps 3, 4, 6 to 10 and 12 are skipped and time stands still, except that `flush_destroyed` always runs at step 13. In steps 5 and 11 only scripts with `runs_when_paused` run. In edit mode a step does only 1 and 2.
+While paused, steps 3, 4, 6 to 10, `finish_step` and 12 are skipped and time stands still, except that `flush_destroyed` always runs at step 13. In steps 5 and 11 only scripts with `runs_when_paused` run. In edit mode a step does only 1 and 2.
 
 Drawing happens between two steps: `render_scene` mixes `PreviousTransform` and `Transform` using `FixedTimestep::alpha()`. Movement is therefore smooth and has the same speed at any frame rate.
 
@@ -149,7 +152,7 @@ Drawing happens between two steps: `render_scene` mixes `PreviousTransform` and 
 - The main thread owns the registry, Lua, the renderer, audio, the window, the event bus and asset handles.
 - Worker threads read and decode files. An asset loader runs on a worker and returns a function that finishes the asset on the main thread, for example by creating a texture.
 - Safe from any thread: `log`, `AssetId`, the functions in `files.hpp`, `JobSystem::submit`, `wait`, `parallel_for` and `run_on_main`.
-- `parallel_for` may be used to read components, or to write components of different entities, while no entity or component is added or removed.
+- `parallel_for` may be used to read components, or to write components of different entities, while no entity or component is added or removed. The caller works too, but runs no other jobs while it waits, as `wait` does: decoding a picture could stop the game for a moment.
 
 ## Project folder
 
@@ -207,7 +210,7 @@ A 3D project has version 2 and up to four more keys:
 }
 ```
 
-`dimension` is `"2d"` or `"3d"` and required in version 2. `physics_3d` and `graphics` are only for 3D projects. The default of `physics_3d` is shown. `graphics` sets the quality of the 3D picture: `quality` (`low`, `medium` or `high`, the default) gives the start values, and every other key replaces one. The keys are listed under [render3d](#render3d). `vsync` there and in `window` must both be true to wait for the screen. `icon` is a PNG file for the window and the task bar, best 256 x 256 pixels; without it, the window has the icon of the engine. A 2D project without an icon is saved as version 1.
+`dimension` is `"2d"` or `"3d"` and required in version 2. `physics_3d` and `graphics` are only for 3D projects. The default of `physics_3d` is shown. `graphics` sets the quality of the 3D picture: `quality` (`low`, `medium`, `high`, the default, or `ultra`) gives the start values, and every other key replaces one. The keys are listed under [render3d](#render3d). `vsync` there and in `window` must both be true to wait for the screen. `icon` is a PNG file for the window and the task bar, best 256 x 256 pixels; without it, the window has the icon of the engine. A 2D project without an icon is saved as version 1.
 
 `version`, `name`, `id` and `start_scene` are required. Defaults for the others: 1280 x 720 at scale 1, black, 60 steps, `assets.json`, no startup script, no gravity, full volume, no input. An unknown key is an error.
 
@@ -260,9 +263,9 @@ An ID is a stable name with the characters `a-z 0-9 _ - . /`. Scenes, prefabs an
 | `script` | Lua | |
 | `scene` | scene JSON | |
 | `prefab` | prefab JSON | |
-| `model` | glTF 2.0: `.glb`, `.gltf` | `scale`: number, default 1; `rotation`: three angles in degrees, default `[0, 0, 0]`; `events`: moments in animations, below |
+| `model` | glTF 2.0: `.glb`, `.gltf` | `scale`: number, default 1; `rotation`: three angles in degrees, default `[0, 0, 0]`; `simplify`: `false` makes no simpler meshes for the distance, default `true`; `events`: moments in animations, below |
 | `material` | material JSON, below | |
-| `image` | PNG, JPG; `.hdr` | `usage`: `"color"` (default, sRGB), `"data"` (linear), `"normal"`, `"hdr"`; `filter`: `"linear"` (default), `"nearest"`; `wrap`: `"repeat"` (default), `"clamp"` |
+| `image` | PNG, JPG; `.hdr` | `usage`: `"color"` (default, sRGB), `"data"` (linear), `"normal"`, `"hdr"`; `filter`: `"linear"` (default), `"nearest"`; `wrap`: `"repeat"` (default), `"clamp"`; `compress`: `false` keeps exactly these pixels on the graphics card, see [Pictures in memory](#pictures-in-memory) |
 
 `model`, `material` and `image` are only for 3D projects. `texture` is for 2D elements, `image` for materials and the sky.
 
@@ -422,6 +425,8 @@ A version 2 prefab can have more entities, called parts:
 
 `ComponentRegistry` describes each component type: its name, fields, types, limits, and how to read and write it as JSON. Each module has a `register_*_components` function. The scene format, the editor's inspector and the Lua functions `entity:get`, `set` and `add` all work through it, so none of them has code for a specific component.
 
+`list_field` describes a list of objects in the same way as a component, for example the `chains` of `SpringBones`. Its type is `Json`. Unknown keys, wrong types and values outside the limits are errors that name the component, the index and the key, and then nothing changes. A list has at most 256 entries (`kMaxListItems`). Such a field is only written when it is not the default, and in each object the first field and those that differ from their defaults. Fields with asset IDs are not possible in such lists.
+
 A C++ program can add its own components, asset types and systems in the `setup` function of `Engine::create`.
 
 `Name`, `Tags`, `EntityId` and `PrefabInstance` are stored as `name`, `tags`, `id` and `prefab` of the entity, and the parent as `parent`. `PreviousTransform` is never stored.
@@ -452,6 +457,7 @@ maze_player <project folder> [options]
   --input <file>        replay input, see below
   --screenshot <file>   write the last frame as PNG (needs --frames)
   --draw-every <n>      draw only every n-th frame, 0: none; see below
+  --draw-last <n>       draw only the last n frames; needs --frames
   --window <w>x<h>      size of the window, instead of the project's
   --fullscreen          fill the screen, instead of the project's setting
   --windowed            do not fill the screen
@@ -485,7 +491,9 @@ An input file drives a game without a person, for tests. Frames count from 0:
 
 With `--fixed`, each step first waits until everything that was requested is loaded, so a scene switch always happens in the step after `maze.scene.load` and a replay gives the same result in every run.
 
-`--draw-every 0` runs a game without drawing, for long tests of 3D games on computers without a fast graphics card. Steps, input, scripts, physics, sound, loading and scene changes are the same as with drawing, with `--fixed` also bit for bit: a frame that is not drawn still asks for the assets it would show. `--screenshot` always draws the last frame. In 3D it can look a little rougher than in a run that draws every frame, because temporal anti-aliasing has no earlier frames to mix. Not together with `--benchmark`. The replays of 3D projects in `tests/smoke` use it.
+`--draw-every 0` runs a game without drawing, for long tests of 3D games on computers without a fast graphics card. Steps, input, scripts, physics, sound, loading and scene changes are the same as with drawing, with `--fixed` also bit for bit: a frame that is not drawn still asks for the assets it would show. `--screenshot` always draws the last frame. In 3D it can look a little rougher than in a run that draws every frame, because temporal anti-aliasing has no earlier frames to mix. `--draw-last 12` instead of it draws the last twelve frames, and the screenshot is as calm as in the game: use it to judge a picture. Not together with `--benchmark`. The replays of 3D projects in `tests/smoke` use `--draw-every 0`.
+
+**Pictures and memory with `--hidden`.** Without a window, pictures are not compressed and nothing is stored, so that no run depends on the one before it. All tests and replays work like that. They look a little better than for a player, and need about four times the memory. To see and measure what a player gets, set the environment variable `MAZE_TEXTURE_CACHE=<folder>`: pictures are then compressed, and stored in that folder. The first run with a new folder is slow; measure the second one. See [Pictures in memory](#pictures-in-memory).
 
 Without a display, set `SDL_VIDEODRIVER=dummy` and `SDL_AUDIODRIVER=dummy`. The log also goes to `log.txt` in the preference folder. Its first line names the version of the engine, the kind of build and the system.
 
@@ -545,6 +553,8 @@ All times are in milliseconds, with `average`, `median`, `p95`, `p99` and `max`:
 
 A name such as `frame/3D/bloom` is a part of `frame/3D`. The file has no names of folders or users.
 
+**Mesa's software driver (`"software": true`, llvmpipe) does not measure compute passes.** Fog, reflections, ambient occlusion, bounced light, contact shadows, depth of field, motion blur and automatic exposure appear with about 0 ms there, although they take time: it is part of `frame/3D`, but of none of the passes in it. So never conclude from such a file that an effect is free. To learn what an effect costs there, measure with and without it, by turns, and compare the processor time of the program rather than `frame_ms`, because other programs share the same processor. Graphics cards measure these passes like all others.
+
 ## 3D modules
 
 Everything here is in the namespace `maze`, main thread only unless noted.
@@ -566,6 +576,13 @@ The only module that knows a graphics API, through the library NRI. Everything e
 
 **Shaders** are written in Slang and compiled while the engine is built; a game has no shader compiler. `maze_add_shaders(<target> <file.slang> ENTRIES <function>:<stage>...)` in `cmake/MazeShaders.cmake` embeds SPIR-V, and DXIL on Windows, and makes the header `shaders/<file>.hpp`.
 
+A shader that works with one driver may fail with another. Four rules, each from a real fault:
+
+- **A position is the same in every pass.** Drivers may round two shaders differently, and then a surface fails the depth test against itself. Slang drops `precise`, so the engine marks the position of every vertex shader as invariant for Vulkan (`src/spirv.cpp`), and the build compiles them strictly for Direct3D.
+- **A vertex shader names only the attributes that its pipeline has**, used or not. Vulkan forgives it, Direct3D refuses the pipeline.
+- **No type of Metal as a name**: `half`, `char`, `short`, `long` and their unsigned kinds. CMake stops at them.
+- **Random patterns come from whole numbers**, never from `frac(sin(x) * 43758)`: the sine of a large number is another one on every card.
+
 **The window.** `SwapChain` follows the size of its window. `acquire` gives no texture when there is nothing to draw on, such as a minimised window. That is not an error.
 
 **Errors.** `Device::create` fails with a message when there is no usable driver. A software driver is accepted, with a warning in the log. When the card is lost, because its driver crashed or was replaced, or when the driver refuses a command list, `end_frame` returns an error and `lost()` is true from then on. The reason is in the log once. Later commands do nothing, and `create_*` fails. There is no way back for this device.
@@ -579,6 +596,7 @@ The only module that knows a graphics API, through the library NRI. Everything e
 | `MAZE_GPU_VALIDATION=1` | checks every call; mistakes are in the log, and the program ends with an error in the log if there was one. On Linux, install `vulkan-validationlayers`; on Windows, the optional feature "Graphics Tools" |
 | `MAZE_GPU_BACKEND=vulkan` or `d3d12` | instead of the usual one |
 | `MAZE_GPU_ADAPTER=<text>` | uses the card with this text in its name |
+| `MAZE_TEXTURE_CACHE=<folder>` | compressed pictures go there, see [Pictures in memory](#pictures-in-memory). Also without a window, where nothing is compressed otherwise: for pictures and measurements that are like those of a player |
 | `MAZE_GPU_TESTS=require` | tests fail without a device, instead of being skipped |
 
 Tests that need a card have the CTest label `gpu` and print `gpu tests: device <name>` or `gpu tests: skipped, <reason>`. On Linux they run without a card on Mesa's software driver.
@@ -587,11 +605,12 @@ Tests that need a card have the CTest label `gpu` and print `gpu tests: device <
 
 glTF 2.0, as `.glb` or `.gltf` with its `.bin` and pictures next to it (read with `AssetSource::read_relative`, so they are watched too). `maze_model_info <file>` lists what the engine reads from a file, with the names of nodes and animations.
 
-- Read: triangles, strips and fans with positions, normals, tangents, two UV sets, vertex colours, joints and weights; nodes; skins; animations (step, linear, cubic); metallic-roughness materials with PNG and JPG pictures; `KHR_materials_emissive_strength`, `KHR_texture_transform`, `KHR_mesh_quantization`, `EXT_meshopt_compression`, `KHR_meshopt_compression`.
+- Read: triangles, strips and fans with positions, normals, tangents, two UV sets, vertex colours, joints and weights; nodes; skins; animations (step, linear, cubic); metallic-roughness materials with PNG and JPG pictures; `KHR_materials_emissive_strength`, `KHR_texture_transform`, `KHR_mesh_quantization`, `EXT_meshopt_compression`, `KHR_meshopt_compression`, `EXT_mesh_gpu_instancing`.
+- `EXT_mesh_gpu_instancing` draws one mesh at many places, from lists of `TRANSLATION`, `ROTATION` and `SCALE`: a meadow with thousands of tufts is one model on one entity. Each place is culled, dissolved and simplified by itself. Colliders use the mesh once.
 - Ignored with one warning per model: cameras, lights, morph targets, points and lines, other optional extensions. An extension under `extensionsRequired` that is not read is an error.
 - Only the scene that the file shows first is read, and the joints that its skins need.
 - Missing normals are flat. Missing tangents are made with the method of MikkTSpace, from the UV set of the normal map. Eight joints per vertex are read, and the four strongest are kept.
-- Each part is sorted for the vertex cache and gets up to 8 levels of detail, each with about half of the triangles of the one before. A level in which a triangle would turn over is made in another size, or left out with all after it. `MeshLod::error` is in the units of the positions: multiply it with the scale of the node and of the entity to get metres.
+- Each part is sorted for the vertex cache and gets up to 8 levels of detail, each with about half of the triangles of the one before. The option `simplify` switches them off: blades of grass and cards with leaves only get worse, use `lod_models` for them. A level in which a triangle would turn over is made in another size, or left out with all after it. `MeshLod::error` is in the units of the positions: multiply it with the scale of the node and of the entity to get metres.
 - A material has one UV transform for all of its pictures. If they differ in the file, that of the first picture counts, with a warning.
 - A negative scale of a node keeps its sign; the renderer turns the front side round. A mesh with a skin is placed by its joints alone: the transform of its own node does not count, as glTF says.
 - A broken file is an error, never a crash. A small file that would need very much memory, because it names the same data thousands of times or claims to have billions of vertices, is refused.
@@ -624,7 +643,35 @@ The same file gives the same data, bit for bit, on any number of threads.
 }
 ```
 
-Only `version` is required; the values above, without the images, are the defaults. The meaning is that of glTF. Colours are sRGB from 0 to 255. Images are asset IDs of type `image`: base colour and emissive need the usage `color`, normal maps `normal`, the others `data`; another usage is an error. `uv_rotation` is in degrees, counter-clockwise, after the scale and before the offset. `metallic_roughness_image` has roughness in green and metallic in blue, `occlusion_image` uses red. `metallic`, `roughness`, `occlusion_strength` and `alpha_cutoff` go from 0 to 1, `normal_scale` and `emissive_strength` are at least 0. `alpha_mode` is `opaque`, `mask` or `blend`.
+Only `version` is required; the values above, without the images, are the defaults. The meaning is that of glTF. Colours are sRGB from 0 to 255. Images are asset IDs of type `image`: base colour and emissive need the usage `color`, normal maps `normal`, the others `data`; another usage is an error. `uv_rotation` is in degrees, counter-clockwise, after the scale and before the offset. `metallic_roughness_image` has roughness in green and metallic in blue, `occlusion_image` uses red. `metallic`, `roughness`, `occlusion_strength` and `alpha_cutoff` go from 0 to 1, `normal_scale` and `emissive_strength` are at least 0. `alpha_mode` is `opaque`, `mask`, `blend` or `hashed`. `hashed` turns the opacity into fine noise that temporal anti-aliasing smooths into soft edges: for hair, eyelashes and fringes. It casts shadows and needs no sorting.
+
+These keys are not part of glTF, and only come from material files. All of them can be left out:
+
+| Key | Default | Meaning |
+|---|---|---|
+| `kind` | `"standard"` | or `"skin"`, `"hair"`, `"eye"`, `"cloth"`, `"foliage"`, `"ground"`, see below |
+| `translucency`, `translucency_image` | 0 | light that comes through from behind, 0 to 1: ears, leaves, thin cloth. For hair 0 is a thick head of hair, which stays dark before the sun, 0.1 to 0.3 gives it a bright edge, and 1 is a single strand. Red of the image (`data`) multiplies it |
+| `scatter_color` | white; skin: `[255, 80, 45]` | colour of the light that goes through the material. For hair, the tint of the second highlight |
+| `clear_coat`, `clear_coat_roughness` | 0, 0.05 | a clear layer on top: varnish, wet lips |
+| `detail_normal_image`, `detail_normal_scale` | 1 | a finer normal map on top of the other: pores, threads |
+| `detail_image` | | a finer picture (`color`) that darkens and lightens; middle grey, 128, changes nothing |
+| `detail_uv_scale` | `[8, 8]` | for both, multiplied with the UVs of the material |
+| `height_image`, `height_scale` | 0 | red of the image (`data`), 1 is high, and its depth in metres: parallax with parts that hide each other, up to 18 metres away. A ground takes the height from its packed pictures instead, and its parts do not hide each other |
+| `porosity` | from the roughness | 0 to 1: how much darker it gets when it is [wet](components.md#weather) |
+| `puddles` | 0 | 0 to 1: how much of the puddles of the weather it can hold |
+| `wind` | `"none"` | or `"grass"`, `"tree"`, `"cloth"`: how the [wind](components.md#weather) moves the vertices |
+| `wind_strength` | 1 | |
+| `wind_height` | 1 | metres from the fixed end of the plant to its tip; negative for what hangs down from its origin, such as cloth on a line |
+| `wind_data` | `"height"` | what says how free a vertex is: `"height"`: y / `wind_height`; `"alpha"`: the alpha of the vertex colour, 0 is fixed; `"color"`: red sways, green flutters, blue is a phase of its own. Alpha is then no opacity, and `"color"` no tint |
+
+- **skin**: `scatter` (1, from 0 to 1) is how far light goes around the edge of the shadow, red furthest. The radius of the surface decides as well, so a nose is softer than a cheek. It has two highlights. The mesh needs smooth normals.
+- **hair**: strands run along v of the picture, from the root to the tip, or along u with `"strand_direction": "u"`. `strand_shift` (-1 to 1) moves the highlight. Cards look best with normals that point away from the head.
+- **eye**: one mesh for the ball. The iris lies `iris_depth` (0.35 of its radius) below a clear, wet layer. `iris_center` (`[0.5, 0.5]`) and `iris_radius` (0.12) say where it is in the picture, in UV units; two eyes share one material when they share their UVs. `iris_rim` (0.6) darkens its border, and `pupil` (1, from 0.5 to 2) is the size of the pupil relative to the picture.
+- **cloth**: `sheen_color` (black) and `sheen_roughness` (0.5) are the soft light of small fibres at the edges.
+- **foliage**: `normal_up` (0 to 1) turns the normals to the sky, so that a field of grass is lit like the ground below. Holes of `mask` keep their size in the distance and get soft edges; in the other kinds they stay as in glTF.
+- **ground**: up to four `layers`, each with `image`, `normal_image`, `packed_image` (`data`; red: occlusion, green: roughness, blue: height), `uv_scale`, `color`, `roughness` and `normal_scale`. `mask_image` (`data`, over the UVs) or, with `"layer_weights": "color"`, the vertex colour says where each one is: red, green and blue are the layers 2, 3 and 4, the first one takes the rest, and alpha multiplies `puddles`. Where layers meet, the higher one wins, with a border as sharp as `layer_sharpness` (0.7). `layer_variation` (0.5) mixes in a much larger copy in the distance, against visible tiles. A ground is always opaque.
+
+Wind moves the picture only. `"tree"` lets the whole tree sway by the height, and the parts that are free swing and flutter; set `wind_height` to its height. `"cloth"` hangs into the wind and has folds; it is never simplified in the distance, and needs a vertex every 5 to 10 cm. Meshes with a skin do not move in the wind.
 
 ### model
 
@@ -655,16 +702,20 @@ Jolt is built with `CROSS_PLATFORM_DETERMINISTIC`, so results are meant to be eq
 
 ### animation3d
 
-The headers are `maze/animation3d/components.hpp` and `animation_system.hpp`; the fields of `Animator` are in [components.md](components.md#animator).
+The headers are `maze/animation3d/components.hpp` (`Animator`, `NodeAttachment`), `motion.hpp` (all other components) and `animation_system.hpp`; the fields are in [components.md](components.md#animator).
 
 ```cpp
 AnimationSystem3D(Registry& registry, AssetManager& assets, JobSystem& jobs, ModelOf model_of);
+void set_surroundings(AnimationSurroundings surroundings);            // ground, wind, voices
 void step(float dt);
+void finish_step();                                                   // after the last scripts of the step
 std::span<const AnimationFinished3D> finished() const;                // entity and name, last step
 std::span<const AnimationEvent3D> events() const;                     // entity, animation and name, last step
 bool restart(Entity e, AnimationLayer3D layer = AnimationLayer3D::Body);
 std::optional<Pose> node_world_pose(Entity e, std::string_view node) const;
+bool has_node(Entity e, std::string_view node) const;
 std::optional<float> animation_length(Entity e, std::string_view animation) const;
+std::optional<AnimationSpeed3D> animation_speed(Entity e, std::string_view animation) const;
 std::vector<std::string> animation_names(Entity e) const;
 std::span<const Mat4> node_matrices(Entity e, float alpha) const;     // relative to the entity
 void prepare_matrices(float alpha);                                   // optional, before drawing
@@ -679,11 +730,18 @@ void prepare_matrices(float alpha);                                   // optiona
 }
 ```
 
+`set_surroundings` connects what else is outside of this module, each as a function that may be missing: the ground below feet (`physics3d`; people and the own body do not count), whether a body stands on something and how fast it walks (`CharacterController3D`), the wind (`render3d`), and the loudness of a voice (`audio`). Ground and wind are asked from several threads at once during a step and only read.
+
 How a pose is made, for each entity with an `Animator`:
 
+0. **Movement**, with `Locomotion`: a mix of animations for the speed and direction, or standing, or turning. It takes the place of the rest pose below.
 1. **Body**: `animation`, or a mix of it with `blend_with` at the place `blend`. All animations of a mix run in step: they are at the same part of their cycle, and a cycle takes as long as the mix of their lengths. A single pose has no length and does not slow the others down. Nodes that an animation does not move are in the rest pose.
 2. **Overlay**: `overlay`, for `overlay_node` and everything below it. Nodes that it does not move keep the pose of the body.
 3. Both parts change slowly. When the name or the list changes, the new animation starts at weight 0 and has full weight after `blend_seconds`; the old one goes on until then. A change can interrupt a change without a jump. Up to four are mixed; with more, the oldest two become a fixed pose. `overlay` begins and ends in the same way. Changing `blend` acts at once: scripts move it gradually.
+4. **Layers** of `AnimationLayers` that replace, one after the other.
+5. With `Animator::inertial` nothing is mixed in time: the new animation is played alone, and the difference to the old movement, place and speed, gets smaller on a curve with the smallest jerk. This costs one animation instead of two and has no jump, also when changes interrupt each other.
+6. **Additive layers.**
+7. The parts of `motion.hpp`, in this order, because each one builds on those before it: `FootIK` (pelvis and legs), `Aim` (measured without additive layers), `LookAt`, `HandIK`, `Face`, `SpringBones`.
 
 Rules:
 
@@ -711,7 +769,20 @@ Rules:
 - The scale of the node is left out. Without an `Animator`, the rest pose counts.
 - A collider without a body of its own is part of the body of its parent, if that has one: give a weapon a kinematic `RigidBody3D` then. A dynamic body cannot be attached; its place would be overwritten.
 
-Not done yet: root motion, additive animations and inverse kinematics.
+**Parts on top of the animations** (steps 0 and 4 to 7):
+
+- What a component names is looked up when the component or the model changes. What depends on the registry, such as the place of a target, is read on the main thread before the poses are calculated; the rest runs on all threads. The state of springs and feet belongs to the step: `finish_step` begins again from the state before it.
+- **FootIK.** A foot stands when it is low in the animation and slow in the world compared with the body. Then the point that carries it, heel or toes, stays where it was in the world: its distance from the animation is changed by exactly the way that the animation makes. In the air this distance gets smaller. Two rays below heel and toes give height and slope, a third one looks ahead for steps. The pelvis is as low as the longest leg needs it, after its heel has gone up; it never falls faster than 2.2 metres per second. A foot that has left the ground and is still behind the body does not hold it back: that foot goes up itself. Legs are never stretched. How steep the way is, measured over 0.8 metres, goes to `Locomotion`, which makes the steps shorter: in the pose they are scaled about the place below each hip.
+- **LookAt and Aim** work with yaw and pitch in the model. Every joint first turns about the vertical axis and then about the one across, so the angles of the chain add up, whatever axes the joints have.
+- **Animations of other models** (`animations_from`) are not copied. For each joint of the other model there is a rule that turns its pose into one of this model, so a library exists once in memory, however many models use it.
+- **Locomotion** measures each animation once: feet that are low and move backwards give speed and direction, and the middle of the time that a foot stands gives the phase. Weights between animations come from gradient bands in speed and direction. Somebody who turns round twice within a moment is not shown walking to and fro: then his movement over almost a second counts.
+- **Changes of an animation** (`inertial`, and always in `Locomotion`) begin with the pose and the speed of the old movement. That speed carries a joint on by 16 degrees at most. When changes interrupt each other all the time, what is left of the old ones is pulled to the new pose, more with every change, so no script can carry a body away from its animations. Meanwhile knees bend only to the side of the rest pose.
+- **SpringBones** are points in the world that are moved by position (Verlet, at least 90 steps per second), so nothing explodes. An entity that jumps by more than 1.5 metres in one step takes them along.
+- **Face**: blinks and movements of the eyes come from random numbers that depend only on the index of the entity.
+- **Detail.** After the bodies are prepared, the main thread sorts them by the distance from the camera and gives each one its parts: the table is in [components.md](components.md#many-people). The camera is that of the game, not of the drawing, so `--draw-every 0` gives the same states.
+- The same steps give the same poses, with any number of threads. Rotations use the functions for sine and square root of the C library, as in the rest of the engine.
+
+Not done yet: root motion, compressed animations.
 
 ### script
 
@@ -753,13 +824,28 @@ Result<RenderSettings3D> parse_render_settings_3d(const Json& json);
 - `Renderer2D::begin_frame` starts the GPU frame, `present` ends it. `World3D::draw` runs between them, after anything drawn before was flushed. The 3D picture is tone mapped into the target; 2D colours are not.
 - The 3D picture is drawn with the pixels of the real window, not of the virtual resolution. `View3D::viewport` stays in screen units.
 - `Renderer2D::read_pixels` includes the 3D picture, so `--screenshot` works.
-- `textures.hpp` has the `ImagePrepare` for `register_model_assets`: it makes the levels of detail on the worker threads and, with a cache folder, compresses colours to BC7 and normal maps to BC5. The first start of a game takes longer because of that, about a quarter of a second of one processor core for each million pixels. The results are kept in the user's cache folder (`mazedorado/textures`, at most 2 GB, the least used ones are deleted). The name of a file comes from the pixels, so nothing can be out of date. Damaged files are ignored. Not compressed: sides that are not multiples of 4, pictures with fewer than 256 x 256 pixels, the filter `nearest`, and pictures with the usage `data` or `hdr`. Without a window there is no cache and no compression.
+- `textures.hpp` prepares pictures while they load and takes them to the graphics card, see [Pictures in memory](#pictures-in-memory).
 - In the first frame of a scene the renderer uploads everything it needs. After that at most about 24 MB per frame; what does not fit is drawn one or more frames later.
 - An asset that is not loaded yet is not drawn. A missing material, picture of a base colour or sky shows as magenta, a missing model as a magenta box. The renderer uploads what it draws, and frees it when the `AssetManager` drops or replaces the object.
 - 2D and 3D go into one picture in memory, 8 bits per channel, with the size of the window. `present` copies it to the window. So `--screenshot`, `--hidden` and a minimised window need no special case. 2D colours are mixed as they are stored, in sRGB, as `SDL_Renderer` does it.
 - With `--hidden` or `SDL_VIDEODRIVER=dummy` there is no swap chain; everything else works, for tests.
 - When the window changes its size, the next frame has the new one. While it is minimised, the game goes on and draws in the last size, but nothing is shown.
 - When the graphics card is lost, `graphics_working` in `runtime/systems3d.hpp` is false. `maze_player` then ends with exit code 4, and the reason is in the log. A game that saves as it goes loses nothing.
+
+#### Pictures in memory
+
+What happens to a picture of the type `image`, or inside of a model, from the file to the card:
+
+1. A worker thread decodes it, makes the smaller levels, and compresses them to a quarter of the size: colours and `data` to BC7, normal maps to BC5. In `data` pictures all four channels count the same, because each means something else.
+2. On the main thread, when the asset is finished, `make_texture_uploader` puts it on the card and frees it in main memory. Only the levels up to 128 pixels stay, for the lists of the editor.
+3. The textures belong to the device. All `SceneRenderer3D` that use it share them, and each ends with its `ImageData`: after a reload, or when the `AssetManager` drops it.
+
+- **The cache.** Compressing takes about a quarter of a second of one processor core for each million pixels of a colour, and up to three times as long for `data`, so the first start of a game is slower. The results are kept in the user's cache folder (`mazedorado/textures`, at most 2 GB, the least used ones are deleted). The name of a file comes from the pixels, so nothing can be out of date. Damaged files are ignored.
+- **Not compressed** are pictures with sides that are not multiples of 4 or with fewer than 256 x 256 pixels, those with the filter `nearest` or `"compress": false`, and the usage `hdr`. Use `"compress": false` for `data` where single pixels matter. A mask with sharp corners in several channels can be wrong by a tenth at such a corner.
+- **Without a window** there is no cache and no compression, so that tests are independent of the computer. Pictures then need four times the memory. `MAZE_TEXTURE_CACHE=<folder>` switches both on.
+- **Without the `ImageFinish`**, as in programs that only read assets, pictures stay in main memory, and a renderer uploads what it draws.
+- `RenderStats3D::texture_memory` and `mesh_memory` say how much there is on the card.
+- Memory that carried the data to the card is given back 60 frames after the last use.
 
 #### How a 3D picture is made
 
@@ -768,47 +854,115 @@ Result<RenderSettings3D> parse_render_settings_3d(const Json& json);
 | Pass | What it does | Switched off by |
 |---|---|---|
 | `light of the sky` | cubes for reflections and for diffuse light; only when the sky changed | |
+| `cloud shapes` * | the picture that clouds are made of; once | |
 | `shadows of the sun` | up to 4 cascades for the brightest `DirectionalLight` with shadows | `shadow_size` 0 |
 | `shadows of lights` | one texture for all point and spot lights, cut into tiles; important lights get larger ones | `local_shadow_size` 0 |
-| `depth` | depth of everything solid, and motion for temporal anti-aliasing, also of skeletons | |
+| `cover from above` * | heights around the camera, 1024 x 1024 pixels: what lies below something stays dry. Drawn again only when something solid moved | `Weather.wetness` and `puddles` 0 |
+| `depth` | depth of everything solid, and motion for temporal anti-aliasing and `motion_blur`, also of skeletons | |
 | `light grid` | lists the lights of each of 16 x 9 x 24 parts of the view, at most 64 per part | |
 | `occlusion`, `smooth occlusion` | ambient occlusion from the depth, at half size | `ambient_occlusion` |
-| `scene` | lit surfaces, the sky, then transparent things and particles from back to front | |
-| `temporal anti-aliasing` | mixes in the last frames | `anti_aliasing` |
+| `last light`, `depth of things`, `bounced light`, `calm bounced light` * | light between surfaces, at half size: the last picture where its things are now, how deep narrow things are (a blade of grass hides as much as it is wide), 24 looks per pixel into the neighbourhood, then the mean with neighbours and the last pictures. Replaces the two passes above. Replaced by the next two without `bounce_light` in the settings | `bounce_light` and `ambient_occlusion` |
+| `open sky`, `calm open sky` * | when a scene sets `bounce_light`, but only `ambient_occlusion` is on, as on `medium`: how much of the sky is open and in which direction, at half size. 10 looks per pixel along one line, then the mean of 16 neighbours and the last pictures | `ambient_occlusion` |
+| `near shade` * | brings one of the two to full size and adds fine shadows of the sun: at most 12 looks per pixel. Replaces `smooth occlusion` | `contact_shadows`, `bounce_light` |
+| `fog light`, `fog` * | light in the fog, in cells: 249 thousand, 0.9 or 3.1 million. Their number does not depend on the size of the picture. In step 1 each picture finds the light of one half of them | `volumetric_fog` 0 |
+| `scene` | lit surfaces and the sky, then, unless there are reflections, transparent things and particles from back to front | |
+| `find reflections`, `blurred picture`, `trace reflections`, `calm reflections`, `reflections` * | the first one looks whether anything in the picture is smooth or wet enough; if not, the others have nothing to do. Then one ray per pixel through the depth, in half size (steps 1 and 2) or full: at most 24, 40 or 64 steps. The last one adds the result to the picture, without a copy | `reflections` 0 |
+| `below the water`, `water` * | a copy of the solid picture and its depth, then all [`Water`](components.md#water) with one draw call each. A pixel of water costs a ray through the picture with 12, 28 or 48 steps | |
+| `transparent` * | transparent things and particles, after the reflections | |
+| `temporal anti-aliasing`, or `temporal upscaling` * | mixes in the last frames. The second also makes the picture as large as the screen; everything after it has that size. It keeps the depth of the last picture, see below | `anti_aliasing`, `upscaling` |
+| `focus`, `focus tiles`, `focus blur`, `focus fill`, `focus result` * | blur of the lens, at half size with 21, 42 or 105 samples | `depth_of_field` 0 |
+| `motion tiles`, `motion blur` * | blur of motion with 12 samples, only where something moves | `motion_blur` |
+| `count brightness`, `exposure` * | automatic exposure, on the graphics card alone | |
 | `bloom down`, `bloom up` | light that spreads around bright places | `bloom` 0 |
-| `tone mapping`, `smooth edges` | exposure is in the light already; to the colours of the screen | |
+| `tone mapping`, `smooth edges` | exposure is in the light already; colours of the `Environment`, then to those of the screen | |
 | `lines` | debug lines | |
+
+Passes with a star run only when the scene asks for them, in its `Environment`, `Camera3D` or with a `FogVolume`. Without that, they cost neither time nor memory in any quality: `SceneRenderer3D::passes` and `RenderStats3D::picture_memory` tell, and a test checks it.
+
+Memory of the graphics card for the pictures between the passes, in MB at 1920 x 1080. Shadow maps, models and images come on top. An effect that has been off for 30 pictures gives its part back.
+
+| | `low` | `medium` | `high` | `ultra` |
+|---|---|---|---|---|
+| without any effect | 12 | 57 | 57 | 65 |
+| volumetric fog | 0 | 6 | 21 | 71 |
+| reflections | 0 | 34 | 34 | 88 |
+| contact shadows | 0 | 6 | 6 | 6 |
+| bounce light | 0 | 16 | 50 | 50 |
+| depth of field | 16 | 28 | 28 | 28 |
+| motion blur | 0 | 16 | 16 | 16 |
+| all together | 28 | 148 | 171 | 278 |
+
+`"upscaling": "temporal"` keeps the depth of the last picture: 8 MB at full size, which `ultra` has in its first row, 3 MB at a `render_scale` of 0.62.
 
 - **Render graph** (`src/render_graph.hpp`, private): a pass names the textures and buffers that it reads and writes, each with its state. The graph finds the order, the barriers, passes that nobody needs, and shares the memory of short-lived textures. Its mistakes name the pass and the resource.
 - **Colours** are linear, 16 bit float, and already multiplied with the exposure, so real light values fit.
 - **Materials** follow the metallic-roughness model of glTF, with the light that bounces between small facets, so that a surface never gives back more light than it gets. Transparent things cast no shadow. A `color` with alpha below 255 makes any material transparent.
+- **Light and fog for all shaders** are in `shaders/scene/light.slang` and `fog.slang`: everything that is drawn into the lit picture includes them, so a new kind of surface has shadows, reflected sky and fog at once.
+- **Temporal upscaling** (`upscaleFragment` in `post.slang`) decides for each pixel how much of the last pictures is still true. What something else covered then, by the depth of the last picture, starts anew: a colour alone does not tell, a leg in front of leaves is as dark as some of the leaves. What moves by parts of a pixel keeps a shorter memory and sharper samples of it, or fine patterns would blur a little more in every picture. A place with few pictures takes some of its neighbours, so that hair does not start as single dots. `"simple"` only limits the colours, so a faint trail can stay behind things that move in front of a pattern.
+- **Cuts**: when the camera turns by more than 30 degrees or moves by more than 4 metres from one picture to the next, fog, reflections, light between surfaces and temporal upscaling forget the last pictures, and there is no motion blur in that picture. Nothing needs to be called.
+- **Fog** (`scene_fog.cpp`): a formula by distance and height, or with `volumetric_fog` a grid in the shape of the view. Each cell gets its light from the shadow maps and the light grid, at another place inside of it in every picture, and nine tenths of the last picture. Without `fog_light` both give the same fog.
+- **Reflections, bounced light and contact shadows** (`scene_reflections.cpp`, `scene_near.cpp`) know only the picture. What is outside or hidden has no effect, and the sky takes its place. When reflections are on, the pass `scene` also writes normal, roughness and the mirrored part of the light of every pixel.
+- **Effects of the camera** (`scene_lens.cpp`) work on linear light. Automatic exposure multiplies the picture at the very end, so nothing that is kept from the last pictures has to follow it.
 - **Particles** (`scene_particles.cpp`): each one remembers how it was born, and a formula gives its place, so pictures do not depend on the frame rate. They are calculated on the processor, by all threads. Random numbers come from the seed and a counter: the same steps give the same picture. They touch nothing.
 - **Shadow maps** keep their contents. Each one has a number made of everything that decides how it looks: its place, and the places, meshes and skeletons in it. It is drawn again only when that number changes. The sun's maps move with the camera in large steps, so the far ones stay the same for many frames. Things that stand still therefore cost little; put `cast_shadows` off on small things that always move.
 - **Left out**: what looks smaller than `min_pixels` or is further away than `MeshRenderer.draw_distance`. Changing to a simpler level of detail needs a clear difference, so nothing flickers at the border.
+- **Kinds of materials** (`surfaces.slang`, `ground.slang`): skin, hair and the others are in fragment shaders of their own, so that simple materials cost what they did. When the weather is wet, every material uses the larger one, because everything gets darker and smoother.
+- **Wind** (`wind.slang`, `src/wind.cpp`): the places of vertices are a formula of the time and the place, in every pass: shadows, depth, motion and light. Nothing is kept or calculated on the processor, so ten thousand plants cost as much as if they stood still. `WindField` in `wind.hpp` has the same gusts for things that move by other means.
+- **Water** (`scene_water.cpp`, `water.slang`): six waves whose sum is also in `water.cpp`, without functions of the standard library that differ between systems, so that `water_at` gives the same number everywhere. The grid of its surface is finest near the camera.
+- **Decals** are drawn as boxes in the pass `scene`, after the solid things. The shader finds the place below from the depth, and gives the picture the same light as a surface there. They do not change what later passes know about the surface, so a reflection keeps the roughness of the thing below.
+- **Dissolving**: things at the end of their `draw_distance`, two levels of detail that change, and materials with `hashed` opacity are drawn with a part of their pixels. The pattern changes in each picture, and temporal anti-aliasing makes something half transparent of it. Without that, a fine pattern of dots stays.
 - **Culling on the graphics card** (`scene_field.cpp`, `gpu_culling`, off by default): for scenes with many thousands of objects. Things that stand still are kept in buffers on the card. For each view a compute shader decides what is seen and with which level of detail, and writes the draw calls. The processor only checks that nothing changed. What moves, is transparent, has a skeleton, or has fewer than 16 equals goes the usual way, and each object changes between the two by itself: at the start of a scene at once, later after it stood still for 30 frames. It needs plain indirect draws only, so it also works on macOS. The picture is the same, except that levels of detail may change at slightly different distances. There is no occlusion culling.
-- **Limits**: 4 directional lights, one of them with shadows. When there are more lights, shadow maps or particles than fit, the log says so once. There is no occlusion culling, and light does not bounce from one object to another.
+- **Limits**: 4 directional lights, one of them with shadows. When there are more lights, shadow maps or particles than fit, the log says so once. There is no occlusion culling. Light bounces only between things that are close to each other and in the picture (`bounce_light`).
 - **Tests** (`tests/render3d`) check numbers in the picture before tone mapping: `keep_lit_picture`. A stored picture is used only for the scene with everything in it.
 
 #### Graphics settings
 
 `RenderSettings3D` has all switches, and `parse_render_settings_3d` reads them from JSON. `quality` gives the start values, every other key replaces one. Unknown keys are errors. They come from `"graphics"` in `project.json`. While the game runs, `World3D::set_graphics_settings` changes them, with the same keys, from the next frame on; `graphics_settings` gives the present ones.
 
-| Key | `low` | `medium` | `high` | Meaning |
-|---|---|---|---|---|
-| `render_scale` | 0.75 | 1 | 1 | size of the 3D picture, 0.25 to 2 |
-| `anti_aliasing` | `"fast"` | `"temporal"` | `"temporal"` | or `"none"`. `fast` smooths the edges of a single picture and leaves the rest sharp |
-| `shadow_size` | 1024 | 1536 | 2048 | pixels of one cascade, a multiple of 256; 0: no shadows of the sun |
-| `shadow_cascades` | 2 | 3 | 4 | 1 to 4 |
-| `shadow_distance` | 50 | 80 | 100 | metres |
-| `local_shadow_size` | 1024 | 2048 | 4096 | pixels for all point and spot lights together; 0: none |
-| `shadow_filter` | 0 | 1 | 2 | 0: 1 sample, 1: 3 x 3 pixels, 2: 5 x 5 |
-| `ambient_occlusion` | false | true | true | |
-| `ambient_occlusion_radius` | 0.8 | 0.8 | 0.8 | metres |
-| `bloom` | 0 | 0.04 | 0.04 | 0 to 1 |
-| `anisotropy` | 2 | 4 | 8 | 1 to 16 |
-| `lod_pixels` | 2.5 | 1.5 | 1 | error in pixels at which a simpler mesh is used |
-| `gpu_culling` | false | false | false | see above; for many thousands of objects that stand still |
-| `min_pixels` | 3 | 1.5 | 1 | what looks smaller is not drawn; 0: everything is |
-| `max_particles` | 5000 | 20000 | 50000 | in one picture; the closest emitters come first |
-| `max_lights` | 128 | 512 | 1024 | point and spot lights in one picture, the most important first |
-| `vsync` | true | true | true | |
+| Key | `low` | `medium` | `high` | `ultra` | Meaning |
+|---|---|---|---|---|---|
+| `render_scale` | 0.75 | 1 | 1 | 1 | size of the 3D picture, 0.25 to 2 |
+| `anti_aliasing` | `"fast"` | `"temporal"` | `"temporal"` | `"temporal"` | or `"none"`. `fast` smooths the edges of a single picture and leaves the rest sharp |
+| `upscaling` | `"simple"` | `"simple"` | `"simple"` | `"temporal"` | or `"temporal"`: with `anti_aliasing` `"temporal"` a picture that is drawn smaller gets back most of its details from several frames. At a `render_scale` of 1 it is the calmer kind of anti-aliasing for thin leaves and grass |
+| `sharpness` | 1 | 1 | 1 | 1 | 0 to 2; 1 gives back what anti-aliasing and scaling take |
+| `shadow_size` | 1024 | 1536 | 2048 | 4096 | pixels of one cascade, a multiple of 256; 0: no shadows of the sun |
+| `shadow_cascades` | 2 | 3 | 4 | 4 | 1 to 4 |
+| `shadow_distance` | 50 | 80 | 100 | 150 | metres |
+| `local_shadow_size` | 1024 | 2048 | 4096 | 8192 | pixels for all point and spot lights together; 0: none |
+| `shadow_filter` | 0 | 1 | 2 | 2 | 0: 1 sample, 1: 3 x 3 pixels, 2: 5 x 5 |
+| `ambient_occlusion` | false | true | true | true | |
+| `ambient_occlusion_radius` | 0.8 | 0.8 | 0.8 | 0.8 | metres |
+| `bloom` | 0 | 0.04 | 0.04 | 0.04 | 0 to 1 |
+| `volumetric_fog` | 0 | 1 | 2 | 3 | how fine; 0: fog is a formula without shadows, and there is no `FogVolume` |
+| `volumetric_fog_distance` | 50 | 80 | 100 | 150 | metres; the formula goes on behind that. Shorter is finer |
+| `reflections` | 0 | 1 | 2 | 3 | how fine; 0: only the sky is mirrored |
+| `contact_shadows` | false | true | true | true | |
+| `bounce_light` | false | false | true | true | |
+| `depth_of_field` | 1 | 1 | 2 | 3 | how round; 0: everything is sharp |
+| `motion_blur` | false | true | true | true | |
+| `anisotropy` | 2 | 4 | 8 | 16 | 1 to 16 |
+| `lod_pixels` | 2.5 | 1.5 | 1 | 0.7 | error in pixels at which a simpler mesh is used |
+| `gpu_culling` | false | false | false | false | see above; for many thousands of objects that stand still |
+| `min_pixels` | 3 | 1.5 | 1 | 0.5 | what looks smaller is not drawn; 0: everything is |
+| `max_particles` | 5000 | 20000 | 50000 | 50000 | in one picture; the closest emitters come first |
+| `material_detail` | 0 | 1 | 2 | 2 | 0: a [ground](#material-file) has its two strongest layers at a place and nothing has a parallax, 1: a rougher parallax |
+| `texture_detail` | 1 | 1 | 1 | 1 | 0.1 to 1: how much of the size of pictures is used, in steps of a half, but never less than 512 pixels; skies stay as they are. 0.5 needs a quarter of the memory. A change loads the pictures again; those inside of models follow when the model is loaded next time |
+| `wind_shadows` | false | false | true | true | shadows of plants near the camera move in the wind; their maps are then drawn in every picture |
+| `still_shadows` | 0 | 0 | 0 | 0 | metres, 0 to 100. Above 0, the shadows of the sun of everything that stands still are kept in a second set of maps, and only what moves is drawn in every picture: people, vehicles, cloth in the wind. The kept ones are made again when the camera has gone so many metres. Until then, plants keep the shadow of one moment of the wind, things near the limits of `draw_distance` and `lod_distances` keep or miss theirs, and kept shadows do not follow the levels of detail. Needs as much memory as the shadow maps of the sun themselves. The two maps next to the camera are not kept while plants with shadows move in them (`wind_shadows`), so it helps most without that |
+| `detail_distance` | 1 | 1 | 1 | 1 | 0.1 to 4: multiplies `draw_distance`, `fade_distance` and `lod_distances` of every `MeshRenderer`. With 0.6, a game shows less grass far away on slow computers |
+| `max_lights` | 128 | 512 | 1024 | 1024 | point and spot lights in one picture, the most important first |
+| `vsync` | true | true | true | true | |
+
+**What the effects cost on small graphics cards.** On `low`, a scene that asks for everything adds two tiny passes for the exposure, and five while the lens is blurred. On `medium` it adds 17. Looks into pictures per pixel of the screen on `medium`, where most of the time goes:
+
+| Effect on `medium` | Looks per pixel | Where |
+|---|---|---|
+| light in the fog | 124 thousand cells, a sixteenth of the pixels of 1920 x 1080, with one shadow look each, and one look into the result. Without temporal anti-aliasing four | everywhere |
+| ambient occlusion with `bounce_light` | 2.5 (10 at half size), a mean of 4 (16 at half size), and 4 | everywhere but the sky |
+| contact shadows | up to 12 | where the sun shines |
+| reflections | up to 6 (24 steps at half size) | only smooth and wet surfaces. Nothing smooth in the picture: only one short look for it |
+| temporal upscaling | 9 at the small picture, 10 at depth and motion, 5 at the last picture | everywhere |
+| depth of field | 5 (21 at half size) | only while a camera has a `focus_distance` |
+| motion blur | 12 | only where something moves |
+
+To make a slow computer faster, change these first, in this order: `reflections` 0, `motion_blur` false, `contact_shadows` false, `volumetric_fog` 0. `render_scale` 0.67 with `upscaling` `"temporal"` draws less than half of the pixels and keeps most of the details. The benchmark of the player measures each pass.

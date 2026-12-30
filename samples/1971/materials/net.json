@@ -1,0 +1,18 @@
+{
+  "version": 1,
+  "base_color": [
+    255,
+    255,
+    255
+  ],
+  "roughness": 0.9,
+  "metallic": 0.0,
+  "base_color_image": "images/net",
+  "uv_scale": [
+    2.0,
+    2.0
+  ],
+  "alpha_mode": "mask",
+  "alpha_cutoff": 0.4,
+  "double_sided": true
+}

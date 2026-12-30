@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "base_color": [
+    255,
+    255,
+    255
+  ],
+  "roughness": 0.42,
+  "metallic": 0.0,
+  "base_color_image": "images/banana",
+  "normal_image": "images/banana_normal",
+  "normal_scale": 1.0,
+  "kind": "foliage",
+  "alpha_mode": "opaque",
+  "double_sided": true,
+  "translucency": 0.75,
+  "scatter_color": [
+    196,
+    226,
+    96
+  ],
+  "porosity": 0,
+  "wind": "tree",
+  "wind_data": "alpha",
+  "wind_height": 4.4,
+  "wind_strength": 1.0
+}

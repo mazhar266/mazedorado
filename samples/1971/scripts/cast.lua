@@ -1,6 +1,7 @@
 local N = require("scripts/navigation")
 local Sound = require("scripts/sound")
 local story = require("scripts/story")
+local Body = require("scripts/body")
 local Cast = {}
 
 local function actor(name)
@@ -18,6 +19,7 @@ function Cast.start(g)
     g.people,g.guards={},{}
     for i=1,6 do g.people[i]=actor("guest"..i) end
     for i=1,3 do g.guards[i]=actor("guard"..i) end
+    Body.start(g)
 end
 
 function Cast.stage(g)
@@ -45,7 +47,7 @@ function Cast.stage(g)
     local patrol = story.patrols[g.index] or {}
     for i,a in ipairs(g.guards) do
         local p=patrol[i]
-        a.body:set("MeshRenderer",{visible=p~=nil})
+        Body.visible(a,p~=nil)
         a.path,a.active,a.state,a.hp=p,p~=nil,"patrol",2
         a.node,a.wait,a.cool,a.think,a.seen,a.alert=3,0,2+i*.33,i*.04,false,0
         if p then
@@ -58,7 +60,7 @@ end
 
 function Cast.hit(g,a)
     a.hp=a.hp-1
-    a.body:play_overlay("hit",{restart=true})
+    Body.hit(a)
     Sound.effect(g,"hit",.65,a.x,a.z)
     a.cool,a.wait=1.5,0
     a.state=a.hp<=0 and "withdraw" or "cover"
@@ -68,7 +70,7 @@ local function patrol(g,a,dt)
     local p=a.path
     if a.state=="withdraw" then
         if N.walk(g,a,p[7],p[8],dt,3.8,true) then
-            a.body:set("MeshRenderer",{visible=false})
+            Body.visible(a,false)
             a.active=false
         end
         return
@@ -98,15 +100,16 @@ local function patrol(g,a,dt)
         a.state="watch"
         N.place(a,a.x,a.z,N.heading(g.x-a.x,g.z-a.z))
         N.pose(a,"aim")
+        Body.point(a,g.x,g.y+g.eye*.82,g.z)
         if a.cool<=0 and N.clear(g,a.x,a.z,g.x,g.z,1.37,g.eye+g.y) then
             a.cool=({3.4,2.4,1.65})[g.opt.level]
-            a.body:play_overlay("fire",{restart=true})
+            Body.fire(a)
             Sound.effect(g,"report",.74,a.x,a.z)
             g:flash(a.body)
             if not g.protected then
                 g.hp=math.max(0,g.hp-({7,14,24})[g.opt.level])
                 g.hurt,g.safe=.5,0
-                g.hero:play_overlay("hit",{restart=true})
+                Body.hit(g.hero_body)
                 Sound.effect(g,"hit",.64)
             end
         end
@@ -138,9 +141,10 @@ function Cast.update(g,dt)
             and N.clear(g,ally.x,ally.z,danger.x,danger.z) then
             N.place(ally,ally.x,ally.z,N.heading(danger.x-ally.x,danger.z-ally.z))
             N.pose(ally,"aim")
+            Body.point(ally,danger.x,(danger.y or 0)+1.2,danger.z)
             if ally.cool<0 then
                 ally.cool=5.1
-                ally.body:play_overlay("fire",{restart=true})
+                Body.fire(ally)
                 Sound.effect(g,"report",.48,ally.x,ally.z)
                 g:flash(ally.body)
                 Cast.hit(g,danger)
@@ -169,6 +173,7 @@ function Cast.update(g,dt)
         elseif danger then N.pose(a,"crouch")
         else N.pose(a,"idle") end
     end
+    Body.update(g,dt)
 end
 
 return Cast

@@ -20,7 +20,9 @@ constexpr const char* kLost = "the graphics device was lost";
 constexpr std::uint64_t kBlockSize = 4u << 20;
 constexpr std::uint64_t kLargestKeptBlock = 32u << 20;
 // Loading many files without drawing in between must not collect all of their data in upload memory.
-constexpr std::uint64_t kUploadsPerSubmission = 128u << 20;
+constexpr std::uint64_t kUploadsPerSubmission = 32u << 20;
+// Upload memory that so many submissions did not need, such as after the start of a scene, is given back.
+constexpr std::uint64_t kIdleSubmissions = 60;
 
 constexpr std::uint32_t kDescriptorSets = 8192;
 constexpr std::uint32_t kSamplers = 2048;  // the limit of Direct3D 12
@@ -412,6 +414,15 @@ void DeviceImpl::collect() {
         g.free();
 }
 
+void DeviceImpl::free_idle_blocks() {
+    const std::uint64_t done = completed();
+    std::erase_if(blocks, [&](const UploadBlock& block) {
+        if (block.submission > done || block.submission + kIdleSubmissions > submitted) return false;
+        core.DestroyBuffer(buffers.remove(block.buffer)->native);
+        return true;
+    });
+}
+
 // --- Device ----------------------------------------------------------------------
 
 Device::Device() : impl_(std::make_unique<DeviceImpl>()) {}
@@ -452,6 +463,7 @@ CommandList& Device::begin_frame() {
     ++d.frame;
     d.wait_for(d.frame_values[d.frame % d.frame_values.size()]);
     d.collect();
+    d.free_idle_blocks();
     d.in_frame = true;
     d.pipeline = {};
     d.bound_layout[0] = d.bound_layout[1] = {};

@@ -71,6 +71,7 @@ jobs:
           type=$([ "$RUNNER_OS" = macOS ] && echo command || echo sh)
           "./$folder/play-warm-by-nightfall.$type" --hidden --fixed --strict --frames 60 --screenshot player.png
           "./$folder/play-kadamati-rally.$type" --hidden --fixed --strict --frames 60 --screenshot rally.png
+          "./$folder/play-1971.$type" --hidden --fixed --strict --frames 60 --screenshot ferry.png
           "./$folder/editor.$type" "$folder/samples/warm-by-nightfall" --hidden --frames 10 --screenshot editor.png
           "./$folder/benchmark.$type" --window 640x360 --frames 60
       - name: Start the launchers (Windows)
@@ -83,12 +84,13 @@ jobs:
         run: |
           call "with space\my games\play-warm-by-nightfall.bat" --hidden --fixed --strict --frames 60 --screenshot player.png
           call "with space\my games\play-kadamati-rally.bat" --hidden --fixed --strict --frames 60 --screenshot rally.png
+          call "with space\my games\play-1971.bat" --hidden --fixed --strict --frames 60 --screenshot ferry.png
           call "with space\my games\editor.bat" "with space\my games\samples\warm-by-nightfall" --hidden --frames 10 --screenshot editor.png
           call "with space\my games\benchmark.bat" --window 640x360 --frames 60
       - name: Did the launchers work?
         run: |
           # On Windows a launcher ends before its program.
-          for picture in player.png rally.png editor.png; do
+          for picture in player.png rally.png ferry.png editor.png; do
             for _ in $(seq 120); do test -s "$picture" && break; sleep 1; done
             test -s "$picture" || { echo "::error::$picture was not made"; exit 1; }
           done

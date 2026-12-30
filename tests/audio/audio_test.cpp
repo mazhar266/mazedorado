@@ -429,6 +429,70 @@ TEST_CASE("audio: sounds with a place") {
     }
 }
 
+TEST_CASE("audio: how loud a voice is, by the time of the game") {
+    // Half a second loud, half a second half as loud, half a second silent, and again loud for a moment.
+    const auto speech = [] {
+        Bytes out = wav(2);
+        for (std::size_t i = 0; i < 16000; ++i) {
+            const double t = static_cast<double>(i) / 8000, part = t < 0.5   ? 1
+                                                                   : t < 1   ? 0.5
+                                                                   : t < 1.5 ? 0
+                                                                   : t < 1.6 ? 1
+                                                                             : 0;
+            const auto v = static_cast<std::uint16_t>(
+                static_cast<std::int16_t>(20000 * part * std::sin(static_cast<double>(i) * 0.9)));
+            out[44 + 2 * i] = static_cast<std::byte>(v);
+            out[45 + 2 * i] = static_cast<std::byte>(v >> 8);
+        }
+        return out;
+    }();
+    for (const char* driver : {"dummy", "no-such-driver"}) {
+        CAPTURE(driver);
+        Sounds s(driver);
+        REQUIRE(write_bytes(std::filesystem::absolute("audio_project") / "speech.wav", speech).ok());
+        const AssetId id("sounds/speech");
+        REQUIRE(s.assets->add_entry({id, "sound", "speech.wav", Json::object()}).ok());
+        const auto keep = s.assets->preload(id);
+        s.assets->wait_all();
+        AudioSystem& audio = *s.audio;
+        CHECK_FALSE(audio.level(0));
+        CHECK_FALSE(audio.level(5));
+
+        PlayOptions quiet;
+        quiet.volume = 0;  // does not count
+        const VoiceId voice = audio.play(id, quiet), fast = audio.play(id, {.pitch = 2}),
+                      loop = audio.play(id, {.loop = true});
+        REQUIRE(voice != 0);
+        const auto at = [&](double seconds) { audio.advance(seconds); };
+        at(0.2);
+        CHECK(*audio.level(voice) == doctest::Approx(1).epsilon(0.03));
+        CHECK(*audio.level(voice, 0.5f) == doctest::Approx(0.5).epsilon(0.03));
+        CHECK(*audio.level(fast) == doctest::Approx(1).epsilon(0.03));
+        at(0.5);
+        CHECK(*audio.level(voice) == doctest::Approx(0.5).epsilon(0.03));
+        CHECK(*audio.level(fast) < 0.1f);  // at 1.4 seconds
+        at(0.5);
+        CHECK(*audio.level(voice) == 0);
+        CHECK_FALSE(audio.level(fast));  // is over
+        // Without `advance`, as in a pause, nothing changes, however long it really takes.
+        std::this_thread::sleep_for(std::chrono::milliseconds(30));
+        audio.update(s.registry);
+        CHECK(*audio.level(voice) == 0);
+        audio.set_pitch(voice, 3);
+        at(0.12);  // to 1.56 seconds
+        CHECK(*audio.level(voice) == doctest::Approx(1).epsilon(0.1));
+        at(1);
+        CHECK_FALSE(audio.level(voice));
+        CHECK(*audio.level(loop) == doctest::Approx(1).epsilon(0.1));  // at 2.32, from the start again
+        audio.stop(loop);
+        CHECK_FALSE(audio.level(loop));
+        const VoiceId other = audio.play(id);
+        CHECK(audio.level(other));
+        audio.stop_effects();
+        CHECK_FALSE(audio.level(other));
+    }
+}
+
 TEST_CASE("audio: SpatialSound defaults as documented") {
     ComponentRegistry components;
     register_audio_components(components);

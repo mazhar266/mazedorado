@@ -22,10 +22,14 @@ constexpr std::size_t kSmallestGroup = 16;  // fewer equal objects are not worth
 constexpr std::size_t kManyNew = 1000;      // so many new objects are taken at once; fewer ones wait
 constexpr int kLongestWait = 120;           // pictures
 
+bool may_dissolve(const Item& item) {
+    return (item.fade_end > 0.0f || item.level_start > 0.0f || item.level_end > 0.0f) && !item.material->ground;
+}
 // Equal keys are drawn together.
 std::uint64_t group_key(const Item& item) {
     const std::uint64_t side = item.material->double_sided ? 0u : (item.flags & kMirrored) != 0 ? 1u : 2u;
-    return side << 62 | std::uint64_t{item.material->id & 0x3FFFFFFFu} << 32 | item.part->id;
+    const std::uint64_t own = (may_dissolve(item) ? 1u : 0u) | (item.wetness > 0.0f ? 2u : 0u);
+    return side << 62 | own << 60 | std::uint64_t{item.material->id & 0xFFFFFFFu} << 32 | item.part->id;
 }
 
 }  // namespace
@@ -77,6 +81,7 @@ void Field::clear() {
     free_buffers();
     count_ = groups_ = commands_ = 0;
     left_ = 0;
+    distances_ = windy_ = false;
     ++version_;
 }
 
@@ -124,7 +129,7 @@ void Field::end() {
         ++version_;
         // The parts of one entity are next to each other in stored_, but not in the buffer.
         for (std::uint32_t n = first; n < first + count; ++n) {
-            const std::uint32_t slot = stored_[n].object.unused;
+            const std::uint32_t slot = stored_[n].slot;
             const Result<void> r = device_.update_buffer(cull_objects_, std::uint64_t{slot} * sizeof(CullObject),
                                                          std::as_bytes(std::span(&stored_[n].cull, 1)));
             if (!r) log::error("3D renderer: {}", r.error());
@@ -178,11 +183,18 @@ void Field::offer(const Registry& registry, std::span<const Candidate> candidate
             to_rows(item.world, s.object.world);
             to_rows(item.world, s.object.previous);
             s.object.color = item.color;
-            s.object.flags = item.flags;
+            s.object.flags = item.flags | (may_dissolve(item) ? kPartly : 0u);
+            s.object.fade_end = item.fade_end;
+            s.object.fade_scale = item.fade_scale;
+            s.object.wetness = item.wetness;
+            s.object.level_start = item.level_start;
+            s.object.level_end = item.level_end;
             s.cull.center = item.bounds.center();
             s.cull.half_size = item.bounds.half_size();
             s.cull.scale = item.scale;
-            s.cull.draw_distance = c->mesh->draw_distance;
+            s.cull.draw_distance = c->mesh->draw_distance * c->reach;
+            s.cull.level_start = item.level_start;
+            s.cull.level_end = item.level_end;
             s.cull.flags = 1u | (c->mesh->cast_shadows ? 2u : 0u);
             s.model = item.model;
             s.part = item.part;
@@ -221,7 +233,10 @@ Result<void> Field::build() {
     objects.reserve(order.size());
     cull.reserve(order.size());
     std::uint32_t places = 0;
-    distances_ = std::ranges::any_of(stored_, [](const Stored& s) { return s.cull.draw_distance > 0.0f; });
+    distances_ = std::ranges::any_of(stored_, [](const Stored& s) {
+        return s.cull.draw_distance > 0.0f || s.cull.level_start > 0.0f || s.cull.level_end > 0.0f;
+    });
+    windy_ = std::ranges::any_of(stored_, [](const Stored& s) { return s.material->wind && (s.cull.flags & 2u) != 0; });
     for (std::size_t begin = 0; begin < order.size();) {
         const Stored& first = stored_[order[begin]];
         std::size_t end = begin;
@@ -230,6 +245,7 @@ Result<void> Field::build() {
         CullGroup& group = groups.emplace_back();
         group.first_command = static_cast<std::uint32_t>(commands.size());
         group.lods = static_cast<std::uint32_t>(std::min(first.part->lods.size(), kMaxLods));
+        if (first.material->cloth) group.lods = 1;
         group.first_place = places;
         group.room = static_cast<std::uint32_t>(end - begin);
         for (std::uint32_t l = 0; l < group.lods; ++l) {
@@ -245,13 +261,16 @@ Result<void> Field::build() {
                           .part = first.part,
                           .material = first.material,
                           .mirrored = (first.object.flags & kMirrored) != 0,
+                          .partly = (first.object.flags & kPartly) != 0,
+                          .wet = first.object.wetness > 0.0f,
                           .first_command = group.first_command,
                           .first_place = group.first_place,
-                          .room = group.room});
+                          .room = group.room,
+                          .lods = group.lods});
         for (; begin < end; ++begin) {
             Stored& s = stored_[order[begin]];
             s.cull.group = static_cast<std::uint32_t>(groups.size() - 1);
-            s.object.unused = static_cast<std::uint32_t>(objects.size());  // its slot, for end()
+            s.slot = static_cast<std::uint32_t>(objects.size());
             objects.push_back(s.object);
             cull.push_back(s.cull);
         }

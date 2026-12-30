@@ -1,0 +1,18 @@
+{
+  "version": 1,
+  "kind": "skin",
+  "base_color_image": "images/people_medic_head",
+  "normal_image": "images/people_medic_head_normal",
+  "metallic_roughness_image": "images/people_medic_head_packed",
+  "occlusion_image": "images/people_medic_head_packed",
+  "roughness": 1,
+  "normal_scale": 0.8,
+  "translucency": 0.3,
+  "translucency_image": "images/people_glow_data",
+  "detail_normal_image": "images/people_pores_normal",
+  "detail_uv_scale": [
+    8.5,
+    15.6
+  ],
+  "detail_normal_scale": 0.45
+}

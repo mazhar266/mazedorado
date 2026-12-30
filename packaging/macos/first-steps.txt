@@ -11,6 +11,7 @@ Then double click in this folder. A window of Terminal opens too: leave it.
 
    Play the 3D game        play-warm-by-nightfall.command
    Drive the 3D rally      play-kadamati-rally.command
+   Play 1971               play-1971.command
    Start the editor        editor.command
 
 For commands, type cd and a space in Terminal, drop this folder on it, press

@@ -101,6 +101,11 @@ foreach(i RANGE ${last})
             # The longest ones start first, so that no processor core is idle at the end.
             set_tests_properties(replay_${game}_${name} PROPERTIES COST ${frames})
         endif()
+        if(frames GREATER 20000)
+            # Minutes of play, in a debug build on a busy machine: 30 ms for each step instead of 10 minutes for all.
+            math(EXPR seconds "${frames} * 30 / 1000")
+            set_tests_properties(replay_${game}_${name} PROPERTIES TIMEOUT ${seconds})
+        endif()
     endif()
 endforeach()
 

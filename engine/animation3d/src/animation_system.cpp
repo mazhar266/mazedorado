@@ -1,390 +1,26 @@
 #include "maze/animation3d/animation_system.hpp"
 
 #include <algorithm>
-#include <cmath>
 #include <unordered_map>
 
+#include "body.hpp"
 #include "maze/core/log.hpp"
 #include "maze/ecs/hierarchy.hpp"
 
 namespace maze {
+
+using motion::Body;
+using motion::Clips;
+using motion::Layer;
+using motion::Poses;
+using motion::Wanted;
+
 namespace {
 
-// More animations that change into each other at the same time are not told apart; the oldest ones stop moving.
-constexpr std::size_t kMaxSources = 4;
-constexpr std::size_t kEntitiesPerJob = 4;
-constexpr float kMaxPasses = 100.0f;  // in one step; further ones give no events
-
-using Poses = std::vector<Pose>;
-
-// One animation, or several that run in step, or nothing. "Nothing" shows what lies below: the rest pose, or for an
-// overlay the pose of the whole body.
-struct Source {
-    std::vector<int> animations;  // in the model; -1: missing, counts as nothing
-    float blend = 0.0f;           // place in the list
-    float time = 0.0f;            // seconds in the first one
-    float speed = 1.0f;
-    bool loop = true;
-    bool ended = false;
-    bool at_start = true;         // the moment `time` was not looked at for events yet
-    int speaker = -1;             // the animation in the model whose events count, see Events
-    std::vector<const AnimationEvent*> passed;  // in this pass; they belong to the model
-    float fade = 0.0f;            // seconds since it began to replace the sources before it
-    float fade_seconds = 0.0f;
-    Poses frozen;                 // not empty: a fixed pose instead of animations
-
-    float weight() const { return fade_seconds > 0.0f ? std::min(fade / fade_seconds, 1.0f) : 1.0f; }
-};
-
-// What the component asks for.
-struct Wanted {
-    const std::string& name;
-    const std::vector<std::string>& more;
-    float blend, speed;
-    bool loop;
-    float& time;
-};
-
-struct Layer {
-    std::string name;
-    std::vector<std::string> more;
-    std::vector<Source> sources;  // the last one is what the component asks for
-    bool restart = false;         // play it from the start in the next step
-};
-
-float duration(const ModelData& model, int animation) {
-    return animation < 0 ? 0.0f : model.animations[static_cast<std::size_t>(animation)].duration;
-}
-
-// The time of a source counts in this length: that of the first animation, or of the longest if the first is a single
-// pose.
-float length_of(const ModelData& model, const Source& source) {
-    if (source.animations.empty()) return 0.0f;
-    float length = duration(model, source.animations[0]);
-    if (length > 0.0f) return length;
-    for (int animation : source.animations)
-        length = std::max(length, duration(model, animation));
-    return length;
-}
-
-struct Place {  // between two animations of the list
-    std::size_t first = 0, second = 0;
-    float mix = 0.0f;
-};
-Place place_of(const Source& source) {
-    const float last = static_cast<float>(source.animations.size() - 1);
-    const float at = source.blend > 0.0f ? std::min(source.blend, last) : 0.0f;
-    Place place;
-    place.first = static_cast<std::size_t>(at);
-    place.mix = at - static_cast<float>(place.first);
-    place.second = place.mix > 0.0f ? place.first + 1 : place.first;
-    return place;
-}
-
-// Finds the events that a source passes. In a mix, one animation speaks for all: the one with the larger part. Otherwise
-// walk and run together would make four steps in each cycle.
-class Events {
-public:
-    Events(const ModelData& model, Source& source, std::vector<const AnimationEvent*>* out)
-        : model_(model), source_(source), length_(length_of(model, source)), out_(out) {
-        if (!out_) return;
-        const Place place = place_of(source);
-        const int speaker = source.animations[place.mix > 0.5f ? place.second : place.first];
-        if (speaker == source.speaker) return;
-        const int before = std::exchange(source.speaker, speaker);
-        if (speaker < 0 || before < 0) return;
-        // The new speaker may have the same event at another moment. It must not get lost when that is over already,
-        // while it was still to come in the old one. `passed` keeps it from coming twice.
-        for (const AnimationEvent& event : of(speaker).events) {
-            if (place_in_source(speaker, event) > source.time) break;
-            for (const AnimationEvent& old : of(before).events)
-                if (same(event, old) && place_in_source(before, old) > source.time) report(event);
-        }
-    }
-
-    // After `from`, or also at it, and up to `to`.
-    void pass(float from, bool including, float to) {
-        if (!out_ || source_.speaker < 0) return;
-        for (const AnimationEvent& event : of(source_.speaker).events) {
-            const float at = place_in_source(source_.speaker, event);
-            if ((at > from || (including && at == from)) && at <= to) report(event);
-        }
-    }
-    void begin_pass() { source_.passed.clear(); }
-
-private:
-    static bool same(const AnimationEvent& a, const AnimationEvent& b) {
-        return a.number == b.number && a.name == b.name;
-    }
-    const ModelAnimation& of(int animation) const { return model_.animations[static_cast<std::size_t>(animation)]; }
-    float place_in_source(int animation, const AnimationEvent& event) const {
-        const float d = of(animation).duration;
-        return d == length_ || !(d > 0.0f) ? event.time : event.time / d * length_;
-    }
-    void report(const AnimationEvent& event) {
-        for (const AnimationEvent* passed : source_.passed)
-            if (same(*passed, event)) return;
-        source_.passed.push_back(&event);
-        out_->push_back(&event);
-    }
-
-    const ModelData& model_;
-    Source& source_;
-    float length_;
-    std::vector<const AnimationEvent*>* out_;
-};
-
-// The first moment of a new source, or of one that jumped.
-void begin(const ModelData& model, Source& source, std::vector<const AnimationEvent*>* out) {
-    if (source.animations.empty() || !(source.speed > 0.0f) || !std::exchange(source.at_start, false)) return;
-    Events(model, source, out).pass(source.time, true, source.time);
-}
-
-// True when it comes to its end, once. `out` gets the events, or is nullptr.
-bool advance(const ModelData& model, Source& source, float dt, std::vector<const AnimationEvent*>* out) {
-    if (source.animations.empty() || !(source.speed > 0.0f)) return false;
-    const float length = length_of(model, source);
-    const Place place = place_of(source);
-    const auto seconds = [&](std::size_t i) {
-        const float d = duration(model, source.animations[i]);
-        return d > 0.0f ? d : length;
-    };
-    // A cycle of a mix takes as long as the mix of both lengths.
-    const float cycle = lerp(seconds(place.first), seconds(place.second), place.mix);
-    const float rate = cycle > 0.0f && cycle != length ? length / cycle : 1.0f;
-
-    bool including = std::exchange(source.at_start, false);
-    if (source.loop && length > 0.0f && source.time >= length) {  // it did not loop until now, or was set too far
-        source.time = std::fmod(source.time, length);
-        source.passed.clear();
-        including = true;
-    }
-    Events events(model, source, out);
-    const float from = std::min(source.time, length);
-    const float to = from + dt * source.speed * rate;
-    if (to < length) {
-        events.pass(from, including, to);
-        source.time = to;
-        source.ended = false;
-        return false;
-    }
-    events.pass(from, including, length);
-    if (!source.loop) {
-        source.time = length;
-        return !std::exchange(source.ended, true);
-    }
-    source.ended = false;
-    source.time = 0.0f;
-    if (!(length > 0.0f)) return false;
-    const float rest = std::fmod(to, length);  // not a number when `to` is infinite
-    if (rest > 0.0f) source.time = rest;
-    const float passes = std::min(std::round((to - source.time) / length), kMaxPasses);
-    for (float i = 1.0f; i < passes; i += 1.0f) {
-        events.begin_pass();
-        events.pass(0.0f, true, length);
-    }
-    events.begin_pass();
-    events.pass(0.0f, true, source.time);
-    return false;
-}
-
-void sample(const ModelData& model, const Source& source, const Poses& below, Poses& out, Poses& scratch) {
-    if (!source.frozen.empty()) {
-        out = source.frozen;
-        return;
-    }
-    out = below;
-    if (source.animations.empty()) return;
-    const float length = length_of(model, source);
-    const auto one = [&](std::size_t i, Poses& pose) {
-        const int index = source.animations[i];
-        if (index < 0) return;
-        const ModelAnimation& animation = model.animations[static_cast<std::size_t>(index)];
-        const bool same = animation.duration == length || !(length > 0.0f);
-        sample_animation(animation, same ? source.time : source.time / length * animation.duration, pose);
-    };
-    const Place place = place_of(source);
-    one(place.first, out);
-    if (!(place.mix > 0.0f)) return;
-    scratch = below;
-    one(place.second, scratch);
-    for (std::size_t i = 0; i < out.size(); ++i)
-        out[i] = lerp(out[i], scratch[i], place.mix);
-}
-
-// The first `count` sources, each one mixed over those before it.
-void mix_sources(const ModelData& model, std::span<const Source> sources, const Poses& below, Poses& out) {
-    Poses next, scratch;
-    sample(model, sources[0], below, out, scratch);
-    for (const Source& source : sources.subspan(1)) {
-        const float weight = source.weight();
-        if (!(weight > 0.0f)) continue;
-        sample(model, source, below, next, scratch);
-        for (std::size_t i = 0; i < out.size(); ++i)
-            out[i] = lerp(out[i], next[i], weight);
-    }
-}
-
-int find_animation(const ModelData& model, AssetId id, const std::string& name) {
-    const int index = model.find_animation(name);
-    if (index < 0) log::warn("model \"{}\" has no animation '{}'", id.str(), name);
-    return index;
-}
-
-struct State {
-    AssetHandle<ModelData> handle;
-    AssetId id;
-    // The object that the numbers below belong to. A reload replaces the one in `handle`, and then everything here is
-    // made again before it is used.
-    std::shared_ptr<const ModelData> model;
-    bool begins = false;  // made since the last step
-    bool was_bound = false;
-    Layer body, overlay;
-    std::string overlay_node;
-    std::vector<bool> overlaid;  // by node
-    Poses rest, body_pose, previous, current;
-
-    std::vector<Mat4> matrices;
-    float alpha = -1.0f;  // of the matrices; -1: they are out of date
-
-    Source make_source(const Wanted& wanted) const {
-        Source source;
-        if (!wanted.name.empty()) {
-            source.animations.push_back(find_animation(*model, id, wanted.name));
-            for (const std::string& name : wanted.more)
-                source.animations.push_back(find_animation(*model, id, name));
-        }
-        source.blend = wanted.blend;
-        source.speed = wanted.speed;
-        source.loop = wanted.loop;
-        return source;
-    }
-
-    // For a model that is new or was loaded again: only what the component asks for now, at its present time.
-    void restart_layer(Layer& layer, const Wanted& wanted) {
-        const bool same = layer.name == wanted.name;
-        const bool ended = same && !layer.sources.empty() && layer.sources.back().ended;
-        if (was_bound && !same) wanted.time = 0.0f;
-        layer.name = wanted.name;
-        layer.more = wanted.more;
-        layer.sources.clear();
-        layer.sources.push_back(make_source(wanted));
-        layer.sources.back().time = wanted.time >= 0.0f ? wanted.time : 0.0f;
-        layer.sources.back().ended = ended;
-        layer.sources.back().at_start = !(was_bound && same);  // a reload does not begin a new pass
-    }
-
-    // Notices a change of the component. The new animation then replaces the old ones slowly.
-    bool change_layer(Layer& layer, const Wanted& wanted, const Poses& below, float seconds) {
-        const bool restart = std::exchange(layer.restart, false);
-        if (!restart && layer.name == wanted.name && layer.more == wanted.more) return false;
-        Source source = make_source(wanted);
-        if (restart || layer.name != wanted.name) {
-            wanted.time = 0.0f;
-        } else {  // only the list has changed: go on at the same place, in the same pass
-            const Source& old = layer.sources.back();
-            source.time = old.time;
-            source.ended = old.ended;
-            source.at_start = old.at_start;
-            source.speaker = old.speaker;
-            source.passed = old.passed;
-        }
-        source.fade_seconds = seconds;
-        layer.name = wanted.name;
-        layer.more = wanted.more;
-        if (!(seconds > 0.0f)) {
-            layer.sources.clear();
-        } else if (layer.sources.size() >= kMaxSources) {
-            Source frozen;
-            mix_sources(*model, std::span(layer.sources).first(2), below, frozen.frozen);
-            layer.sources.erase(layer.sources.begin());
-            layer.sources.front() = std::move(frozen);
-        }
-        layer.sources.push_back(std::move(source));
-        return true;
-    }
-
-    // `is_new`: the last source began in this step and shows its first moment. True when the last one came to its end.
-    bool advance_layer(Layer& layer, const Wanted& wanted, bool playing, float dt, bool is_new,
-                       std::vector<const AnimationEvent*>& events) const {
-        Source& last = layer.sources.back();
-        last.blend = wanted.blend;
-        last.speed = playing ? wanted.speed : 0.0f;
-        last.loop = wanted.loop;
-        if (wanted.time != last.time) {  // the game jumped to another place
-            last.time = wanted.time >= 0.0f ? wanted.time : 0.0f;
-            last.at_start = true;
-            last.passed.clear();
-        }
-        for (std::size_t i = 0; i + 1 < layer.sources.size(); ++i) {
-            advance(*model, layer.sources[i], dt, nullptr);
-            layer.sources[i].fade += dt;
-        }
-        bool ended = false;
-        if (is_new) {
-            begin(*model, last, &events);
-        } else {
-            ended = advance(*model, last, dt, &events);
-            last.fade += dt;
-        }
-        wanted.time = last.time;
-        // What is covered completely is not needed any more.
-        for (std::size_t i = layer.sources.size(); i-- > 1;) {
-            if (layer.sources[i].weight() < 1.0f) continue;
-            layer.sources.erase(layer.sources.begin(), layer.sources.begin() + static_cast<std::ptrdiff_t>(i));
-            break;
-        }
-        return ended;
-    }
-
-    void find_overlaid(const std::string& node) {
-        overlay_node = node;
-        overlaid.assign(model->nodes.size(), node.empty());
-        if (node.empty()) return;
-        const int top = model->find_node(node);
-        if (top < 0) {
-            log::warn("model \"{}\" has no node '{}' for the overlay", id.str(), node);
-            return;
-        }
-        overlaid[static_cast<std::size_t>(top)] = true;
-        for (std::size_t i = 0; i < overlaid.size(); ++i)  // parents come first
-            if (const int parent = model->nodes[i].parent; parent >= 0 && overlaid[static_cast<std::size_t>(parent)])
-                overlaid[i] = true;
-    }
-
-    void calculate(Poses& out) {
-        mix_sources(*model, body.sources, rest, body_pose);
-        out = body_pose;
-        if (overlay.sources.size() == 1 && overlay.sources[0].animations.empty()) return;
-        Poses top;
-        mix_sources(*model, overlay.sources, body_pose, top);
-        for (std::size_t i = 0; i < out.size(); ++i)
-            if (overlaid[i]) out[i] = top[i];
-    }
-
-    // Of one node, relative to the entity.
-    static Pose node_pose(const ModelData& model, const Poses& local, int node) {
-        const auto at = [&](int i) { return local[static_cast<std::size_t>(i)].matrix(); };
-        Mat4 matrix = at(node);
-        for (int i = model.nodes[static_cast<std::size_t>(node)].parent; i >= 0;
-             i = model.nodes[static_cast<std::size_t>(i)].parent)
-            matrix = at(i) * matrix;
-        return pose_from_matrix(matrix);
-    }
-
-    void calculate_matrices(float wanted_alpha) {
-        if (alpha == wanted_alpha) return;
-        Poses between(current.size());
-        for (std::size_t i = 0; i < current.size(); ++i)
-            between[i] = previous[i] == current[i] ? current[i] : lerp(previous[i], current[i], wanted_alpha);
-        node_matrices(*model, between, matrices);
-        alpha = wanted_alpha;
-    }
-};
-
-const std::vector<std::string> kNoNames;
-Wanted body_of(Animator& a) { return {a.animation, a.blend_with, a.blend, a.speed, a.loop, a.time}; }
-Wanted overlay_of(Animator& a) { return {a.overlay, kNoNames, 0.0f, a.overlay_speed, a.overlay_loop, a.overlay_time}; }
+constexpr std::size_t kEntitiesPerJob = 2;
+// Up to which distance from the camera, in metres, and for how many of the nearest bodies.
+constexpr float kFaceDistance = 14.0f, kSpringDistance = 25.0f, kFootDistance = 35.0f, kPoseDistance = 70.0f;
+constexpr std::size_t kFaces = 10, kSpringBodies = 16, kFootBodies = 24;
 
 }  // namespace
 
@@ -393,7 +29,7 @@ struct AnimationSystem3D::Impl {
     AssetManager& assets;
     JobSystem& jobs;
     ModelOf model_of;
-    std::unordered_map<std::uint32_t, State> states;  // by entity index
+    std::unordered_map<std::uint32_t, Body> bodies;  // by entity index
     std::vector<AnimationFinished3D> finished;
     std::vector<AnimationEvent3D> events;
 
@@ -405,24 +41,78 @@ struct AnimationSystem3D::Impl {
     };
     std::unordered_map<std::uint32_t, Attached> attached;  // by entity index
     Subscription removed, detached;
+    AnimationSurroundings surroundings;
+    std::unordered_map<std::string, Entity> names;  // found in this step
+    std::vector<std::weak_ptr<const Clips>> all_clips;
+    motion::Measurements measurements;
+    std::vector<std::pair<float, std::size_t>> order;  // distance and place in the list of the step
+    std::uint64_t steps = 0;
 
     Impl(Registry& r, AssetManager& a, JobSystem& j, ModelOf m)
         : registry(r), assets(a), jobs(j), model_of(std::move(m)),
-          removed(r.on_remove<Animator>([this](Registry&, Entity e) { states.erase(e.index); })),
+          removed(r.on_remove<Animator>([this](Registry&, Entity e) { bodies.erase(e.index); })),
           detached(r.on_remove<NodeAttachment>([this](Registry&, Entity e) { attached.erase(e.index); })) {}
 
-    // The state of an entity for the model as it is now, or nullptr without a loaded model.
-    State* sync(Entity e, Animator& animator) {
+    // The body of an entity for the models as they are now, or nullptr while one of them is not loaded.
+    Body* sync(Entity e, Animator& animator) {
         const AssetId id = model_of ? model_of(registry, e).model : AssetId{};
-        State& state = states[e.index];
-        if (id != state.id || !state.handle.id().index()) {
-            state.handle = id.empty() ? AssetHandle<ModelData>() : assets.load<ModelData>(id);
-            state.id = id;
+        Body& body = bodies[e.index];
+        if (id != body.id || !body.handle.id().index()) {
+            body.handle = id.empty() ? AssetHandle<ModelData>() : assets.load<ModelData>(id);
+            body.id = id;
         }
-        std::shared_ptr<const ModelData> model = state.handle.share();
+        const std::vector<AssetId>& from = animator.animations_from;
+        const bool same = std::equal(from.begin(), from.end(), body.library.begin(), body.library.end(),
+                                     [](AssetId a, const AssetHandle<ModelData>& b) { return a == b.id(); });
+        if (!same) {
+            body.library.clear();
+            for (const AssetId other : from)
+                body.library.push_back(other.empty() ? AssetHandle<ModelData>() : assets.load<ModelData>(other));
+        }
+        std::shared_ptr<const ModelData> model = body.handle.share();
         if (!model) return nullptr;
-        if (model != state.model) bind(state, animator, std::move(model));
-        return &state;
+        bool changed = !same || model != body.model;
+        std::size_t place = 0;
+        for (const AssetHandle<ModelData>& other : body.library) {
+            const std::shared_ptr<const ModelData> data = other.share();
+            if (!data) {
+                if (other.state() == AssetState::Loading) return nullptr;
+                continue;  // the asset manager has logged why
+            }
+            changed = changed || !body.clips || place >= body.clips->from.size() || body.clips->from[place] != data;
+            ++place;
+        }
+        if (changed) {
+            std::vector<std::shared_ptr<const ModelData>> library;
+            for (const AssetHandle<ModelData>& other : body.library)
+                if (std::shared_ptr<const ModelData> data = other.share()) library.push_back(std::move(data));
+            std::shared_ptr<const Clips> clips = clips_of(model, std::move(library));
+            body.bind(animator, std::move(model), std::move(clips));
+        }
+        return &body;
+    }
+
+    // Entities with the same models share them.
+    std::shared_ptr<const Clips> clips_of(const std::shared_ptr<const ModelData>& model,
+                                          std::vector<std::shared_ptr<const ModelData>> library) {
+        std::erase_if(all_clips, [](const std::weak_ptr<const Clips>& c) { return c.expired(); });
+        for (const std::weak_ptr<const Clips>& known : all_clips)
+            if (std::shared_ptr<const Clips> clips = known.lock(); clips->model == model && clips->from == library)
+                return clips;
+        measurements.forget_unused();
+        std::shared_ptr<const Clips> clips = Clips::make(model, std::move(library));
+        all_clips.push_back(clips);
+        return clips;
+    }
+
+    // Everything that an entity can play, or nullptr.
+    std::shared_ptr<const Clips> clips_of(Entity e) {
+        if (Animator* animator = registry.try_get<Animator>(e)) {
+            const Body* body = sync(e, *animator);
+            return body ? body->clips : nullptr;
+        }
+        const AssetHandle<ModelData> data = model(e);
+        return data ? clips_of(data.share(), {}) : nullptr;
     }
 
     // The model that an entity has now, with or without an Animator.
@@ -445,14 +135,14 @@ struct AnimationSystem3D::Impl {
         const int node = data->find_node(name);
         if (node < 0) return Found::NoNode;
         Animator* animator = registry.try_get<Animator>(e);
-        if (const State* state = animator ? sync(e, *animator) : nullptr) {
-            pose = State::node_pose(*data, state->current, node);
+        if (const Body* body = animator ? sync(e, *animator) : nullptr) {
+            pose = Body::node_pose(*data, body->current, node);
             return Found::Yes;
         }
         Poses rest;
         for (const ModelNode& n : data->nodes)
             rest.push_back(n.local);
-        pose = State::node_pose(*data, rest, node);
+        pose = Body::node_pose(*data, rest, node);
         return Found::Yes;
     }
 
@@ -489,18 +179,177 @@ struct AnimationSystem3D::Impl {
         }
     }
 
-    static void bind(State& state, Animator& animator, std::shared_ptr<const ModelData> model) {
-        state.model = std::move(model);
-        state.rest.clear();
-        for (const ModelNode& node : state.model->nodes)
-            state.rest.push_back(node.local);
-        state.restart_layer(state.body, body_of(animator));
-        state.restart_layer(state.overlay, overlay_of(animator));
-        state.find_overlaid(animator.overlay_node);
-        state.calculate(state.current);
-        state.previous = state.current;
-        state.alpha = -1.0f;
-        state.begins = state.was_bound = true;
+    // An entity that a component names: something that belongs to `self` first, otherwise the first one with the name.
+    Entity find_target(Entity self, const std::string& name) {
+        std::vector<Entity> below = registry.children(self);
+        for (std::size_t i = 0; i < below.size(); ++i) {  // grows while it is walked
+            if (const Name* n = registry.try_get<Name>(below[i]); n && n->value == name) return below[i];
+            const std::vector<Entity>& more = registry.children(below[i]);
+            below.insert(below.end(), more.begin(), more.end());
+        }
+        const auto [it, is_new] = names.try_emplace(name);
+        if (is_new)
+            registry.view<Name>().each([&](Entity e, const Name& n) {
+                if (n.value == name && (!it->second || e.index < it->second.index)) it->second = e;
+            });
+        return it->second;
+    }
+
+    // Where a hand has to be. What the entity itself holds is only moved after this, so its place comes from the node
+    // that it is attached to.
+    std::optional<motion::Hands::Goal> goal_of(Entity self, const Body& body, const HeldHand& hand) {
+        motion::Hands::Goal goal;
+        goal.local = {hand.position, Quat::from_euler(hand.rotation), {1, 1, 1}};
+        if (!(hand.weight > 0.0f)) return std::nullopt;
+        if (hand.world) {
+            goal.in_world = true;
+            return goal;
+        }
+        const bool own = !hand.entity && hand.target.empty();
+        const Entity target = hand.entity ? hand.entity : own ? self : find_target(self, hand.target);
+        if (!registry.valid(target)) return std::nullopt;
+        if (target == self) {
+            if (!hand.node.empty() && (goal.node = body.model->find_node(hand.node)) < 0) return std::nullopt;
+            return goal;
+        }
+        if (!hand.node.empty()) {
+            Pose node;
+            if (node_pose(target, hand.node, node) != Found::Yes) return std::nullopt;
+            goal.local = combine(node, goal.local);
+        }
+        for (Entity e = target; e; e = registry.parent(e)) {
+            if (e == self) return goal;
+            const NodeAttachment* held = registry.try_get<NodeAttachment>(e);
+            if (held && registry.parent(e) == self && (goal.node = body.model->find_node(held->node)) >= 0) {
+                goal.local = combine(Pose{held->position, Quat::from_euler(held->rotation), held->scale}, goal.local);
+                return goal;
+            }
+            if (const Transform* t = registry.try_get<Transform>(e)) goal.local = combine(to_pose(*t), goal.local);
+        }
+        goal.in_world = true;
+        return goal;
+    }
+
+    std::optional<Vec3> goal_of(Entity self, const LookAt& look) {
+        if (!(look.weight > 0.0f)) return std::nullopt;
+        if (!look.entity && look.target.empty()) return look.position;
+        const Entity target = look.entity ? look.entity : find_target(self, look.target);
+        if (!registry.valid(target)) return std::nullopt;
+        Pose node;
+        if (!look.node.empty() && node_pose(target, look.node, node) != Found::Yes) return std::nullopt;
+        return combine(world_pose(registry, target), Pose{node.position + look.position, {}, {1, 1, 1}}).position;
+    }
+
+    void walk(Entity e, Body& body, float dt, bool new_model) {
+        const Locomotion* settings = registry.try_get<Locomotion>(e);
+        if (!settings) return body.walker.reset();
+        const bool is_new = !body.walker;
+        if (is_new) body.walker = std::make_unique<motion::Walker>();
+        body.walker->plan(*settings, body.clips, body.id.str(), measurements, is_new || new_model);
+        const Pose world = world_pose(registry, e);
+        const Vec3 way = is_new || !(dt > 0.0f) ? Vec3{} : (world.position - body.last_position) / dt;
+        body.last_position = world.position;
+        std::optional<Vec3> velocity;
+        if (settings->given)
+            velocity = settings->velocity;
+        else if (surroundings.velocity)
+            velocity = surroundings.velocity(e);
+        // Nobody runs at 30 metres per second: it was put somewhere else.
+        if (!velocity) velocity = length(way) < 30.0f ? way : Vec3{};
+        const float size = std::abs(world.scale.y);
+        const Vec3 forward = rotate(world.rotation, {0, 0, -1});
+        const float first = static_cast<float>(e.index % 16) * 0.37f;
+        body.walker->advance({size > 0.0f ? *velocity / size : Vec3{}, motion::angles_of(forward).yaw, dt, first,
+                              body.feet != nullptr, body.feet ? body.feet->gradient() : 0.0f});
+        const bool shown = body.base.sources.back().animations.empty();
+        body.stride.step(shown ? body.walker->stride() : 1.0f, 0.2f, dt);
+        if (!shown) return;
+        for (const motion::Walker::Step& step : body.walker->steps())
+            events.push_back({e, *step.animation, step.left ? "step_left" : "step_right"});
+    }
+
+    void layers(Entity e, Body& body, bool inertial, float dt, bool new_model) {
+        AnimationLayers* settings = registry.try_get<AnimationLayers>(e);
+        if (!settings) return body.layers.reset();
+        const bool is_new = !body.layers;
+        if (is_new) body.layers = std::make_unique<motion::LayerStack>();
+        body.layers->cut = false;
+        body.layers->advance(*settings, *body.clips, body.id.str(), body.rest, inertial, dt, is_new || new_model);
+        body.cut = body.cut || body.layers->cut;
+        for (const motion::LayerStack::Passed& passed : body.layers->passed()) {
+            if (passed.event)
+                events.push_back({e, *passed.animation, *passed.event});
+            else
+                finished.push_back({e, *passed.animation});
+        }
+    }
+
+    // Faces, springs and feet cost most and are seen only close to the camera. By distance, and at most for so many
+    // bodies: the nearest ones.
+    void choose_details(const std::vector<Body*>& active) {
+        ++steps;
+        const std::optional<Vec3> eye = surroundings.viewer ? surroundings.viewer() : std::nullopt;
+        order.clear();
+        for (std::size_t i = 0; i < active.size(); ++i) {
+            Body& body = *active[i];
+            body.detail = {};
+            if (!eye || !(body.has_parts() || body.walker) || !(body.detail_scale > 0.0f)) continue;
+            const Vec3 at = body.has_parts() ? body.place.world.position : body.last_position;
+            order.push_back({length(at - *eye) / body.detail_scale, i});
+        }
+        std::sort(order.begin(), order.end());
+        for (std::size_t rank = 0; rank < order.size(); ++rank) {
+            const auto [distance, i] = order[rank];
+            Body::Detail& detail = active[i]->detail;
+            detail.face = distance < kFaceDistance && rank < kFaces;
+            detail.springs = distance < kSpringDistance && rank < kSpringBodies;
+            detail.feet = distance < kFootDistance && rank < kFootBodies;
+            // Not all of them in the same step.
+            detail.pose = distance < kPoseDistance || active[i]->first_step || (steps + i) % 3 == 0;
+        }
+    }
+
+    // Everything that the parts of an entity need from the registry.
+    void prepare_parts(Entity e, Body& body, float dt, bool new_model) {
+        const auto plan = [&]<class Component, class Part>(std::unique_ptr<Part>& part, const Component* settings) {
+            if (!settings) return part.reset();
+            const bool is_new = !part;
+            if (is_new) part = std::make_unique<Part>();
+            part->plan(*settings, *body.model, body.id.str(), is_new || new_model);
+        };
+        plan(body.feet, registry.try_get<FootIK>(e));
+        plan(body.aim, registry.try_get<Aim>(e));
+        plan(body.look, registry.try_get<LookAt>(e));
+        plan(body.hands, registry.try_get<HandIK>(e));
+        plan(body.springs, registry.try_get<SpringBones>(e));
+        if (Face* face = registry.try_get<Face>(e)) {
+            const bool is_new = !body.face;
+            if (is_new) body.face = std::make_unique<motion::FacePart>();
+            body.face->plan(*face, *body.model, *body.clips, body.id.str(), e.index, is_new || new_model);
+            body.face->blink_now = std::exchange(face->blink_now, false);
+            // The mouth is a little ahead of the sound, as with people.
+            body.voice = face->voice != 0 && surroundings.voice ? surroundings.voice(face->voice, 0.04f) : std::nullopt;
+            if (!body.voice) face->voice = 0;  // it has ended
+        } else {
+            body.face.reset();
+        }
+        if (body.has_parts()) find_place(e, body, dt);
+    }
+    void find_place(Entity e, Body& body, float dt) {
+        body.offset = model_of(registry, e).offset;
+        body.place = {combine(world_pose(registry, e), Pose{body.offset, {}, {1, 1, 1}}), dt, e, &surroundings};
+        // A script can have removed the components since the step.
+        if (const FootIK* feet = registry.try_get<FootIK>(e); feet && body.feet) {
+            const std::optional<bool> stands = surroundings.on_ground ? surroundings.on_ground(e) : std::nullopt;
+            body.on_ground = feet->on_ground && stands.value_or(true);
+        }
+        if (const LookAt* look = registry.try_get<LookAt>(e); look && body.look) body.look->goal = goal_of(e, *look);
+        if (const HandIK* held = registry.try_get<HandIK>(e); held && body.hands) {
+            const std::vector<HeldHand>& hands = held->hands;
+            body.hands->goals.resize(hands.size());
+            for (std::size_t i = 0; i < hands.size(); ++i)
+                body.hands->goals[i] = goal_of(e, body, hands[i]);
+        }
     }
 };
 
@@ -512,37 +361,93 @@ void AnimationSystem3D::step(float dt) {
     Impl& impl = *impl_;
     impl.finished.clear();
     impl.events.clear();
+    impl.names.clear();
     std::vector<const AnimationEvent*> passed;
-    std::vector<State*> active;
+    std::vector<Body*> active;
     // By index, so that events come in the same order in every run.
     for (const Entity e : impl.registry.view<Animator>().entities()) {
         Animator& animator = impl.registry.get<Animator>(e);
-        State* state = impl.sync(e, animator);
-        if (!state) continue;
-        const bool begins = std::exchange(state->begins, false);
-        const Wanted body = body_of(animator), overlay = overlay_of(animator);
-        const bool new_body = state->change_layer(state->body, body, state->rest, animator.blend_seconds);
-        const bool new_overlay = state->change_layer(state->overlay, overlay, state->body_pose, animator.blend_seconds);
-        if (state->overlay_node != animator.overlay_node) state->find_overlaid(animator.overlay_node);
+        Body* body = impl.sync(e, animator);
+        if (!body) continue;
+        const bool begins = std::exchange(body->begins, false);
+        const Wanted base = motion::base_of(animator), overlay = motion::overlay_of(animator);
+        const std::string& name = body->id.str();
+        const float seconds = animator.inertial ? 0.0f : animator.blend_seconds;
+        const bool new_base = body->base.change(*body->clips, name, base, body->rest, seconds);
+        const bool new_overlay = body->overlay.change(*body->clips, name, overlay, body->base_pose, seconds);
+        body->inertial = animator.inertial;
+        body->inertia_seconds = animator.blend_seconds;
+        body->cut = body->cut || (animator.inertial && (new_base || new_overlay));
+        body->dt += dt;
+        if (body->overlay_node != animator.overlay_node) body->find_overlaid(animator.overlay_node);
         const auto advance = [&](Layer& layer, const Wanted& wanted, bool is_new) {
             passed.clear();
-            const bool ended = state->advance_layer(layer, wanted, animator.playing, dt, begins || is_new, passed);
+            const bool ended = layer.advance(*body->clips, wanted, animator.playing, dt, begins || is_new, passed);
             const int speaker = layer.sources.back().speaker;
             for (const AnimationEvent* event : passed)
-                impl.events.push_back(
-                    {e, state->model->animations[static_cast<std::size_t>(speaker)].name, event->name});
+                impl.events.push_back({e, body->clips->at(speaker).name, event->name});
             if (ended) impl.finished.push_back({e, wanted.name});
+            return ended;
         };
-        advance(state->body, body, new_body);
-        advance(state->overlay, overlay, new_overlay);
-        active.push_back(state);
+        const bool ended = advance(body->base, base, new_base);
+        advance(body->overlay, overlay, new_overlay);
+        impl.walk(e, *body, dt, begins);
+        impl.layers(e, *body, animator.inertial, dt, begins);
+        if (ended && !animator.hold) animator.animation.clear();  // shows its last moment, and gives the body back
+        impl.prepare_parts(e, *body, body->dt, begins);
+        body->first_step = begins;
+        body->detail_scale = animator.detail;
+        active.push_back(body);
     }
+    impl.choose_details(active);
     impl.jobs.parallel_for(active.size(), kEntitiesPerJob, [&active](std::size_t begin, std::size_t end) {
         for (std::size_t i = begin; i < end; ++i) {
-            State& state = *active[i];
-            std::swap(state.previous, state.current);
-            state.calculate(state.current);
-            state.alpha = -1.0f;
+            Body& body = *active[i];
+            if (!body.detail.pose) {
+                body.previous = body.current;
+                body.alpha = -1.0f;
+                continue;
+            }
+            body.step_pose();
+            if (body.has_parts()) {
+                body.animated = body.current;
+                body.each_part([](auto& part) { part.remember(); });
+                if (body.face)
+                    body.face->think(body.dt, body.voice, body.look && body.look->shifted(), body.detail.face);
+                body.solve_parts();
+            }
+            // Before its first step it was in the rest pose: it must not come out of that.
+            if (body.first_step) body.previous = body.current;
+            body.dt = 0.0f;
+        }
+    });
+    impl.move_attached();
+}
+
+void AnimationSystem3D::set_surroundings(AnimationSurroundings surroundings) {
+    impl_->surroundings = std::move(surroundings);
+}
+
+void AnimationSystem3D::finish_step() {
+    Impl& impl = *impl_;
+    std::vector<Body*> moved;
+    for (const Entity e : impl.registry.view<Animator>().entities()) {
+        const auto it = impl.bodies.find(e.index);
+        if (it == impl.bodies.end() || !it->second.has_parts() || it->second.animated.empty()) continue;
+        Body& body = it->second;
+        if (body.model != body.handle.share()) continue;  // was loaded again meanwhile
+        const Pose before = body.place.world;
+        impl.find_place(e, body, body.place.dt);
+        if (!(body.place.world == before) && body.detail.pose) moved.push_back(&body);
+    }
+    if (moved.empty()) return;
+    impl.jobs.parallel_for(moved.size(), kEntitiesPerJob, [&moved](std::size_t begin, std::size_t end) {
+        for (std::size_t i = begin; i < end; ++i) {
+            Body& body = *moved[i];
+            body.each_part([](auto& part) { part.go_back(); });
+            body.current = body.animated;
+            body.alpha = -1.0f;
+            body.solve_parts();
         }
     });
     impl.move_attached();
@@ -554,11 +459,11 @@ std::span<const AnimationEvent3D> AnimationSystem3D::events() const { return imp
 
 bool AnimationSystem3D::restart(Entity e, AnimationLayer3D layer) {
     Animator* animator = impl_->registry.try_get<Animator>(e);
-    State* state = animator ? impl_->sync(e, *animator) : nullptr;
-    if (!state) return false;
-    const bool body = layer == AnimationLayer3D::Body;
-    if (state->model->find_animation(body ? animator->animation : animator->overlay) < 0) return false;
-    (body ? state->body : state->overlay).restart = true;
+    Body* body = animator ? impl_->sync(e, *animator) : nullptr;
+    if (!body) return false;
+    const bool base = layer == AnimationLayer3D::Body;
+    if (body->clips->find(base ? animator->animation : animator->overlay) < 0) return false;
+    (base ? body->base : body->overlay).restart = true;
     return true;
 }
 
@@ -568,33 +473,49 @@ std::optional<Pose> AnimationSystem3D::node_world_pose(Entity e, std::string_vie
     return combine(world_pose(impl_->registry, e), pose);
 }
 
-std::optional<float> AnimationSystem3D::animation_length(Entity e, std::string_view animation) const {
+bool AnimationSystem3D::has_node(Entity e, std::string_view node) const {
     const AssetHandle<ModelData> model = impl_->model(e);
-    const int index = model ? model->find_animation(animation) : -1;
+    return !model || model->find_node(node) >= 0;
+}
+
+std::optional<float> AnimationSystem3D::animation_length(Entity e, std::string_view animation) const {
+    const std::shared_ptr<const Clips> clips = impl_->clips_of(e);
+    const int index = clips ? clips->find(animation) : -1;
     if (index < 0) return std::nullopt;
-    return model->animations[static_cast<std::size_t>(index)].duration;
+    return clips->at(index).duration;
 }
 
 std::vector<std::string> AnimationSystem3D::animation_names(Entity e) const {
     std::vector<std::string> names;
-    if (const AssetHandle<ModelData> model = impl_->model(e))
-        for (const ModelAnimation& animation : model->animations)
-            names.push_back(animation.name);
+    if (const std::shared_ptr<const Clips> clips = impl_->clips_of(e))
+        for (const ModelAnimation* animation : clips->list)
+            names.push_back(animation->name);
     return names;
+}
+
+std::optional<AnimationSpeed3D> AnimationSystem3D::animation_speed(Entity e, std::string_view animation) const {
+    const std::shared_ptr<const Clips> clips = impl_->clips_of(e);
+    const int index = clips ? clips->find(animation) : -1;
+    const Locomotion* walk = impl_->registry.try_get<Locomotion>(e);
+    if (index < 0 || !walk || walk->feet.size() < 2) return std::nullopt;
+    const std::array<int, 2> feet{clips->model->find_node(walk->feet[0]), clips->model->find_node(walk->feet[1])};
+    const motion::Measured& measured = impl_->measurements.of(*clips, index, feet);
+    if (!measured.walks) return std::nullopt;
+    return AnimationSpeed3D{measured.speed, measured.direction};
 }
 
 std::span<const Mat4> AnimationSystem3D::node_matrices(Entity e, float alpha) const {
     Animator* animator = impl_->registry.try_get<Animator>(e);
-    State* state = animator ? impl_->sync(e, *animator) : nullptr;
-    if (!state) return {};
-    state->calculate_matrices(alpha);
-    return state->matrices;
+    Body* body = animator ? impl_->sync(e, *animator) : nullptr;
+    if (!body) return {};
+    body->calculate_matrices(alpha);
+    return body->matrices;
 }
 
 void AnimationSystem3D::prepare_matrices(float alpha) {
-    std::vector<State*> active;
+    std::vector<Body*> active;
     for (const Entity e : impl_->registry.view<Animator>().entities())
-        if (State* state = impl_->sync(e, impl_->registry.get<Animator>(e))) active.push_back(state);
+        if (Body* body = impl_->sync(e, impl_->registry.get<Animator>(e))) active.push_back(body);
     impl_->jobs.parallel_for(active.size(), kEntitiesPerJob, [&active, alpha](std::size_t begin, std::size_t end) {
         for (std::size_t i = begin; i < end; ++i)
             active[i]->calculate_matrices(alpha);

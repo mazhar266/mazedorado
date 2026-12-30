@@ -33,7 +33,7 @@ Bangla is the default. Press **L** in a menu for English. Speech stays in Bangla
 
 **Focus** turns toward a nearby visible patrol and stops guided movement. Hold fire to drive the patrol back, or release focus to move and aim freely. Reloading starts automatically on empty with reserves. Let the families catch up before taking attendance. Water outside the jetty and in the pond triggers swimming. Look for an optional letter west of the school.
 
-Settings include difficulty, camera shake, sensitivity, subtitle size, three audio levels and five graphics presets. In Controls, swap adjacent action bindings with left/right. Edit [project.json](project.json) for arbitrary physical key assignments. F3 toggles route and AI diagnostics.
+Settings include difficulty, camera shake, sensitivity, subtitle size, three audio levels and five graphics presets. Low leaves out volumetric fog, reflections and depth of field and draws plants less far; Medium, the default, has all of them in a simple form and draws the 3D picture at 0.62 of the width and height; High, Ultra and Cinematic raise resolution, shadows and distances. The present version was not yet measured on a graphics card, see [the benchmark](BENCHMARK.md). In Controls, swap adjacent action bindings with left/right. Edit [project.json](project.json) for arbitrary physical key assignments. F3 toggles route and AI diagnostics.
 
 ## Verification and packaging
 
@@ -42,9 +42,20 @@ ctest --preset release -R '1971' -j2 --output-on-failure
 python3 samples/1971/source/check.py
 ```
 
-CTest runs the player, editor and three fixed-step replays with isolated saves. The optional offline check uses FFmpeg and ffprobe. The normal player stores settings and the latest checkpoint in the Mazedorado preference directory under `mazedorado/liberation-1971/saves`. Selecting a chapter changes Continue and preserves unlocked chapters. New game restarts the mission and clears the optional letter.
+CTest runs the player, editor and three fixed-step replays with isolated saves. The optional offline check uses ffprobe. `python3 samples/1971/source/benchmark.py` measures the frame times on your computer, see [the benchmark](BENCHMARK.md). The normal player stores settings and the latest checkpoint in the Mazedorado preference directory under `mazedorado/liberation-1971/saves`. Selecting a chapter changes Continue and preserves unlocked chapters. New game restarts the mission and clears the optional letter.
 
 For a Linux folder and zip, run `python3 samples/1971/source/package.py` after the release build. Extract the archive and launch `maze_player` beside `game/`. For other platforms, follow the [native packaging guide](../../docs/guide.md#publishing) with the matching player, licenses and platform libraries. Keep corresponding engine source available when distributing a build.
+
+## Known limits
+
+- The present version was never seen on a graphics card, only with a driver that draws with the processor. Its frame rate is not known, see [the benchmark](BENCHMARK.md).
+- Bare feet look too orange under water.
+- When the player comes out of the water, he stands up for about a third of a second with his legs wide apart.
+- The families follow fixed ways. Only the guided walk of the player goes around obstacles by itself.
+- On Low, Medium and High the shadows of plants do not move in the wind. They are drawn again when the camera has moved one or two metres. Ultra and Cinematic draw them in every picture.
+- On High, Ultra and Cinematic the game loads its pictures twice at the start, first in the size for Medium. That takes longer and needs more memory.
+- The voices are synthetic. Native speakers have not reviewed them yet.
+- Only Linux was tried with this version.
 
 ## Project notes
 

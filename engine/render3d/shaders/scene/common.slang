@@ -3,6 +3,8 @@ static const float PI = 3.14159265358979;
 
 static const uint kObjectReceivesShadows = 1;
 static const uint kObjectMirrored = 2;
+static const uint kObjectPartly = 4;          // dissolves with the distance, or into another level of detail
+static const uint kObjectDecal = 8;           // lies on what is there; `previous` is the way back into its box
 
 static const uint kMaterialNormalMap = 1;
 static const uint kMaterialMask = 2;
@@ -12,6 +14,23 @@ static const uint kMaterialMetallicRoughnessMap = 16;
 static const uint kMaterialOcclusionMap = 32;
 static const uint kMaterialEmissiveMap = 64;
 static const uint kMaterialMissing = 128;     // plain magenta
+static const uint kMaterialHashed = 256;      // the opacity is noise
+static const uint kMaterialLeaves = 512;      // holes that keep their size in the distance, with soft edges
+static const uint kMaterialDetail = 1024;
+static const uint kMaterialDetailNormal = 2048;
+static const uint kMaterialTranslucencyMap = 4096;
+static const uint kMaterialHeightMap = 8192;
+static const uint kMaterialStrandsAlongU = 16384;
+static const uint kMaterialMaskMap = 32768;   // ground
+static const uint kMaterialWeightsFromColor = 65536;
+static const uint kMaterialOwnOpacity = 131072;  // the alpha of the vertices means something else
+static const uint kMaterialOwnColor = 262144;    // their colour also
+static const uint kMaterialLayer = 1u << 20;     // << 3 * layer + 0: picture, 1: normals, 2: packed
+
+static const uint kNearOcclusion = 1;
+static const uint kNearSun = 2;
+static const uint kNearOpen = 4;
+static const uint kNearGlow = 8;
 
 static const uint kMaxDirectionalLights = 4;
 static const uint kMaxCascades = 4;
@@ -44,11 +63,17 @@ struct Frame {
     float mip_bias;
     float sun_shadow_size;        // pixels
     float local_shadow_size;
-    float has_occlusion;
-    float2 unused;
+    uint near_light;              // kNear...: which parts of near_shade and near_glow in light.slang are valid
+    uint quick_fog;               // 1: one look into the volume of the fog instead of four, see fog.slang
+    float unused;
     DirectionalLight directional[kMaxDirectionalLights];
     float4x4 cascades[kMaxCascades]; // world to texture (x, y) and depth
     float4 cascade_texel;            // metres per shadow pixel
+    float4 fog_shape;                // x: height of the fog, y: 1 / metres in which it thins above; 0: the same everywhere,
+                                     // z: how much of its light goes straight on, 0 to 1
+    float4 fog_cells;                // slice = log2(depth) * x + y, z: end of the volume in metres; 0: there is none,
+                                     // w: end of the first slice
+    float4 fog_sun;                  // light of directional[0] in the fog * exposure; w: 1 if there is any
 };
 
 struct Light {                    // point or spot
@@ -79,7 +104,11 @@ struct Object {
     uint skin;                    // first row in `skins`, 3 per joint; ~0: none
     uint previous_skin;
     uint flags;
-    uint unused;
+    float wetness;                // at least
+    float fade_end;               // metres from the camera; nothing is left there. 0: no end
+    float fade_scale;             // 1 / metres in which it dissolves before
+    float level_start;            // of detail: metres from which this model is drawn; 0: from the camera on
+    float level_end;              // from which another one is; 0: none
 };
 
 float3 decode_octahedral(float2 e) {
@@ -88,6 +117,13 @@ float3 decode_octahedral(float2 e) {
     n.x += n.x >= 0.0 ? -t : t;
     n.y += n.y >= 0.0 ? -t : t;
     return normalize(n);
+}
+
+float2 encode_octahedral(float3 n) {
+    n /= abs(n.x) + abs(n.y) + abs(n.z);
+    float2 e = n.xy;
+    if (n.z < 0.0) e = (1.0 - abs(n.yx)) * float2(n.x >= 0.0 ? 1.0 : -1.0, n.y >= 0.0 ? 1.0 : -1.0);
+    return e;
 }
 
 float3 srgb_from_linear(float3 c) {

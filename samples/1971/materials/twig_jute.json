@@ -1,0 +1,28 @@
+{
+  "version": 1,
+  "base_color": [
+    255,
+    255,
+    255
+  ],
+  "roughness": 0.62,
+  "metallic": 0.0,
+  "base_color_image": "images/twig_jute",
+  "normal_image": "images/twig_jute_normal",
+  "normal_scale": 1.0,
+  "kind": "foliage",
+  "alpha_mode": "mask",
+  "alpha_cutoff": 0.4,
+  "double_sided": true,
+  "translucency": 0.75,
+  "scatter_color": [
+    196,
+    226,
+    96
+  ],
+  "porosity": 0,
+  "wind": "grass",
+  "wind_data": "alpha",
+  "wind_height": 1.0,
+  "wind_strength": 0.7
+}

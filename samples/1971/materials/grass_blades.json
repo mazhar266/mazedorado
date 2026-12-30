@@ -1,0 +1,25 @@
+{
+  "version": 1,
+  "base_color": [
+    255,
+    255,
+    255
+  ],
+  "roughness": 0.5,
+  "metallic": 0.0,
+  "kind": "foliage",
+  "alpha_mode": "opaque",
+  "double_sided": true,
+  "translucency": 0.6,
+  "scatter_color": [
+    190,
+    222,
+    104
+  ],
+  "porosity": 0,
+  "wind": "grass",
+  "wind_data": "alpha",
+  "wind_height": 1.0,
+  "wind_strength": 1.0,
+  "normal_up": 0.6
+}

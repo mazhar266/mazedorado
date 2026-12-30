@@ -28,6 +28,18 @@ set(maze_slang_spirv_options
 # Shader model 6.2 runs on every card with Direct3D 12 that is still in use. Only mesh shaders need 6.5.
 set(maze_slang_dxil_options -target dxil)
 
+# Names that Slang, Vulkan and Direct3D allow but Metal does not: MoltenVK keeps the names of variables, and a Mac then
+# refuses the shader. Found here on every system, not only on a Mac. "half x" as a type is allowed, "bool half" is not.
+file(GLOB_RECURSE maze_shader_sources CONFIGURE_DEPENDS "${PROJECT_SOURCE_DIR}/engine/*.slang"
+    "${PROJECT_SOURCE_DIR}/editor/*.slang" "${PROJECT_SOURCE_DIR}/tests/*.slang")
+foreach(shader IN LISTS maze_shader_sources)
+    file(READ "${shader}" text)
+    string(REGEX REPLACE "//[^\n]*" "" text "${text}")
+    if(text MATCHES "[A-Za-z0-9_>][ \t]+(half|char|uchar|short|ushort|long|ulong|bfloat)[ \t]*[=;,):[]")
+        message(FATAL_ERROR "${shader}: \"${CMAKE_MATCH_0}\": ${CMAKE_MATCH_1} is a type in Metal, use another name")
+    endif()
+endforeach()
+
 function(maze_add_shaders target source)
     cmake_parse_arguments(PARSE_ARGV 2 arg "" "" "ENTRIES;INCLUDES")
     get_filename_component(source "${source}" ABSOLUTE)
@@ -75,10 +87,15 @@ function(maze_add_shaders target source)
             if(stage MATCHES "^(amplification|mesh)$")
                 set(profile sm_6_5)
             endif()
+            # Every pass must round a position in the same way, see engine/gpu/src/spirv.hpp. Slang drops "precise".
+            set(strict "")
+            if(stage STREQUAL "vertex")
+                set(strict -Xdxc -Gis)
+            endif()
             set(output "${directory}/${name}.${function}.dxil.h")
             add_custom_command(OUTPUT "${output}"
                 COMMAND "${maze_slangc}" "${source}" -entry ${function} -stage ${stage}
-                    ${maze_slang_options} ${maze_slang_dxil_options} -profile ${profile} ${includes}
+                    ${maze_slang_options} ${maze_slang_dxil_options} -profile ${profile} ${strict} ${includes}
                     -dxc-path "${MAZE_DXC_DIRECTORY}"
                     -source-embed-style u8 -source-embed-name ${name}_${function}_dxil
                     -depfile "${output}.d" -o "${output}"

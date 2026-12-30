@@ -1,0 +1,26 @@
+{
+  "version": 1,
+  "base_color": [
+    255,
+    255,
+    255
+  ],
+  "roughness": 0.9,
+  "metallic": 0.0,
+  "base_color_image": "images/weave",
+  "uv_scale": [
+    2.0,
+    2.0
+  ],
+  "kind": "cloth",
+  "double_sided": true,
+  "translucency": 0.45,
+  "sheen_color": [
+    70,
+    70,
+    70
+  ],
+  "wind": "cloth",
+  "wind_data": "alpha",
+  "wind_strength": 1.0
+}

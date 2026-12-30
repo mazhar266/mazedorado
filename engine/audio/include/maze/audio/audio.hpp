@@ -92,6 +92,12 @@ public:
     void set_position(VoiceId voice, Vec3 position);  // also for a voice that had none
     bool playing(VoiceId voice) const;
     StereoVolume stereo_volume(VoiceId voice) const;  // what its position does to it now
+    // How loud the recording is where the voice is now, or `ahead` seconds later: 1 is its loudest moment, 0 silence.
+    // Volume, position and the device do not count: the answer comes from the file and from the time that `advance` was
+    // told since play(), so it is the same in every run. Nothing for voices that were stopped, have ended or do not
+    // exist. The first question about a sound decodes all of it, a few milliseconds for a sentence.
+    std::optional<float> level(VoiceId voice, float ahead = 0.0f) const;
+    void advance(double seconds);  // game time, once per step; not while it is paused
     void stop_effects();  // all voices on the sfx bus; the runtime calls it on a scene switch
 
     // One music track at a time; it continues across scenes. Playing the current track again does nothing.

@@ -4,6 +4,7 @@
 #include "maze/core/log.hpp"
 #include "shaders/compute.hpp"
 #include "shaders/test.hpp"
+#include "spirv.hpp"
 #include "support.hpp"
 
 using namespace maze;
@@ -63,6 +64,31 @@ TEST_CASE("the top of clip space is the top of the picture, and front faces are 
     d->destroy(buffer);
     d->destroy(target);
     expect_no_messages(*d);
+}
+
+TEST_CASE("every vertex shader gets a position that is the same in all passes") {
+    // The mark itself: OpDecorate, 3 words long; the id of the position; Invariant.
+    const auto marks = [](std::span<const std::uint32_t> code) {
+        int count = 0;
+        for (std::size_t i = 5; i < code.size(); i += code[i] >> 16) {
+            REQUIRE((code[i] >> 16) > 0u);
+            count += code[i] == (3u << 16 | 71u) && code[i + 2] == 18;
+        }
+        return count;
+    };
+    const std::span<const std::byte> vertex = shaders::test::vertexMain.spirv;
+    const std::vector<std::uint32_t> marked = with_invariant_position(vertex);
+    CHECK(marked.size() * 4 == vertex.size() + 12);
+    CHECK(marks(marked) == 1);
+    CHECK(with_invariant_position(std::as_bytes(std::span(marked))) == marked);  // not twice
+
+    const std::span<const std::byte> fragment = shaders::test::fragmentMain.spirv;
+    const std::vector<std::uint32_t> same = with_invariant_position(fragment);
+    REQUIRE(same.size() * 4 == fragment.size());
+    CHECK(std::memcmp(same.data(), fragment.data(), fragment.size()) == 0);
+
+    CHECK(with_invariant_position({}).empty());
+    CHECK(with_invariant_position(vertex.first(vertex.size() - 4)).size() * 4 <= vertex.size() + 8);  // cut off
 }
 
 TEST_CASE("reversed depth, blending, push constant matrix, scissor and load") {

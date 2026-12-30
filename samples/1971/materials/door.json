@@ -1,0 +1,19 @@
+{
+  "version": 1,
+  "base_color": [
+    190,
+    214,
+    200
+  ],
+  "roughness": 1.0,
+  "metallic": 0.0,
+  "base_color_image": "images/distressed_painted_planks",
+  "normal_image": "images/distressed_painted_planks_normal",
+  "normal_scale": 1.0,
+  "metallic_roughness_image": "images/distressed_painted_planks_packed",
+  "occlusion_image": "images/distressed_painted_planks_packed",
+  "uv_scale": [
+    0.83333,
+    0.83333
+  ]
+}

@@ -44,10 +44,11 @@ public:
     // Called by the runtime between steps, never during one. Returns true if it switched.
     bool update();
 
-    // Switch at once, waiting for assets. Not during a step.
-    Result<void> load_now(AssetId scene);
-    Result<void> load_document(const Json& scene, AssetId id = {});
-    Json save_document() const;            // the current entities as a scene file
+    // Switch at once, waiting for assets. Not during a step. `meanwhile`: see AssetManager::wait_all; if it stops the
+    // waiting, that is an error, and the current scene stays.
+    Result<void> load_now(AssetId scene, const AssetManager::Meanwhile& meanwhile = {});
+    Result<void> load_document(const Json& scene, AssetId id = {}, const AssetManager::Meanwhile& meanwhile = {});
+    Json save_document() const;  // the current entities as a scene file
     void clear();
 
 private:

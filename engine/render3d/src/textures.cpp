@@ -13,6 +13,7 @@
 
 #include "maze/core/log.hpp"
 #include "maze/gpu/device.hpp"
+#include "scene_pictures.hpp"
 #include "texture_levels.hpp"
 
 namespace maze {
@@ -58,6 +59,9 @@ struct Header {
     bool operator==(const Header&) const = default;
 };
 static_assert(sizeof(Header) == 48);
+
+// Assigning {} would keep the memory.
+void free_memory(std::vector<std::byte>& bytes) { std::vector<std::byte>().swap(bytes); }
 
 std::size_t level_size(ImageEncoding encoding, int width, int height) {
     const auto area = [](int w, int h) { return static_cast<std::size_t>(w) * static_cast<std::size_t>(h); };
@@ -222,10 +226,12 @@ ImagePrepare make_texture_preparer(const gpu::Device& device, fs::path cache, st
             key = TextureCache::key(image);
             if (std::optional<PreparedImage> known = files->read(key, image)) {
                 image.prepared = std::make_shared<const PreparedImage>(std::move(*known));
+                free_memory(image.pixels);
                 return {};
             }
         }
-        PreparedImage levels = make_levels(image);
+        PreparedImage levels = make_levels(std::move(image));
+        free_memory(image.pixels);
         if (small) {
             levels = compress(levels, image.usage);
             files->write(key, levels);
@@ -233,6 +239,49 @@ ImagePrepare make_texture_preparer(const gpu::Device& device, fs::path cache, st
         image.prepared = std::make_shared<const PreparedImage>(std::move(levels));
         return {};
     };
+}
+
+ImageFinish make_texture_uploader(gpu::Device& device) {
+    return [pictures = scene::Pictures::of(device)](const std::shared_ptr<ImageData>& image) {
+        pictures->clean_up();  // also while nothing is drawn, as when scenes follow each other
+        if (!image->prepared || !pictures->upload(image)) return;
+        image->prepared = scene::small_levels(*image->prepared);
+    };
+}
+
+ImageData small_picture(const ImageData& image, int size) {
+    ImageData result;
+    result.usage = image.usage;
+    result.is_float = image.is_float;
+    if (const PreparedImage* levels = image.prepared.get()) {
+        std::size_t level = 0;
+        result.width = levels->width;
+        result.height = levels->height;
+        while (level + 1 < levels->levels.size() &&
+               (levels->levels[level].empty() || std::max(result.width, result.height) > size)) {
+            result.width = std::max(1, result.width / 2);
+            result.height = std::max(1, result.height / 2);
+            ++level;
+        }
+        result.pixels = decode_level(*levels, level);
+        return result;
+    }
+    // Each pixel is one of the picture.
+    const float step =
+        std::max(1.0f, static_cast<float>(std::max(image.width, image.height)) / static_cast<float>(std::max(size, 1)));
+    result.width = std::max(1, static_cast<int>(static_cast<float>(image.width) / step));
+    result.height = std::max(1, static_cast<int>(static_cast<float>(image.height) / step));
+    const std::size_t bytes = image.is_float ? 16 : 4;
+    for (int y = 0; y < result.height; ++y) {
+        for (int x = 0; x < result.width; ++x) {
+            const auto from =
+                static_cast<std::size_t>(static_cast<float>(y) * step) * static_cast<std::size_t>(image.width) +
+                static_cast<std::size_t>(static_cast<float>(x) * step);
+            const auto begin = image.pixels.begin() + static_cast<std::ptrdiff_t>(from * bytes);
+            result.pixels.insert(result.pixels.end(), begin, begin + static_cast<std::ptrdiff_t>(bytes));
+        }
+    }
+    return result;
 }
 
 fs::path default_texture_cache() {

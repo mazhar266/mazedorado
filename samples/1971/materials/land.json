@@ -1,0 +1,83 @@
+{
+  "version": 1,
+  "base_color": [
+    255,
+    255,
+    255
+  ],
+  "roughness": 0.95,
+  "metallic": 0.0,
+  "kind": "ground",
+  "mask_image": "images/land_mask",
+  "puddles": 1,
+  "height_scale": 0.03,
+  "porosity": 0.4,
+  "layer_sharpness": 0.75,
+  "layer_variation": 0.6,
+  "layers": [
+    {
+      "image": "images/ground051",
+      "normal_image": "images/ground051_normal",
+      "packed_image": "images/ground051_packed",
+      "uv_scale": [
+        114.28571428571429,
+        94.28571428571429
+      ],
+      "color": [
+        255,
+        240,
+        216
+      ],
+      "roughness": 1.0,
+      "normal_scale": 0.8
+    },
+    {
+      "image": "images/clay_floor_001",
+      "normal_image": "images/clay_floor_001_normal",
+      "packed_image": "images/clay_floor_001_packed",
+      "uv_scale": [
+        133.33333333333334,
+        110.0
+      ],
+      "color": [
+        246,
+        230,
+        206
+      ],
+      "roughness": 1.0,
+      "normal_scale": 1.0
+    },
+    {
+      "image": "images/grass004",
+      "normal_image": "images/grass004_normal",
+      "packed_image": "images/grass004_packed",
+      "uv_scale": [
+        246.15384615384613,
+        203.07692307692307
+      ],
+      "color": [
+        138,
+        150,
+        104
+      ],
+      "roughness": 1.0,
+      "normal_scale": 1.2
+    },
+    {
+      "image": "images/brown_mud_leaves_01",
+      "normal_image": "images/brown_mud_leaves_01_normal",
+      "packed_image": "images/brown_mud_leaves_01_packed",
+      "uv_scale": [
+        145.45454545454544,
+        119.99999999999999
+      ],
+      "color": [
+        255,
+        250,
+        226
+      ],
+      "roughness": 1.0,
+      "normal_scale": 1.0
+    }
+  ]
+}

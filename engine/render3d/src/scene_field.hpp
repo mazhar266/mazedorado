@@ -53,6 +53,7 @@ public:
         const MeshRenderer* mesh = nullptr;
         Pose pose = {};
         std::span<const Item> items;
+        float reach = 1;  // of its draw_distance
     };
     // After drawing: these have stood still for a while. They are here from the next picture on. `now`: do not wait
     // until it is worth the effort.
@@ -64,13 +65,16 @@ public:
     std::uint32_t size() const { return count_; }  // objects, also those that left
     std::uint64_t version() const { return version_; }  // changes with everything that a shadow map would show
     bool depends_on_camera() const { return distances_; }  // the shadows: some objects have a draw_distance
+    bool windy() const { return windy_; }  // something that casts a shadow moves in the wind
     gpu::BufferBinding objects() const { return {.buffer = objects_, .stride = sizeof(ObjectData)}; }
     struct Draw {  // for one group of equal objects
         const GpuModel* model = nullptr;
         const GpuPart* part = nullptr;
         const GpuMaterial* material = nullptr;
         bool mirrored = false;
-        std::uint32_t first_command = 0, first_place = 0, room = 0;
+        bool partly = false;  // dissolves before its draw_distance
+        bool wet = false;  // whatever the weather
+        std::uint32_t first_command = 0, first_place = 0, room = 0, lods = 0;
     };
     std::span<const Draw> draws() const { return draws_; }
     // Results of culling: one for the picture, and one that every shadow map uses in turn.
@@ -90,7 +94,7 @@ private:
         float scale = 1;
         float draw_distance = 0;
         std::uint32_t flags = 0;
-        std::uint32_t unused[2] = {};
+        float level_start = 0, level_end = 0;
     };
     static_assert(sizeof(CullObject) == 48);
     struct CullGroup {
@@ -116,6 +120,7 @@ private:
         const GpuMaterial* material = nullptr;
         std::uint64_t key = 0;
         std::uint32_t entity = 0;
+        std::uint32_t slot = 0;  // in the buffers
     };
     Result<void> build();
     void free_buffers();
@@ -130,7 +135,7 @@ private:
     std::vector<Stored> stored_;
     std::vector<Draw> draws_;
     std::uint32_t count_ = 0;
-    bool distances_ = false;
+    bool distances_ = false, windy_ = false;
     std::uint64_t version_ = 1;
     std::uint64_t epoch_ = 0;  // of the resources
     std::uint32_t groups_ = 0, commands_ = 0;

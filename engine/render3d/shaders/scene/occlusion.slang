@@ -16,21 +16,7 @@ struct Options {
 };
 [[vk::push_constant]] ConstantBuffer<Options> options : register(b0, space0);
 
-float depth_at(int2 pixel) {
-    pixel = clamp(pixel, 0, int2(frame.size.xy) - 1);
-    return linear_depth(depth_picture.Load(int3(pixel, 0)), frame.projection);
-}
-float3 view_point(int2 pixel, float distance) {
-    float2 clip = (float2(pixel) + 0.5) * frame.size.zw * float2(2, -2) + float2(-1, 1);
-    float w = frame.camera.w > 0.0 ? 1.0 : distance;
-    float x = (clip.x * w - frame.projection[0][3] + frame.projection[0][2] * distance) / frame.projection[0][0];
-    float y = (clip.y * w - frame.projection[1][3] + frame.projection[1][2] * distance) / frame.projection[1][1];
-    return float3(x, y, -distance);
-}
-float3 point_at(int2 pixel) {
-    pixel = clamp(pixel, 0, int2(frame.size.xy) - 1);
-    return view_point(pixel, depth_at(pixel));
-}
+#include "depth.slang"
 
 [shader("compute")]
 [numthreads(8, 8, 1)]
@@ -45,13 +31,7 @@ void occlusionMain(uint3 id : SV_DispatchThreadID) {
         return;
     }
     float3 p = point_at(pixel);
-    // The normal of the real surface, from the neighbours that lie on it.
-    float3 right = point_at(pixel + int2(1, 0)) - p, left = p - point_at(pixel - int2(1, 0));
-    float3 below = point_at(pixel + int2(0, 1)) - p, above = p - point_at(pixel - int2(0, 1));
-    int2 last = int2(frame.size.xy) - 1;  // at the edges of the picture one neighbour is missing
-    float3 x = pixel.x == 0 || (abs(right.z) < abs(left.z) && pixel.x < last.x) ? right : left;
-    float3 y = pixel.y == 0 || (abs(below.z) < abs(above.z) && pixel.y < last.y) ? below : above;
-    float3 normal = normalize(cross(y, x));
+    float3 normal = surface_normal(pixel, p);
     float3 to_camera = frame.camera.w > 0.0 ? float3(0, 0, 1) : normalize(-p);
     float distance = -p.z;
     p += to_camera * distance * 0.001;  // depth has limited precision
@@ -115,12 +95,7 @@ void smoothMain(uint3 id : SV_DispatchThreadID) {
         return;
     }
     float distance = linear_depth(depth, frame.projection);
-    // The slope of the surface, so that floors seen from the side count as one surface.
-    float dx = depth_at(pixel + int2(1, 0)) - distance, dx2 = distance - depth_at(pixel - int2(1, 0));
-    float dy = depth_at(pixel + int2(0, 1)) - distance, dy2 = distance - depth_at(pixel - int2(0, 1));
-    int2 last = int2(frame.size.xy) - 1;
-    float2 slope = float2(pixel.x == 0 || (abs(dx) < abs(dx2) && pixel.x < last.x) ? dx : dx2,
-                          pixel.y == 0 || (abs(dy) < abs(dy2) && pixel.y < last.y) ? dy : dy2);
+    float2 slope = depth_slope(pixel, distance);
     int2 limit = (int2(frame.size.xy) + 1) / 2 - 1;
     int2 first = int2(floor((float2(pixel) - 3.0) * 0.5));
     float2 sum = float2(0.0, 0.0);

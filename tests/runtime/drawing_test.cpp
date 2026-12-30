@@ -23,12 +23,13 @@ TEST_CASE("a game of version 2 runs the same with less drawing, and without") {
 }
 
 TEST_CASE_FIXTURE(Game, "a screenshot is drawn when nothing else is") {
-    const auto picture = [&](std::uint64_t draw_every) {
+    const auto picture = [&](std::uint64_t draw_every, std::uint64_t draw_from = UINT64_MAX) {
         EngineConfig config;
         config.project_dir = dir.path();
         config.hidden_window = true;
         config.one_step_per_frame = true;
         config.draw_every = draw_every;
+        config.draw_from = draw_from;
         auto engine = Engine::create(config);
         REQUIRE(engine.ok());
         for (int i = 0; i < 5; ++i)
@@ -40,4 +41,5 @@ TEST_CASE_FIXTURE(Game, "a screenshot is drawn when nothing else is") {
     const std::string all = picture(1);
     CHECK(all.size() > 100);
     CHECK(picture(0) == all);
+    CHECK(picture(0, 3) == all);
 }

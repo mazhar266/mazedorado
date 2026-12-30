@@ -1,0 +1,19 @@
+{
+  "version": 1,
+  "base_color": [
+    246,
+    232,
+    200
+  ],
+  "roughness": 1.0,
+  "metallic": 0.0,
+  "base_color_image": "images/worn_mossy_plasterwall",
+  "normal_image": "images/worn_mossy_plasterwall_normal",
+  "normal_scale": 1.0,
+  "metallic_roughness_image": "images/worn_mossy_plasterwall_packed",
+  "occlusion_image": "images/worn_mossy_plasterwall_packed",
+  "uv_scale": [
+    0.38462,
+    0.38462
+  ]
+}

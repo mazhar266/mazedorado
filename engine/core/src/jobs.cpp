@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <atomic>
+#include <chrono>
 #include <condition_variable>
 #include <deque>
 #include <exception>
@@ -119,13 +120,20 @@ void JobSystem::wait(const JobHandle& job) {
     impl_->work_until(lock, [&job] { return job.done(); });
 }
 
+bool JobSystem::wait_for(const JobHandle& job, double seconds) {
+    if (job.done()) return true;
+    std::unique_lock lock(impl_->mutex);
+    return impl_->wake.wait_for(lock, std::chrono::duration<double>(seconds), [&job] { return job.done(); });
+}
+
 void JobSystem::parallel_for(std::size_t count, std::size_t grain,
                              const std::function<void(std::size_t, std::size_t)>& body) {
     if (count == 0) return;
     grain = std::max<std::size_t>(grain, 1);
     const std::size_t chunks = (count - 1) / grain + 1;
 
-    // The caller works too. It waits for every helper, so references to locals are safe.
+    // The caller works too. Then it takes back the helpers that have not begun and waits for the others, so references
+    // to locals are safe. It runs no other jobs meanwhile: decoding a picture could stop the game for half a second.
     std::atomic<std::size_t> next{0};
     const std::function<void()> take_chunks = [&] {
         for (std::size_t chunk; (chunk = next.fetch_add(1)) < chunks;) {
@@ -137,8 +145,9 @@ void JobSystem::parallel_for(std::size_t count, std::size_t grain,
     for (JobHandle& helper : helpers)
         helper = submit(take_chunks);
     take_chunks();
+    std::unique_lock lock(impl_->mutex);
     for (const JobHandle& helper : helpers)
-        wait(helper);
+        if (std::erase(impl_->queue, helper.state_) == 0) impl_->wake.wait(lock, [&helper] { return helper.done(); });
 }
 
 void JobSystem::run_on_main(std::function<void()> task) {

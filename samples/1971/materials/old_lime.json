@@ -1,0 +1,17 @@
+{
+  "version": 1,
+  "base_color": [
+    244,
+    246,
+    238
+  ],
+  "roughness": 1.0,
+  "metallic": 0.0,
+  "base_color_image": "images/limewash_old",
+  "uv_scale": [
+    0.41667,
+    0.41667
+  ],
+  "normal_image": "images/worn_mossy_plasterwall_normal",
+  "normal_scale": 0.9
+}

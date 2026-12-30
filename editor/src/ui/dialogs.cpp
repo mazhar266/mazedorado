@@ -467,11 +467,12 @@ void EditorUi::draw_project_settings() {
         // Other keys of "graphics" stay as they are.
         const std::string quality = p.graphics_3d.value("quality", "high");
         if (ImGui::BeginCombo("Quality", quality.c_str())) {
-            for (const char* choice : {"low", "medium", "high"})
+            for (const char* choice : {"low", "medium", "high", "ultra"})
                 if (ImGui::Selectable(choice, quality == choice)) p.graphics_3d["quality"] = choice;
             ImGui::EndCombo();
         }
-        ImGui::SetItemTooltip("Shadows, smooth edges and other effects. high needs a good graphics card.");
+        ImGui::SetItemTooltip("Shadows, smooth edges and other effects. high needs a good graphics card,\n"
+                              "ultra one of the fastest. The effects of a scene are in its Environment.");
     }
     if (section("Physics and sound", true)) {
         if (p.dimension == Dimension::Three) {

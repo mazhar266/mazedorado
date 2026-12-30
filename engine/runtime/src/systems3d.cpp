@@ -3,15 +3,23 @@
 #include <SDL3/SDL.h>
 
 #ifdef MAZE_ENABLE_3D
+#include <cstdlib>
 #include <filesystem>
 #include <format>
 #include <string_view>
 
+#ifdef __GLIBC__
+#include <malloc.h>
+#endif
+
 #include "maze/animation3d/animation_system.hpp"
 #include "maze/animation3d/components.hpp"
 #include "maze/assets/asset_manager.hpp"
+#include "maze/audio/audio.hpp"
 #include "maze/core/event_bus.hpp"
 #include "maze/core/log.hpp"
+#include "maze/core/path.hpp"
+#include "maze/ecs/hierarchy.hpp"
 #include "maze/model/model.hpp"
 #include "maze/physics3d/components.hpp"
 #include "maze/physics3d/physics_world.hpp"
@@ -21,6 +29,8 @@
 #include "maze/render3d/gpu_renderer_2d.hpp"
 #include "maze/render3d/scene_renderer.hpp"
 #include "maze/render3d/textures.hpp"
+#include "maze/render3d/water.hpp"
+#include "maze/render3d/wind.hpp"
 #include "maze/runtime/project.hpp"
 #include "maze/scene/scene_manager.hpp"
 #include "maze/script/script_system.hpp"
@@ -58,7 +68,10 @@ class World final : public World3D {
 public:
     // `screen` is null when nothing is shown. `vsync`: false when the program wants none, whatever the settings say.
     World(const World3DServices& services, Renderer2D& target, gpu::SwapChain* screen, bool vsync)
-        : on_loaded_(services.events.subscribe<SceneLoaded>([this](const SceneLoaded&) { scene_->reset(); })),
+        : on_loaded_(services.events.subscribe<SceneLoaded>([this](const SceneLoaded&) {
+              scene_->reset();
+              if (graphics_working(target_)) scene_->upload_models(registry_);
+          })),
           registry_(services.registry), project_(services.project), fixed_settings_(services.graphics), target_(target),
           screen_(screen), vsync_(vsync),
           physics_(services.registry, services.assets, services.jobs, services.project.gravity_3d),
@@ -66,7 +79,33 @@ public:
               const MeshRenderer* mesh = registry.try_get<MeshRenderer>(e);
               using Shown = AnimationSystem3D::ShownModel;
               return mesh && mesh->shape == MeshShape::Model ? Shown(mesh->model, mesh->offset) : Shown();
-          }) {}
+          }) {
+        AnimationSurroundings around;
+        around.ground = [this](Entity e, Vec3 from, Vec3 to, const std::vector<std::string>& layers) {
+            return ground_for(e, from, to, layers);
+        };
+        around.on_ground = [this](Entity e) -> std::optional<bool> {
+            for (; e; e = registry_.parent(e))
+                if (const auto* body = registry_.try_get<CharacterController3D>(e)) return body->on_ground;
+            return std::nullopt;
+        };
+        around.velocity = [this](Entity e) -> std::optional<Vec3> {
+            // Relative to the ground, and what is left after walls: somebody on a boat stands still.
+            for (; e; e = registry_.parent(e))
+                if (const auto* body = registry_.try_get<CharacterController3D>(e)) return body->velocity;
+            return std::nullopt;
+        };
+        around.viewer = [this]() -> std::optional<Vec3> {
+            const std::optional<View3D> view = active_camera_view_3d(registry_, {16.0f, 9.0f}, 1.0f);
+            return view ? std::optional(view->position) : std::nullopt;
+        };
+        around.wind = [this](Vec3 position) { return wind_at(wind_, position); };
+        if (services.audio)
+            around.voice = [audio = services.audio](std::uint64_t voice, float ahead) {
+                return audio->level(voice, ahead);
+            };
+        animations_.set_surroundings(std::move(around));
+    }
 
     Result<void> init(gpu::Device& device, const World3DServices& services) {
         Result<std::unique_ptr<SceneRenderer3D>> scene = SceneRenderer3D::create(
@@ -98,8 +137,15 @@ public:
     void step_physics(float dt) override { physics_.step(dt); }
     void dispatch_contacts(ScriptSystem& scripts) override { scripts.dispatch_contacts_3d(physics_.contacts()); }
     void step_animations(float dt) override {
+        wind_ = scene_->wind();  // of the step before
         animations_.step(dt);
         scene_->step(registry_, dt);  // particles
+    }
+    void finish_step() override { animations_.finish_step(); }
+    std::optional<WaterPlace> water_at(Vec3 position) const override {
+        const std::optional<WaterSurface> found = maze::water_at(registry_, position, scene_->seconds());
+        if (!found) return std::nullopt;
+        return WaterPlace{found->height, found->normal, found->flow};
     }
     void dispatch_animations(ScriptSystem& scripts) override {
         scripts.dispatch_animations_3d(animations_.events(), animations_.finished());
@@ -126,6 +172,37 @@ public:
     AnimationSystem3D* animations() override { return &animations_; }
 
 private:
+    // What feet can stand on. On several threads at once, while nothing changes: rays only read.
+    std::optional<GroundHit> ground_for(Entity e, Vec3 from, Vec3 to, const std::vector<std::string>& layers) const {
+        Entity body = e;
+        for (Entity up = e; up; up = registry_.parent(up))
+            if (registry_.has<CharacterController3D>(up) || registry_.has<RigidBody3D>(up)) body = up;
+        constexpr float kStep = 0.001f;
+        for (int tries = 0; tries < 8; ++tries) {
+            const std::optional<RayHit3D> hit = physics_.raycast(from, to, {layers, {}, false});
+            if (!hit) return std::nullopt;
+            // Not the own body, nothing that it carries, and not other people.
+            bool passes = false;
+            for (Entity up = hit->entity; up && !passes; up = registry_.parent(up))
+                passes = up == body || registry_.has<CharacterController3D>(up);
+            if (!passes) {
+                GroundHit ground{hit->point, hit->normal, {}};
+                const PreviousTransform* before = registry_.try_get<PreviousTransform>(hit->entity);
+                const Transform* now = registry_.try_get<Transform>(hit->entity);
+                if (before && now && !(before->value == *now) && !registry_.parent(hit->entity)) {
+                    const Pose there = relative(to_pose(*now), Pose{hit->point, {}, {1, 1, 1}});
+                    ground.moved = hit->point - combine(to_pose(before->value), there).position;
+                }
+                return ground;
+            }
+            const Vec3 way = to - from;
+            const float rest = length(way) - hit->distance - kStep;
+            if (!(rest > 0.0f)) return std::nullopt;
+            from = to - normalize(way) * rest;
+        }
+        return std::nullopt;
+    }
+
     Subscription on_loaded_;
     Registry& registry_;
     const Project& project_;
@@ -137,6 +214,7 @@ private:
     PhysicsWorld3D physics_;
     AnimationSystem3D animations_;
     std::unique_ptr<SceneRenderer3D> scene_;
+    WindField wind_;
 };
 
 class Graphics final : public Graphics3D {
@@ -153,6 +231,11 @@ public:
     Result<void> init(const Graphics3DConfig& config) {
         vsync_ = config.renderer.vsync;
         window_ = &config.window;
+#ifdef __GLIBC__
+        // Pictures are decoded in blocks of some megabytes that live for a moment. Otherwise the C library learns from
+        // them to keep such blocks, about 100 MB in a large game. Other systems give them back by themselves.
+        mallopt(M_MMAP_THRESHOLD, 512 * 1024);
+#endif
         gpu::DeviceConfig device_config;
         const std::string validation = environment("MAZE_GPU_VALIDATION");
         device_config.validation = !validation.empty() && validation != "0";
@@ -195,8 +278,11 @@ public:
     }
     void register_assets(AssetManager& assets) override {
         // Without a window, as in tests, nothing is compressed and nothing is written to the disk.
-        register_model_assets(
-            assets, make_texture_preparer(*device_, screen_ ? default_texture_cache() : std::filesystem::path{}));
+        std::filesystem::path cache = screen_ ? default_texture_cache() : std::filesystem::path{};
+        if (const std::string folder = environment("MAZE_TEXTURE_CACHE"); !folder.empty())
+            cache = path_from_utf8(folder);
+        register_model_assets(assets, make_texture_preparer(*device_, std::move(cache)),
+                              make_texture_uploader(*device_));
     }
 
     Result<std::unique_ptr<World3D>> create_world(const World3DServices& services) override {

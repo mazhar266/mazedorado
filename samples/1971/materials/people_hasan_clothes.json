@@ -1,0 +1,23 @@
+{
+  "version": 1,
+  "kind": "cloth",
+  "base_color_image": "images/people_hasan_clothes",
+  "normal_image": "images/people_hasan_clothes_normal",
+  "metallic_roughness_image": "images/people_hasan_clothes_packed",
+  "occlusion_image": "images/people_hasan_clothes_packed",
+  "roughness": 1,
+  "double_sided": true,
+  "sheen_color": [
+    44,
+    44,
+    44
+  ],
+  "sheen_roughness": 0.6,
+  "detail_normal_image": "images/people_threads_normal",
+  "detail_image": "images/people_threads",
+  "detail_uv_scale": [
+    121.5,
+    121.5
+  ],
+  "detail_normal_scale": 0.45
+}

@@ -46,15 +46,20 @@ float from_half(std::uint16_t h) {
 template <class T>
 void register_made(AssetManager& assets, const char* type,
                    const std::map<std::string, std::function<Result<T>()>>& makers,
-                   const ImagePrepare* prepare = nullptr) {
-    assets.register_type<T>(type, [&makers, prepare](const AssetSource& source) -> Result<AssetFinish<T>> {
+                   const ImagePrepare* prepare = nullptr, const ImageFinish* finish = nullptr) {
+    assets.register_type<T>(type, [&makers, prepare, finish](const AssetSource& source) -> Result<AssetFinish<T>> {
         Result<T> made = makers.at(source.info.id.str())();
         if (!made) return Error{made.error()};
         if constexpr (std::is_same_v<T, ImageData>) {
             if (prepare && *prepare) must((*prepare)(made.value()));
         }
-        auto data = std::make_shared<const T>(std::move(made).value());
-        return AssetFinish<T>([data]() -> Result<std::shared_ptr<const T>> { return data; });
+        auto data = std::make_shared<T>(std::move(made).value());
+        return AssetFinish<T>([data, finish]() -> Result<std::shared_ptr<const T>> {
+            if constexpr (std::is_same_v<T, ImageData>) {
+                if (finish && *finish) (*finish)(data);
+            }
+            return std::shared_ptr<const T>(data);
+        });
     });
 }
 
@@ -108,7 +113,7 @@ RenderSettings3D plain_settings() {
 }
 
 World::World(gpu::Device& d, int w, int h, RenderSettings3D settings) : device(d), width(w), height(h) {
-    register_made<ImageData>(assets, "image", images, &prepare);
+    register_made<ImageData>(assets, "image", images, &prepare, &finish);
     register_made<MaterialData>(assets, "material", materials);
     register_made<ModelData>(assets, "model", models);
     renderer = must(SceneRenderer3D::create(
@@ -151,6 +156,14 @@ void World::open_assets() {
     if (!list_.empty()) list_.pop_back();
     dir.write("assets.json", R"({"version": 1, "assets": [)" + list_ + "]}");
     must(assets.open_manifest(dir.path(), "assets.json"));
+}
+
+void World::load_all() {
+    for (const auto& [id, make] : materials)
+        loaded_materials_.push_back(assets.load_now<MaterialData>(AssetId(id)));
+    for (const auto& [id, make] : models)
+        loaded_models_.push_back(assets.load_now<ModelData>(AssetId(id)));
+    assets.wait_all();
 }
 
 Entity World::add(Vec3 position, Vec3 rotation, Vec3 scale) {

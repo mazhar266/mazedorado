@@ -182,7 +182,7 @@ std::vector<MeshLod> make_lods(RawPart& raw) {
 
 }  // namespace
 
-MeshPart build_part(RawPart raw, int tangent_uv) {
+MeshPart build_part(RawPart raw, int tangent_uv, bool simplify) {
     MeshPart part;
     if (raw.indices.empty()) {
         part.lods.push_back({});
@@ -193,7 +193,11 @@ MeshPart build_part(RawPart raw, int tangent_uv) {
     remove_double_vertices(raw);
 
     meshopt_optimizeVertexCache(raw.indices.data(), raw.indices.data(), raw.indices.size(), raw.vertices.size());
-    part.lods = make_lods(raw);
+    if (simplify) {
+        part.lods = make_lods(raw);
+    } else {
+        part.lods = {{0, static_cast<std::uint32_t>(raw.indices.size()), 0.0f}};
+    }
     std::vector<unsigned int> order(raw.vertices.size());
     const std::size_t used =
         meshopt_optimizeVertexFetchRemap(order.data(), raw.indices.data(), raw.indices.size(), raw.vertices.size());

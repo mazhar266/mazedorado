@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "base_color": [
+    30,
+    32,
+    30
+  ],
+  "roughness": 0.8,
+  "metallic": 0.0
+}

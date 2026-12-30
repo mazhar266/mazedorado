@@ -7,6 +7,7 @@
 #include <limits>
 #include <new>
 #include <numeric>
+#include <optional>
 #include <set>
 #include <tuple>
 
@@ -25,6 +26,7 @@ constexpr float kMaxUv = 1e6f;
 struct Options {
     float scale = 1.0f;
     Vec3 rotation;
+    bool simplify = true;
     std::map<std::string, std::vector<AnimationEvent>> events;  // by animation
 };
 
@@ -64,6 +66,9 @@ Options read_options(const Json& json) {
                                std::all_of(value.begin(), value.end(), [](const Json& n) { return n.is_number(); });
             if (!valid) throw ModelError("option \"rotation\" must be three angles, [x, y, z]");
             options.rotation = value.get<Vec3>();
+        } else if (key == "simplify") {
+            if (!value.is_boolean()) throw ModelError("option \"simplify\" must be true or false");
+            options.simplify = value.get<bool>();
         } else if (key == "events") {
             if (!value.is_object()) throw ModelError("option \"events\" must be an object with names of animations");
             for (const auto& [animation, list] : value.items())
@@ -190,8 +195,41 @@ private:
                 out.mesh = static_cast<int>(node->mesh - gltf_.meshes);
                 if (node->skin) set_skin(out, static_cast<int>(node->skin - gltf_.skins));
             }
+            if (node->has_mesh_gpu_instancing && node->mesh) read_instances(out, node->mesh_gpu_instancing);
             if (node->light) ignored_.insert("lights");
             model_.nodes.push_back(std::move(out));
+        }
+    }
+
+    void read_instances(ModelNode& node, const cgltf_mesh_gpu_instancing& in) {
+        if (node.skin >= 0) throw ModelError("node '" + node.name + "' has a skin and instances");
+        std::size_t count = 0;
+        std::optional<Accessor> position, rotation, scale;
+        for (std::size_t i = 0; i < in.attributes_count; ++i) {
+            const std::string name = GltfFile::text(in.attributes[i].name);
+            std::optional<Accessor>* target = name == "TRANSLATION" ? &position
+                                              : name == "ROTATION"  ? &rotation
+                                              : name == "SCALE"     ? &scale
+                                                                    : nullptr;
+            if (!target) continue;  // numbers for a program of its own
+            target->emplace(file_, *in.attributes[i].data, name);
+            (*target)->require({name == "ROTATION" ? cgltf_type_vec4 : cgltf_type_vec3});
+            if (count != 0 && (*target)->count() != count)
+                throw ModelError("the instances of node '" + node.name + "' have lists of different lengths");
+            count = (*target)->count();
+        }
+        file_.budget().charge(count, sizeof(Mat4));
+        for (std::size_t i = 0; i < count; ++i) {
+            Pose pose;
+            if (position) pose.position = to_vec3(position->read(i));
+            if (rotation) {
+                const std::array<float, 16> q = rotation->read(i);
+                pose.rotation = normalize(Quat{q[0], q[1], q[2], q[3]});
+            }
+            if (scale) pose.scale = to_vec3(scale->read(i));
+            if (!usable(pose.position, kMaxPosition) || !usable(pose.scale, kMaxPosition))
+                throw ModelError("an instance of node '" + node.name + "' has a transform that is too large");
+            node.instances.push_back(pose.matrix());
         }
     }
 
@@ -422,7 +460,7 @@ private:
 
         const int material = in.material ? static_cast<int>(in.material - gltf_.materials) : -1;
         const int uv = material >= 0 ? model_.materials[static_cast<std::size_t>(material)].normal_image.uv_set : 0;
-        MeshPart part = build_part(std::move(raw), uv);
+        MeshPart part = build_part(std::move(raw), uv, options_.simplify);
         part.material = material;
         file_.budget().charge(part.joint_bounds.size(), sizeof(Aabb));
         mesh.parts.push_back(std::move(part));
@@ -690,7 +728,10 @@ private:
                 node.skin >= 0 && std::any_of(mesh.parts.begin(), mesh.parts.end(),
                                               [](const MeshPart& part) { return !part.skin.empty(); });
             if (!moved_by_joints) {
-                if (!mesh.bounds.empty()) model_.bounds.include(transform(matrices[i], mesh.bounds));
+                if (mesh.bounds.empty()) continue;
+                if (node.instances.empty()) model_.bounds.include(transform(matrices[i], mesh.bounds));
+                for (const Mat4& place : node.instances)
+                    model_.bounds.include(transform(matrices[i] * place, mesh.bounds));
                 continue;
             }
             if (!skinned.insert({node.mesh, node.skin}).second) continue;

@@ -132,3 +132,84 @@ TEST_CASE("main thread tasks run in pump_main") {
     jobs.pump_main();
     CHECK(runs == 110);
 }
+
+TEST_CASE("waiting for a limited time") {
+    JobSystem jobs(1);
+    std::atomic<bool> begun{false}, go_on{false};
+    const JobHandle slow = jobs.submit([&] {
+        begun = true;
+        while (!go_on)
+            std::this_thread::yield();
+    });
+    while (!begun)
+        std::this_thread::yield();
+    CHECK_FALSE(jobs.wait_for(slow, 0));
+    CHECK_FALSE(jobs.wait_for(slow, 0.001));
+    // Unlike wait() it does not run the others, although the only worker is busy.
+    const JobHandle other = jobs.submit([] {});
+    CHECK_FALSE(jobs.wait_for(slow, 0.05));
+    CHECK_FALSE(other.done());
+    go_on = true;
+    CHECK(jobs.wait_for(slow, 60));
+    CHECK(jobs.wait_for(slow, 0));
+    CHECK(jobs.wait_for({}, 0));
+}
+
+TEST_CASE("parallel_for does not run other jobs while it waits") {
+    JobSystem jobs(2);
+    std::atomic<bool> go{false};
+    std::atomic<int> busy{0}, others{0};
+    std::vector<JobHandle> handles;
+    for (int i = 0; i < 2; ++i)
+        handles.push_back(jobs.submit([&] {
+            ++busy;
+            while (!go)
+                std::this_thread::yield();
+        }));
+    while (busy < 2)
+        std::this_thread::yield();
+    for (int i = 0; i < 20; ++i)
+        handles.push_back(jobs.submit([&] { ++others; }));
+    // Every worker is busy, so this thread does all of it, and nothing else.
+    std::atomic<int> sum{0};
+    for (int k = 0; k < 50; ++k)
+        jobs.parallel_for(100, 3, [&](std::size_t begin, std::size_t end) { sum += static_cast<int>(end - begin); });
+    CHECK(sum == 5000);
+    CHECK(others == 0);
+    go = true;
+    for (const JobHandle& handle : handles)
+        jobs.wait(handle);
+    CHECK(others == 20);
+}
+
+TEST_CASE("many short loops while long jobs run, with loops inside of these") {
+    JobSystem jobs(3);
+    std::atomic<int> inside{0}, running{0};
+    std::vector<JobHandle> loading;
+    for (int i = 0; i < 12; ++i)
+        loading.push_back(jobs.submit([&] {
+            ++running;
+            for (int k = 0; k < 20; ++k)
+                jobs.parallel_for(16, 2, [&](std::size_t begin, std::size_t end) {
+                    for (std::size_t row = begin; row < end; ++row)
+                        jobs.parallel_for(
+                            5, 1, [&](std::size_t from, std::size_t to) { inside += static_cast<int>(to - from); });
+                });
+        }));
+    while (running == 0)
+        std::this_thread::yield();
+    int wrong = 0;
+    for (int k = 0; k < 3000; ++k) {
+        std::vector<int> seen(18, 0);  // is gone after each loop: no helper may come later
+        jobs.parallel_for(seen.size(), 2, [&seen](std::size_t begin, std::size_t end) {
+            for (std::size_t i = begin; i < end; ++i)
+                ++seen[i];
+        });
+        for (const int times : seen)
+            wrong += times == 1 ? 0 : 1;
+    }
+    CHECK(wrong == 0);
+    for (const JobHandle& handle : loading)
+        jobs.wait(handle);
+    CHECK(inside == 12 * 20 * 16 * 5);
+}

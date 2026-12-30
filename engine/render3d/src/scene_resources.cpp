@@ -5,7 +5,6 @@
 #include <cstring>
 
 #include "maze/core/log.hpp"
-#include "texture_levels.hpp"
 
 namespace maze::scene {
 
@@ -39,9 +38,49 @@ std::uint32_t pack_direction(Vec3 n) {
     return snorm(p.x) | snorm(p.y) << 16;
 }
 
+// Where the pictures of a material go, and the flag that says that they are there.
+struct PictureSlot {
+    const ImageRef* image;
+    std::uint32_t place;
+    std::uint32_t flag;
+    bool is_color = false;
+};
+std::vector<PictureSlot> picture_slots(const MaterialData& m) {
+    std::vector<PictureSlot> slots;
+    if (m.kind == MaterialKind::Ground) {  // see ground.slang
+        constexpr std::uint32_t kPlaces[kMaxGroundLayers][3] = {{0, 2, 1}, {5, 6, 7}, {8, 9, 10}, {11, 12, 13}};
+        for (std::uint32_t i = 0; i < m.layers.size() && i < kMaxGroundLayers; ++i) {
+            const GroundLayer& l = m.layers[i];
+            slots.push_back({&l.image, kPlaces[i][0], kLayer << (3 * i), true});
+            slots.push_back({&l.normal_image, kPlaces[i][1], kLayer << (3 * i + 1)});
+            slots.push_back({&l.packed_image, kPlaces[i][2], kLayer << (3 * i + 2)});
+        }
+        slots.push_back({&m.mask_image, 3, kMaskMap});
+        slots.push_back({&m.emissive_image, 4, kEmissiveMap});
+        return slots;
+    }
+    slots = {{&m.base_color_image, 0, kBaseColorMap, true},
+             {&m.metallic_roughness_image, 1, kMetallicRoughnessMap},
+             {&m.normal_image, 2, kNormalMap},
+             {&m.occlusion_image, 3, kOcclusionMap},
+             {&m.emissive_image, 4, kEmissiveMap},
+             {&m.detail_normal_image, 5, kDetailNormal},
+             {&m.detail_image, 6, kDetail},
+             {&m.translucency_image, 7, kTranslucencyMap},
+             {&m.height_image, 8, kHeightMap}};
+    return slots;
+}
+
 template <class T> std::span<const std::byte> bytes_of(const std::vector<T>& v) { return std::as_bytes(std::span(v)); }
 
 }  // namespace
+
+gpu::BindGroupLayout material_layout() {
+    gpu::BindGroupLayout layout{{{.type = gpu::BindingType::ConstantBuffer, .slot = 0, .count = 1}}};
+    for (std::uint32_t i = 0; i < kMaterialPictures; ++i)
+        layout.bindings.push_back({.type = gpu::BindingType::Texture, .slot = i, .count = 1});
+    return layout;
+}
 
 Resources::~Resources() {
     for (const auto& [key, model] : shapes_)
@@ -52,9 +91,7 @@ Resources::~Resources() {
         for (const GpuMaterial& m : pair)
             destroy(m);
     }
-    for (const auto& [key, image] : images_) {
-        if (image.texture) device_.destroy(image.texture);
-    }
+    pictures_->forget(this);
     device_.destroy(white_);
     device_.destroy(magenta_);
 }
@@ -102,11 +139,7 @@ void Resources::begin_frame(std::uint64_t frame, bool everything) {
         ++epoch_;
         return true;
     });
-    std::erase_if(images_, [&](const auto& entry) {
-        if (!entry.second.source.expired()) return false;
-        if (entry.second.texture) device_.destroy(entry.second.texture);
-        return true;
-    });
+    pictures_->clean_up();
 }
 
 // --- models ------------------------------------------------------------------------
@@ -115,6 +148,7 @@ void Resources::destroy(const GpuModel& model) {
     for (const gpu::Buffer b : {model.positions, model.rest, model.joints, model.indices}) {
         if (b) device_.destroy(b);
     }
+    mesh_bytes_ -= model.bytes;
 }
 
 // Fills buffers and parts; the parts of the meshes follow each other.
@@ -170,6 +204,8 @@ Result<void> Resources::upload(GpuModel& model, std::span<const Mesh* const> mes
             device_.create_buffer({.size = data.size(), .usage = usage, .name = name}, data);
         if (!buffer) return Error{buffer.error()};
         target = buffer.value();
+        model.bytes += data.size();
+        mesh_bytes_ += data.size();
         return {};
     };
     if (Result<void> r = make(model.positions, gpu::BufferUsage::Vertex, bytes_of(positions), "positions"); !r)
@@ -229,11 +265,17 @@ const GpuModel* Resources::model(const std::shared_ptr<const ModelData>& data) {
         const auto mesh = static_cast<std::size_t>(node.mesh);
         for (std::size_t p = 0; p < data->meshes[mesh].parts.size(); ++p) {
             const std::uint32_t part = first_part[mesh] + static_cast<std::uint32_t>(p);
-            model.draws.push_back({.node = static_cast<int>(n),
-                                   .skin = model.parts[part].skinned ? node.skin : -1,
-                                   .material = data->meshes[mesh].parts[p].material,
-                                   .part = part});
+            GpuModel::Draw draw{.node = static_cast<int>(n),
+                                .skin = model.parts[part].skinned ? node.skin : -1,
+                                .material = data->meshes[mesh].parts[p].material,
+                                .part = part};
+            if (node.instances.empty()) model.draws.push_back(draw);
+            for (std::size_t i = 0; i < node.instances.size(); ++i) {
+                draw.place = static_cast<int>(model.places.size() + i);
+                model.draws.push_back(draw);
+            }
         }
+        model.places.insert(model.places.end(), node.instances.begin(), node.instances.end());
     }
     std::vector<Pose> local;
     for (const ModelNode& node : data->nodes)
@@ -246,34 +288,20 @@ const GpuModel* Resources::model(const std::shared_ptr<const ModelData>& data) {
 
 Resources::Upload Resources::image(const std::shared_ptr<const ImageData>& data, gpu::Texture& texture) {
     if (!data) return Upload::Failed;
-    if (const auto known = images_.find(data.get()); known != images_.end()) {
-        texture = known->second.texture;
+    if (const Pictures::Entry* known = pictures_->find(data.get())) {
+        texture = known->texture;
         return texture ? Upload::Done : Upload::Failed;
     }
-    // Without an ImagePrepare the levels are made here.
-    const PreparedImage* image = data->prepared.get();
-    if (!may_upload(image ? image->levels[0].size() : data->pixels.size())) return Upload::Later;
-    std::optional<PreparedImage> made;
-    if (!image) image = &made.emplace(make_levels(*data));
-    const std::vector<std::span<const std::byte>> levels(image->levels.begin(), image->levels.end());
-    const bool srgb = data->usage == ImageUsage::Color;
-    gpu::TextureDesc desc{
-        .width = image->width, .height = image->height, .mips = static_cast<int>(levels.size()), .name = "picture"};
-    switch (image->encoding) {
-    case ImageEncoding::Rgba8: desc.format = srgb ? gpu::Format::RGBA8Srgb : gpu::Format::RGBA8Unorm; break;
-    case ImageEncoding::RgbaHalf: desc.format = gpu::Format::RGBA16Float; break;
-    case ImageEncoding::Bc7: desc.format = srgb ? gpu::Format::BC7Srgb : gpu::Format::BC7Unorm; break;
-    case ImageEncoding::Bc5: desc.format = gpu::Format::BC5Unorm; break;
-    }
-    GpuImage& entry = images_[data.get()];
-    entry.source = data;
-    const Result<gpu::Texture> created = device_.create_texture(desc, levels);
-    if (!created) {
-        log::error("cannot use a picture: {}", created.error());
-        return Upload::Failed;
-    }
-    texture = entry.texture = created.value();
-    return Upload::Done;
+    // Those with an ImageFinish are there since they were loaded.
+    if (!may_upload(data->prepared ? data->prepared->levels[0].size() : data->pixels.size())) return Upload::Later;
+    texture = pictures_->upload(data);
+    return texture ? Upload::Done : Upload::Failed;
+}
+
+void Resources::set_texture_detail(float detail) {
+    if (!pictures_->set_detail(this, detail)) return;
+    for (const AssetInfo& info : assets_.entries("image"))
+        assets_.reload(info.id);
 }
 
 // --- materials ---------------------------------------------------------------------
@@ -288,15 +316,14 @@ const GpuMaterial* Resources::material(const std::shared_ptr<const MaterialData>
     GpuMaterial& m = pair[fade ? 1 : 0];
     if (m.checked == frame_ && m.id != 0) return m.ready ? &m : nullptr;
     m.checked = frame_;
-    const std::array<const ImageRef*, 5> refs{&data->base_color_image, &data->metallic_roughness_image,
-                                              &data->normal_image, &data->occlusion_image, &data->emissive_image};
-    std::array<const ImageData*, 5> images{};
-    std::array<bool, 5> failed{};
+    const std::vector<PictureSlot> refs = picture_slots(*data);
+    std::vector<const ImageData*> images(refs.size());
+    std::vector<bool> failed(refs.size());
     bool loading = false;
     for (std::size_t i = 0; i < refs.size(); ++i) {
-        images[i] = refs[i]->get();
-        if (images[i] || refs[i]->empty()) continue;
-        failed[i] = refs[i]->handle.state() == AssetState::Failed;
+        images[i] = refs[i].image->get();
+        if (images[i] || refs[i].image->empty()) continue;
+        failed[i] = refs[i].image->handle.state() == AssetState::Failed;
         loading |= !failed[i];
     }
     if (m.id != 0 && m.ready && (loading || (images == m.images && failed == m.failed))) return &m;
@@ -306,10 +333,10 @@ const GpuMaterial* Resources::material(const std::shared_ptr<const MaterialData>
     }
     if (loading) return nullptr;
     // All pictures must be there before anything is made; some may have to wait for the next frame.
-    for (const ImageRef* ref : refs) {
-        if (ref->empty()) continue;
+    for (const PictureSlot& slot : refs) {
+        if (slot.image->empty()) continue;
         gpu::Texture ignored;
-        if (image(ref->embedded ? ref->embedded : ref->handle.share(), ignored) == Upload::Later)
+        if (image(slot.image->embedded ? slot.image->embedded : slot.image->handle.share(), ignored) == Upload::Later)
             return m.ready ? &m : nullptr;
     }
     if (m.group) ++epoch_;
@@ -318,8 +345,8 @@ const GpuMaterial* Resources::material(const std::shared_ptr<const MaterialData>
     m.fade = fade;
     m.group = {};
     m.constants = {};
-    m.images = images;
-    m.failed = failed;
+    m.images = std::move(images);
+    m.failed = std::move(failed);
     rebuild(m, *data, fade);
     return m.ready ? &m : nullptr;
 }
@@ -343,36 +370,73 @@ void Resources::rebuild(GpuMaterial& m, const MaterialData& data, bool fade) {
     c.uv_x = {cosine * data.uv_scale.x, sine * data.uv_scale.y, data.uv_offset.x, 0};
     c.uv_y = {-sine * data.uv_scale.x, cosine * data.uv_scale.y, data.uv_offset.y, 0};
 
-    m.mask = data.alpha_mode == AlphaMode::Mask;
+    c.kind = static_cast<std::uint32_t>(data.kind);
+    c.scatter = {data.scatter_color.x, data.scatter_color.y, data.scatter_color.z, data.scatter};
+    c.sheen = {data.sheen_color.x, data.sheen_color.y, data.sheen_color.z, data.sheen_roughness};
+    c.detail = {data.detail_uv_scale.x, data.detail_uv_scale.y, data.detail_normal_scale, data.translucency};
+    c.iris = {data.iris_center.x, data.iris_center.y, data.iris_radius, data.iris_depth};
+    c.iris_rim = data.iris_rim;
+    c.pupil = data.pupil;
+    c.strand_shift = data.strand_shift;
+    c.normal_up = data.normal_up;
+    c.clear_coat = data.clear_coat;
+    c.clear_coat_roughness = data.clear_coat_roughness;
+    c.height_scale = data.height_scale;
+    c.porosity = data.porosity;
+    c.puddles = data.puddles;
+    c.layer_sharpness = data.layer_sharpness;
+    c.layer_variation = data.layer_variation;
+    c.layer_count = static_cast<std::uint32_t>(data.layers.size());
+    for (std::size_t i = 0; i < data.layers.size() && i < kMaxGroundLayers; ++i) {
+        const GroundLayer& l = data.layers[i];
+        c.layers[i].color = {l.color.x, l.color.y, l.color.z, l.roughness};
+        c.layers[i].shape = {l.uv_scale.x, l.uv_scale.y, l.normal_scale, 0};
+    }
+    c.wind = static_cast<std::uint32_t>(data.wind);
+    c.wind_data = static_cast<std::uint32_t>(data.wind_data);
+    c.wind_strength = data.wind_strength;
+    c.wind_height = data.wind_height;
+
+    m.mask = data.alpha_mode == AlphaMode::Mask || data.alpha_mode == AlphaMode::Hashed;
     m.blend = data.alpha_mode == AlphaMode::Blend || fade;
     m.double_sided = data.double_sided;
+    m.ground = data.kind == MaterialKind::Ground;
+    m.rich = data.rich() && !m.ground;
+    m.leaves = m.rich && data.kind == MaterialKind::Foliage;
+    m.wind = data.wind != WindKind::None;
+    m.cloth = data.wind == WindKind::Cloth;
+    // A tree moves its leaves by some decimetres; everything else can lie down flat.
+    m.reach = data.wind == WindKind::None   ? 0.0f
+              : data.wind == WindKind::Tree ? 0.3f + 0.12f * std::abs(data.wind_height)
+                                            : std::abs(data.wind_height);
     if (&data == missing_.get()) c.flags |= kMissing;
     if (m.mask) c.flags |= kMask;
     if (m.blend) c.flags |= kBlend;
+    if (data.alpha_mode == AlphaMode::Hashed) c.flags |= kHashed;
+    if (data.alpha_mode == AlphaMode::Mask && data.kind == MaterialKind::Foliage) c.flags |= kLeaves;
+    if (data.strands_along_u) c.flags |= kStrandsAlongU;
+    if (data.layers_from_color && m.ground) c.flags |= kWeightsFromColor;
+    if (data.wind_data != WindData::Height) c.flags |= kOwnOpacity;
+    if (data.wind_data == WindData::Color) c.flags |= kOwnColor;
 
-    const std::array<const ImageRef*, 5> refs{&data.base_color_image, &data.metallic_roughness_image,
-                                              &data.normal_image, &data.occlusion_image, &data.emissive_image};
-    constexpr std::array<std::uint32_t, 5> kFlags{kBaseColorMap, kMetallicRoughnessMap, kNormalMap, kOcclusionMap,
-                                                  kEmissiveMap};
     std::vector<gpu::BindGroupEntry> entries;
-    for (std::uint32_t i = 0; i < 5; ++i) {
-        gpu::Texture texture = white_;
-        if (!refs[i]->empty()) {
-            const std::shared_ptr<const ImageData> image =
-                refs[i]->embedded ? refs[i]->embedded : refs[i]->handle.share();
-            gpu::Texture found;
-            if (this->image(image, found) == Upload::Done) {
-                texture = found;
-                c.flags |= kFlags[i];
-                if (image->filter == ImageFilter::Nearest) c.samplers |= 1u << (i * 2);
-                if (image->wrap == ImageWrap::Clamp) c.samplers |= 2u << (i * 2);
-                if (refs[i]->uv_set == 1) c.uv_sets |= 1u << i;
-            } else if (i == 0) {  // a missing colour must be seen; the others are left out
-                texture = magenta_;
-                c.flags |= kFlags[i];
-            }
+    for (std::uint32_t i = 0; i < kMaterialPictures; ++i)
+        entries.push_back(gpu::BindGroupEntry::sampled(i, {.texture = white_}));
+    for (const PictureSlot& slot : picture_slots(data)) {
+        if (slot.image->empty()) continue;
+        const std::shared_ptr<const ImageData> image =
+            slot.image->embedded ? slot.image->embedded : slot.image->handle.share();
+        gpu::Texture found;
+        if (this->image(image, found) == Upload::Done) {
+            entries[slot.place] = gpu::BindGroupEntry::sampled(slot.place, {.texture = found});
+            c.flags |= slot.flag;
+            if (image->filter == ImageFilter::Nearest) c.samplers |= 1u << (slot.place * 2);
+            if (image->wrap == ImageWrap::Clamp) c.samplers |= 2u << (slot.place * 2);
+            if (slot.image->uv_set == 1) c.uv_sets |= 1u << slot.place;
+        } else if (slot.is_color) {  // a missing colour must be seen; the others are left out
+            entries[slot.place] = gpu::BindGroupEntry::sampled(slot.place, {.texture = magenta_});
+            c.flags |= slot.flag;
         }
-        entries.push_back(gpu::BindGroupEntry::sampled(i, {.texture = texture}));
     }
     const auto failed = [](const std::string& error) { log::error("cannot use a material: {}", error); };
     const Result<gpu::Buffer> constants = device_.create_buffer(

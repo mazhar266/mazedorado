@@ -240,6 +240,7 @@ struct DeviceImpl {
         std::span<std::byte> bytes;
     };
     Result<Piece> upload_memory(std::uint64_t size, std::uint64_t alignment);
+    void free_idle_blocks();
 
     void touch(Buffer handle, BufferObject& object);
     void touch(Texture handle, TextureObject& object);

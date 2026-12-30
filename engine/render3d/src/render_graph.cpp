@@ -389,6 +389,30 @@ Result<void> RenderGraphPool::execute(const RenderGraph& graph, gpu::Device& dev
     return {};
 }
 
+std::uint64_t texture_bytes(const gpu::TextureDesc& desc) {
+    const gpu::FormatInfo info = gpu::format_info(desc.format);
+    std::uint64_t sum = 0;
+    for (int mip = 0; mip < std::max(desc.mips, 1); ++mip) {
+        const auto blocks = [&](int size) {
+            return (static_cast<std::uint64_t>(std::max(size >> mip, 1)) + info.block_size - 1) / info.block_size;
+        };
+        sum += blocks(desc.width) * blocks(desc.height) * static_cast<std::uint64_t>(std::max(desc.depth >> mip, 1)) *
+               info.block_bytes;
+    }
+    return sum * static_cast<std::uint64_t>(desc.layers) * static_cast<std::uint64_t>(desc.samples);
+}
+std::uint64_t texture_bytes(const gpu::Device& device, gpu::Texture texture) {
+    const gpu::TextureDesc* desc = texture ? device.describe(texture) : nullptr;
+    return desc ? texture_bytes(*desc) : 0;
+}
+
+std::uint64_t RenderGraphPool::memory() const {
+    std::uint64_t sum = 0;
+    for (const Entry& entry : entries_)
+        if (entry.taken) sum += texture_bytes(entry.desc);
+    return sum;
+}
+
 void RenderGraphPool::clear(gpu::Device& device) {
     for (const Entry& entry : entries_)
         device.destroy(entry.texture);

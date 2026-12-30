@@ -22,8 +22,9 @@ the handbrake, R puts the car back on the road, C changes the camera.
 Run @player_command@ samples/skyhop to play Skyhop. Move with W A S D or
 the arrow keys. Press Space to jump and again in midair to double jump.
 
-Run @player_command@ samples/1971 to play The Last Ferry. Press L for English,
-Enter to start, W A S D to move, F to focus and E to interact.
+In 1971: The Last Ferry, press L for English and Enter to start. W A S D
+move, F shows the way and E interacts. Choose the graphics under Settings;
+Medium is the default. samples/1971/BENCHMARK.md tells how to measure it.
 
 The other five games are 2D. The keys of all nine are in samples/README.md.
 

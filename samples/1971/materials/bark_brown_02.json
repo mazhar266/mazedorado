@@ -1,0 +1,15 @@
+{
+  "version": 1,
+  "base_color": [
+    255,
+    255,
+    255
+  ],
+  "roughness": 1.0,
+  "metallic": 0.0,
+  "base_color_image": "images/bark_brown_02",
+  "normal_image": "images/bark_brown_02_normal",
+  "normal_scale": 1.0,
+  "metallic_roughness_image": "images/bark_brown_02_packed",
+  "occlusion_image": "images/bark_brown_02_packed"
+}

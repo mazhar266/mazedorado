@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "base_color": [
+    238,
+    222,
+    198
+  ],
+  "roughness": 1.0,
+  "metallic": 0.0,
+  "base_color_image": "images/clay_floor_001",
+  "normal_image": "images/clay_floor_001_normal",
+  "normal_scale": 1.0,
+  "metallic_roughness_image": "images/clay_floor_001_packed",
+  "occlusion_image": "images/clay_floor_001_packed",
+  "uv_scale": [
+    0.41667,
+    0.41667
+  ],
+  "wind": "none"
+}

@@ -21,7 +21,8 @@ struct Object {
     float scale;          // largest, for the error of the levels
     float draw_distance;  // 0: no limit
     uint flags;           // 1: is there, 2: casts shadows
-    uint2 unused;
+    float level_start;    // drawn between these distances from the camera, 0: no limit; see part_of in scene.slang
+    float level_end;
 };
 struct Group {
     uint first_command;   // one for each level
@@ -56,6 +57,9 @@ void cullMain(uint3 id : SV_DispatchThreadID) {
     bool seen = (o.flags & needed) == needed;
     float distance = distance_to(o, view.camera);
     if (o.draw_distance > 0.0 && distance > o.draw_distance) seen = false;
+    // The shader of the vertices knows exactly from where to where; this is a little more.
+    if (o.level_end > 0.0 && distance > o.level_end) seen = false;
+    if (o.level_start > 0.0 && length(abs(view.camera - o.center) + o.half_size) < o.level_start * 0.9) seen = false;
     for (uint i = 0; i < 6; ++i) {
         float4 p = view.planes[i];
         if (dot(p.xyz, o.center) + p.w + dot(abs(p.xyz), o.half_size) < 0.0) seen = false;

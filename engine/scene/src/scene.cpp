@@ -492,7 +492,7 @@ Json write(const Blueprint& entity, const Blueprint& base, const ComponentRegist
                         if (auto it = value.find(key); it != value.end() && *it == old_value) value.erase(it);
                     if (value.empty()) continue;  // keys that are only in the prefab cannot be removed
                 }
-            } else if (field.options.since > kSceneVersion) {
+            } else if (field.only_changed || field.options.since > kSceneVersion) {
                 if (!defaults) defaults = info->copy(nullptr);
                 if (value == field.get(defaults.get())) continue;
             }

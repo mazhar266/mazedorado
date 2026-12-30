@@ -1,0 +1,19 @@
+{
+  "version": 1,
+  "base_color": [
+    176,
+    150,
+    134
+  ],
+  "roughness": 1.0,
+  "metallic": 0.0,
+  "base_color_image": "images/rust_coarse_01",
+  "normal_image": "images/rust_coarse_01_normal",
+  "normal_scale": 1.0,
+  "metallic_roughness_image": "images/rust_coarse_01_packed",
+  "occlusion_image": "images/rust_coarse_01_packed",
+  "uv_scale": [
+    1.11111,
+    1.11111
+  ]
+}
