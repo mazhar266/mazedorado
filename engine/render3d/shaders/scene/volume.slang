@@ -176,8 +176,8 @@ void fogLight(uint3 id : SV_DispatchThreadID, uint3 group : SV_GroupID) {
         }
     }
     // Whole groups take turns, so that a graphics card really saves the work.
-    bool half = settings.previous_camera.w > 0.0;
-    if (half && known && ((group.x + group.y + group.z + frame.number) & 1) != 0) {
+    bool alternate = settings.previous_camera.w > 0.0;
+    if (alternate && known && ((group.x + group.y + group.z + frame.number) & 1) != 0) {
         output[id] = before;
         return;
     }
@@ -196,7 +196,7 @@ void fogLight(uint3 id : SV_DispatchThreadID, uint3 group : SV_GroupID) {
         now += fog_at(p.xy, depth_of(p.z), cell_size);
     }
     now /= float(count);
-    output[id] = min(known ? lerp(before, now, half ? 0.19 : 0.1) : now, 60000.0);
+    output[id] = min(known ? lerp(before, now, alternate ? 0.19 : 0.1) : now, 60000.0);
 }
 
 [shader("compute")]

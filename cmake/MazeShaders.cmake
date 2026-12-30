@@ -28,6 +28,18 @@ set(maze_slang_spirv_options
 # Shader model 6.2 runs on every card with Direct3D 12 that is still in use. Only mesh shaders need 6.5.
 set(maze_slang_dxil_options -target dxil)
 
+# Names that Slang, Vulkan and Direct3D allow but Metal does not: MoltenVK keeps the names of variables, and a Mac then
+# refuses the shader. Found here on every system, not only on a Mac. "half x" as a type is allowed, "bool half" is not.
+file(GLOB_RECURSE maze_shader_sources CONFIGURE_DEPENDS "${PROJECT_SOURCE_DIR}/engine/*.slang"
+    "${PROJECT_SOURCE_DIR}/editor/*.slang" "${PROJECT_SOURCE_DIR}/tests/*.slang")
+foreach(shader IN LISTS maze_shader_sources)
+    file(READ "${shader}" text)
+    string(REGEX REPLACE "//[^\n]*" "" text "${text}")
+    if(text MATCHES "[A-Za-z0-9_>][ \t]+(half|char|uchar|short|ushort|long|ulong|bfloat)[ \t]*[=;,):[]")
+        message(FATAL_ERROR "${shader}: \"${CMAKE_MATCH_0}\": ${CMAKE_MATCH_1} is a type in Metal, use another name")
+    endif()
+endforeach()
+
 function(maze_add_shaders target source)
     cmake_parse_arguments(PARSE_ARGV 2 arg "" "" "ENTRIES;INCLUDES")
     get_filename_component(source "${source}" ABSOLUTE)
