@@ -49,7 +49,8 @@ void Springs::plan(const SpringBones& settings, const ModelData& model, const st
     now_ = {};
     std::vector<int> first(model.nodes.size(), -1);  // child
     for (std::size_t i = model.nodes.size(); i-- > 0;)
-        if (const int parent = model.nodes[i].parent; parent >= 0) first[static_cast<std::size_t>(parent)] = static_cast<int>(i);
+        if (const int parent = model.nodes[i].parent; parent >= 0)
+            first[static_cast<std::size_t>(parent)] = static_cast<int>(i);
     int before = -1, ring = -1;  // the chain before, and the first one that is joined with it
     for (std::size_t s = 0; s < settings.chains.size(); ++s) {
         const SpringChain& c = settings.chains[s];
@@ -66,7 +67,9 @@ void Springs::plan(const SpringBones& settings, const ModelData& model, const st
             continue;
         }
         // One more point beyond the last joint, in the direction of the bone before it.
-        const Vec3 last = chain.joints.size() > 1 ? model.nodes[static_cast<std::size_t>(chain.joints.back())].local.position : Vec3{};
+        const Vec3 last = chain.joints.size() > 1
+                              ? model.nodes[static_cast<std::size_t>(chain.joints.back())].local.position
+                              : Vec3{};
         const float bone = length(last), tip = c.tip > 0.0f ? c.tip : bone > 0.0f ? bone : 0.1f;
         chain.tip = normalize(last, {0, -1, 0}) * tip;
         const int index = static_cast<int>(chains_.size());
@@ -131,7 +134,8 @@ void Springs::solve(const Rig& rig, const Place& p, bool near) {
     for (const Capsule& c : colliders_) {
         const Pose node = rig.place(c.node);
         const Vec3 from = combine(node, Pose{c.from, {}, {1, 1, 1}}).position;
-        const Vec3 to = c.to_node >= 0 ? rig.place(c.to_node).position : combine(node, Pose{c.to, {}, {1, 1, 1}}).position;
+        const Vec3 to =
+            c.to_node >= 0 ? rig.place(c.to_node).position : combine(node, Pose{c.to, {}, {1, 1, 1}}).position;
         capsules.push_back({p.to_world(from), p.to_world(to), c.radius * size});
     }
 
@@ -172,7 +176,8 @@ void Springs::solve(const Rig& rig, const Place& p, bool near) {
             const SpringChain& set = settings_.chains[chains_[c].settings];
             const Goal& goal = goals[c];
             std::vector<Point>& points = m.chains[c];
-            const Vec3 wind = p.around && p.around->wind && set.wind > 0.0f ? p.around->wind(points.back().at) * set.wind : Vec3{};
+            const Vec3 wind =
+                p.around && p.around->wind && set.wind > 0.0f ? p.around->wind(points.back().at) * set.wind : Vec3{};
             const float pull = in_time(clamp01(set.stiffness), dt), drag = in_time(clamp01(set.damping), dt);
             points[0].last = points[0].at;
             points[0].at = lerp(before[c][0], goal.points[0], part);

@@ -29,8 +29,8 @@
 #include "maze/render3d/gpu_renderer_2d.hpp"
 #include "maze/render3d/scene_renderer.hpp"
 #include "maze/render3d/textures.hpp"
-#include "maze/render3d/wind.hpp"
 #include "maze/render3d/water.hpp"
+#include "maze/render3d/wind.hpp"
 #include "maze/runtime/project.hpp"
 #include "maze/scene/scene_manager.hpp"
 #include "maze/script/script_system.hpp"
@@ -101,7 +101,9 @@ public:
         };
         around.wind = [this](Vec3 position) { return wind_at(wind_, position); };
         if (services.audio)
-            around.voice = [audio = services.audio](std::uint64_t voice, float ahead) { return audio->level(voice, ahead); };
+            around.voice = [audio = services.audio](std::uint64_t voice, float ahead) {
+                return audio->level(voice, ahead);
+            };
         animations_.set_surroundings(std::move(around));
     }
 

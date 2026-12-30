@@ -31,6 +31,20 @@ TEST_CASE("graphics: is kept in 3D projects") {
     CHECK_FALSE(load(dir, R"("version": 2, "dimension": "3d")").value().to_json().contains("graphics"));
 }
 
+TEST_CASE("graphics: every quality of the editor's list can be saved and loaded, with keys of the effects") {
+    const TempDir dir;
+    for (const char* quality : {"low", "medium", "high", "ultra"}) {
+        CAPTURE(quality);
+        Result<Project> p = load(dir, R"("version": 2, "dimension": "3d", "graphics": {"volumetric_fog": 1})");
+        REQUIRE(p.ok());
+        p.value().graphics_3d["quality"] = quality;
+        REQUIRE(p.value().save().ok());
+        const Result<Project> again = Project::load(dir.path());
+        REQUIRE_MESSAGE(again.ok(), (again.ok() ? "" : again.error()));
+        CHECK(again.value().graphics_3d == Json{{"quality", quality}, {"volumetric_fog", 1}});
+    }
+}
+
 TEST_CASE("graphics: errors") {
     const TempDir dir;
     CHECK(error(dir, R"("version": 1, "graphics": {})") == "project.json: graphics: needs \"version\": 2");

@@ -9,6 +9,8 @@ TEST_CASE("graphics settings from JSON") {
     CHECK(parse("{}").value() == RenderSettings3D{});
     CHECK(RenderSettings3D::preset(Quality3D::High) == RenderSettings3D{});
     CHECK(parse(R"({"quality": "low"})").value() == RenderSettings3D::preset(Quality3D::Low));
+    for (const Quality3D q : {Quality3D::Low, Quality3D::Medium, Quality3D::High, Quality3D::Ultra})
+        CHECK(RenderSettings3D::preset(q).texture_detail == 1.0f);  // finished games keep their pictures
     const RenderSettings3D s =
         parse(R"({"shadow_size": 512, "anti_aliasing": "none", "bloom": 0.1, "quality": "medium", "vsync": false})")
             .value();

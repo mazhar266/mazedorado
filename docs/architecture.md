@@ -105,6 +105,8 @@ A 2D camera with `follow` compares places in the world. It does not follow somet
 4. `AudioSystem::update`.
 5. Draw: `render_scene` with interpolation, colliders if switched on, the overlay, then `present`. In 3D projects, wait if `Graphics3D::frame_limit` says so ([speed of the frames](#speed-of-the-frames)).
 
+Before the first frame, `Engine::create` loads the start scene and waits for its assets. In a 3D project, `maze_player` then shows the name of the project and a bar as soon as that takes longer than half a second (`EngineConfig::loading_picture`), and the window answers the system: it can be moved, resized and closed. The bar is the share of finished assets of all that are known. It never goes back when an asset asks for others. No step, no script and no game time passes meanwhile. `Window::keep_alive` leaves all events in the queue, so the first frame gets them as without the picture. After closing, `frame()` returns false at once, and what has not begun to load is left out. The picture stays while the scene is made and the first frame is drawn. There is none with `--hidden`, `--fixed`, `--strict`, `--frames`, `--input` or `--benchmark`, in 2D projects and in the editor. The name is written with the font inside the program, which has only Latin letters: a name with others appears only in the title of the window.
+
 One step in play mode:
 
 1. `SceneManager::update`: switches the scene if a requested one is ready.
@@ -639,7 +641,7 @@ These keys are not part of glTF, and only come from material files. All of them 
 | Key | Default | Meaning |
 |---|---|---|
 | `kind` | `"standard"` | or `"skin"`, `"hair"`, `"eye"`, `"cloth"`, `"foliage"`, `"ground"`, see below |
-| `translucency`, `translucency_image` | 0 | light that comes through from behind, 0 to 1: ears, leaves, thin cloth. Red of the image (`data`) multiplies it |
+| `translucency`, `translucency_image` | 0 | light that comes through from behind, 0 to 1: ears, leaves, thin cloth. For hair 0 is a thick head of hair, which stays dark before the sun, 0.1 to 0.3 gives it a bright edge, and 1 is a single strand. Red of the image (`data`) multiplies it |
 | `scatter_color` | white; skin: `[255, 80, 45]` | colour of the light that goes through the material. For hair, the tint of the second highlight |
 | `clear_coat`, `clear_coat_roughness` | 0, 0.05 | a clear layer on top: varnish, wet lips |
 | `detail_normal_image`, `detail_normal_scale` | 1 | a finer normal map on top of the other: pores, threads |
@@ -764,7 +766,8 @@ Rules:
 - **FootIK.** A foot stands when it is low in the animation and slow in the world compared with the body. Then the point that carries it, heel or toes, stays where it was in the world: its distance from the animation is changed by exactly the way that the animation makes. In the air this distance gets smaller. Two rays below heel and toes give height and slope, a third one looks ahead for steps. The pelvis is as low as the longest leg needs it, after its heel has gone up; it never falls faster than 2.2 metres per second. A foot that has left the ground and is still behind the body does not hold it back: that foot goes up itself. Legs are never stretched. How steep the way is, measured over 0.8 metres, goes to `Locomotion`, which makes the steps shorter: in the pose they are scaled about the place below each hip.
 - **LookAt and Aim** work with yaw and pitch in the model. Every joint first turns about the vertical axis and then about the one across, so the angles of the chain add up, whatever axes the joints have.
 - **Animations of other models** (`animations_from`) are not copied. For each joint of the other model there is a rule that turns its pose into one of this model, so a library exists once in memory, however many models use it.
-- **Locomotion** measures each animation once: feet that are low and move backwards give speed and direction, and the middle of the time that a foot stands gives the phase. Weights between animations come from gradient bands in speed and direction.
+- **Locomotion** measures each animation once: feet that are low and move backwards give speed and direction, and the middle of the time that a foot stands gives the phase. Weights between animations come from gradient bands in speed and direction. Somebody who turns round twice within a moment is not shown walking to and fro: then his movement over almost a second counts.
+- **Changes of an animation** (`inertial`, and always in `Locomotion`) begin with the pose and the speed of the old movement. That speed carries a joint on by 16 degrees at most. When changes interrupt each other all the time, what is left of the old ones is pulled to the new pose, more with every change, so no script can carry a body away from its animations. Meanwhile knees bend only to the side of the rest pose.
 - **SpringBones** are points in the world that are moved by position (Verlet, at least 90 steps per second), so nothing explodes. An entity that jumps by more than 1.5 metres in one step takes them along.
 - **Face**: blinks and movements of the eyes come from random numbers that depend only on the index of the entity.
 - **Detail.** After the bodies are prepared, the main thread sorts them by the distance from the camera and gives each one its parts: the table is in [components.md](components.md#many-people). The camera is that of the game, not of the drawing, so `--draw-every 0` gives the same states.
@@ -929,7 +932,7 @@ Memory of the graphics card for the pictures between the passes, in MB at 1920 x
 | `min_pixels` | 3 | 1.5 | 1 | 0.5 | what looks smaller is not drawn; 0: everything is |
 | `max_particles` | 5000 | 20000 | 50000 | 50000 | in one picture; the closest emitters come first |
 | `material_detail` | 0 | 1 | 2 | 2 | 0: a [ground](#material-file) has its two strongest layers at a place and nothing has a parallax, 1: a rougher parallax |
-| `texture_detail` | 0.5 | 1 | 1 | 1 | 0.1 to 1: how much of the size of pictures is used, in steps of a half, but never less than 512 pixels; skies stay as they are. 0.5 needs a quarter of the memory. A change loads the pictures again; those inside of models follow when the model is loaded next time |
+| `texture_detail` | 1 | 1 | 1 | 1 | 0.1 to 1: how much of the size of pictures is used, in steps of a half, but never less than 512 pixels; skies stay as they are. 0.5 needs a quarter of the memory. A change loads the pictures again; those inside of models follow when the model is loaded next time |
 | `wind_shadows` | false | false | true | true | shadows of plants near the camera move in the wind; their maps are then drawn in every picture |
 | `detail_distance` | 1 | 1 | 1 | 1 | 0.1 to 4: multiplies `draw_distance`, `fade_distance` and `lod_distances` of every `MeshRenderer`. With 0.6, a game shows less grass far away on slow computers |
 | `max_lights` | 128 | 512 | 1024 | 1024 | point and spot lights in one picture, the most important first |

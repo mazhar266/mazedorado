@@ -97,7 +97,7 @@ class Armed:
                 l = np.linalg.norm(d, axis=1)
                 far = np.maximum(l - long_ * .975, 0) * share[s]
                 p = p + unit(d) * far[:, None]
-        for s, pole in (("r", (.75, -.75, .15)), ("l", (-.55, -.85, .15))):
+        for s, pole in (("r", (.40, -.90, .35)), ("l", (-.45, -.90, .15))):
             goal = p + np.einsum("tij,j->ti", r, self.wrist[s])
             hand = r @ self.fix[s]
             pole = np.einsum("tij,j->ti", c, np.array(pole))
@@ -208,12 +208,13 @@ class Moves:
         m = self.hands.curl(sway(upright(pm.narrow(T("idle-listening").close(), .6), 1, 2), "head", [("y", 8, 1, 0)]), "l", (15, 24, 14), thumb=(4, 8, 10))
         hold(m, [(0, .205, -.12, .115, 12, 78, 0)], .9, left=[(0, 0)], right=[(0, 0)])
         at = self.f.solve(m)
-        self.grasp(m, "r", at["chest"] + np.einsum("tij,j->ti", m.turns["chest"], np.array([.125, .015, -.185])), (-.30, .88, .18), (-.62, -.18, .70), "none", np.eye(3), (52, 56, 36), (14, 18, 20), (.7, -.8, .2))
+        self.grasp(m, "r", at["chest"] + np.einsum("tij,j->ti", m.turns["chest"], np.array([.125, .015, -.185])), (-.30, .88, .18), (-.62, -.18, .70), "none", np.eye(3), (52, 56, 36), (14, 18, 20), (.25, -.95, .15))
         out["idle_sling"] = m
-        out["walk"] = low(upright(pace(T("walk").close(), 1.22, 1.35, knee=6), 2, 1), .7)
-        out["run"] = hold(upright(pace(T("rifle-run").close(), 2.06, knee=20), 3, 1), [(0, *PORT)], .7)
-        out["jog"] = hold(pace(T("run-female").close(), 3.2, 1.25, knee=20), [(0, *PORT)], .7)
-        out["sprint"] = hold(upright(pace(T("sprint").close(), 4.38, knee=22), 7, 4, -8), [(0, *PORT)], .7)
+        out["walk"] = low(upright(pace(T("walk").close(), 1.22, knee=6, time=1.08), 2, 1), .7)
+        # The speed between walking and running: long quick steps, no jogging with high knees.
+        out["run"] = hold(upright(pace(T("walk-formal").close(), 2.06, knee=9, time=.90), -2, 0, 1), [(0, *PORT)], .7)
+        out["jog"] = hold(pace(T("run-female").close(), 3.2, knee=20, time=.74), [(0, *PORT)], .7)
+        out["sprint"] = hold(upright(pace(T("sprint").close(), 4.38, knee=22, time=.69), 7, 4, -8), [(0, *PORT)], .7)
 
         def shoulder(m, spine=0.):
             """The left side goes forward, the cheek to the stock."""
@@ -225,8 +226,8 @@ class Moves:
             shoulder(m, spine)
             return hold(m, [(0, *AIM)], 0)
         out["aim"] = aim(T("rifle-idle").close())
-        out["aim_walk"] = aim(pace(T("walk").close(), 1.4, 1.5, knee=11))
-        out["aim_back"] = aim(self.back(pace(T("walk").close(), 1.4, 1.5, knee=11)))
+        out["aim_walk"] = aim(pace(T("walk").close(), 1.4, knee=11, time=1.02))
+        out["aim_back"] = aim(self.back(pace(T("walk").close(), 1.4, knee=11, time=1.02)))
         out["aim_left"] = aim(pace_side(T("strafe-right").close(), 1.4))
         out["aim_right"] = aim(pace_side(T("strafe-left").close(), 1.4))
         # Low: on one knee, back upright enough to look over a wall.
@@ -239,7 +240,7 @@ class Moves:
         out["crouch"] = hold(knee(6, 6), [(0, .115, -.13, -.235, 34, -10, 10)], .75)
         out["crouch_aim"] = aim(knee(2))
         out["cover"] = hold(knee(-10, 14), [(0, .10, -.10, -.17, 60, 46, 10)], .8)
-        out["sneak"] = hold(low_body(pace(T("crouch-walk").close(), 1.17, 1.5), 46, -34), [(0, .150, -.10, -.225, 52, 24, 10)], .75)
+        out["sneak"] = hold(low_body(pace(T("crouch-walk").close(), 1.17, time=1.10), 46, -34), [(0, .150, -.10, -.225, 52, 24, 10)], .75)
         out.update(self.lying())
         # On top of the others: from the shoulders up.
         n = 1.
@@ -256,8 +257,8 @@ class Moves:
         m = T("hit-chest")
         out["hit"] = low(m)
         # Reaches forward for something while the left hand keeps the rifle.
-        m = T("pickup-table").sample(33, 1.1)
-        out["interact"] = hold(m, [(0, *LOW), (.3, .02, -.24, -.16, 62, -48, 20), (.8, .02, -.24, -.16, 62, -48, 20), (1.1, *LOW)], .8, right=[(0, 1), (.2, 0), (.85, 0), (1.1, 1)])
+        m = T("idle-subtle").still(0, 34, 1.1)
+        out["interact"] = self.reach_out(hold(m, [(0, *LOW), (.3, .02, -.24, -.16, 62, -48, 20), (.8, .02, -.24, -.16, 62, -48, 20), (1.1, *LOW)], .8, right=[(0, 1), (.2, 0), (.85, 0), (1.1, 1)]))
         m = T("jump-start", .16, .82)
         out["jump"] = hold(m, [(0, *LOW), (.2, *PORT)], .7)
         out["fall"] = hold(T("jump-air").close(), [(0, *PORT)], .7)
@@ -365,7 +366,7 @@ class Moves:
     def people(self, woman=False):
         """Clips of people without a rifle. A sari asks for shorter and quicker steps."""
         T, out, R = self.take, {}, self.relaxed
-        quick = 1.9 if woman else 1.3
+        short = .92 if woman else 1
 
         def joined(m, low=-.36):
             """The hands lie in each other in front."""
@@ -382,10 +383,10 @@ class Moves:
         out["idle2"] = R(sway(upright(pm.narrow(T("idle-a").close()), 1, 2), "neck", [("y", 16, 1, 0), ("x", 3, 2, .4)]))
         out["idle3"] = sway(pm.narrow(T("idle-foldarms").close()), "head", [("y", 9, 1, 1), ("x", 2, 1, 0)])
         out["listen"] = joined(self.listen()) if woman else self.listen()
-        out["walk"] = R(upright(pace(T("walk-female" if woman else "walk-formal").close(), 1.2 if woman else 1.35, quick, knee=5), 2, 1))
-        out["walk_fast"] = R(upright(pace(T("walk-formal").close(), 2.15, quick + .1, knee=6), 1, 0))
-        out["walk_slow"] = R(upright(pace(T("walk").close(), .9, quick, knee=4), 4, 3))
-        out["run"] = R(upright(pace(T("run-female").close(), 3.22, quick, knee=20), 6, 4, -7))
+        out["walk"] = R(upright(pace(T("walk-female" if woman else "walk-formal").close(), 1.2 if woman else 1.35, knee=5, time=1.04 * short), 2, 1))
+        out["walk_fast"] = R(upright(pace(T("walk-formal").close(), 2.15, knee=6, time=.90 * short), 1, 0))
+        out["walk_slow"] = R(upright(pace(T("walk").close(), .9, knee=4, time=1.30 * short), 4, 3))
+        out["run"] = R(upright(pace(T("run-female").close(), 3.22, knee=20, time=.74 * short), 6, 4, -7))
         out["crouch"] = over_head(T("crouch-idle").close(), self.hands)
         m = T("tired-hunched").close()
         m.length = 2.4
@@ -397,10 +398,10 @@ class Moves:
         out["talk"] = pm.narrow(T("idle-talking").close())
         out["wave"] = T("help-one-arm").close()
         out["greet"] = T("greeting")
-        out["interact"] = T("pickup-table").sample(33, 1.1)
+        out["interact"] = self.reach_out(R(T("idle-subtle").still(0, 34, 1.1)))
         out["pick_up"] = T("pick-up")
         out["kneel"] = T("kneel")
-        out["carry_walk"] = pace(T("walk-carry").close(), 1.35, quick + .1, knee=6)
+        out["carry_walk"] = pace(T("walk-carry").close(), 1.35, knee=6, time=1.02 * short)
         out["hit"] = T("hit-chest")
         out["shiver"] = self.shiver()
         for s in ("left", "right"): out[f"turn_{s}"] = R(T(f"turn-{s}-90"))
@@ -425,6 +426,18 @@ class Moves:
         self.hands.curl(m, side, curl, thumb=thumb)
         if joint in self.f.names: m.turns[joint] = np.broadcast_to(turn_, (n, 3, 3)).copy()
         return m
+
+    def reach_out(self, m):
+        """Gives or takes a thing: the right hand goes forward at the height of the belt, palm up, and comes back."""
+        m.loop = False
+        share = keys(m.count, m.length, [(0, 0), (.12, .06), (.38, 1), (.74, 1), (1., .06), (1.1, 0)])[:, 0]
+        for joint, angle in (("spine", -3), ("chest", -4)): m.bend(joint, euler(angle), amount=share)
+        goal = m.figure.solve(m)["chest"] + [.075, -.170, -.415]
+        hand = axes((-.16, .10, -1), (-.90, -.40, .10)) @ axes(self.hands.way["r"], self.hands.hinge["r"]).T
+        old = m.turns["hand_r"].copy()
+        m.reach("r", goal, "arm", amount=share, pole=(.45, -.88, .15))
+        m.bend("hand_r", slerp(old, np.broadcast_to(hand, old.shape), share) @ np.swapaxes(old, -1, -2))
+        return self.hands.curl(m, "r", (20, 26, 16), thumb=(10, 14, 12), amount=share)
 
     def read(self):
         """Amina with the register: the open book on the left hand, the right one goes down the page."""
@@ -452,7 +465,7 @@ class Moves:
         out = {}
         for name, source, speed in (("old_idle", "idle-subtle", 0), ("old_walk", "walk-cautious", 1.0), ("old_walk_fast", "walk-injured", 1.9)):
             m = self.take(source).close()
-            if speed: pace(m, speed, 1.35, knee=16)
+            if speed: pace(m, speed, knee=16, time=1.24 if speed < 1.5 else .96)
             m.bend("spine", euler(-9)).bend("torso", euler(-8)).bend("chest", euler(-7)).bend("neck", euler(9)).bend("head", euler(10))
             at = m.figure.solve(m)
             phase = np.linspace(0, 2 * np.pi, m.count)
@@ -496,7 +509,7 @@ def faces(figure):
     shape("face_open", dict(jaw=(-13, 0, 0)), dict(mouth=(-1.2, -.6, .4), lipup=(0, .8, 0)))
     shape("face_narrow", dict(jaw=(-5, 0, 0)), dict(mouth=(-5.5, 0, -3), lipup=(0, -.4, -3.2), lipdown=(0, .4, -3.2), cheek=(-1.2, 0, 0)))
     shape("face_wide", dict(jaw=(-4, 0, 0)), dict(mouth=(3.2, .4, 1.8), lipup=(0, .6, .5), cheek=(.8, .8, 0)))
-    shape("face_smile", dict(lidup=(-3, 0, 0), liddown=(4, 0, 0)), dict(mouth=(6.0, 6.5, 3.2), cheek=(1.2, 3.0, -1.0), lipup=(0, .2, .8), browout=(0, .5, 0)))
+    shape("face_smile", dict(lidup=(-2, 0, 0), liddown=(4, 0, 0), jaw=(2.4, 0, 0)), dict(mouth=(3.0, 4.0, 1.0), cheek=(1.4, 3.4, -1.2), lipup=(0, -.7, .5), lipdown=(0, .7, .4), browout=(0, .4, 0)))
     shape("face_brows", None, dict(browin=(0, 3.2, 0), browout=(0, 2.6, 0)))
     shape("face_worry", dict(lidup=(-3, 0, 0)), dict(browin=(-1.4, 3.6, -.3), browout=(0, -1.4, 0), mouth=(.4, -1.8, .4), lipdown=(0, .6, 0)))
     shape("face_stern", dict(lidup=(-5, 0, 0), liddown=(3, 0, 0)), dict(browin=(-1.8, -2.8, -.6), browout=(0, -.6, 0), mouth=(-.6, -.8, 0), lipup=(0, -.6, 0), lipdown=(0, .8, 0)))

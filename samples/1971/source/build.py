@@ -238,13 +238,15 @@ def village():
     for x, z in STALLS:
         a = f(-4, 4)
         y, _ = seat(x, z, a, 4, 1.4, False)
-        prop("stall", x, z, y, yaw=a, distance=100)
+        prop(("stall", "stall_cloth", "stall_spice")[STALLS.index((x, z)) % 3], x, z, y, yaw=a, distance=100)
         block(x, z, 4, 1.26, .95, -.05)
     for x, z in LAMPS:
         y, lean = seat(x, z, 0, .9, .7)
         prop("crate", x, z, y, tilt=lean, distance=70)
         block(x, z, .89, .7, .79)
         lamp(x, z)
+    for x, z, a in ((-99, -142.9, 6), (-86.9, -146.0, -20), (-80.6, -143.2, 12), (70, -142.9, -8), (-93.4, -146.2, 30)):
+        prop("pumpkins", x, z, yaw=a, distance=60)
     prop("crate", -9, 6, yaw=8, distance=70)
     block(-9, 6, .89, .7, .79)
     for x, z, angle in SANDBAGS:
@@ -291,7 +293,7 @@ def village():
     for x, z, a in ((-7.6, 8.9, 0), (90, -3.2, 180), (-86, -60.2, 150), (-79.5, -146.8, 90)):
         prop("tubewell", x, z, yaw=a, distance=70)
         block(x, z, .6, .8, 1.1, -.1)
-    for x, z, a, lean in ((-6.9, 3.25, 90, 0), (93.6, -154.9, 90, 0), (-94.6, -61.6, 90, 0), (-85.6, -147.8, 4, 0)):
+    for x, z, a, lean in ((-6.9, 3.25, 90, 0), (93.6, -154.9, 90, 0), (-94.6, -61.6, 90, 0), (-85.6, -147.8, 4, 0), (-73.6, -144.9, 78, 0), (-98.9, -145.0, 98, 0)):
         prop("bicycle", x, z, 0, yaw=a, distance=60)
     for x, z, a in ((1.9, 4.35, 90),):
         prop("drying", x, z, FLOOR, yaw=a, scale=.62, distance=50)

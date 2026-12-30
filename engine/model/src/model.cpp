@@ -117,22 +117,22 @@ Pose pose_from_matrix(const Mat4& matrix) {
 }
 
 void register_model_assets(AssetManager& assets, ImagePrepare prepare, ImageFinish finish) {
-    assets.register_type<ImageData>("image", [prepare,
-                                              finish](const AssetSource& source) -> Result<AssetFinish<ImageData>> {
-        const Result<ImageOptions> options = read_image_options(source.info.options);
-        if (!options) return Error{options.error()};
-        Result<ImageData> image = decode_image_data(source.data, options.value().usage);
-        if (!image) return Error{image.error()};
-        auto shared = std::make_shared<ImageData>(std::move(image).value());
-        shared->filter = options.value().filter;
-        shared->wrap = options.value().wrap;
-        shared->compress = options.value().compress;
-        if (Result<void> prepared = prepare_image(*shared, prepare); !prepared) return Error{prepared.error()};
-        return AssetFinish<ImageData>([shared, finish]() -> Result<std::shared_ptr<const ImageData>> {
-            if (finish) finish(shared);
-            return std::shared_ptr<const ImageData>(shared);
+    assets.register_type<ImageData>(
+        "image", [prepare, finish](const AssetSource& source) -> Result<AssetFinish<ImageData>> {
+            const Result<ImageOptions> options = read_image_options(source.info.options);
+            if (!options) return Error{options.error()};
+            Result<ImageData> image = decode_image_data(source.data, options.value().usage);
+            if (!image) return Error{image.error()};
+            auto shared = std::make_shared<ImageData>(std::move(image).value());
+            shared->filter = options.value().filter;
+            shared->wrap = options.value().wrap;
+            shared->compress = options.value().compress;
+            if (Result<void> prepared = prepare_image(*shared, prepare); !prepared) return Error{prepared.error()};
+            return AssetFinish<ImageData>([shared, finish]() -> Result<std::shared_ptr<const ImageData>> {
+                if (finish) finish(shared);
+                return std::shared_ptr<const ImageData>(shared);
+            });
         });
-    });
 
     assets.register_type<MaterialData>(
         "material", [&assets](const AssetSource& source) -> Result<AssetFinish<MaterialData>> {

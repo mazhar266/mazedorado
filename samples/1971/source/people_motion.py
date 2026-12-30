@@ -445,12 +445,14 @@ def narrow(motion, share=.35):
     return tall(motion, 5)
 
 
-def pace(motion, speed, slack=1.12, lift=True, knee=None):
-    """Lets the standing feet slide back at exactly `speed`: first by the time that the clip takes, then by longer steps."""
+def pace(motion, speed, slack=1.12, lift=True, knee=None, time=None):
+    """Lets the standing feet slide back at exactly `speed`: first by the time that the clip takes, then by longer steps.
+
+    time: seconds for two steps. Without it both share the change, up to `slack`."""
     st = standing(motion)
     v = np.median(np.concatenate([v[on & (v > .3 * np.percentile(v, 90))] for on, v, _ in st.values()]))
     want = speed / v
-    tempo = np.clip(want ** .5, 1 / slack, slack)
+    tempo = motion.length / time if time else np.clip(want ** .5, 1 / slack, slack)
     motion.length /= tempo
     stride = want / tempo
     f = motion.figure

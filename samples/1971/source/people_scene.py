@@ -101,6 +101,8 @@ def entities(add, key, x, z, yaw):
     held = {"elder": ("people_umbrella", "stick"), "amina": ("people_register", "book")}.get(name)
     if held:
         add(key + "_holds", (0, 0, 0), MeshRenderer=renderer(held[0], draw_distance=40), NodeAttachment=dict(node=held[1]))["parent"] = key
+    if key == "hero":  # what he hands over, for a moment; body.lua shows it
+        add("hero_holds", (0, 0, 0), MeshRenderer=renderer("people_register", draw_distance=40, visible=False), NodeAttachment=dict(node="hand_r", position=[0.069, -0.099, -0.156], rotation=[-28.1, -29.3, 114.8]))["parent"] = key
     if key == "guest5": entities(add, "child", x + .5, z + .3, yaw)
 
 

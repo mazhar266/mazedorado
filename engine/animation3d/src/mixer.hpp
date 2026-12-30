@@ -51,17 +51,17 @@ private:
 // overlay the pose of the whole body.
 struct Source {
     std::vector<int> animations;  // in Clips; -1: missing, counts as nothing
-    float blend = 0.0f;           // place in the list
-    float time = 0.0f;            // seconds in the first one
+    float blend = 0.0f;  // place in the list
+    float time = 0.0f;  // seconds in the first one
     float speed = 1.0f;
     bool loop = true;
     bool ended = false;
-    bool at_start = true;         // the moment `time` was not looked at for events yet
-    int speaker = -1;             // the animation whose events count, see Events
+    bool at_start = true;  // the moment `time` was not looked at for events yet
+    int speaker = -1;  // the animation whose events count, see Events
     std::vector<const AnimationEvent*> passed;  // in this pass; they belong to the model
-    float fade = 0.0f;            // seconds since it began to replace the sources before it
+    float fade = 0.0f;  // seconds since it began to replace the sources before it
     float fade_seconds = 0.0f;
-    Poses frozen;                 // not empty: a fixed pose instead of animations
+    Poses frozen;  // not empty: a fixed pose instead of animations
 
     float weight() const { return fade_seconds > 0.0f ? std::min(fade / fade_seconds, 1.0f) : 1.0f; }
 };
@@ -79,7 +79,7 @@ struct Layer {
     std::string name;
     std::vector<std::string> more;
     std::vector<Source> sources;  // the last one is what the component asks for
-    bool restart = false;         // play it from the start in the next step
+    bool restart = false;  // play it from the start in the next step
 
     Source make_source(const Clips& clips, const std::string& model_name, const Wanted& wanted) const;
     // For a model that is new or was loaded again: only what the component asks for now, at its present time.
@@ -106,16 +106,19 @@ public:
     // later. It takes `seconds` until nothing is left of the old one.
     void step(Poses& pose, bool cut, const Poses* soon, float seconds, float dt);
     void clear() { known_ = 0, active_ = false; }
+    bool active() const { return active_; }
 
 private:
     struct Rest {  // at the change. Turns: half of the axis times the angle, for small angles. Speeds: in `seconds_`
         Vec3 turn, turn_speed, way, way_speed;
+        float turn_sooner, way_sooner;  // 2: the speed is gone after half of the time
     };
     std::vector<Rest> rest_;
     Poses last_, before_;  // as they were shown
     int known_ = 0;
     bool active_ = false;
     float seconds_ = 0.2f, time_ = 0.0f;  // since the change, 0 to 1
+    float hurry_ = 0.0f;  // 1: changes interrupt each other all the time
 };
 
 }  // namespace maze::motion

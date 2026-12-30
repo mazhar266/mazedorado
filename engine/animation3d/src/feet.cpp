@@ -40,6 +40,7 @@ void Feet::plan(const FootIK& settings, const ModelData& model, const std::strin
     settings_ = settings;
     if (same) return;
     legs_.clear();
+    hinges_.clear();
     now_ = {};
     pelvis_ = -1;
     const auto entry = [](const std::vector<std::string>& list, std::size_t i) {
@@ -49,7 +50,8 @@ void Feet::plan(const FootIK& settings, const ModelData& model, const std::strin
     const Rig rig(model, rest);
     for (std::size_t i = 0; i < std::min(settings.feet.size(), kMaxFeet); ++i) {
         Leg leg;
-        leg.limb = find_limb(model, name, "FootIK", settings.feet[i], entry(settings.knees, i), entry(settings.thighs, i));
+        leg.limb =
+            find_limb(model, name, "FootIK", settings.feet[i], entry(settings.knees, i), entry(settings.thighs, i));
         if (!leg.limb.ok()) continue;
         leg.toe = find_node(model, name, "FootIK", entry(settings.toes, i));
         const Pose thigh = rig.place(leg.limb.top), ankle = rig.place(leg.limb.tip);
@@ -61,11 +63,8 @@ void Feet::plan(const FootIK& settings, const ModelData& model, const std::strin
         leg.front = rotate(conjugate(ankle.rotation), {0, 0, -1});
         const float long_foot = leg.toe >= 0 ? length(flat(rig.place(leg.toe).position - ankle.position)) : 0.0f;
         leg.heel = rotate(conjugate(ankle.rotation), {0, -leg.ankle_height, 0.35f * long_foot});
-        // Knees point to where the rest pose bends them, or else forward.
-        const Vec3 line = normalize(ankle.position - thigh.position), side = knee - thigh.position;
-        const Vec3 out = side - line * dot(side, line);
-        const Vec3 forward = normalize(length(out) > leg.length * 0.01f ? out : Vec3{0, 0, -1});
-        leg.knee = rotate(conjugate(thigh.rotation), forward);
+        leg.knee = hinge_of(rig, leg.limb).side;
+        hinges_.push_back({leg.limb, leg.knee});
         legs_.push_back(leg);
     }
     now_.feet.resize(legs_.size());
@@ -98,7 +97,8 @@ void Feet::solve(const Rig& rig, const Place& p, bool on_ground, float stride) {
     const float speed = dt > 0.0f ? length(flat(traveled)) / dt : 0.0f;
     m.last_position = p.world.position;
 
-    const float reach = settings_.reach * size, steepest = std::tan(to_radians(std::clamp(settings_.max_slope, 0.0f, 80.0f)));
+    const float reach = settings_.reach * size,
+                steepest = std::tan(to_radians(std::clamp(settings_.max_slope, 0.0f, 80.0f)));
     const auto ground_at = [&](Vec3 at) -> std::optional<GroundHit> {
         if (!p.around || !p.around->ground) return GroundHit{{at.x, floor, at.z}, kUp, {}};
         return p.around->ground(p.entity, {at.x, floor + reach, at.z}, {at.x, floor - reach, at.z}, settings_.layers);
@@ -110,7 +110,8 @@ void Feet::solve(const Rig& rig, const Place& p, bool on_ground, float stride) {
         if (!m.started || dot(m.way.value, way) < 0.0f) m.way.set(way);
         m.way.step(way, 0.15f, dt);
         const Vec3 half = way * (0.4f * size);
-        const std::optional<GroundHit> fore = ground_at(p.world.position + half), back = ground_at(p.world.position - half);
+        const std::optional<GroundHit> fore = ground_at(p.world.position + half),
+                                       back = ground_at(p.world.position - half);
         const float rises = (fore ? fore->point.y : floor) - (back ? back->point.y : floor);
         m.gradient.step(rises / (0.8f * size), 0.2f, dt);
     } else {
@@ -158,7 +159,8 @@ void Feet::solve(const Rig& rig, const Place& p, bool on_ground, float stride) {
         const float part = leg.toe >= 0 ? clamp01((heel_up - toe_up) / (0.03f * size) * 0.5f + 0.5f) : 0.0f;
         float touch = 1.0f - smooth((low - kTouch * size) / ((kAway - kTouch) * size));
         if (foot.known && dt > 0.0f) {
-            const Vec3 way = lerp(heel_in_model, toe_in_model, part) - lerp(foot.heel_in_model, foot.toe_in_model, part);
+            const Vec3 way =
+                lerp(heel_in_model, toe_in_model, part) - lerp(foot.heel_in_model, foot.toe_in_model, part);
             const Vec3 moved = flat(rotate(p.world.rotation, p.world.scale * way) + traveled - foot.ground_moved);
             const float slow = (0.25f + 0.35f * speed) * dt, fast = (0.5f + 0.75f * speed) * dt;
             touch *= 1.0f - smooth((length(moved) - slow) / (fast - slow));
@@ -188,12 +190,15 @@ void Feet::solve(const Rig& rig, const Place& p, bool on_ground, float stride) {
                 foot.turned = lerp(foot.turned * rest, turned, touch);
                 foot.still = touch > 0.9f ? foot.still + dt : 0.0f;
                 const float most = settings_.plant_distance * size, angle = settings_.plant_angle;
-                const float off = length(foot.shift), far = std::max(most > 0.0f ? off / most : 0.0f, angle > 0.0f ? std::abs(foot.turned) / angle : 0.0f);
+                const float off = length(foot.shift),
+                            far = std::max(most > 0.0f ? off / most : 0.0f,
+                                           angle > 0.0f ? std::abs(foot.turned) / angle : 0.0f);
                 if (speed > 0.4f * size) {  // while it walks, a foot that is pulled too far slides
                     if (off > most) foot.shift = foot.shift * (most / off);
                     foot.turned = std::clamp(foot.turned, -angle, angle);
                 } else if (touch > 0.5f && !someone_steps) {
-                    const bool rests = foot.still > 0.5f && speed < 0.05f && (off > 0.045f * size || std::abs(foot.turned) > 10.0f);
+                    const bool rests =
+                        foot.still > 0.5f && speed < 0.05f && (off > 0.045f * size || std::abs(foot.turned) > 10.0f);
                     if (far > 1.0f || rests) {
                         foot.step = 0.0f;
                         foot.step_shift = foot.shift;
@@ -269,7 +274,8 @@ void Feet::solve(const Rig& rig, const Place& p, bool on_ground, float stride) {
         w.limit = w.ankle.y + down - hip.y;
         // A leg that stays behind gets longer when its heel leaves the ground.
         w.heading = front;
-        const float behind = smooth(dot(flat(hip - w.ankle), m.way.value) / (0.3f * size) * std::min(speed / (0.5f * size), 1.0f));
+        const float behind =
+            smooth(dot(flat(hip - w.ankle), m.way.value) / (0.3f * size) * std::min(speed / (0.5f * size), 1.0f));
         if (leg.toe >= 0) w.heel = std::max(kHeel * size - std::max(ankle_up, 0.0f), 0.0f) * behind;
         w.leaves = (1.0f - touch) * behind;
         w.toe = rotate(w.rotation * conjugate(rotation), toe - ankle);
@@ -331,7 +337,8 @@ void Feet::solve(const Rig& rig, const Place& p, bool on_ground, float stride) {
         float heel = 0.0f;
         const Vec3 across = cross(w.heading, {0, -1, 0});
         if (const float up = m.feet[i].heel.value; up > 1e-5f && leg.toe >= 0) {
-            const float along = dot(w.toe, w.heading), reaches = std::max(std::sqrt(along * along + w.toe.y * w.toe.y), 0.01f * size);
+            const float along = dot(w.toe, w.heading),
+                        reaches = std::max(std::sqrt(along * along + w.toe.y * w.toe.y), 0.01f * size);
             const float now = std::asin(std::clamp(-w.toe.y / reaches, -0.98f, 0.98f));
             heel = to_degrees(std::asin(std::min(std::sin(now) + up / reaches, 0.98f)) - now);
             const Quat turn = Quat::from_axis_angle(across, heel);
@@ -349,7 +356,8 @@ void Feet::solve(const Rig& rig, const Place& p, bool on_ground, float stride) {
             rig.turn(leg.limb.top, Quat::from_axis_angle(axis, turned));
         }
         rig.set_rotation(leg.limb.tip, rotation);
-        if (heel > 0.0f) rig.turn(leg.toe, Quat::from_axis_angle(p.direction_to_model(across), -heel * weight));  // stays flat
+        if (heel > 0.0f)
+            rig.turn(leg.toe, Quat::from_axis_angle(p.direction_to_model(across), -heel * weight));  // stays flat
     }
 }
 

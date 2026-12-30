@@ -46,7 +46,8 @@ private:
 }  // namespace
 
 TEST_CASE("feet stand on slopes, turned with them") {
-    for (const Vec3 slope : {Vec3{}, Vec3{12, 0, 0}, Vec3{-12, 0, 0}, Vec3{0, 0, 15}, Vec3{25, 0, 0}, Vec3{-20, 0, 10}}) {
+    for (const Vec3 slope :
+         {Vec3{}, Vec3{12, 0, 0}, Vec3{-12, 0, 0}, Vec3{0, 0, 15}, Vec3{25, 0, 0}, Vec3{-20, 0, 10}}) {
         for (const float yaw : {0.0f, 70.0f}) {
             CAPTURE(slope.x);
             CAPTURE(slope.z);
@@ -158,8 +159,9 @@ TEST_CASE("a walk: standing feet do not slide, and nothing jumps") {
                 lifted = std::max(lifted, heel);
             }
         }
-        MESSAGE(c.name << ": slides " << slides * 1000 << " mm, off the ground " << wrong * 1000
-                       << " mm, heel up to " << lifted * 1000 << " mm, largest changes of speed " << body.largest << " and " << feet.largest << " m/s");
+        MESSAGE(c.name << ": slides " << slides * 1000 << " mm, off the ground " << wrong * 1000 << " mm, heel up to "
+                       << lifted * 1000 << " mm, largest changes of speed " << body.largest << " and " << feet.largest
+                       << " m/s");
         CHECK(slides < 0.5f * kCentimetre);
         CHECK(wrong < kCentimetre);
         CHECK(body.largest < 0.8f);
@@ -322,7 +324,8 @@ TEST_CASE("a hand holds what the other one carries") {
     }
     CHECK(jumps.largest < 0.5f);
     const auto on_rifle = [&] {
-        const Pose place = combine(world_pose(w.registry, rifle), Pose{there.position, Quat::from_euler({0, 90, 0}), {1, 1, 1}});
+        const Pose place =
+            combine(world_pose(w.registry, rifle), Pose{there.position, Quat::from_euler({0, 90, 0}), {1, 1, 1}});
         return length(place.position - w.at(e, "hand_l")) < 1e-3f &&
                std::abs(dot(place.rotation, w.rotation(e, "hand_l"))) > 0.99999f;
     };
@@ -336,7 +339,8 @@ TEST_CASE("a hand holds what the other one carries") {
         CHECK(on_rifle());
     }
     // Let go: as in the animation again.
-    const Entity other = w.person(w.registry.get<Transform>(e).position, w.registry.get<Transform>(e).rotation.y, "rifle");
+    const Entity other =
+        w.person(w.registry.get<Transform>(e).position, w.registry.get<Transform>(e).rotation.y, "rifle");
     w.registry.get<HandIK>(e).hands[0].weight = 0;
     w.step(20);
     CHECK(near(w.at(e, "hand_l"), w.at(other, "hand_l"), 1e-4f));
@@ -358,7 +362,8 @@ TEST_CASE("places in the world, elbows, and what is too far away") {
         CHECK(length(elbow - shoulder) == doctest::Approx(upper));
         CHECK(length(door - elbow) == doctest::Approx(lower));
         // The elbow is as far in the direction of the pole as it can be.
-        const Vec3 line = normalize(door - shoulder), out = normalize(elbow - shoulder - line * dot(elbow - shoulder, line));
+        const Vec3 line = normalize(door - shoulder),
+                   out = normalize(elbow - shoulder - line * dot(elbow - shoulder, line));
         CHECK(dot(out, normalize(pole - line * dot(pole, line))) > 0.9999f);
     }
     // Out of reach: a straight arm towards it, never stretched, without a jump on the way.

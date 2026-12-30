@@ -71,7 +71,8 @@ void LayerStack::advance(AnimationLayers& settings, const Clips& clips, const st
         const Wanted wanted{a.animation, kNoNames, 0, a.speed, a.loop, a.time};
         play.layer.restart = std::exchange(a.restart, false) && play.layer.name == a.animation;
         const bool smoothly = shows && !(inertial && !a.additive);
-        const bool changed = play.layer.change(clips, name, wanted, a.additive ? play.ground : rest, smoothly ? a.fade : 0);
+        const bool changed =
+            play.layer.change(clips, name, wanted, a.additive ? play.ground : rest, smoothly ? a.fade : 0);
         if (changed && shows && !smoothly) cut = true;
         if (a.additive && (changed || play.ground.empty() || play.reference != a.reference)) {
             play.reference = a.reference;

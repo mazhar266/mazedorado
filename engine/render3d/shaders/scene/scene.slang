@@ -825,6 +825,7 @@ Rich rich_of(LitVarying v, float4 uv, Look look, Axes axes, float3 flat_normal, 
     r.strand = axes.tangent;
     r.second = material.scatter.rgb;
     r.strand_alpha = max(square(look.roughness), 0.03);
+    r.behind = 0.0;
     r.sheen = 0.0;
     r.sheen_roughness = clamp(material.sheen.w, 0.2, 1.0);
     r.sheen_missing = 1.0;
@@ -852,6 +853,7 @@ Rich rich_of(LitVarying v, float4 uv, Look look, Axes axes, float3 flat_normal, 
         surface.diffuse = look.base.rgb;
         surface.specular = surface.single = surface.multiple = 0.0;
     } else if (r.kind == kHair) {
+        r.behind = through;
         r.strand = (material.flags & kMaterialStrandsAlongU) != 0 ? axes.tangent : -axes.bitangent;
         r.strand = normalize(r.strand + flat_normal * (material.strand_shift * 0.35));
     } else {

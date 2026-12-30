@@ -59,8 +59,12 @@ public:
         bool left;
     };
     const std::vector<Step>& steps() const { return steps_; }  // of feet, in the last step
-    float stride() const { return kind_ == Kind::Move ? stride_ : 1.0f; }  // length of the steps; 1: as in the animation
-    void solve(const Poses& rest, Poses& out);                 // any thread
+    float stride() const {
+        return kind_ == Kind::Move ? stride_ : 1.0f;
+    }  // length of the steps; 1: as in the animation
+    const std::vector<Hinge>& hinges() const { return hinges_; }  // the knees
+    bool changing() const { return inertia_.active(); }
+    void solve(const Poses& rest, Poses& out);  // any thread
     void peek(const Poses& rest, Poses& out, float ahead) const;  // so many seconds later, without the inertia
 
 private:
@@ -93,12 +97,18 @@ private:
     Locomotion settings_;
     std::vector<Set> sets_;
     std::array<int, 2> feet_{-1, -1};
+    std::vector<Hinge> hinges_;
 
     Kind kind_ = Kind::Stand;
     std::size_t set_ = 0;
     Follow<Vec3> velocity_;  // in the world, so that turning costs no time
-    float phase_ = 0.0f;     // 0: the left foot carries the body, 0.5: the right one
-    float rate_ = 1.0f;      // of the phase, per second
+    Follow<Vec3> drift_;  // the same over a longer time, for who turns round all the time
+    Follow<float> busy_;  // and its size
+    Vec3 went_;
+    float restless_ = 0.0f;  // turns in the last moments
+    bool to_and_fro_ = false;
+    float phase_ = 0.0f;  // 0: the left foot carries the body, 0.5: the right one
+    float rate_ = 1.0f;  // of the phase, per second
     float stride_ = 1.0f;
     float idle_time_ = 0.0f;
     int turn_ = 0;

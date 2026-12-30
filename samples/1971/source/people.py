@@ -358,8 +358,8 @@ def checks(ground, line, width, length, step=.025, border=.026):
         a = np.where(side < border, 1 - skin.soft(np.abs(side - border * .5), .0035, .0045) * .0 - (np.abs(side - border * .62) < .0025) * 1., a)
         red, white = color(line), color(ground)
         c = white * np.ones((len(u), 1), np.float32)
-        c = c * (1 - .5 * a[:, None]) + red * .5 * a[:, None]
-        c = c * (1 - .5 * b[:, None]) + red * .5 * b[:, None]
+        c = c * (1 - .64 * a[:, None]) + red * .64 * a[:, None]
+        c = c * (1 - .64 * b[:, None]) + red * .64 * b[:, None]
         c = c * (1 + .12 * q.noise(.10, 1) + .06 * q.noise(.008, 2, 2))[:, None]
         faded = np.clip(.5 + .5 * q.noise(.18, 5), 0, 1)[:, None] * .16
         c = c * (1 - faded) + (c * .5 + .5 * white * .8) * faded
@@ -497,7 +497,7 @@ def fighter(p):
     p.garments += [shirt, legs, *cuffs, *ends, *buttons(p, shirt)]
     bag = satchel(p, [shirt, legs, body_garment(p)])
     p.garments += bag
-    wrap(p, [shirt, legs, body_garment(p), bag[-1]], "wrapped", (222, 208, 188), (172, 22, 26))
+    wrap(p, [shirt, legs, body_garment(p), bag[-1]], "wrapped", (196, 180, 156), (142, 20, 22))
 
 
 def wrap(p, below, style, ground, line, longer=0.):
@@ -609,7 +609,7 @@ def comrade(p):
     p.garments += [shirt, legs, *cuffs, *ends, *buttons(p, shirt)]
     cloud = np.concatenate([shirt.p, legs.p])
     p.garments += gun_belt(p, cloud, (104, 74, 46), 4)
-    wrap(p, [shirt, legs, body_garment(p)], "neck", (226, 212, 186), (150, 34, 30), .02)
+    wrap(p, [shirt, legs, body_garment(p)], "neck", (198, 184, 158), (126, 28, 24), .02)
 
 
 def soldier(p):
@@ -678,7 +678,7 @@ def farmer(p):
     under = Surface(*merge([vest, body_garment(p)]))
     p.garments += lungi(p, under, plaid(who["trousers"], [((186, 190, 178), 0, .0020), ((24, 34, 44), .5, .011), ((186, 190, 178), .5, .0012)]), .17, 3)
     if who.get("scarf"):
-        wrap(p, [vest, body_garment(p)], "shoulder", (206, 192, 164), (52, 92, 68))
+        wrap(p, [vest, body_garment(p)], "shoulder", (188, 176, 150), (44, 80, 58))
 
 
 def porter(p):

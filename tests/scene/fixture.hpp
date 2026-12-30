@@ -22,16 +22,6 @@ struct Thing {
     std::vector<std::string> names;
     maze::Json properties = maze::Json::object();
 };
-struct Chain {
-    struct Link {
-        std::string node;
-        float weight = 1.0f;
-        std::vector<std::string> names;
-        bool operator==(const Link&) const = default;
-    };
-    std::vector<Link> links;
-    float stiffness = 0.5f;
-};
 struct Marker {
     bool on = true;
 };
@@ -63,14 +53,6 @@ struct SceneFixture {
             .enum_field("kind", &Thing::kind, {{"small", Kind::Small}, {"large", Kind::Large}})
             .field("names", &Thing::names)
             .field("properties", &Thing::properties);
-        components.add<Chain>("Chain")
-            .list_field("links", &Chain::links,
-                        [](ComponentBuilder<Chain::Link>& link) {
-                            link.field("node", &Chain::Link::node)
-                                .field("weight", &Chain::Link::weight, {.min = 0, .max = 1})
-                                .field("names", &Chain::Link::names);
-                        })
-            .field("stiffness", &Chain::stiffness);
         components.add<Marker>("Marker").field("on", &Marker::on);
 
         dir.write("p.png", "x");
@@ -79,8 +61,6 @@ struct SceneFixture {
             "Thing": {"picture": "pictures/enemy", "layer": 3, "speed": 0.1, "names": ["a", "b"],
                       "properties": {"health": 100, "drops": {"coin": 1}}},
             "Marker": {}}})");
-        dir.write("chain.json", R"({"version": 1, "name": "chain", "components": {"Transform": {},
-            "Chain": {"links": [{"node": "a"}, {"node": "b"}]}}})");
         dir.write("level1.json", R"({"version": 1, "preload": ["pictures/extra"], "entities": [
             {"name": "player", "components": {"Transform": {"position": [10, 20]}, "Thing": {"picture": "pictures/player"}}},
             {"prefab": "prefabs/enemy", "components": {"Transform": {"position": [50, 60]}}}]})");
@@ -94,7 +74,6 @@ struct SceneFixture {
             {"id": "pictures/extra", "type": "picture", "path": "p.png"},
             {"id": "pictures/unused", "type": "picture", "path": "p.png"},
             {"id": "prefabs/enemy", "type": "prefab", "path": "enemy.json"},
-            {"id": "prefabs/chain", "type": "prefab", "path": "chain.json"},
             {"id": "scenes/level1", "type": "scene", "path": "level1.json"},
             {"id": "scenes/level2", "type": "scene", "path": "level2.json"},
             {"id": "scenes/broken", "type": "scene", "path": "broken.json"},

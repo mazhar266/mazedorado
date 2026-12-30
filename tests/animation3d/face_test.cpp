@@ -9,11 +9,13 @@ struct Faces : People {
     Faces() {
         Writer w;
         add_usual_animations(w);
-        w.animation("shout", 0, [](float) {
-            Moment m;
-            m.turned["jaw"] = Quat::from_euler({-24, 0, 0});  // down
-            return m;
-        }, {"jaw"});
+        w.animation("shout", 0,
+                    [](float) {
+                        Moment m;
+                        m.turned["jaw"] = Quat::from_euler({-24, 0, 0});  // down
+                        return m;
+                    },
+                    {"jaw"});
         write(w, "other.glb");
         load("models/other");
         shown = AssetId("models/other");

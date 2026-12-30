@@ -38,6 +38,9 @@ public:
     // `raw_hook` (may be empty) sees each event first; if it returns true the event has no effect.
     // Also switches full screen, see set_fullscreen_keys.
     bool poll_events(Input& input, const std::function<bool(const SDL_Event&)>& raw_hook = {});
+    // While the program has no time for events: answers the system, so that it does not take the program for dead, and
+    // keeps all events for the next poll_events. Also returns false once the user asked to close.
+    bool keep_alive();
 
     Vec2 size() const;  // window coordinates, the same space as mouse events
     Vec2 pixel_size() const;  // real pixels

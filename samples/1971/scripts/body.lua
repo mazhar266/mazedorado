@@ -56,7 +56,8 @@ function B.start(g)
     end
     g.everybody = all
     for i,a in ipairs(g.guards) do a.gun = maze.find("guard"..i.."_rifle") end
-    g.book = maze.find("teacher_holds")
+    g.book,g.gift = maze.find("teacher_holds"),maze.find("hero_holds")
+    g.giving,g.had = nil,nil
     g.child = maze.find("child")
 end
 
@@ -87,12 +88,50 @@ end
 -- Points the rifle of a guard or of the companion at a place.
 function B.point(a,x,y,z) a.body:aim_at(x,y,z,{weight=1,seconds=.12}) end
 
-function B.fire(a) a.body:play_overlay("fire",{restart=true,fade=.06}) end
+-- A movement of the upper body, once. B.update gives the arms back when it is over.
+local function once(a,clip,fade)
+    a.body:play_overlay(clip,{restart=true,fade=fade})
+    a.over,a.over_time = clip,0
+end
+
+local function finish(a,dt)
+    local clip = a.body:get("Animator","overlay")
+    if clip=="" then a.over=nil return end
+    if a.over~=clip then a.over,a.over_time = clip,0 end                  -- begun by somebody else, as by a film
+    a.over_time = a.over_time+dt
+    if a.over_time>=(a.body:animation_length(clip) or 0)-.12 then
+        a.body:stop_overlay()
+        a.over = nil
+    end
+end
+
+function B.fire(a) once(a,"fire",.06) end
 
 function B.hit(a)
-    a.body:play_overlay("hit",{restart=true,fade=.06})
+    once(a,"hit",.06)
     a.body:set_expression("fear",.8,.05)
     a.startled = 1.1
+end
+
+-- The rules may send somebody forward and back in turn, when two ways round a thing are equally short. Nobody trembles:
+-- the body stands between the last two places, and the legs follow the mean speed.
+local function steady(g,a,dt)
+    local x,z,yaw = a.x,a.z,a.yaw
+    if not x then return end
+    local u,v = (x-(a.last_x or x))/dt,(z-(a.last_z or z))/dt
+    if u*u+v*v>64 then u,v = 0,0 end                                      -- was put somewhere else
+    local share = math.min(1,dt*9)
+    local vx,vz = (a.vx or 0)+(u-(a.vx or 0))*share,(a.vz or 0)+(v-(a.vz or 0))*share
+    if vx*vx+vz*vz<.0004 then vx,vz = 0,0 end
+    if vx~=0 or vz~=0 or a.vx~=0 or a.vz~=0 then a.body:set_movement(vx,vz) end
+    a.vx,a.vz = vx,vz
+    local turn = ((a.last_yaw or yaw)-yaw+180)%360-180
+    if u~=0 or v~=0 or turn~=0 or a.between then
+        a.between = u~=0 or v~=0 or turn~=0
+        a.body:set_position(x-u*dt*.5,a.y,z-v*dt*.5)
+        a.body:set_rotation(0,yaw+turn*.5,0)
+    end
+    a.last_x,a.last_z,a.last_yaw = x,z,yaw
 end
 
 -- The hero. `clip` is what the rules call it.
@@ -142,12 +181,12 @@ function B.hero(g,clip,dt,grounded,vx,vz)
 end
 
 function B.switch(g)
-    g.hero:play_overlay("switch",{restart=true,fade=.1})
+    once(g.hero_body,"switch",.1)
     g.swap = .24
 end
 
 function B.reload(g)
-    g.hero:play_overlay("reload",{restart=true,fade=.12})
+    once(g.hero_body,"reload",.12)
     g.gun:play("reload",{loop=false,restart=true})
 end
 
@@ -161,6 +200,7 @@ function B.ready(g)
 end
 
 local function near(a,x,z) return (a.x-x)^2+(a.z-z)^2 end
+local function has_register(g) return (g.index or 1)>=4 and (not g.film or g.film=="departure") end
 
 -- Eyes and heads, a few times per second for each person; mouths follow the voices.
 function B.update(g,dt)
@@ -179,17 +219,49 @@ function B.update(g,dt)
                 mood(g.speaker,face[1],face[2],.4)
                 if near(g.teacher,g.x,g.z)<49 then mood(other,face[1],face[2]*.5,.8) end
             end
-            if g.speaker==g.teacher and g.teacher.clip=="idle" and (not g.teacher.shown or g.teacher.shown=="read") then show(g.teacher,"talk",{fade=.5}) end
+            if g.speaker==g.teacher and g.teacher.clip=="idle" and not g.teacher.shown and not has_register(g) then show(g.teacher,"talk",{fade=.5}) end
         elseif not g.line then mood(g.hero_body) end
     end
     if g.speaker==g.teacher and g.teacher.shown=="talk" and g.teacher.clip~="idle" then g.teacher.shown="talk" free(g.teacher) end
-    -- Amina reads in the register once it is back.
+    -- Rafiq brings the register, their hands meet, and from then on Amina reads the names out of it.
     local teacher = g.teacher
-    if teacher.clip=="idle" and not teacher.shown and (g.index or 1)>=4 and not g.film and g.speaker~=teacher then show(teacher,"read",{fade=.6}) end
-    g.book:set("MeshRenderer",{visible=teacher.shown=="read"})
+    if g.index==4 and g.had==3 and not g.film and near(teacher,g.x,g.z)<9 then
+        g.giving = 0
+        once(teacher,"interact",.15)
+    end
+    g.had = g.index
+    if g.giving then
+        g.giving = g.giving+dt
+        if g.giving>=.56 then g.giving = nil end
+    end
+    g.gift:set("MeshRenderer",{visible=g.giving~=nil and g.giving>.14})
+    if teacher.clip=="idle" and not teacher.shown and has_register(g) and not g.giving then show(teacher,"read",{fade=.45}) end
+    g.book:set("MeshRenderer",{visible=teacher.shown=="read" and teacher.body:get("MeshRenderer","visible")})
+    -- The boat carries them: their legs stand still, although the way they make is long. Nobody aims at the farewell.
+    local leaving = g.film=="departure"
+    if leaving~=(g.leaving or false) then
+        g.leaving = leaving
+        for _,a in ipairs(g.everybody) do
+            if not a.hero and leaving then a.body:set_movement(0,0) a.vx,a.vz = 0,0 end
+        end
+    end
+    -- A film moves the hero itself. If it plays no clip, his legs take the speed of his way.
+    if g.film then
+        local x,_,z = g.hero:position()
+        local vx,vz = (x-(g.film_x or x))/dt,(z-(g.film_z or z))/dt
+        if vx*vx+vz*vz>25 then vx,vz = 0,0 end                                 -- another picture
+        g.hero:set_movement(vx,vz)
+        g.film_x,g.film_z = x,z
+    else g.film_x,g.film_z = nil,nil end
+    if leaving and g.ally.clip~="idle" then
+        B.pose(g.ally,"idle")
+        g.ally.body:stop_aiming(.2)
+    end
     local danger
     for _,a in ipairs(g.guards) do if a.active and a.seen then danger=a end end
     for _,a in ipairs(g.everybody) do
+        finish(a,dt)
+        if not a.hero and not g.film then steady(g,a,dt) end
         if a.startled then
             a.startled = a.startled-dt
             if a.startled<=0 then a.startled,a.much=nil,nil a.body:set_expression("fear",0,.4) end
@@ -198,7 +270,12 @@ function B.update(g,dt)
         if a.eyes<=0 then
             a.eyes = chance(.35,.8)
             local target
-            if a.hero then
+            if leaving then
+                -- The village stays behind. She calls the names out of the register and looks at one after the other.
+                if a==g.ally and g.elapsed>8 then a.body:watch(-1,1.3,46,{seconds=.6,weight=.8}) a.looks="bank"
+                elseif a==teacher and g.elapsed>8 then target = g.people[1+math.floor(g.elapsed/1.7)%#g.people]
+                else target = a==teacher and g.hero_body or teacher end
+            elseif a.hero then
                 if g.line and near(g.teacher,g.x,g.z)<49 then target=g.teacher end
                 if not target and not g.film then
                     local fx,fz = M.ground_move(0,1,g.yaw)
@@ -211,9 +288,11 @@ function B.update(g,dt)
             if target and target~=a then
                 if a.looks~=target then a.body:watch(target.body,{node="head",y=.06,seconds=a.hero and .3 or chance(.25,.5),weight=.9}) end
                 a.looks = target
-            elseif not a.hero and a.looks then a.body:stop_watching(.6) a.looks=nil
+            elseif not a.hero and a.looks and not leaving then a.body:stop_watching(.6) a.looks=nil
             elseif a.hero then a.looks=nil end
-            if not a.hero and not a.hp and not (a==teacher and g.line) then mood(a,danger and "fear" or "worry",danger and .8 or .25) end
+            if not a.hero and not a.hp and not (a==teacher and g.line) then
+                if leaving then mood(a,"smile",.35,1.5) else mood(a,danger and "fear" or "worry",danger and .8 or .25) end
+            end
         end
         -- Somebody who stands for a while shifts the weight, looks around or folds the arms.
         if a.clip=="idle" and not a.shown and not a.hero and a.calm then

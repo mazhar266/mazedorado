@@ -229,7 +229,7 @@ struct PlantBender {
 struct Decal {
     AssetId material;  // manifest type "material"; the alpha of its base colour says where the picture is
     Vec3 size{1.0f, 0.5f, 1.0f};  // metres of the box; y is how deep it reaches
-    Color color;
+    Color color = {};
     int order = 0;  // higher ones lie on top
     float max_angle = 60.0f;  // degrees; steeper surfaces inside of the box get nothing
     float draw_distance = 40.0f;  // metres; fades out before; 0: no limit

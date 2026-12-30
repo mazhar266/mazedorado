@@ -134,6 +134,24 @@ void solve_limb(const Rig& rig, const Limb& limb, Vec3 target, Vec3 pole, float 
     rig.set_rotation(limb.tip, tip.rotation);
 }
 
+Hinge hinge_of(const Rig& rest, const Limb& limb) {
+    const Pose top = rest.place(limb.top);
+    const Vec3 side = rest.place(limb.middle).position - top.position,
+               all = rest.place(limb.tip).position - top.position;
+    const Vec3 line = normalize(all), out = side - line * dot(side, line);
+    return {limb, rotate(conjugate(top.rotation), normalize(length(out) > length(all) * 0.01f ? out : Vec3{0, 0, -1}))};
+}
+
+void keep_side(const Rig& rig, const Hinge& hinge) {
+    const Pose top = rig.place(hinge.limb.top);
+    const Vec3 tip = rig.place(hinge.limb.tip).position, side = rig.place(hinge.limb.middle).position - top.position;
+    const Vec3 line = normalize(tip - top.position), out = side - line * dot(side, line);
+    Vec3 right = rotate(top.rotation, hinge.side);
+    right = normalize(right - line * dot(right, line), Vec3{});
+    const float wrong = -dot(out, right);
+    if (wrong > 0.0f) solve_limb(rig, hinge.limb, tip, out + right * (2.0f * wrong), 1.0f, right);
+}
+
 void places_of(const ModelData& model, const Poses& local, Poses& result) {
     result.resize(local.size());
     for (std::size_t i = 0; i < local.size(); ++i) {

@@ -44,7 +44,7 @@ local function arrival(g,t)
         local z=54.3-(t-5.6)*1.42
         g.hero:set_position(-.35,N.ground(-.35,z)+.01,z)
         g.hero:set_rotation(0,0,0)
-        g.hero:play("walk",{speed=1})
+        g.hero:stop_animation(.3)                                       -- body.lua gives the legs the speed of the way
         local cx,cy,cz=1.35-.09*(t-5.6),1.02+.03*(t-5.6),44.2-(t-5.6)*.34
         look(g,cx,cy,cz,-.3,1.36,z,33,far(cx,cy,cz,-.35,1.45,z),1.6)
     else
@@ -53,7 +53,7 @@ local function arrival(g,t)
         local z=40.6-4.6*k
         g.hero:set_position(0,N.ground(0,z)+.01,z)
         g.hero:set_rotation(0,0,0)
-        g.hero:play(t<12.6 and "walk" or "idle",{fade=.3})
+        g.hero:stop_animation(.3)
         -- Ends exactly where the camera of the game begins.
         local e=ease(9.8,14,t)
         look(g,M.lerp(-2.5,.62,e),M.lerp(3.7,2.13,e),M.lerp(46.4,39.08,e),M.lerp(.2,.62,e),M.lerp(1.5,1.64,e),M.lerp(24,36,e),M.lerp(44,56,e))
@@ -63,6 +63,12 @@ end
 -- Departure, 18 seconds: the lamp and the register, the boat leaves, and the river takes it. Each of the two lines has
 -- its own pictures.
 local function departure(g,t)
+    -- As on every film set, a soft light beside the camera keeps faces clear before a bright sky.
+    if t<8 then g.fill:set_position(1.6,2.5,56.3)
+    elseif t<12.7 then
+        local x,_,z=g.ferry:position()
+        g.fill:set_position(x+3.6,2.3,z+3.1)
+    else g.fill:set("PointLight",{intensity=0}) end
     if t<8 then
         ferry(g,0,57,t)
         N.pose(g.teacher,"idle")
@@ -89,7 +95,7 @@ local function departure(g,t)
     g.hero:set_position(x-2.7,deck,z)
     g.hero:set_rotation(0,70,0)
     g.ally.body:set_position(x-3.6,deck+.05,z)
-    g.ally.body:set_rotation(0,96,0)
+    g.ally.body:set_rotation(0,45,0)
     g.teacher.body:set_position(x+2.55,deck,z)
     g.teacher.body:set_rotation(0,78,0)
     N.pose(g.teacher,"idle")
@@ -99,8 +105,8 @@ local function departure(g,t)
         N.pose(a,"boat")
     end
     if t<12.7 then
-        local cx,cy,cz=x+4.4-.25*s,.72+.05*s,z+4.6-.12*s
-        look(g,cx,cy,cz,x+.4,1.02,z,37,far(cx,cy,cz,x+1.4,1,z),2)
+        local cx,cy,cz=x+4.6-.25*s,1.02+.05*s,z+5-.12*s
+        look(g,cx,cy,cz,x+.45,.62,z,38,far(cx,cy,cz,x+1.4,1,z),2)
     else
         local k=t-12.7
         local cx,cy,cz=1.75+.05*k,.82+.2*k+.03*k*k,52.6-.1*k
@@ -120,6 +126,7 @@ function Film.start(g,id)
     if id=="departure" then
         g.signal:set("MeshRenderer",{visible=true})
         g.signal:add("PointLight",{range=9,intensity=16,color={255,158,73},cast_shadows=true})
+        g.fill=maze.create({components={Transform={position={1.6,2.5,56.3}},PointLight={range=7,intensity=7,color={255,232,208}}}})
         Sound.effect(g,"boat",.65)
     end
 end
@@ -134,6 +141,7 @@ function Film.update(g,dt)
         g.ferry:set_rotation(0,0,0)
         if first then g.ferry:set_position(0,N.water-.04,57) end
         g.camera:set("Camera3D",{focus_distance=0})
+        if g.fill then g.fill:destroy() g.fill=nil end
         Weather.settle(g)
         Sound.stop(g)
         if first then

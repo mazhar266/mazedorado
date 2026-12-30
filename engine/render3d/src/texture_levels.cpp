@@ -258,7 +258,8 @@ std::vector<std::byte> decode_level(const PreparedImage& image, std::size_t leve
             } else {
                 rgbcx::unpack_bc5(source, block.data());
                 for (bc7decomp::color_rgba& c : block) {
-                    const float x = static_cast<float>(c.r) / 127.5f - 1.0f, y = static_cast<float>(c.g) / 127.5f - 1.0f;
+                    const float x = static_cast<float>(c.r) / 127.5f - 1.0f,
+                                y = static_cast<float>(c.g) / 127.5f - 1.0f;
                     const float z = std::sqrt(std::max(0.0f, 1.0f - x * x - y * y));
                     c.b = static_cast<std::uint8_t>(z * 127.5f + 128.0f);
                     c.a = 255;

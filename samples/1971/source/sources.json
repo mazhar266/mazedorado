@@ -1155,38 +1155,6 @@
       "scan_basket_lid_packed.jpg"
     ]
   },
-  "wood_peeling_paint_weathered": {
-    "provider": "Poly Haven",
-    "page": "https://polyhaven.com/a/wood_peeling_paint_weathered",
-    "license": "CC0",
-    "asset": "Wood Peeling Paint Weathered",
-    "authors": {
-      "Rob Tuytel": "Processing",
-      "Dimitrios Savva": "Photography"
-    },
-    "originals": [
-      {
-        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/wood_peeling_paint_weathered/wood_peeling_paint_weathered_diff_1k.jpg",
-        "size": 890162,
-        "md5": "aefb69e623845126ade66707a6893fc2"
-      },
-      {
-        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/wood_peeling_paint_weathered/wood_peeling_paint_weathered_nor_gl_1k.jpg",
-        "size": 892366,
-        "md5": "8f00472450256df53d39481a7a91fdd8"
-      },
-      {
-        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/wood_peeling_paint_weathered/wood_peeling_paint_weathered_arm_1k.jpg",
-        "size": 484940,
-        "md5": "b40456c20ef902b128734223c7cce345"
-      }
-    ],
-    "files": [
-      "wood_peeling_paint_weathered.jpg",
-      "wood_peeling_paint_weathered_normal.jpg",
-      "wood_peeling_paint_weathered_packed.jpg"
-    ]
-  },
   "wooden_bowl_01": {
     "provider": "Poly Haven",
     "page": "https://polyhaven.com/a/wooden_bowl_01",

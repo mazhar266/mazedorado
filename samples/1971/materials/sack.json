@@ -1,19 +1,20 @@
 {
   "version": 1,
   "base_color": [
-    226,
-    206,
-    170
+    240,
+    228,
+    200
   ],
   "roughness": 1.0,
   "metallic": 0.0,
   "base_color_image": "images/hessian_230",
   "normal_image": "images/hessian_230_normal",
-  "normal_scale": 1.0,
+  "normal_scale": 1.6,
   "metallic_roughness_image": "images/hessian_230_packed",
   "occlusion_image": "images/hessian_230_packed",
   "uv_scale": [
-    2.0,
-    2.0
-  ]
+    2.94118,
+    2.94118
+  ],
+  "porosity": 0.2
 }

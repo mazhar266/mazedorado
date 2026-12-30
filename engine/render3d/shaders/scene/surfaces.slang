@@ -19,6 +19,7 @@ struct Rich {
     float3 strand;            // hair: along the strand, from the root to the tip
     float3 second;            // hair: tint of the second highlight
     float strand_alpha;
+    float behind;             // hair: how much of the light from behind comes through all of it
     float3 sheen;
     float sheen_roughness;
     float sheen_missing;      // part of the light that the sheen leaves for what is below it
@@ -52,9 +53,8 @@ float fresnel_hair(float cosine) { return 0.0465 + 0.9535 * pow(1.0 - saturate(c
 
 // Three ways of light through a strand: reflected at its surface, straight through it, and reflected at the back of its
 // inside. The first is white, the others take the colour of the hair and lie a little apart. After Marschner 2003 with
-// the simple shapes from Karis' "Physically based hair shading in Unreal" (SIGGRAPH course 2016). `behind`: how much of
-// the light goes through.
-float3 reflect_hair(Rich r, float3 normal, float3 to_camera, float3 to_light, float visible, float behind) {
+// the simple shapes from Karis' "Physically based hair shading in Unreal" (SIGGRAPH course 2016).
+float3 reflect_hair(Rich r, float3 normal, float3 to_camera, float3 to_light, float visible) {
     float3 t = r.strand;
     float sin_light = dot(t, to_light), sin_view = dot(t, to_camera);
     float cos_difference = cos(0.5 * abs(asin(clamp(sin_view, -1.0, 1.0)) - asin(clamp(sin_light, -1.0, 1.0))));
@@ -66,9 +66,15 @@ float3 reflect_hair(Rich r, float3 normal, float3 to_camera, float3 to_light, fl
     static const float kTilt = 0.035;  // of the scales on a strand, radians
     float width = r.strand_alpha;
 
+    // Light from behind has passed the hair and the head before it gets here, except at the outline, where it only grazes
+    // them. From the side of the camera nothing changes.
+    float outline = square(square(1.0 - saturate(dot(normal, to_camera))));
+    float passes = lerp(1.0, max(r.behind, outline), saturate(-dot(to_camera, to_light)));
+
     float3 light = 0.0;
     light += gaussian(width * 1.4142 * max(cos_half, 0.2), sum + 2.0 * kTilt) * 0.25 * cos_half *
-             fresnel_hair(sqrt(saturate(0.5 + 0.5 * dot(to_camera, to_light))));
+             fresnel_hair(sqrt(saturate(0.5 + 0.5 * dot(to_camera, to_light)))) *
+             passes;
     float f = fresnel_hair(cos_difference * 0.5);
     float3 dark = pow(max(r.albedo, 1e-3), 0.8 / max(cos_difference, 0.1));
     light += gaussian(width * 2.0, sum - 4.0 * kTilt) * exp(17.0 * cos_around - 16.78) * square(1.0 - f) * f * dark *
@@ -77,7 +83,7 @@ float3 reflect_hair(Rich r, float3 normal, float3 to_camera, float3 to_light, fl
     float h = cos_half * (1.0 + a * (0.6 - 0.8 * cos_around));
     f = fresnel_hair(cos_difference * sqrt(saturate(1.0 - h * h)));
     float3 thin = pow(max(r.albedo, 1e-3), 0.5 * sqrt(max(1.0 - square(h * a), 0.0)) / max(cos_difference, 0.1));
-    light += gaussian(width * 0.7071, sum - kTilt) * exp(-3.65 * cos_around - 3.98) * square(1.0 - f) * thin * behind;
+    light += gaussian(width * 0.7071, sum - kTilt) * exp(-3.65 * cos_around - 3.98) * square(1.0 - f) * thin * r.behind;
     light *= visible;
 
     // Light that has met many strands: soft, and more colourful the deeper it comes from.
@@ -92,7 +98,7 @@ float3 reflect_hair(Rich r, float3 normal, float3 to_camera, float3 to_light, fl
 // without bumps; below 0 the light comes from behind. `visible`: 0 in shadow. The mirrored part of the model of glTF
 // stays as it is.
 float3 reflect_rich(Rich r, Surface s, float3 to_light, float cosine, float flat_cosine, float visible) {
-    if (r.kind == kHair) return reflect_hair(r, s.normal, s.to_camera, to_light, visible, 0.5);
+    if (r.kind == kHair) return reflect_hair(r, s.normal, s.to_camera, to_light, visible);
     float3 result = 0.0;
     float front = saturate(cosine);
     float3 half_way = normalize(s.to_camera + to_light);

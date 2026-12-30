@@ -45,9 +45,12 @@ void register_motion_components(ComponentRegistry& components) {
                     })
         .field("feet", &Locomotion::feet, {.help = "Nodes of the left and the right foot."})
         .field("response", &Locomotion::response, {.help = "Seconds until the legs follow a change.", .min = 0})
-        .field("blend_seconds", &Locomotion::blend_seconds, {.help = "Between stances, walking and standing.", .min = 0})
+        .field("blend_seconds", &Locomotion::blend_seconds,
+               {.help = "Between stances, walking and standing.", .min = 0})
         .field("min_rate", &Locomotion::min_rate, {.help = "Animations run at least so fast.", .min = 0})
         .field("max_rate", &Locomotion::max_rate, {.min = 0})
+        .field("step_length", &Locomotion::step_length,
+               {.help = "With FootIK: shorter and more steps, 1 as in the animations.", .min = 0.4, .max = 1.1})
         .only_in(Dimension::Three)
         .since(2);
     components.add<FootIK>("FootIK")

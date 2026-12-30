@@ -434,8 +434,13 @@ TEST_CASE("audio: how loud a voice is, by the time of the game") {
     const auto speech = [] {
         Bytes out = wav(2);
         for (std::size_t i = 0; i < 16000; ++i) {
-            const double t = static_cast<double>(i) / 8000, part = t < 0.5 ? 1 : t < 1 ? 0.5 : t < 1.5 ? 0 : t < 1.6 ? 1 : 0;
-            const auto v = static_cast<std::uint16_t>(static_cast<std::int16_t>(20000 * part * std::sin(static_cast<double>(i) * 0.9)));
+            const double t = static_cast<double>(i) / 8000, part = t < 0.5   ? 1
+                                                                   : t < 1   ? 0.5
+                                                                   : t < 1.5 ? 0
+                                                                   : t < 1.6 ? 1
+                                                                             : 0;
+            const auto v = static_cast<std::uint16_t>(
+                static_cast<std::int16_t>(20000 * part * std::sin(static_cast<double>(i) * 0.9)));
             out[44 + 2 * i] = static_cast<std::byte>(v);
             out[45 + 2 * i] = static_cast<std::byte>(v >> 8);
         }
@@ -455,7 +460,8 @@ TEST_CASE("audio: how loud a voice is, by the time of the game") {
 
         PlayOptions quiet;
         quiet.volume = 0;  // does not count
-        const VoiceId voice = audio.play(id, quiet), fast = audio.play(id, {.pitch = 2}), loop = audio.play(id, {.loop = true});
+        const VoiceId voice = audio.play(id, quiet), fast = audio.play(id, {.pitch = 2}),
+                      loop = audio.play(id, {.loop = true});
         REQUIRE(voice != 0);
         const auto at = [&](double seconds) { audio.advance(seconds); };
         at(0.2);

@@ -13,15 +13,26 @@ local function sky(rain,sun,color,more)
     for k,v in pairs(more) do s[k]=v end
     return s
 end
-local open=sky(.3,3.4,{255,232,198},{fog=.0072,light=.9,warm=.05,rich=1.03,tall=-41,turn=-132,top={104,138,170},edge={206,212,208},cover=.74,thick=.5,cloud={226,226,222}})
-local grey=sky(.62,1.7,{214,222,230},{exposure=.24,ambient=1.12,fog=.0105,warm=-.1,rich=.95,lamps=1.25,cover=.96,thick=.74})
-local dark=sky(1,.8,{200,212,226},{exposure=.14,fog=.0145,light=1.3,warm=-.2,rich=.88,ambient=1,lamps=1.6,tall=-52,turn=-120,cover=1,thick=.9,cloud={176,188,200},top={92,108,124},edge={164,176,182}})
-local gold=sky(.08,5.2,{255,196,128},{exposure=-.6,ambient=1.1,light=.8,forward=.5,warm=.26,rich=1.1,contrast=1,gamma=evening,gain={1,.96,.88},lamps=1.9,tall=-15,turn=-112,
-    cover=.66,thick=.5,cloud={236,206,176},top={112,132,156},edge={240,204,160},haze={196,184,166}})
-local dusk=sky(.03,4.4,{255,176,108},{exposure=-.62,ambient=.95,fog=.0095,light=.85,forward=.5,warm=.3,rich=1.1,contrast=1.02,gamma=evening,gain={1,.95,.86},lamps=2.6,tall=-9.5,turn=-108,
-    cover=.6,thick=.55,cloud={230,184,150},top={92,108,140},edge={244,186,130},haze={198,176,156}})
+local open=sky(.3,3.2,{255,234,204},{exposure=.18,ambient=1.18,fog=.0074,light=.9,warm=.04,rich=1.03,tall=-41,turn=-132,top={118,140,160},edge={204,210,208},cover=.84,thick=.54,cloud={222,223,220}})
+local grey=sky(.62,1.8,{218,224,230},{exposure=.5,ambient=1.42,fog=.0092,warm=-.07,rich=.98,lamps=1.4,cover=.96,thick=.7})
+local dark=sky(1,.95,{204,214,226},{exposure=.68,ambient=1.55,fog=.0112,light=1.2,warm=-.15,rich=.93,lamps=1.9,tall=-52,turn=-120,cover=1,thick=.86,cloud={186,197,207},top={100,116,132},edge={174,185,190}})
+local gold=sky(.08,5,{255,212,160},{exposure=-.26,ambient=1.28,light=.78,forward=.5,warm=.19,rich=1.08,contrast=1.04,gamma=evening,gain={1,.985,.95},lamps=1.9,tall=-15,turn=-112,
+    cover=.66,thick=.5,cloud={228,210,192},top={118,140,166},edge={234,210,178},haze={190,190,182}})
+-- Dusk: only the sun and what it touches is orange; the shade stays cool, so that clothes and river keep their own colours.
+local dusk=sky(.03,4.4,{255,194,138},{exposure=-.02,ambient=1.28,fog=.0085,light=.75,forward=.5,warm=.17,rich=1.1,contrast=1.1,gamma=evening,gain={1,.975,.92},lamps=2.4,tall=-9.5,turn=-108,
+    cover=.6,thick=.55,cloud={220,192,172},top={104,126,162},edge={238,194,150},haze={188,184,180}})
 local dawn=sky(0,4,{255,206,150},{exposure=-.12,ambient=.8,fog=.0125,light=1,warm=.18,rich=1.06,contrast=1.04,lamps=1.6,tall=-11,turn=-206,cover=.62,thick=.45,cloud={232,210,190},top={116,140,166},edge={236,212,182},haze={190,186,178}})
-local skies={open,open,grey,grey,open,grey,grey,dark,dark,grey,gold}
+-- From one beat to the next it only grows darker until the bridge, and lighter from there on: one line through the story.
+local function between(a,b,k)
+    local s={}
+    for name,v in pairs(a) do
+        local w=b[name]
+        if type(v)=="table" then s[name]={M.lerp(v[1],w[1],k),M.lerp(v[2],w[2],k),M.lerp(v[3],w[3],k)}
+        else s[name]=M.lerp(v,w,k) end
+    end
+    return s
+end
+local skies={open,open,between(open,grey,.35),between(open,grey,.7),between(open,grey,.85),grey,between(grey,dark,.4),dark,dark,between(dark,grey,.75),gold}
 
 function W.sky(g)
     if g.film=="departure" or g.menu=="end" then return dusk end
@@ -29,6 +40,9 @@ function W.sky(g)
     if g.film=="arrival" or not g.index then return open end
     return skies[g.index] or grey
 end
+
+-- Under a roof the eye opens: how much brighter the picture and the light from all sides become there.
+local room={exposure=1.05,ambient=1.3}
 
 local function tone(c)
     return {math.floor(c[1]+.5),math.floor(c[2]+.5),math.floor(c[3]+.5)}
@@ -50,7 +64,9 @@ local function show(g,now)
     -- Holes in the clouds: now and then the sun comes through, and goes again.
     local gap=(1-s.cover)*1.6*math.sin((g.clock or 0)*.13)*math.sin((g.clock or 0)*.047+1)
     g.sun:set("DirectionalLight",{intensity=s.sun*M.clamp(1+gap,.55,1.5),color=tone(s.color)})
-    g.sky:set("Environment",{fog_density=s.fog,fog_light=s.light,fog_forward=s.forward,exposure=s.exposure,ambient_intensity=s.ambient,temperature=s.warm,
+    local open_eye=g.adapted or 0
+    g.sky:set("Environment",{fog_density=s.fog,fog_light=s.light,fog_forward=s.forward,
+        exposure=s.exposure+room.exposure*open_eye,ambient_intensity=s.ambient*M.lerp(1,room.ambient,open_eye),temperature=s.warm,
         saturation=s.rich,contrast=s.contrast,gamma=s.gamma,gain=s.gain,
         clouds=s.cover,cloud_darkness=s.thick,cloud_color=tone(s.cloud),fog_color=tone(s.haze)})
     g.painted=(g.painted or 0)-.08
@@ -58,10 +74,10 @@ local function show(g,now)
         g.painted,g.edge=1.5,s.edge[3]
         g.sky:set("Environment",{sky_color=tone(s.top),horizon_color=tone(s.edge),ground_color=tone(s.haze)})
     end
-    g.climate:set("Weather",{rain=g.rain,wetness=.38+.5*g.rain,puddles=.66+.3*g.rain,wind_speed=2+3.4*g.rain})
+    g.climate:set("Weather",{rain=g.rain,wetness=.34+.42*g.rain,puddles=.66+.3*g.rain,wind_speed=2+3.4*g.rain})
     if math.abs((g.lit or 0)-s.lamps)>.03 then                       -- lamps are brighter the darker the day
         g.lit=s.lamps
-        for _,lamp in ipairs(g.lamps) do lamp.body:set("PointLight",{intensity=lamp.power*s.lamps,range=4.5+2.2*s.lamps}) end
+        for _,lamp in ipairs(g.lamps) do lamp.body:set("PointLight",{intensity=lamp.power*s.lamps,range=6.5+2.4*s.lamps}) end
     end
 end
 
@@ -89,7 +105,7 @@ function W.settle(g)
     go(g.air,to,1)
     -- The sun turns only at a cut: each other angle would draw every shadow again.
     g.sun:set_rotation(to.tall,to.turn,0)
-    g.near_rain=0
+    g.near_rain,g.adapted=0,0
     show(g,true)
 end
 
@@ -134,10 +150,13 @@ function W.update(g,dt)
     if g.weather>0 then return end
     g.weather=.08
     local s=g.air
-    go(s,W.sky(g),.017)
+    go(s,W.sky(g),.0045)                                              -- half of the way in twelve seconds
     local x,y,z=g.camera:position()
     local roof=maze.physics.raycast(g.x,g.y+1,g.z,g.x,g.y+4,g.z,{ignore=g.player})
     g.inside=roof~=nil and roof.entity:name()=="roof"
+    -- The camera may still stand outside of the door; then the yard must not turn white.
+    local above=g.inside and not g.film and maze.physics.raycast(x,y,z,x,y+4,z,{ignore=g.player})
+    g.adapted=M.approach(g.adapted or 0,above and above.entity:name()=="roof" and 1 or 0,.08*.9)
     g.rain=M.clamp(s.rain+.22*math.sin(t*.091)*(s.rain>.2 and 1 or .2),0,1)
     g.storm:set_position(x,y+5,z)
     g.storm:set("ParticleEmitter3D",{rate=g.inside and 0 or g.rain*3600})

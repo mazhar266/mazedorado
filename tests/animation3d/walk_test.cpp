@@ -7,7 +7,8 @@ namespace {
 
 void add_gaits(Writer& w) {
     const auto gait = [&](const char* name, float speed, float seconds, float heading, float start, float stand) {
-        w.animation(name, seconds, [=](float t) { return walking(t / seconds, speed, seconds, heading, start, stand); });
+        w.animation(name, seconds,
+                    [=](float t) { return walking(t / seconds, speed, seconds, heading, start, stand); });
     };
     // They begin with different feet, and stand for different parts of the cycle.
     gait("jog", 2.0f, 0.7f, 0, 0.3f, 0.45f);
@@ -148,11 +149,13 @@ TEST_CASE_FIXTURE(Walkers, "with feet on the ground, slow and steep ways take sh
         float speed, slope;       // metres per second, degrees uphill
         float shortest, longest;  // from one place of a foot to its next one, metres
     };
+    float step_length = 1.0f;
     const auto walk = [&](const Way& way, float& lowest) {
         const Entity ground = floor({way.slope, 0, 0});
         const float up = std::tan(to_radians(way.slope));
         const Entity e = walker();
         registry.add(e, People::feet());
+        registry.get<Locomotion>(e).step_length = step_length;
         std::vector<Vec3> places;
         Vec3 last{};
         bool stood = false;
@@ -183,6 +186,11 @@ TEST_CASE_FIXTURE(Walkers, "with feet on the ground, slow and steep ways take sh
         CHECK(step < way.longest);
         CHECK(lowest > flat - 0.06f);
     }
+    // Shorter steps on flat ground, when they are wanted.
+    step_length = 0.8f;
+    float lowest = 10;
+    CHECK(walk({1.0f, 0, 0, 0}, lowest) == doctest::Approx(0.8).epsilon(0.03));
+    CHECK(lowest > flat - 0.01f);
 }
 
 TEST_CASE_FIXTURE(Walkers, "standing, walking, running, stopping and turning without a jump") {
@@ -400,5 +408,142 @@ TEST_CASE_FIXTURE(Walkers, "inertial changes: fast ones that interrupt each othe
         CHECK(near(at(e, "hand_l"), at(same, "hand_l"), 1e-4f));  // nothing is left
         registry.destroy(e);
         registry.destroy(same);
+    }
+}
+
+TEST_CASE_FIXTURE(Walkers, "changes in every step do not carry the body away") {
+    // The direction turns round in every step, as when two ways round something are equally long.
+    for (const int every : {1, 2, 3, 7}) {
+        CAPTURE(every);
+        const Entity e = walker(), other = person({}, 0, "walk");
+        registry.get<Animator>(e).inertial = registry.get<Animator>(other).inertial = true;
+        registry.get<Animator>(e).blend_seconds = registry.get<Animator>(other).blend_seconds = 0.28f;
+        for (int i = 0; i < 30; ++i)
+            go(e, {0, 0, -3.4f});
+        float away = 0, bent = 1, feet = 0;
+        for (int i = 0; i < 400; ++i) {
+            if (i % every == 0) registry.get<Animator>(other).animation = i / every % 2 == 0 ? "crouch" : "jog";
+            go(e, {0, 0, i / every % 2 == 0 ? 3.4f : -3.4f});
+            for (const Entity who : {e, other}) {
+                const Vec3 from = registry.get<Transform>(who).position, hips = at(who, "pelvis") - from;
+                away = std::max({away, length(hips * Vec3{1, 0, 1}), hips.y - 0.95f, 0.5f - hips.y});
+                bent = std::min(bent, rotate(turned(who, "spine_03"), {0, 1, 0}).y);
+                for (const char* foot : {"foot_l", "foot_r"})
+                    feet = std::max(feet, length((at(who, foot) - from) * Vec3{1, 0, 1}));
+            }
+        }
+        MESSAGE("a change every " << every << " steps: hips " << away * 100 << " cm away, feet up to " << feet
+                                  << " m, spine at least " << bent);
+        CHECK(away < 0.08f);
+        CHECK(feet < 0.9f);
+        CHECK(bent > 0.85f);
+        registry.destroy(e);
+        registry.destroy(other);
+    }
+}
+
+namespace {
+
+// Ten seconds of a script that cannot decide: it moves to and fro every 1 to 10 steps (0: at random), and also changes
+// stances, layers and animations. Gives the places of all joints in every step, from the entity.
+std::vector<Vec3> restless(int every, unsigned threads, bool feet, std::vector<std::pair<Vec3, Vec3>>* usual) {
+    Walkers w(threads);
+    w.floor();
+    std::vector<const char*> names;
+    for (const auto& one : joints())
+        names.push_back(one.name.c_str());
+    const auto look = [&](Entity e, std::vector<Vec3>& to) {
+        for (const char* name : names)
+            to.push_back(w.at(e, name) - w.registry.get<Transform>(e).position);
+    };
+    if (usual) {  // where the clips put each joint
+        usual->assign(names.size(), {Vec3{1e9f, 1e9f, 1e9f}, Vec3{-1e9f, -1e9f, -1e9f}});
+        for (const char* clip : {"walk", "jog", "back", "left", "right", "crouch_walk", "breathe", "crouch", "rifle"}) {
+            const Entity e = w.person({}, 0, clip);
+            for (int i = 0; i < 90; ++i) {
+                w.step();
+                std::vector<Vec3> now;
+                look(e, now);
+                for (std::size_t k = 0; k < now.size(); ++k) {
+                    auto& [low, high] = (*usual)[k];
+                    low = {std::min(low.x, now[k].x), std::min(low.y, now[k].y), std::min(low.z, now[k].z)};
+                    high = {std::max(high.x, now[k].x), std::max(high.y, now[k].y), std::max(high.z, now[k].z)};
+                }
+            }
+            w.registry.destroy(e);
+        }
+    }
+    const Entity e = w.walker();
+    w.registry.get<Animator>(e).inertial = true;
+    w.registry.get<Animator>(e).blend_seconds = 0.28f;
+    AnimationLayer arms;
+    arms.name = "arms";
+    arms.mask = {{"upperarm_l", 1}, {"upperarm_r", 1}};
+    w.registry.add(e, AnimationLayers{{arms}});
+    if (feet) w.registry.add(e, People::feet());
+
+    std::vector<Vec3> result;
+    std::uint32_t seed = 12345u + static_cast<std::uint32_t>(every);
+    const auto chance = [&](std::uint32_t of) {  // the same on all systems
+        seed = seed * 1664525u + 1013904223u;
+        return (seed >> 16) % of;
+    };
+    float speed = 3.4f;
+    for (int i = 0; i < 600; ++i) {
+        if (every > 0 ? i % every == 0 : chance(4) == 0) speed = -speed;
+        if (every == 0) {
+            if (chance(5) == 0) w.registry.get<Locomotion>(e).stance = chance(2) ? "low" : "stand";
+            if (chance(5) == 0) w.registry.get<AnimationLayers>(e).layers[0].animation = chance(2) ? "rifle" : "";
+            if (chance(9) == 0) w.registry.get<Animator>(e).animation = chance(3) ? "" : "jog";
+        }
+        w.go(e, chance(8) == 0 && every == 0 ? Vec3{speed, 0, 0} : Vec3{0, 0, speed});
+        look(e, result);
+    }
+    return result;
+}
+
+}  // namespace
+
+TEST_CASE("nothing that a script does breaks the pose of a body") {
+    for (const bool feet : {false, true}) {
+        for (int every = 0; every <= 10; ++every) {
+            CAPTURE(feet);
+            CAPTURE(every);
+            std::vector<std::pair<Vec3, Vec3>> usual;
+            const std::vector<Vec3> places = restless(every, 1, feet, &usual);
+            const std::size_t count = usual.size(), hips = static_cast<std::size_t>(joint("pelvis"));
+            float off = 0, highest = -10, knees = 0;
+            bool finite = true;
+            std::size_t worst = 0;
+            for (std::size_t step = 0; step < places.size(); step += count) {
+                const auto at = [&](const char* name) { return places[step + static_cast<std::size_t>(joint(name))]; };
+                for (std::size_t k = 0; k < count; ++k) {
+                    const Vec3 p = places[step + k], low = usual[k].first, high = usual[k].second;
+                    finite = finite && std::isfinite(p.x) && std::isfinite(p.y) && std::isfinite(p.z);
+                    const auto out = [](float v, float from, float to) { return std::max({from - v, v - to, 0.0f}); };
+                    const float far =
+                        length(Vec3{out(p.x, low.x, high.x), out(p.y, low.y, high.y), out(p.z, low.z, high.z)});
+                    if (far > off) off = far, worst = k;
+                }
+                for (const std::string side : {"l", "r"}) {
+                    const Vec3 hip = at(("thigh_" + side).c_str()), knee = at(("calf_" + side).c_str()),
+                               foot = at(("foot_" + side).c_str());
+                    highest = std::max(highest, foot.y - at("pelvis").y);
+                    // A knee goes forward, which is -z, from the line between hip and foot; hardly ever back.
+                    const Vec3 line = normalize(foot - hip), bend = (knee - hip) - line * dot(knee - hip, line);
+                    knees = std::max(knees, bend.z);
+                }
+            }
+            MESSAGE((feet ? std::string("with FootIK, ") : std::string())
+                    << "every " << every << ": " << joints()[worst].name << " up to " << off * 100
+                    << " cm from the clips, feet at least " << -highest << " m below the hips, knees back by "
+                    << knees * 100 << " cm");
+            CHECK(finite);
+            // The toes, at the end of four joints. With FootIK a standing foot may be 22 cm away from its animation.
+            CHECK(off < (feet || every == 0 ? 0.2f : 0.15f));
+            CHECK(highest < -0.4f);
+            CHECK(knees < 0.03f);
+            if (every == 0 || every == 3) CHECK(places == restless(every, 4, feet, nullptr));
+        }
     }
 }

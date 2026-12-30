@@ -15,10 +15,15 @@ local function subtitle(g,d,lang)
     local speaker=g.line:sub(1,1)=="a" and (lang==1 and "আমিনা" or "Amina") or (lang==1 and "রফিক" or "Rafiq")
     local size=17+g.opt.size*3.5
     d.fade=1
+    local words=story.dialogue[g.line][lang]
+    local _,breaks=words:gsub("\n","")
+    -- In a film the words stand inside the picture, above the black bar.
+    local below=g.film and math.max(34,(d.h-d.w/2.2)/2)*(g.bars or 1)+12 or 50
+    local y=720-below-(breaks+1)*size*.72
     d:pin(.5,1)
-    d:shade(640,636,1120,176,.78)
-    d:label(640,604-size*.45,speaker,15+g.opt.size,d.gold,"center","bold")
-    d:label(640,636+size*.3,story.dialogue[g.line][lang],size,d.ivory,"center")
+    d:shade(640,y-size*.5,1120,150+size*1.6,.78)
+    d:label(640,y-(breaks+1)*size*.72-size*.6,speaker,15+g.opt.size,d.gold,"center","bold")
+    d:label(640,y,words,size,d.ivory,"center")
 end
 
 local function film(g,d,t)
@@ -80,11 +85,11 @@ local function map(g,d,lang,t)
     end
     place(0,2,t("স্কুল","School"),"center",0,-28)
     place(58,-22,t("ধানখেত","Fields"))
-    place(-90,-64,t("সেবাকেন্দ্র","Clinic"),"center",0,-26)
+    place(-90,-64,t("সেবাকেন্দ্র","Clinic"),"right",12,-25)
     place(-90,-150,t("হাট","Market"),"center",0,-25)
     place(84,-151,t("স্টেশন","Station"),"center",0,-25)
     place(0,-140,t("সেতু","Bridge"),"left",20,-13)
-    place(-69,-83,t("পুকুর","Pond"),"center",0,0)
+    place(-69,-83,t("পুকুর","Pond"),"center",4,-10)
     place(24,60,t("ঘাট","Landing"),"center",0,-2)
     d:label(x0+956,y0+28,t("উ","N"),15,ink,"center","bold",8)
     -- The way, as a row of strokes in red pencil
@@ -119,10 +124,10 @@ function H.frame(g,d)
     d.fade=show(g,"task",not close and not open,dt)
     if d.fade>0 then
         local loud=M.clamp(1-(g.fresh-8)/2,0,1)
-        d:shade(230,74,520,132,.42+.2*loud,true)
+        d:shade(230,76,520,140,.34+.2*loud,true)
         d:box(43,74,2,46,d.gold,3)
-        d:label(58,57,d.number(string.format("%02d",g.index),lang).." / "..d.number(11,lang),14,d.gold,nil,"bold",5,.75+.25*loud)
-        d:label(58,85,g.beat.title[lang],20+2*loud,d.ivory,nil,"bold",5,.8+.2*loud)
+        d:label(58,57,d.number(string.format("%02d",g.index),lang).." / "..d.number(11,lang),14,d.gold,nil,"bold",5)
+        d:label(58,85,g.beat.title[lang],20+2*loud,{255,253,246},nil,"bold",5)
     end
     d.fade=show(g,"saved",g.saved>0,dt)
     if d.fade>0 then
@@ -137,14 +142,18 @@ function H.frame(g,d)
         local x,y=maze.camera.to_screen(g.tx,(g.ty or 0)+1.92,g.tz)
         if x and x>70 and x<d.w-70 and y>120 and y<d.h-150 then
             local k=M.clamp(1.15-g.distance*.004,.8,1.1)
-            d:picture(x,y,34*k,34*k,"ui_way",d.gold,3)
-            d:label(x,y+25,d.number(math.floor(g.distance+.5),lang)..t(" মি"," m"),14,d.ivory,"center","bold",5,.9)
+            d:shade(x,y+14,190,120,.3)
+            d:picture(x,y+1,48*k,48*k,"ui_way",d.dark,2,0,.85)
+            d:picture(x,y,38*k,38*k,"ui_way",{255,208,112},3)
+            d:label(x,y+27,d.number(math.floor(g.distance+.5),lang)..t(" মি"," m"),16,{255,253,246},"center","bold",5)
         else
             local rx,rz=M.ground_move(1,0,g.yaw)
             local right=((g.tx-g.x)*rx+(g.tz-g.z)*rz)>0
             x=right and d.w-52 or 52
-            d:picture(x,d.h*.46,26,30,"ui_arrow",d.gold,3,right and 0 or 180)
-            d:label(x,d.h*.46+29,d.number(math.floor(g.distance+.5),lang)..t(" মি"," m"),14,d.ivory,"center","bold",5,.9)
+            d:shade(x,d.h*.46+14,190,120,.3)
+            d:picture(x,d.h*.46+1,37,42,"ui_arrow",d.dark,2,right and 0 or 180,.85)
+            d:picture(x,d.h*.46,28,32,"ui_arrow",{255,208,112},3,right and 0 or 180)
+            d:label(x,d.h*.46+30,d.number(math.floor(g.distance+.5),lang)..t(" মি"," m"),16,{255,253,246},"center","bold",5)
         end
     end
     -- What can be done here

@@ -134,6 +134,7 @@ def head(who, path, uv, tris, at, size, light):
     above = line(X, Y, Z, s.get("hairline", "man")) + .05 * noise((h, w), 26 * k, rng, 3)
     side = soft(np.abs(np.degrees(np.arctan2(np.abs(X), Z - .15))), 44, 62)  # short sides go over into the skin
     scalp = np.where(np.abs(X) < 1.2, soft(above, -.10 - .10 * side, .16 + .30 * side), 0) if s.get("cap") else 0 * X
+    if s.get("hairline") == "woman": scalp = scalp * soft(above, .0, .16) * (1 - .92 * np.exp(-(X / .030) ** 4) * (Z > -.35))  # a line of skin at the parting
     behind = soft(above, -.45, -.1)  # single hairs of the photographs below our hairline fade out
     even = blur(np.where(hairy[..., None] > .8, col, 0), 14 * k) / np.maximum(blur((hairy > .8).astype(np.float32), 14 * k), .02)[..., None]
     fill = (1 - hairy) * (1 - scalp) * (blur((hairy > .8).astype(np.float32), 14 * k) > .03)

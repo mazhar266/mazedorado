@@ -12,6 +12,9 @@ namespace {
 constexpr int kSamples = 64;  // of a cycle
 constexpr float kShortest = 0.35f, kLongest = 1.1f;  // steps, compared with the animation
 constexpr float kStart = 0.18f, kStop = 0.1f;  // metres per second
+constexpr float kFastest = 100.0f;
+// Somebody who turns round twice within a moment does not walk to and fro: he goes where he gets to.
+constexpr float kRestless = 1.4f, kDrift = 0.9f;  // seconds, until a hundredth of it is left
 
 float whole(float v) {  // the place in a cycle, from 0 to less than 1
     v -= std::floor(v);
@@ -118,7 +121,8 @@ const Measured& Measurements::of(const Clips& clips, int clip, const std::array<
                 ++n;
             if (n > best_length) best = k, best_length = n;
         }
-        const float begin = static_cast<float>(best) / kSamples, half = static_cast<float>(best_length) * 0.5f / kSamples;
+        const float begin = static_cast<float>(best) / kSamples,
+                    half = static_cast<float>(best_length) * 0.5f / kSamples;
         m.down[f] = whole(begin);
         m.middle[f] = whole(begin + half);
     }
@@ -144,6 +148,18 @@ void Walker::plan(const Locomotion& settings, const std::shared_ptr<const Clips>
         feet_ = {-1, -1};
         for (std::size_t f = 0; f < std::min<std::size_t>(2, settings.feet.size()); ++f)
             feet_[f] = find_node(*clips->model, name, "Locomotion", settings.feet[f]);
+        hinges_.clear();
+        Poses rest = rest_pose(*clips->model);
+        for (const int foot : feet_) {
+            Limb leg;
+            leg.tip = foot;
+            const auto above = [&](int n) {
+                return n < 0 ? -1 : clips->model->nodes[static_cast<std::size_t>(n)].parent;
+            };
+            leg.middle = above(leg.tip);
+            leg.top = above(leg.middle);
+            if (leg.ok()) hinges_.push_back(hinge_of(Rig(*clips->model, rest), leg));
+        }
         const auto find = [&](const std::string& animation) {
             const int clip = animation.empty() ? -1 : clips->find(animation);
             if (clip < 0 && !animation.empty())
@@ -257,14 +273,29 @@ void Walker::advance(const Input& in) {
     if (set_ >= sets_.size()) return;
     const Set& set = sets_[set_];
     const Quat turned = Quat::from_axis_angle(kUp, in.yaw);
-    const Vec3 world = flat(in.velocity);
+    const auto sane = [](float v) { return std::isfinite(v) ? std::clamp(v, -kFastest, kFastest) : 0.0f; };
+    Vec3 world{sane(in.velocity.x), 0.0f, sane(in.velocity.z)};
     if (!started_) {
         velocity_.set(world);
+        drift_.set(world);
+        busy_.set(length(world));
+        went_ = {};
+        restless_ = 0.0f;
+        to_and_fro_ = false;
         yaw_ = in.yaw;
         idle_time_ = in.first_moment;
         kind_ = Kind::Stand;
         still_ = 0.0f;
     }
+    drift_.step(world, kDrift, in.dt);
+    busy_.step(length(world), kDrift, in.dt);
+    restless_ *= rest_after(in.dt, kRestless);
+    if (length(world) > kStart) {
+        if (dot(world, went_) < 0.0f) restless_ = std::min(restless_ + 1.0f, 3.0f);
+        went_ = world;
+    }
+    to_and_fro_ = restless_ > (to_and_fro_ ? 0.5f : 1.5f);
+    if (to_and_fro_) world = length(drift_.value) > 0.4f * busy_.value ? drift_.value : Vec3{};
     velocity_.step(world, settings_.response, in.dt);
     const float yaw_step = wrap(in.yaw - yaw_);
     yaw_ = in.yaw;
@@ -336,20 +367,25 @@ void Walker::advance(const Input& in) {
         const float fast = speed / std::max(usual, 0.01f);
         // Who walks slowly makes shorter steps, not only slower ones. So does everybody uphill, downhill and on stairs.
         float stride = 1.0f;
-        if (in.any_stride) stride = std::clamp(std::sqrt(std::min(fast, 1.0f)) / (1.0f + 3.5f * in.gradient * in.gradient), kShortest, 1.0f);
-        const float rate = std::clamp(fast / stride, settings_.min_rate, std::max(settings_.max_rate, settings_.min_rate));
+        if (in.any_stride) {
+            const float length = std::clamp(settings_.step_length, kShortest, kLongest);
+            stride = std::clamp(length * std::sqrt(std::min(fast, 1.0f)) / (1.0f + 3.5f * in.gradient * in.gradient),
+                                kShortest, std::max(length, 1.0f));
+        }
+        const float rate =
+            std::clamp(fast / stride, settings_.min_rate, std::max(settings_.max_rate, settings_.min_rate));
         stride_ = in.any_stride ? std::clamp(fast / rate, kShortest, kLongest) : 1.0f;
         rate_ = rate / seconds;
         if (!find_phase_ || !started_) {
             const float last = phase_;
             phase_ = whole(phase_ + rate_ * in.dt);
             // Steps of the feet, at the moment in which they come down in the animation that counts most.
-            const auto most = static_cast<std::size_t>(std::max_element(weights_.begin(), weights_.end()) - weights_.begin());
+            const auto most =
+                static_cast<std::size_t>(std::max_element(weights_.begin(), weights_.end()) - weights_.begin());
             const Move& move = set.moves[most];
             for (int f = 0; f < 2; ++f) {
                 const float way = whole(phase_at(move, move.down[f]) - last);
-                if (way > 0.0f && way <= whole(phase_ - last))
-                    steps_.push_back({&clips_->at(move.clip).name, f == 0});
+                if (way > 0.0f && way <= whole(phase_ - last)) steps_.push_back({&clips_->at(move.clip).name, f == 0});
             }
         }
     }

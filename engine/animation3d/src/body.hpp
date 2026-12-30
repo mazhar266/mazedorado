@@ -35,9 +35,9 @@ struct Body {
 
     Poses rest, base_pose, previous, current;
     Poses animated;  // before the parts changed it
-    Poses steady;    // the same without additive layers, while there are some
+    Poses steady;  // the same without additive layers, while there are some
 
-    Vec3 last_position;       // for the speed of the entity
+    Vec3 last_position;  // for the speed of the entity
     bool first_step = false;  // the present one
 
     std::vector<Mat4> matrices;
@@ -76,7 +76,7 @@ struct Body {
     void find_overlaid(const std::string& node);
 
     // Any thread.
-    void step_pose();    // the pose of this step
+    void step_pose();  // the pose of this step
     void solve_parts();  // on the pose in `current`
     void calculate_matrices(float wanted_alpha);
     static Pose node_pose(const ModelData& model, const Poses& local, int node);  // relative to the model

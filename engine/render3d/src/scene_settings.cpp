@@ -54,7 +54,6 @@ RenderSettings3D RenderSettings3D::preset(Quality3D quality) {
         s.volumetric_fog = 0;
         s.volumetric_fog_distance = 50.0f;
         s.material_detail = 0;
-        s.texture_detail = 0.5f;
         s.wind_shadows = false;
         s.reflections = 0;
         s.contact_shadows = false;

@@ -296,7 +296,8 @@ int reset_graphics(Args& a) {
 // --- maze.water ---
 
 std::optional<WaterPlace> water_place(Args& a) {
-    if (!a.host.services.water_at) a.fail("works only in 3D projects, and project.json does not say \"dimension\": \"3d\"");
+    if (!a.host.services.water_at)
+        a.fail("works only in 3D projects, and project.json does not say \"dimension\": \"3d\"");
     return a.host.services.water_at(a.vec3(1, "x", "y", "z"));
 }
 int water_height(Args& a) {

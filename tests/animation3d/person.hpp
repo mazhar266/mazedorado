@@ -69,7 +69,7 @@ inline Quat axes(int i) {  // of a joint in the rest pose
 
 struct Moment {
     std::map<std::string, Quat> turned;  // from the rest pose, in the model
-    Vec3 pelvis;                         // moved
+    Vec3 pelvis;  // moved
 };
 
 class Writer : public GlbWriter {

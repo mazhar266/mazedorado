@@ -61,6 +61,8 @@ The scene builder uses fixed seeds and rewrites [the scene](scenes/shalukdia.jso
 
 Rifle and carbine are models of their own at the joint `weapon` of the person; both have a moving bolt.
 
+After a change to motions, `body.lua` or the ways of people, `python3 samples/1971/source/people_postures.py build/release/bin/maze_player ferry` plays the recorded run and lists every posture that no body has (the same for `retry` and `letter`).
+
 ## The ground
 
 [land.py](source/land.py) makes one picture of heights, about 14 cm for each pixel. The mesh, the mask of the material, the mesh for physics and the places of plants and houses all read it, so they fit together. The mask blends mud, wet clay, grass and leaves by height, so edges are ragged and never a straight line.

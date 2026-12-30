@@ -2,6 +2,7 @@
 // follow from the physics, and that none of them costs or changes anything while it is off.
 #include <algorithm>
 #include <cmath>
+#include <initializer_list>
 
 #include "demo_scene.hpp"
 
@@ -32,6 +33,22 @@ float mean(const Picture& p) {
     return static_cast<float>(sum / static_cast<double>(p.pixels.size()));
 }
 
+// Draws until the shadow maps are finished: how soon models are there depends on the worker threads. Then all worlds have
+// drawn the same number of pictures.
+void settle(std::initializer_list<World*> worlds) {
+    const auto draws_shadows = [](const World* w) {
+        return std::ranges::any_of(w->renderer->passes(),
+                                   [](const std::string& name) { return name.starts_with("shadows"); });
+    };
+    for (int calm = 0, i = 0; calm < 3 && i < 200; ++i) {
+        for (World* w : worlds)
+            w->draw();
+        calm = std::ranges::any_of(worlds, draws_shadows) ? 0 : calm + 1;
+    }
+    for (World* w : worlds)
+        w->renderer->reset_history();
+}
+
 }  // namespace
 
 TEST_CASE("effects that no scene asks for cost nothing and change nothing") {
@@ -49,8 +66,10 @@ TEST_CASE("effects that no scene asks for cost nothing and change nothing") {
             build_demo(*w);
             w->node_matrices = [&](Entity) { return std::span<const Mat4>(pose); };
             w->assets.wait_all();
-            w->draw(3);
         }
+        settle({&a, &b});
+        a.draw(3);
+        b.draw(3);
         CHECK(difference(a.finished(), b.finished()) == 0.0f);
         CHECK(a.renderer->passes() == b.renderer->passes());
         CHECK(a.renderer->stats().picture_memory == b.renderer->stats().picture_memory);
@@ -105,7 +124,8 @@ TEST_CASE("the lowest quality stays cheap when a scene asks for everything") {
     const std::vector<Mat4> pose = rod_pose(0.4f);
     world.node_matrices = [&](Entity) { return std::span<const Mat4>(pose); };
     world.assets.wait_all();
-    world.draw(4);  // the shadow maps are drawn in the first picture only
+    settle({&world});
+    world.draw(2);
     const std::vector<std::string> before = world.renderer->passes();
     CHECK(before == std::vector<std::string>{"depth", "light grid", "scene", "tone mapping", "smooth edges"});
     Environment& e = world.registry.get<Environment>(world.registry.view<Environment>().first());

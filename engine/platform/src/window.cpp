@@ -135,6 +135,11 @@ bool Window::poll_events(Input& input, const std::function<bool(const SDL_Event&
     return open;
 }
 
+bool Window::keep_alive() {
+    SDL_PumpEvents();
+    return !SDL_HasEvent(SDL_EVENT_QUIT) && !SDL_HasEvent(SDL_EVENT_WINDOW_CLOSE_REQUESTED);
+}
+
 Vec2 Window::size() const {
     int w = 0, h = 0;
     SDL_GetWindowSize(impl_->window, &w, &h);

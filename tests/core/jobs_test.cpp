@@ -132,3 +132,25 @@ TEST_CASE("main thread tasks run in pump_main") {
     jobs.pump_main();
     CHECK(runs == 110);
 }
+
+TEST_CASE("waiting for a limited time") {
+    JobSystem jobs(1);
+    std::atomic<bool> begun{false}, go_on{false};
+    const JobHandle slow = jobs.submit([&] {
+        begun = true;
+        while (!go_on)
+            std::this_thread::yield();
+    });
+    while (!begun)
+        std::this_thread::yield();
+    CHECK_FALSE(jobs.wait_for(slow, 0));
+    CHECK_FALSE(jobs.wait_for(slow, 0.001));
+    // It helps meanwhile, as wait() does: the only worker is busy.
+    const JobHandle other = jobs.submit([] {});
+    CHECK_FALSE(jobs.wait_for(slow, 0.2));
+    CHECK(other.done());
+    go_on = true;
+    CHECK(jobs.wait_for(slow, 60));
+    CHECK(jobs.wait_for(slow, 0));
+    CHECK(jobs.wait_for({}, 0));
+}

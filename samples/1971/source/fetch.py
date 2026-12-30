@@ -36,7 +36,6 @@ surfaces = {
     "rusty_corrugated_iron": ("1k", 512, 512, 256, "metal"),
     "weathered_planks": ("2k", 1024, 512, 256, "metal"),
     "distressed_painted_planks": ("1k", 512, 512, 256, "metal"),
-    "wood_peeling_paint_weathered": ("1k", 512, 512, 256, "metal"),
     "rusty_metal_04": ("1k", 512, 512, 256, "metal"),
     "rust_coarse_01": ("1k", 512, 512, 256, "metal"),
     "rocky_gravel": ("1k", 512, 512, 256, "metal"),
@@ -47,9 +46,8 @@ surfaces = {
 }
 # Scans of dark old surfaces, made lighter and less brown: (light, colourfulness, and how much of the stains stays)
 tones = {"worn_mossy_plasterwall": (1.7, .75, .5), "weathered_planks": (2.5, .7), "distressed_painted_planks": (1.3, 1), "worn_corrugated_iron": (1.35, 1),
-         "wood_peeling_paint_weathered": (2.2, 1, .8), "clay_plaster": (1.25, .72), "thatch_roof_angled": (1.55, 1), "rough_plaster_broken": (1.2, .85),
-         "bark_brown_02": (1.4, 1), "bark_willow": (1.3, .9), "palm_bark": (1.5, .8), "rusty_metal_04": (1.35, .9),
-         "Ground051": (1.35, .72), "Grass004": (1.3, .92), "brown_mud_leaves_01": (1.25, .9), "hessian_230": (1.2, 1), "rocky_gravel": (1.15, 1)}
+              "bark_brown_02": (1.4, 1), "bark_willow": (1.3, .9), "palm_bark": (1.5, .8), "rusty_metal_04": (1.35, .9),
+         "Ground051": (1.35, .72), "Grass004": (1.3, .92), "brown_mud_leaves_01": (1.25, .9), "hessian_230": (1.9, .6), "rocky_gravel": (1.15, 1)}
 # ambientCG, used as a surface: resolution, side of colour, normal and packed picture
 grounds = {"Ground051": ("2K", 2048, 1024, 1024), "Grass004": ("2K", 1024, 1024, 512)}
 # Models: side of their pictures in the game. source/scans.py makes the meshes.
@@ -178,6 +176,8 @@ def atlas(name, cache, known):
         grey = [np.asarray(picture(part(channel), small, True)) for channel in ("AmbientOcclusion", "Roughness", "Displacement")]
         low, high = np.percentile(grey[2], (1, 99))
         grey[2] = np.uint8(np.clip((grey[2].astype(float) - low) / max(high - low, 1) * 255, 0, 255))
+        if name == "Grass004":                                      # the scan is as smooth as plastic and would mirror the sky
+            grey[1] = np.uint8(255 - (255 - grey[1].astype(float)) * .22)
         files = [save(toned(picture(part("Color"), color), name), name.lower() + ".jpg"), save(picture(part("NormalGL"), normal), name.lower() + "_normal.jpg"),
                  save(Image.fromarray(np.dstack(grey)), name.lower() + "_packed.jpg")]
     print(name, flush=True)

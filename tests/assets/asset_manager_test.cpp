@@ -1,10 +1,13 @@
 #include <doctest/doctest.h>
 
+#include <algorithm>
 #include <atomic>
 #include <chrono>
 #include <filesystem>
+#include <format>
 #include <stdexcept>
 #include <thread>
+#include <utility>
 
 #include "../support/temp_dir.hpp"
 #include "maze/assets/asset_manager.hpp"
@@ -337,4 +340,51 @@ TEST_CASE("destroying the manager waits for its jobs") {
         assets.load<TextFile>(AssetId("a"));
     }
     CHECK(done);
+}
+
+TEST_CASE_FIXTURE(Fixture, "something else happens while all assets load") {
+    std::vector<std::pair<std::size_t, std::size_t>> calls;
+    const auto note = [&](std::size_t finished, std::size_t left) {
+        calls.emplace_back(finished, left);
+        return true;
+    };
+    CHECK(assets.wait_all(note));  // nothing to do
+    CHECK(calls.empty());
+    const auto pair = assets.load<Pair>(AssetId("pair"));  // asks for text/a
+    const auto b = assets.load<TextFile>(AssetId("text/b"));
+    CHECK(assets.wait_all(note));
+    CHECK(pair->child->text == "alpha");
+    CHECK(b->text == "beta");
+    REQUIRE_FALSE(calls.empty());
+    CHECK(calls.back() == std::pair<std::size_t, std::size_t>{3, 0});
+    CHECK(std::ranges::count(calls, std::pair<std::size_t, std::size_t>{1, 2}) >= 1);  // the third is known now
+    CHECK(std::ranges::is_sorted(calls, {}, &std::pair<std::size_t, std::size_t>::first));
+    CHECK(assets.wait_all({}));
+}
+
+TEST_CASE("who stops waiting for the assets does not wait for those that have not begun") {
+    TempDir dir;
+    std::string entries;
+    for (int i = 0; i < 40; ++i) {
+        dir.write(std::to_string(i), "x");
+        entries += (i ? "," : "") + std::format(R"({{"id": "a{0}", "type": "text", "path": "{0}"}})", i);
+    }
+    dir.write("assets.json", R"({"version": 1, "assets": [)" + entries + "]}");
+    JobSystem jobs(1);
+    EventBus events;
+    std::atomic<int> begun{0};
+    {
+        AssetManager assets(jobs, events);
+        assets.register_type<TextFile>("text", [&](const AssetSource&) -> Result<AssetFinish<TextFile>> {
+            ++begun;
+            std::this_thread::sleep_for(std::chrono::milliseconds(5));
+            return Error{"never used"};
+        });
+        REQUIRE(assets.open_manifest(dir.path(), "assets.json").ok());
+        for (int i = 0; i < 40; ++i)
+            assets.preload(AssetId("a" + std::to_string(i)));
+        CHECK_FALSE(assets.wait_all([](std::size_t, std::size_t) { return false; }));
+        CHECK(assets.pending() >= 39);
+    }
+    CHECK(begun < 30);
 }

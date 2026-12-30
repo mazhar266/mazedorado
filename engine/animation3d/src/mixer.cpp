@@ -13,9 +13,7 @@ namespace {
 constexpr std::size_t kMaxSources = 4;
 constexpr float kMaxPasses = 100.0f;  // in one step; further ones give no events
 
-float duration(const Clips& clips, int animation) {
-    return animation < 0 ? 0.0f : clips.at(animation).duration;
-}
+float duration(const Clips& clips, int animation) { return animation < 0 ? 0.0f : clips.at(animation).duration; }
 
 // The time of a source counts in this length: that of the first animation, or of the longest if the first is a single
 // pose.
@@ -289,7 +287,6 @@ bool Layer::advance(const Clips& clips, const Wanted& wanted, bool playing, floa
     return ended;
 }
 
-
 float Layer::seconds_left(const Clips& clips) const {
     const Source& last = sources.back();
     if (last.loop || last.animations.empty()) return std::numeric_limits<float>::infinity();
@@ -377,7 +374,9 @@ void Clips::sample(int i, float time, std::span<Pose> pose) const {
         Pose& to = pose[static_cast<std::size_t>(joint.node)];
         sample_channel(channel, time, one);
         switch (channel.path) {
-        case ChannelPath::Rotation: to.rotation = joint.turns ? normalize(joint.turn * one.rotation) : one.rotation; break;
+        case ChannelPath::Rotation:
+            to.rotation = joint.turns ? normalize(joint.turn * one.rotation) : one.rotation;
+            break;
         case ChannelPath::Position: to.position = (one.position - joint.from) * library.size + joint.to; break;
         case ChannelPath::Scale: to.scale = one.scale; break;
         }
@@ -396,11 +395,23 @@ Quat large(Vec3 v) {
     return {v.x, v.y, v.z, std::sqrt(1.0f - std::min(n, 0.999f))};
 }
 
+constexpr float kHurry = 0.2f;  // so much more for each change that interrupts another one
+constexpr float kPull = 4.0f;  // at most, for the time of one change
+// The old speed carries a joint on by almost a quarter of these. A faster one is slowed down in a shorter time, so that
+// it goes no further, and still without a jump of the speed.
+constexpr float kFastTurn = 0.6f;  // as in Rest: up to 16 degrees
+constexpr float kFastWay = 0.4f;  // metres
+
 }  // namespace
 
 void Inertia::step(Poses& pose, bool cut, const Poses* soon, float seconds, float dt) {
     if (last_.size() != pose.size()) clear();
     if (cut && known_ > 0 && dt > 0.0f && seconds > 0.0f) {
+        // Every change begins with the speed of the old movement. If changes interrupt each other all the time, that
+        // speed never gets smaller, and the body is carried away. So the more of them there are, the more what is left
+        // is pulled to the new pose, as by a spring without swinging. A single change is not touched.
+        hurry_ = active_ ? std::min((hurry_ + kHurry) * (1.0f - time_), 1.0f) : 0.0f;
+        const float pull = kPull * hurry_ / seconds * dt, left = decay(pull);
         rest_.resize(pose.size());
         seconds_ = seconds;
         time_ = 0.0f;
@@ -417,6 +428,18 @@ void Inertia::step(Poses& pose, bool cut, const Poses* soon, float seconds, floa
             rest.turn_speed = (small(turned) - small(turns)) * (seconds / dt);
             rest.way = last.position + went - pose[i].position;
             rest.way_speed = (went - goes) * (seconds / dt);
+            if (pull > 0.0f) {
+                const auto pulled = [&](Vec3& off, Vec3& speed) {
+                    const Vec3 fast = speed * (dt / seconds);  // in one step
+                    const Vec3 push = fast + (off - fast) * pull;
+                    off = (off + (off - fast) * pull) * left;
+                    speed = (fast - push * pull) * left * (seconds / dt);
+                };
+                pulled(rest.turn, rest.turn_speed);
+                pulled(rest.way, rest.way_speed);
+            }
+            rest.turn_sooner = std::max(length(rest.turn_speed) / kFastTurn, 1.0f);
+            rest.way_sooner = std::max(length(rest.way_speed) / kFastWay, 1.0f);
         }
     } else if (active_) {
         time_ += dt / seconds_;
@@ -425,13 +448,17 @@ void Inertia::step(Poses& pose, bool cut, const Poses* soon, float seconds, floa
     if (active_) {
         // The curves with the smallest jerk: from 1 to 0 without speed at both ends, and from 0 to 0 with speed 1 at the
         // start. Both end without acceleration.
-        const float t = time_, t3 = t * t * t;
-        const float way = 1.0f + t3 * (-10.0f + t * (15.0f - 6.0f * t));
-        const float speed = t + t3 * (-6.0f + t * (8.0f - 3.0f * t));
+        const float t = time_;
+        const float way = 1.0f + t * t * t * (-10.0f + t * (15.0f - 6.0f * t));
+        const auto speed = [t](float sooner) {
+            const float u = t * sooner;
+            return u < 1.0f ? (u + u * u * u * (-6.0f + u * (8.0f - 3.0f * u))) / sooner : 0.0f;
+        };
         for (std::size_t i = 0; i < pose.size(); ++i) {
             const Rest& rest = rest_[i];
-            pose[i].rotation = normalize(large(rest.turn * way + rest.turn_speed * speed) * pose[i].rotation);
-            pose[i].position = pose[i].position + rest.way * way + rest.way_speed * speed;
+            pose[i].rotation =
+                normalize(large(rest.turn * way + rest.turn_speed * speed(rest.turn_sooner)) * pose[i].rotation);
+            pose[i].position = pose[i].position + rest.way * way + rest.way_speed * speed(rest.way_sooner);
         }
     }
     std::swap(before_, last_);

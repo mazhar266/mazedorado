@@ -267,8 +267,8 @@ ImageData small_picture(const ImageData& image, int size) {
         return result;
     }
     // Each pixel is one of the picture.
-    const float step = std::max(1.0f, static_cast<float>(std::max(image.width, image.height)) /
-                                          static_cast<float>(std::max(size, 1)));
+    const float step =
+        std::max(1.0f, static_cast<float>(std::max(image.width, image.height)) / static_cast<float>(std::max(size, 1)));
     result.width = std::max(1, static_cast<int>(static_cast<float>(image.width) / step));
     result.height = std::max(1, static_cast<int>(static_cast<float>(image.height) / step));
     const std::size_t bytes = image.is_float ? 16 : 4;

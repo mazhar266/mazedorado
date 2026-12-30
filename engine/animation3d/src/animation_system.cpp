@@ -221,8 +221,7 @@ struct AnimationSystem3D::Impl {
             if (e == self) return goal;
             const NodeAttachment* held = registry.try_get<NodeAttachment>(e);
             if (held && registry.parent(e) == self && (goal.node = body.model->find_node(held->node)) >= 0) {
-                goal.local =
-                    combine(Pose{held->position, Quat::from_euler(held->rotation), held->scale}, goal.local);
+                goal.local = combine(Pose{held->position, Quat::from_euler(held->rotation), held->scale}, goal.local);
                 return goal;
             }
             if (const Transform* t = registry.try_get<Transform>(e)) goal.local = combine(to_pose(*t), goal.local);
@@ -413,7 +412,8 @@ void AnimationSystem3D::step(float dt) {
             if (body.has_parts()) {
                 body.animated = body.current;
                 body.each_part([](auto& part) { part.remember(); });
-                if (body.face) body.face->think(body.dt, body.voice, body.look && body.look->shifted(), body.detail.face);
+                if (body.face)
+                    body.face->think(body.dt, body.voice, body.look && body.look->shifted(), body.detail.face);
                 body.solve_parts();
             }
             // Before its first step it was in the rest pose: it must not come out of that.

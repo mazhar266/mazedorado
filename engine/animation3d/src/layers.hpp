@@ -30,8 +30,8 @@ private:
         Layer layer;
         std::vector<MaskEntry> entries;
         std::vector<float> mask;  // by node
-        std::string reference;    // name of the animation that `ground` comes from
-        Poses ground;             // additive: what the movement counts from
+        std::string reference;  // name of the animation that `ground` comes from
+        Poses ground;  // additive: what the movement counts from
         float presence = 0.0f, weight = 0.0f, time = 0.0f, fade = 0.2f;
         bool additive = false, model_space = false;
         float shown() const { return smooth(presence) * weight; }

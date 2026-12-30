@@ -24,9 +24,10 @@ Color pixel(const std::vector<std::byte>& level, std::size_t index) {
     return c;
 }
 
-ImageData photo(int size, ImageUsage usage) {
+// `length` of the waves in it. In steep ones four colours of a block are far apart, and compression loses more.
+ImageData photo(int size, ImageUsage usage, float length = 1) {
     return make_image(size, size, usage, [=](int x, int y) {
-        const auto wave = [](int v, float f) { return std::sin(static_cast<float>(v) * f) * 0.5f + 0.5f; };
+        const auto wave = [=](int v, float f) { return std::sin(static_cast<float>(v) * f / length) * 0.5f + 0.5f; };
         if (usage == ImageUsage::Normal) {
             const Vec3 n = normalize(Vec3{wave(x, 0.1f) - 0.5f, wave(y, 0.13f) - 0.5f, 1.0f});
             const auto byte = [](float v) { return static_cast<std::uint8_t>(v * 127.5f + 127.5f); };
@@ -247,7 +248,7 @@ TEST_CASE("a small copy of a picture") {
     };
     for (const ImageUsage usage : {ImageUsage::Color, ImageUsage::Normal, ImageUsage::Data}) {
         CAPTURE(static_cast<int>(usage));
-        ImageData image = photo(512, usage);
+        ImageData image = photo(512, usage, 4);  // so that the level of 128 looks like photo(128)
         const ImageData plain = small_picture(image, 128);
         CHECK(plain.width == 128);
         CHECK(plain.usage == usage);
@@ -255,7 +256,7 @@ TEST_CASE("a small copy of a picture") {
         const ImageData mean = small_picture(image, 128);
         close(plain, mean, 8);
         image.prepared = std::make_shared<const PreparedImage>(compress(make_levels(image), usage));
-        close(mean, small_picture(image, 128), 8);
+        close(mean, small_picture(image, 128), 3);
         // What stays after the upload is enough.
         const auto rest = scene::small_levels(*image.prepared);
         CHECK(rest->levels[0].empty());
@@ -263,7 +264,7 @@ TEST_CASE("a small copy of a picture") {
         CHECK(rest->levels.size() == image.prepared->levels.size());
         image.prepared = rest;
         image.pixels = {};
-        close(mean, small_picture(image, 128), 8);
+        close(mean, small_picture(image, 128), 3);
         CHECK(small_picture(image, 100).width == 64);
     }
     ImageData light;
@@ -306,7 +307,7 @@ TEST_CASE("a loaded picture is on the card, once for all renderers, and not in m
     world.shape(MeshShape::Box, {}, {2, 2, 2}, "m");
     world.look({0, 0, 3}, {});
     world.assets.load_now<ImageData>(AssetId("a"));
-    world.assets.load_now<MaterialData>(AssetId("m"));
+    const auto material = world.assets.load_now<MaterialData>(AssetId("m"));  // as a scene holds it
     const auto held = [&](const char* id) {
         const auto image = world.assets.load<ImageData>(AssetId(id));
         std::size_t bytes = image->pixels.capacity();
@@ -333,6 +334,18 @@ TEST_CASE("a loaded picture is on the card, once for all renderers, and not in m
         CHECK(difference(first, world.lit()) == 0);
         CHECK(world.renderer->stats().texture_memory == kLevels);
         std::swap(world.renderer, const_cast<std::unique_ptr<SceneRenderer3D>&>(other.value()));
+    }
+
+    // The same when the only renderer is replaced: the loaders keep the store alive.
+    {
+        world.renderer.reset();
+        auto next = SceneRenderer3D::create(*d, world.assets, world.jobs, {}, plain_settings());
+        REQUIRE(next.ok());
+        world.renderer = std::move(next).value();
+        world.renderer->keep_lit_picture(true);
+        world.draw();
+        CHECK(difference(first, world.lit()) == 0);
+        CHECK(world.renderer->stats().texture_memory == kLevels);
     }
 
     // A picture that is loaded but not drawn takes no main memory either.

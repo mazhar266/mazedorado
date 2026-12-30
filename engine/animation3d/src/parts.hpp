@@ -31,6 +31,7 @@ public:
     // `stride`: how long the steps are, compared with the animation.
     void solve(const Rig& rig, const Place& place, bool on_ground, float stride);
     float gradient() const { return now_.gradient.value; }  // of the way, metres up for each metre
+    const std::vector<Hinge>& hinges() const { return hinges_; }  // the knees
     void remember() { before_ = now_; }                     // before solve
     void go_back() { now_ = before_; }   // to solve the same step once more
 
@@ -75,6 +76,7 @@ private:
         bool started = false, was_active = false;
     };
     FootIK settings_;
+    std::vector<Hinge> hinges_;
     std::vector<Leg> legs_;
     int pelvis_ = -1;
     Memory now_, before_;

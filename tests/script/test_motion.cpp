@@ -122,7 +122,8 @@ TEST_CASE_FIXTURE(Hero, "motion in Lua: layers") {
     step3(40);
     CHECK(rotate(animations->node_world_pose(find_by_name(registry, "hero"), "spine_02")->rotation *
                      conjugate(person::axes(person::joint("spine_02"))),
-                 {0, 1, 0}).z < -0.3f);
+                 {0, 1, 0})
+              .z < -0.3f);
     lua(R"(
         local e = maze.state.e
         e:set_layer_weight("recoil", 0.5)
@@ -160,7 +161,8 @@ TEST_CASE_FIXTURE(Hero, "motion in Lua: hands") {
     CHECK(length(at("hand_l") - at("head")) == doctest::Approx(0.2f).epsilon(0.01));
     CHECK(part<HandIK>().hands.size() == 2);
     fails("maze.state.e:hold('paw', {})", "the model of entity \"hero\" has no node \"paw\"");
-    fails("maze.state.e:hold('hand_l', { world = true, node = 'head' })", "options.world does not go with target and node");
+    fails("maze.state.e:hold('hand_l', { world = true, node = 'head' })",
+          "options.world does not go with target and node");
     fails("maze.state.cup:hold('hand_l', {})", "entity \"cup\" has no Animator");
     lua("maze.state.cup:let_go('hand_l')");  // nothing to do
 }
@@ -215,7 +217,8 @@ TEST_CASE_FIXTURE(Hero, "motion in Lua: faces") {
     const auto jaw = animations->node_world_pose(find_by_name(registry, "hero"), "jaw")->rotation;
     CHECK(std::abs(dot(jaw * conjugate(person::axes(person::joint("jaw"))), Quat::from_euler({-20, 0, 0}))) > 0.9999f);
     lua("maze.state.e:speak() assert(maze.audio.level(5) == 0)");
-    fails("maze.state.e:set_expression('smile', 1)", "the face of entity \"hero\" has no shape \"smile\", it has: open");
+    fails("maze.state.e:set_expression('smile', 1)",
+          "the face of entity \"hero\" has no shape \"smile\", it has: open");
     fails("maze.state.e:set_expression('open', 2)", "weight must be from 0 to 1");
     fails("maze.state.e:speak('hello')", "a voice from maze.audio.play");
     fails("maze.audio.level('hello')", "a voice from maze.audio.play");

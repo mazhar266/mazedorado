@@ -87,11 +87,6 @@
       "path": "scripts/weather.lua"
     },
     {
-      "id": "models/amina",
-      "type": "model",
-      "path": "models/amina.glb"
-    },
-    {
       "id": "models/bags",
       "type": "model",
       "path": "models/bags.glb"
@@ -281,11 +276,6 @@
       "path": "models/brass_pot.glb"
     },
     {
-      "id": "models/carbine",
-      "type": "model",
-      "path": "models/carbine.glb"
-    },
-    {
       "id": "models/cart",
       "type": "model",
       "path": "models/cart.glb"
@@ -408,11 +398,6 @@
       "path": "models/egret_right.glb"
     },
     {
-      "id": "models/farmer",
-      "type": "model",
-      "path": "models/farmer.glb"
-    },
-    {
       "id": "models/fence",
       "type": "model",
       "path": "models/fence.glb"
@@ -426,11 +411,6 @@
       "id": "models/ghat",
       "type": "model",
       "path": "models/ghat.glb"
-    },
-    {
-      "id": "models/hasan",
-      "type": "model",
-      "path": "models/hasan.glb"
     },
     {
       "id": "models/haystack",
@@ -570,11 +550,6 @@
       "path": "models/market.glb"
     },
     {
-      "id": "models/medic",
-      "type": "model",
-      "path": "models/medic.glb"
-    },
-    {
       "id": "models/medicine",
       "type": "model",
       "path": "models/medicine.glb"
@@ -588,11 +563,6 @@
       "id": "models/nets",
       "type": "model",
       "path": "models/nets.glb"
-    },
-    {
-      "id": "models/patrol",
-      "type": "model",
-      "path": "models/patrol.glb"
     },
     {
       "id": "models/people_amina",
@@ -695,14 +665,9 @@
       "path": "models/people_weaver.glb"
     },
     {
-      "id": "models/porter",
+      "id": "models/pumpkins",
       "type": "model",
-      "path": "models/porter.glb"
-    },
-    {
-      "id": "models/rafiq",
-      "type": "model",
-      "path": "models/rafiq.glb"
+      "path": "models/pumpkins.glb"
     },
     {
       "id": "models/raintree",
@@ -1301,6 +1266,16 @@
       "path": "models/stall.glb"
     },
     {
+      "id": "models/stall_cloth",
+      "type": "model",
+      "path": "models/stall_cloth.glb"
+    },
+    {
+      "id": "models/stall_spice",
+      "type": "model",
+      "path": "models/stall_spice.glb"
+    },
+    {
       "id": "models/station",
       "type": "model",
       "path": "models/station.glb"
@@ -1329,11 +1304,6 @@
       "id": "models/tubewell",
       "type": "model",
       "path": "models/tubewell.glb"
-    },
-    {
-      "id": "models/weaver",
-      "type": "model",
-      "path": "models/weaver.glb"
     },
     {
       "id": "models/wreck",
@@ -1871,11 +1841,6 @@
       "path": "materials/scan_weed.json"
     },
     {
-      "id": "materials/scarf",
-      "type": "material",
-      "path": "materials/scarf.json"
-    },
-    {
       "id": "materials/school",
       "type": "material",
       "path": "materials/school.json"
@@ -1971,9 +1936,9 @@
       "path": "materials/twig_mango.json"
     },
     {
-      "id": "materials/weave",
+      "id": "materials/weave_dry",
       "type": "material",
-      "path": "materials/weave.json"
+      "path": "materials/weave_dry.json"
     },
     {
       "id": "materials/wood",
@@ -2238,11 +2203,6 @@
       "options": {
         "usage": "normal"
       }
-    },
-    {
-      "id": "images/gamcha",
-      "type": "image",
-      "path": "images/gamcha.jpg"
     },
     {
       "id": "images/grain",
@@ -3956,27 +3916,6 @@
       "id": "images/weave",
       "type": "image",
       "path": "images/weave.jpg"
-    },
-    {
-      "id": "images/wood_peeling_paint_weathered",
-      "type": "image",
-      "path": "images/wood_peeling_paint_weathered.jpg"
-    },
-    {
-      "id": "images/wood_peeling_paint_weathered_normal",
-      "type": "image",
-      "path": "images/wood_peeling_paint_weathered_normal.jpg",
-      "options": {
-        "usage": "normal"
-      }
-    },
-    {
-      "id": "images/wood_peeling_paint_weathered_packed",
-      "type": "image",
-      "path": "images/wood_peeling_paint_weathered_packed.jpg",
-      "options": {
-        "usage": "data"
-      }
     },
     {
       "id": "images/worn_corrugated_iron",

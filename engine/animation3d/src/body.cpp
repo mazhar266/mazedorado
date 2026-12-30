@@ -75,6 +75,14 @@ void Body::step_pose() {
         inertia.step(current, cut, cut ? &soon : nullptr, inertia_seconds, dt);
         cut = false;
     }
+    if ((walker && walker->changing()) || (inertial && inertia.active())) {
+        // What is left of several changes adds up, and could bend a knee to the wrong side.
+        const std::vector<Hinge>* knees = feet && !feet->hinges().empty() ? &feet->hinges() : nullptr;
+        if (!knees && walker) knees = &walker->hinges();
+        if (knees)
+            for (const Hinge& knee : *knees)
+                keep_side(Rig(*model, current), knee);
+    }
     if (added) {
         steady = current;
         layers->add(*clips, current);

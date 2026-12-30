@@ -275,7 +275,7 @@ def gamcha(person, below, shade, style="wrapped", width=.68, rows=84, cols=50, s
         lower = Surface(q_[:first].reshape(-1, 3), triangles(grid_faces(first, cols)))
         if (normals(lower.p, lower.tris).reshape(first, cols, 3) * out[:first, None]).sum() < 0: lower = Surface(lower.p, lower.tris[:, ::-1])
         last = slice(first + 6, rows)
-        q_[last] = push_out(q_[last].reshape(-1, 3), lower, .004, .05, 3).reshape(-1, cols, 3)
+        q_[last] = push_out(q_[last].reshape(-1, 3), lower, .008, .06, 3).reshape(-1, cols, 3)
     move = smooth((q_ - p).reshape(-1, 3), triangles(g_), 2, .5).reshape(p.shape)
     p = p + move
     p = smooth(p.reshape(-1, 3), triangles(g_), 2, .4, np.repeat((np.arange(rows) < 3) | (np.arange(rows) > rows - 4), cols) * 1.)
@@ -492,7 +492,7 @@ def dress(person, garments, path, name, size, shadow):
         t = paint.value(corner.uv[:, 1].astype(np.float32)) > .5
         nn = np.where(t[:, None], np.stack([nn[:, 1], -nn[:, 0], nn[:, 2]], 1), nn)
         colour[paint.at], bump[paint.at], rough[paint.at], full[paint.at] = c, nn, r, True
-        occ[paint.at] = paint.value(light[q.at].astype(np.float32))
+        occ[paint.at] = .22 + .78 * paint.value(light[q.at].astype(np.float32))  # thin cloth is never black inside
         at += len(g.uv)
     from people_mesh import spread
     f = full.reshape(size, size)
@@ -726,6 +726,10 @@ def fitted(person, choose, shade, offset=.004, steps=10, scale=1., loosen=0.):
     if loosen: q = q + normals(q, t) * loosen * (1 - rim)[:, None]
     g.p = push_out(q, person.body, offset, .06, 3)
     g.w = smooth(g.w, t, 2, .4)
+    e = np.nonzero(rim)[0]  # the hem lies on the skin, so that nobody looks in
+    _, _, place, n, _ = person.body.find(g.p[e])
+    g.p[e] = place + n * .0035
+    g.p = push_out(smooth(g.p, t, 2, .5, rim), person.body, .0035, .06, 2)
     inner = rim.copy()
     for _ in range(3): np.maximum.at(inner, t.ravel(), np.repeat(inner[t].max(1), 3))
     g.under = used[inner == 0]  # points of the body that nobody sees

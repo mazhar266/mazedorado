@@ -11,6 +11,7 @@
   "mask_image": "images/land_mask",
   "puddles": 1,
   "height_scale": 0.03,
+  "porosity": 0.4,
   "layer_sharpness": 0.75,
   "layer_variation": 0.6,
   "layers": [
@@ -23,9 +24,9 @@
         94.28571428571429
       ],
       "color": [
-        236,
-        222,
-        200
+        255,
+        240,
+        216
       ],
       "roughness": 1.0,
       "normal_scale": 0.8
@@ -39,9 +40,9 @@
         110.0
       ],
       "color": [
-        222,
-        208,
-        186
+        246,
+        230,
+        206
       ],
       "roughness": 1.0,
       "normal_scale": 1.0
@@ -71,9 +72,9 @@
         119.99999999999999
       ],
       "color": [
-        206,
-        202,
-        176
+        255,
+        250,
+        226
       ],
       "roughness": 1.0,
       "normal_scale": 1.0

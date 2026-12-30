@@ -37,14 +37,14 @@ The map, the route, the positions of buildings and people and the rules are thos
 
 ### Light tells the story
 
-Each beat asks for its own sky ([weather.lua](scripts/weather.lua)). The change takes about a quarter of a minute, so nobody sees a switch. The sun turns only at a cut.
+Each beat asks for its own sky ([weather.lua](scripts/weather.lua)). It only grows darker until the bridge and lighter from there on. Half of each change takes twelve seconds, so nobody sees a switch. The sun turns only at a cut.
 
 | Beats | Air |
 |---|---|
 | Arrival, the register | Broken clouds, light rain, sun that comes and goes |
 | Rice fields | Grey, steady rain |
-| The first family walks home | A short opening in the clouds |
-| Pond, clinic | Grey again |
+| The first family walks home | The clouds close |
+| Pond, clinic | Grey, the rain grows |
 | Market road, rail bridge | The heaviest rain, dark clouds, far lightning; lamps stand out |
 | The way back | Rain grows weaker |
 | The last ferry, departure | Low warm sun, clear air over the river, lamps and fireflies |

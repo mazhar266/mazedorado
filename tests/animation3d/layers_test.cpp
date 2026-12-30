@@ -23,11 +23,13 @@ struct Layered : People {
         });
         // Begins turned by 10 degrees and goes to 30: the movement is 20.
         w.animation("kick", 0.5f, [=](float t) { return lean(-10 - 40 * t); });
-        w.animation("nod", 1, [](float t) {
-            Moment m;
-            m.turned["head"] = Quat::from_euler({20 * std::sin(t * 2 * kPi), 0, 0});
-            return m;
-        }, {"head"});
+        w.animation("nod", 1,
+                    [](float t) {
+                        Moment m;
+                        m.turned["head"] = Quat::from_euler({20 * std::sin(t * 2 * kPi), 0, 0});
+                        return m;
+                    },
+                    {"head"});
         write(w, "other.glb");
         load("models/other");
         shown = AssetId("models/other");

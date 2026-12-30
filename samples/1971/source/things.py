@@ -19,13 +19,14 @@ def basket(m, x, y, z, r=.24, h=.14, shade=(255, 250, 236), flat=False):
 
 
 def goods(m, x, y, z, r, kind):
-    """Gourds, green bananas, aubergines, onions, limes: heaps of simple bodies."""
-    forms = [((196, 130, 60), (.075, .055, .075), 9), ((116, 142, 62), (.028, .03, .1), 14), ((74, 46, 78), (.038, .038, .085), 12),
-             ((168, 96, 74), (.034, .032, .034), 24), ((128, 156, 70), (.03, .03, .032), 26)]
-    colour, size, count = forms[kind % 5]
+    """Heaps of what the fields give in the rains: gourds, bananas, aubergines, onions, limes, chillies, potatoes, pumpkins."""
+    forms = [((214, 128, 44), (.075, .055, .075), 9), ((138, 164, 58), (.028, .03, .1), 14), ((92, 48, 104), (.038, .038, .085), 13),
+             ((196, 88, 82), (.034, .032, .034), 26), ((158, 186, 62), (.03, .03, .032), 28), ((206, 44, 30), (.009, .009, .038), 60),
+             ((190, 150, 96), (.04, .034, .046), 20), ((176, 200, 132), (.05, .05, .14), 8)]
+    colour, size, count = forms[kind % len(forms)]
     for i in range(count):
         a, d = i * 2.4, r * math.sqrt((i % 12) / 12)
-        ball(1, 1, material="paint", smooth_angle=100, color=np.clip(np.array(colour) * m.rng.uniform(.72, 1.14), 0, 255), mesh=m.pile if hasattr(m, "pile") else m,
+        ball(1, 1, material="paint", smooth_angle=100, color=np.clip(np.array(colour) * m.rng.uniform(.78, 1.16), 0, 255), mesh=m.pile if hasattr(m, "pile") else m,
              at=(x + math.cos(a) * d, y + size[1] * (1 + 1.5 * (i // 12)), z + math.sin(a) * d), scale=np.array(size) * m.rng.uniform(.85, 1.15))
 
 
@@ -51,62 +52,180 @@ def sack(m, x, y, z, seed=0, open_=False, turn=None, lie=False, size=1.):
     m.merge(k, (x, y + (.2 if lie else 0), z), (90 if lie else rng.uniform(-3, 3), rng.uniform(0, 360) if turn is None else turn, 0), size)
 
 
-def stall():
-    """A stand of the bazaar: bamboo, a crooked roof of iron, baskets, a pair of scales, bananas on a string."""
-    m = Build(101)
+COTTON = [(176, 44, 40), (58, 84, 132), (214, 170, 70), (62, 118, 84), (226, 220, 204), (128, 52, 96), (196, 104, 48), (92, 128, 150)]
+
+
+def stand(m, seed, rust=.4):
+    """The stand itself: bamboo, a crooked roof of iron, a table of split bamboo."""
     for x in (-2, 2):
         m.round((x, -.2, -1.12), (x, 2.3, -1.12), .05)
         m.round((x, -.2, 1.12), (x, 2.68, 1.12), .05)
         m.round((x, 2.27, -1.3), (x, 2.7, 1.45), .04, bend=.004)
     m.round((-2.3, 2.7, 1.2), (2.3, 2.66, 1.2), .045, bend=.006)
     m.round((-2.3, 2.32, -1.15), (2.3, 2.3, -1.15), .045, bend=.006)
-    sheets(m, -2.35, 2.35, (2.27, -1.55), (2.8, 1.6), 7, .4, sunk=.02)
-    for i in range(16):                                             # the table: split bamboo on rails
+    sheets(m, -2.35, 2.35, (2.27, -1.55), (2.8, 1.6), seed, rust, sunk=.02)
+    for i in range(16):
         m.bar((4.0, .022, .07), (0, .83 + .002 * (i % 2), -.58 + i * .078), mat="pole", shade=(236, 222, 196), jitter=.006)
     for z in (-.6, 0, .6):
         m.round((-2.02, .79, z), (2.02, .79, z), .032, bend=.003)
     for x in (-1.9, 0, 1.9):
         for z in (-.55, .55):
             m.round((x, -.15, z), (x, .8, z), .04)
+
+
+def scales(m, x, z):
+    for s in (-1, 1):
+        m.round((x + s * .21, 2.02, z), (x + s * .21, 1.63, z), .003, "iron", sides=4, pieces=2, bend=0)
+        lathe([(0, 0), (.1, .012), (.13, .04), (.125, .04), (.09, .016)], 12, (x + s * .21, 1.6, z), material="brass", mesh=m)
+    m.round((x - .24, 2.03, z), (x + .24, 2.03, z), .011, "wood", sides=5, pieces=2, bend=0)
+    m.round((x, 2.03, z), (x, 2.66, z + .3), .004, "iron", sides=4, pieces=2, bend=0)
+
+
+def bananas(m, x, y, z, green=1.):
+    for i in range(30):
+        a, h = i * 2.4, i // 6 * .085
+        q = [(x + math.cos(a) * (.045 + .07 * t), y + h + .1 * t * t, z + math.sin(a) * (.045 + .07 * t)) for t in np.linspace(0, 1, 4)]
+        tube(m, "paint", q, [.012, .021, .02, .006], 5, np.clip(np.array([222 - 60 * green, 182, 66]) * m.rng.uniform(.8, 1.12), 0, 255))
+    m.round((x, y - .05, z), (x, 2.66, z + .23), .014, "straw", sides=5)
+
+
+def cloth(m, x, y, z, wide, long, colour, stripe=None, check=False):
+    """A length of cotton over a pole, with a border: hangs in folds in front and a little behind."""
+    u, v = np.meshgrid(np.linspace(0, 1, 13), np.linspace(-.35, 1, 16))
+    fold = .028 * np.sin(u * 15 + x * 7) * np.clip(np.abs(v), .15, 1)
+    p = np.stack([x + (u - .5) * wide * (1 - .06 * np.abs(v)), y - np.abs(v) * long, z + np.where(v > 0, .03, -.03) + fold], -1)
+    c = np.zeros((*u.shape, 3)) + np.asarray(colour, float)
+    if stripe is not None:
+        c[(u < .1) | (u > .9)] = stripe
+    if check:
+        c *= np.where((np.arange(13) % 3 == 0)[None, :, None] | (np.arange(16) % 3 == 0)[:, None, None], .62, 1.)
+    for flip in (False, True):
+        m.grid("cloth_line", p, np.stack([u * wide, v * long], -1), c, flip=flip)
+
+
+def stall():
+    """Three stands of the bazaar: vegetables and fruit; cloth; spices, pots and things of the house."""
+    m = Build(101)
+    stand(m, 7)
     m.wall("mat", (2.0, .62), (-2.0, .62), .1, .78, .02, (), (226, 206, 170))
-    for i in range(5):
+    for i, kind in enumerate((2, 0, 5, 7, 3)):
         x = i * .77 - 1.54
         basket(m, x, .85, .16, .32, .16)
-        goods(m, x, .93, .16, .26, i)
-        if i % 2:
-            basket(m, x, .85, -.36, .24, .1, flat=True)
-            goods(m, x, .87, -.36, .17, i + 2)
-    for s in (-1, 1):                                               # scales
-        m.round((.9 + s * .21, 2.02, .86), (.9 + s * .21, 1.63, .86), .003, "iron", sides=4, pieces=2, bend=0)
-        lathe([(0, 0), (.1, .012), (.13, .04), (.125, .04), (.09, .016)], 12, (.9 + s * .21, 1.6, .86), material="brass", mesh=m)
-    m.round((.66, 2.03, .86), (1.14, 2.03, .86), .011, "wood", sides=5, pieces=2, bend=0)
-    m.round((.9, 2.03, .86), (.9, 2.66, 1.2), .004, "iron", sides=4, pieces=2, bend=0)
-    for i in range(30):                                             # a bunch of bananas
-        a, h = i * 2.4, i // 6 * .085
-        q = [(-1.35 + math.cos(a) * (.045 + .07 * t), 1.75 + h + .1 * t * t, .95 + math.sin(a) * (.045 + .07 * t)) for t in np.linspace(0, 1, 4)]
-        tube(m, "paint", q, [.012, .021, .02, .006], 5, np.clip(np.array([150, 160, 66]) * m.rng.uniform(.8, 1.15), 0, 255))
-    m.round((-1.35, 1.7, .95), (-1.35, 2.66, 1.18), .014, "straw", sides=5)
+        goods(m, x, .95, .16, .26, kind)
+        basket(m, x + .1, .85, -.36, .24, .1, flat=True)
+        goods(m, x + .1, .88, -.36, .17, (4, 6, 1, 3, 4)[i])
+    scales(m, .9, .86)
+    bananas(m, -1.35, 1.75, .95)
+    bananas(m, -.75, 1.86, 1.0, .1)
     sack(m, -1.55, 0, -.85, 3)
     sack(m, -1.0, 0, -.95, 4, True)
     basket(m, 1.4, 0, 1.05, .3, .22)
+    goods(m, 1.4, .1, 1.05, .22, 0)
     finish("stall", m, cell=.09)
+
+    m = Build(104)
+    stand(m, 17, .7)
+    cloth(m, -1.0, .87, .66, 1.9, .55, (70, 94, 128), (206, 196, 170))
+    cloth(m, 1.0, .87, .66, 1.9, .5, (150, 60, 48), (222, 190, 90))
+    for i in range(7):                                              # bolts and folded lengths
+        c = np.array(COTTON[i % 8], float)
+        x = -1.68 + i * .56
+        for k in range(2 + i % 3):
+            t = np.array(COTTON[(i * 3 + k * 2) % 8], float)
+            m.bar((.46, .055, .34), (x, .875 + k * .058, -.1 + .02 * (k % 2)), (0, m.rng.uniform(-4, 4), 0), "weave_dry", t, .008, .12)
+        if i % 2:
+            m.round((x, .9, -.56), (x, 1.5, -.7), .055, "weave_dry", c, 1, 10, 0, 2)
+    m.round((-1.98, 2.12, .98), (1.98, 2.1, .98), .02, bend=.004)
+    for i, (colour, stripe, check) in enumerate((((170, 38, 34), None, True), ((232, 226, 208), (176, 40, 40), False), ((60, 122, 92), (220, 186, 80), False),
+                                                 ((66, 90, 140), None, True), ((214, 160, 62), (128, 40, 60), False), ((128, 52, 96), (222, 196, 120), False))):
+        cloth(m, -1.62 + i * .64, 2.11, .98, .5, (.62, .86, .92, .6, .84, .9)[i], colour, stripe, check)
+    m.bar((.62, .42, .42), (1.35, .2, -.9), mat="wood", shade=(196, 170, 140))
+    finish("stall_cloth", m, cell=.09)
+
+    m = Build(105)
+    stand(m, 27, .15)
+    m.wall("sticks", (2.0, .62), (-2.0, .62), .1, .78, .02, (), (226, 206, 170))
+    for i, colour in enumerate(((226, 150, 30), (168, 34, 22), (120, 86, 46), (222, 206, 160), (70, 50, 38), (196, 178, 90))):    # turmeric, chilli, coriander, rice, pepper, lentils
+        x = -1.7 + i * .5
+        basket(m, x, .85, .22, .2, .09)
+        lathe([(.18, .0), (.17, .03), (.05, .13), (.0, .16)], 14, (x, .88, .22), material="grain", color=colour, mesh=m, uv=(3, 1), angle=70, caps=False)
+    for i in range(4):
+        pot(m, -1.6 + i * .42, .85, -.32, .13 + .02 * (i % 2), ("clay", "dark_clay")[i % 2], "hari")
+    for i in range(3):
+        pot(m, .7 + i * .5, .85, -.3, .15, "clay", shade=(255, 240, 226))
+    for i, x in enumerate((-1.5, -1.05, .4, .85)):                  # brooms, rope, a winnowing tray, from the pole
+        m.round((x, 2.6, 1.14), (x, 2.2, 1.1), .004, "straw", sides=4, pieces=2, bend=0)
+        if i == 2:
+            basket(m, x, 1.86, 1.1, .2, .05, (240, 214, 160), True)
+        else:
+            for k in range(3):
+                a = np.linspace(0, TAU, 15)
+                tube(m, "straw", np.stack([x + np.sin(a) * .1, 2.1 - k * .02 + np.cos(a) * .13, np.full(15, 1.09 + k * .02)], 1), np.full(15, .016), 5, (236, 214, 168), (.1, 1))
+    scales(m, 1.5, .86)
+    for i in range(3):
+        sack(m, -1.5 + i * .55, 0, -.92, 10 + i, i == 1)
+    for x, z, r in ((1.5, 1.05, .3), (.95, 1.12, .24)):
+        pot(m, x, 0, z, r, "clay", "motka")
+    finish("stall_spice", m, cell=.09)
+
+    m = Build(106)                                                   # pumpkins and gourds on a mat on the ground
+    m.bar((1.5, .012, 1.05), (0, .012, 0), (0, 3, 0), "mat", (240, 224, 186), .004)
+    for i in range(15):
+        a, d = i * 2.4, .4 * math.sqrt(i / 15)
+        r = m.rng.uniform(.085, .15)
+        k = Mesh()
+        u, v = np.meshgrid(np.linspace(0, TAU, 21), np.linspace(.02, .98, 9))
+        rib = r * np.sin(v * math.pi) ** .75 * (1 + .06 * np.cos(u * 10))
+        c = np.array(((214, 122, 40), (150, 142, 56), (196, 150, 70))[i % 3]) * m.rng.uniform(.8, 1.12)
+        k.grid("paint", np.stack([np.cos(u) * rib, r * .72 - np.cos(v * math.pi) * r * .7, np.sin(u) * rib], -1), np.stack([u, v], -1), np.clip(c, 0, 255), flip=True)
+        k.smooth(100)
+        m.merge(k, (math.cos(a) * d * 1.4, .01, math.sin(a) * d), (0, m.rng.uniform(0, 360), 0))
+        m.round((math.cos(a) * d * 1.4, r * 1.32, math.sin(a) * d), (math.cos(a) * d * 1.4 + .02, r * 1.32 + .05, math.sin(a) * d), .011, "wood", (120, 130, 80), sides=5, pieces=2)
+    basket(m, .95, 0, .1, .28, .2)
+    goods(m, .95, .1, .1, .2, 2)
+    finish("pumpkins", m, cell=.05)
+
+
+def pillow(rng, w, h, d, tone, tied):
+    """One full jute sack, lying: flat above and below, bulging at the sides, its corners hanging. Its tied end points to `tied` (+1: +z)."""
+    power = lambda c, e: np.sign(c) * np.abs(c) ** e
+    u, v = np.meshgrid(np.linspace(0, TAU, 17), np.linspace(-math.pi / 2, math.pi / 2, 8))
+    x, y, z = power(np.cos(v), .46) * power(np.cos(u), .5), power(np.sin(v), .72), power(np.cos(v), .46) * power(np.sin(u), .42)
+    a, b = rng.uniform(0, 6, 2)
+    lump = 1 + .05 * np.sin(x * 4 + a) * np.cos(z * 3 + b) + .025 * np.sin(x * 9 + z * 7 + b)
+    p = np.stack([x * w * lump, y * h * lump - .03 * np.abs(x) ** 3 - .02 * np.abs(z) ** 3, z * d * lump], -1)
+    p[..., 1] += .006 * np.sin(x * 15 + a) * np.abs(np.cos(v)) ** 6                               # creases where it bulges
+    shade = np.clip(tone * (.8 + .2 * (y * .5 + .5))[..., None], 0, 255)
+    q = Mesh().grid("sack", p, np.stack([u / TAU * 2 * (w + d) * 1.1, v * .2], -1), shade, flip=True)
+    q.smooth(80)
+    for e in ({-tied} if tied else (-1, 1)):                                                     # the closed end: a flat hem, sewn twice
+        g = np.linspace(-1, 1, 7)
+        hem = np.array([[(w * .92 * t, -.03 + .008 * math.sin(t * 7 + a) - .012 * k, e * (d * (.95 - .05 * t ** 4) + k * .045)) for t in g] for k in (0, 1)])
+        for flip in (False, True):
+            q.grid("sack", hem + [0, .004 * (1 if flip else -1), 0], np.stack([hem[..., 0], hem[..., 2]], -1), np.clip(tone * .86, 0, 255), flip=(e > 0) == flip)
+        tube(q, "straw", hem.mean(0) + [0, .006, 0], np.full(7, .005), 4, (236, 226, 200), (.1, 1))
+    if tied:                                                                                     # the neck, gathered and bound with cord
+        r = np.array([.085, .036, .03, .05, .07]); g = np.linspace(0, TAU, 12)
+        along = np.array([.9, 1.05, 1.13, 1.24, 1.33]) * d
+        fold = 1 + .22 * np.cos(g * 5)
+        neck = np.stack([np.outer(r, np.cos(g) * fold), np.outer(r * .8, np.sin(g) * fold) - (.02 + .25 * np.clip(along - d, 0, 1) ** 1.2)[:, None], tied * np.repeat(along[:, None], 12, 1)], -1)
+        for flip in (False, True):
+            q.grid("sack", neck if not flip else neck * [.94, .97, 1], np.stack([np.tile(g / TAU * .3, (5, 1)), np.repeat(along[:, None], 12, 1)], -1), np.clip(tone * (.9 if not flip else .6), 0, 255), flip=(tied > 0) == flip)
+        ring = np.stack([.034 * np.cos(g), .028 * np.sin(g) - .035, np.full(12, tied * 1.1 * d)], 1)
+        tube(q, "straw", ring, np.full(12, .008), 4, (150, 136, 110), (.1, 1))
+    return q
 
 
 def bags():
-    """Sandbags of old jute sacks, five layers, pressed by their own weight."""
+    """Sandbags of old jute sacks in five layers, laid like bricks. The body it stands in for (build.py, "sandbags") is 2.26 x 1.16 x .81 m."""
     m = Build(102)
     for i in range(5):
-        for k, x in enumerate((-.76, 0, .76) if i % 2 == 0 else (-.38, .38) if i < 4 else (-.4, .36)):
-            n, rows = 12, 9
-            u, v = np.meshgrid(np.linspace(0, TAU, n + 1), np.linspace(-1, 1, rows))
-            end = np.sqrt(np.clip(1 - np.abs(v) ** 5, 0, 1)) * .98 + .02
-            w = m.rng.uniform(.36, .4)
-            y = np.sin(u)
-            p = np.stack([v * w * (1 + .04 * np.cos(u * 3 + i)), np.sign(y) * np.abs(y) ** .72 * .115 * end, np.cos(u) * .27 * end * (1 + .04 * np.sin(u * 4 + k + i))], -1)
-            p[..., 1] -= .02 * (1 - (v ** 2)) * (np.sin(u) > 0)
-            q = Mesh().grid("sack", p, np.stack([v * w, u / TAU * .8], -1), np.array([232, 224, 204.]) * m.rng.uniform(.7, 1), flip=True)
-            q.smooth(80)
-            m.merge(q, (x + m.rng.uniform(-.03, .03), .1 + i * .196, m.rng.uniform(-.03, .03)), (m.rng.uniform(-3, 3), m.rng.uniform(-6, 6), m.rng.uniform(-2, 2)))
+        n = 5 if i % 2 == 0 else 4
+        for k in range(n):
+            x = (k - (n - 1) / 2) * .445
+            tone = np.array([255, 250, 236.]) * m.rng.uniform(.7, 1.) * np.array([1, m.rng.uniform(.97, 1.02), m.rng.uniform(.92, 1.04)])
+            q = pillow(m.rng, m.rng.uniform(.225, .24), m.rng.uniform(.118, .128), m.rng.uniform(.33, .36), np.clip(tone, 0, 255), int(m.rng.choice([-1, 0, 1])))
+            m.merge(q, (x + m.rng.uniform(-.015, .015), .115 + i * .212, m.rng.uniform(-.03, .03)), (m.rng.uniform(-3, 3), m.rng.uniform(-8, 8), m.rng.uniform(-4, 4)))
     finish("bags", m, cell=.06)
 
 

@@ -156,7 +156,7 @@ void write_people(const TempDir& dir) {
             "SpringBones": {"chains": [{"root": "scarf_1"}], "colliders": [{"node": "spine_03", "radius": 0.12}]}}}]})");
     dir.write("walker.lua", R"(
         local Walker = {}
-        function Walker:on_start() self.step, self.body = 0, maze.find("body") end
+        function Walker:on_start() self.step, self.body, self.places = 0, maze.find("body"), {} end
         function Walker:on_update(dt)
             self.step = self.step + 1
             local _, y = self.entity:velocity()
@@ -169,12 +169,15 @@ void write_people(const TempDir& dir) {
         end
         function Walker:on_late_update()
             if self.step % 3 ~= 0 then return end
-            local line = {}
             for _, node in ipairs { "foot_l", "ball_r", "pelvis", "hand_l", "hand_r", "eye_l", "scarf_4" } do
                 local x, y, z = self.body:node_position(node)
-                line[#line + 1] = x and string.format("%.7g %.7g %.7g", x, y, z) or "nothing"
+                self.places[#self.places + 1] = x and string.format("%.7g %.7g %.7g", x, y, z) or "nothing"
             end
-            print(self.step, table.concat(line, " "))
+            -- Few and long lines: the log keeps a thousand.
+            if self.step % 48 == 0 then
+                print(self.step, table.concat(self.places, " "))
+                self.places = {}
+            end
         end
         return Walker)");
 }
@@ -184,7 +187,8 @@ void write_people(const TempDir& dir) {
 TEST_CASE("engine: people move the same with less drawing, and without") {
     const TempDir dir;
     write_people(dir);
-    const Json input = Json::parse(R"([{"frame": 70, "binding": "key:d", "value": 1}, {"frame": 120, "binding": "key:d", "value": 0}])");
+    const Json input = Json::parse(
+        R"([{"frame": 70, "binding": "key:d", "value": 1}, {"frame": 120, "binding": "key:d", "value": 0}])");
     const ReplayStates drawn = replay_states(dir.path(), input, 200, 1);
     CHECK(drawn.script_errors == 0);
     CHECK(std::none_of(drawn.log.begin() + static_cast<std::ptrdiff_t>(drawn.log.size() / 2), drawn.log.end(),

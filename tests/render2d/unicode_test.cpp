@@ -7,6 +7,7 @@
 #include "fixture.hpp"
 #include "font.hpp"
 #include "maze/ecs/component_registry.hpp"
+#include "maze/render2d/default_font.hpp"
 #include "maze/render2d/scene_renderer.hpp"
 #include "maze/render2d/text.hpp"
 
@@ -748,4 +749,26 @@ TEST_CASE("unicode: fallbacks and direction from files") {
     project.assets->wait_all();
     text.direction = TextDirection::Rtl;
     CHECK(shot().rgba == right.rgba);
+}
+
+TEST_CASE("which texts the font inside the program can show") {
+    Screen s;
+    const auto font = s->create_font(default_font_file());
+    REQUIRE(font.ok());
+    const auto& file = dynamic_cast<const FontFile&>(*font.value());
+    const auto text = [](std::uint32_t c) {
+        std::string out;
+        if (c < 0x80) return std::string(1, static_cast<char>(c));
+        if (c >= 0x800) out += static_cast<char>(0xE0 | (c >> 12));
+        out += static_cast<char>(c >= 0x800 ? 0x80 | ((c >> 6) & 0x3F) : 0xC0 | (c >> 6));
+        return out + static_cast<char>(0x80 | (c & 0x3F));
+    };
+    int wrong = 0;
+    for (std::uint32_t c = 0x20; c < 0xD800; ++c)
+        wrong += file.has(c) != default_font_has(text(c)) ? 1 : 0;
+    CHECK(wrong == 0);
+    CHECK(default_font_has(""));
+    CHECK(default_font_has("Kadamati Rally \xE2\x80\x93 1971"));
+    CHECK_FALSE(default_font_has("Kadamati \xE0\xA6\x95"));
+    CHECK_FALSE(default_font_has("not UTF-8: \xFF"));
 }

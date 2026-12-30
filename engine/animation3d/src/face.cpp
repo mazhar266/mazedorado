@@ -68,8 +68,10 @@ void FacePart::plan(const Face& settings, const ModelData& model, const Clips& c
             const Quat axes = places[at].rotation;
             const Vec3 way = rotate(conjugate(above.rotation), node.position);
             const auto divide = [](float a, float b) { return b != 0.0f ? a / b : 0.0f; };
-            changes.push_back({i, normalize(conjugate(axes) * Quat::from_euler(node.rotation) * axes),
-                               {divide(way.x, above.scale.x), divide(way.y, above.scale.y), divide(way.z, above.scale.z)}});
+            changes.push_back(
+                {i,
+                 normalize(conjugate(axes) * Quat::from_euler(node.rotation) * axes),
+                 {divide(way.x, above.scale.x), divide(way.y, above.scale.y), divide(way.z, above.scale.z)}});
         }
     }
     for (const std::string& eye : settings.eyes)

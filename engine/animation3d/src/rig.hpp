@@ -97,6 +97,15 @@ bool is_below(const ModelData& model, int node, int top);  // also when they are
 // the target more and more slowly, so that the joint does not snap.
 void solve_limb(const Rig& rig, const Limb& limb, Vec3 target, Vec3 pole, float pole_weight, Vec3 straight);
 
+// A joint that bends to one side only, such as a knee.
+struct Hinge {
+    Limb limb;
+    Vec3 side;  // where the middle joint goes when it bends, along the axes of the top
+};
+Hinge hinge_of(const Rig& rest, const Limb& limb);  // as the rest pose bends it, or else forward
+// A joint that is bent to the wrong side is mirrored, so nothing jumps while it goes through the straight limb.
+void keep_side(const Rig& rig, const Hinge& hinge);
+
 // Places of all nodes in the model.
 void places_of(const ModelData& model, const Poses& local, Poses& result);
 Poses rest_pose(const ModelData& model);

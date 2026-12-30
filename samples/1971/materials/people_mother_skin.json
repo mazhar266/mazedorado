@@ -9,8 +9,8 @@
   "roughness": 1,
   "detail_normal_image": "images/people_pores_normal",
   "detail_uv_scale": [
-    20.1,
-    20.1
+    23.0,
+    23.0
   ],
   "detail_normal_scale": 0.4
 }

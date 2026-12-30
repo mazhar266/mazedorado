@@ -61,6 +61,7 @@ struct Options {
 };
 
 constexpr std::uint64_t kBenchmarkFrames = 1000;
+constexpr double kLoadingPictureAfter = 0.5;  // seconds; for shorter times it would only flicker
 
 Result<Vec2> parse_size(std::string_view text) {
     int width = 0, height = 0;
@@ -336,6 +337,10 @@ int run_player(const std::vector<std::string>& arguments) {
         }
         replay = std::move(loaded).value();
     }
+    // Only for somebody who sits before the window. Tests, recordings and benchmarks start without it.
+    if (options.input_file.empty() && options.frames == 0 && !options.strict && !options.engine.hidden_window &&
+        !options.engine.one_step_per_frame)
+        options.engine.loading_picture = kLoadingPictureAfter;
     const std::filesystem::path log_file = configure_log(options);
 
     Result<std::unique_ptr<Engine>> created = Engine::create(options.engine);

@@ -99,7 +99,8 @@ void Sound::measure() const {
     MIX_Track* track = mixer ? MIX_CreateTrack(mixer) : nullptr;
     if (track && MIX_SetTrackAudio(track, audio_) && MIX_PlayTrack(track, 0)) {
         constexpr std::size_t kLongest = 600 * kLevels;  // ten minutes
-        const std::size_t samples = static_cast<std::size_t>(spec.freq / kLevels) * static_cast<std::size_t>(spec.channels);
+        const std::size_t samples =
+            static_cast<std::size_t>(spec.freq / kLevels) * static_cast<std::size_t>(spec.channels);
         std::vector<float> block(samples), loud;
         while (loud.size() < kLongest && MIX_TrackPlaying(track)) {
             if (MIX_Generate(mixer, block.data(), static_cast<int>(block.size() * sizeof(float))) <= 0) break;
@@ -138,21 +139,24 @@ struct AudioSystem::Impl {
     struct Speech {
         VoiceId voice = 0;
         AssetHandle<Sound> handle;
-        double since = 0.0;   // game time of the last change
-        double place = 0.0;   // seconds in the sound at that time
+        double since = 0.0;  // game time of the last change
+        double place = 0.0;  // seconds in the sound at that time
         double speed = 1.0;
         bool loop = false;
         AudioBus bus = AudioBus::Sfx;
     };
     std::vector<Speech> speeches;
     double game_time = 0.0;
-    static double speed_of(float pitch) { return std::isfinite(pitch) ? std::clamp(static_cast<double>(pitch), 0.01, 100.0) : 1.0; }
+    static double speed_of(float pitch) {
+        return std::isfinite(pitch) ? std::clamp(static_cast<double>(pitch), 0.01, 100.0) : 1.0;
+    }
     double place_of(const Speech& s) const { return s.place + (game_time - s.since) * s.speed; }
     void forget_ended() {
         std::erase_if(speeches, [&](const Speech& s) {
             if (s.loop || !s.handle) return s.handle.state() == AssetState::Failed;
             const Sint64 frames = MIX_GetAudioDuration(s.handle->audio());
-            return frames >= 0 && place_of(s) * 1000.0 > static_cast<double>(MIX_AudioFramesToMS(s.handle->audio(), frames));
+            return frames >= 0 &&
+                   place_of(s) * 1000.0 > static_cast<double>(MIX_AudioFramesToMS(s.handle->audio(), frames));
         });
     }
 
@@ -164,7 +168,7 @@ struct AudioSystem::Impl {
     std::shared_ptr<Library> library = std::make_shared<Library>();
     MIX_Mixer* mixer = nullptr;
     bool device = false;
-    std::vector<float> silence;                 // output buffer when there is no device
+    std::vector<float> silence;  // output buffer when there is no device
     Uint64 last_time = 0;
     double owed_frames = 0.0;
 
@@ -173,13 +177,13 @@ struct AudioSystem::Impl {
     AssetManager* assets = nullptr;
     bool paused = false;
 
-    std::vector<std::pair<VoiceId, Playback>> voices;     // oldest first
+    std::vector<std::pair<VoiceId, Playback>> voices;  // oldest first
     VoiceId next_voice = 1;
     std::unordered_map<Entity, Source> sources;
 
     Playback current_music;
     AssetId music_id;
-    std::vector<Playback> old_music;            // fades out
+    std::vector<Playback> old_music;  // fades out
 
     static constexpr int kRate = 44100;
     static constexpr int kChannels = 2;
@@ -364,8 +368,8 @@ VoiceId AudioSystem::play(AssetId sound, const PlayOptions& options) {
         a.voices.erase(oldest);
     }
     const VoiceId id = a.next_voice++;
-    a.speeches.push_back({id, playback.handle, a.game_time, 0.0, Impl::speed_of(options.pitch), options.loop,
-                           options.bus});
+    a.speeches.push_back(
+        {id, playback.handle, a.game_time, 0.0, Impl::speed_of(options.pitch), options.loop, options.bus});
     a.voices.emplace_back(id, std::move(playback));
     return id;
 }

@@ -43,7 +43,7 @@ enum class AnimationLayer3D { Body, Overlay };  // Animator::animation or Animat
 struct GroundHit {
     Vec3 point;
     Vec3 normal{0.0f, 1.0f, 0.0f};  // length 1
-    Vec3 moved;                     // how far the point went in the last step, with a platform
+    Vec3 moved;  // how far the point went in the last step, with a platform
 };
 
 // What the parts of motion.hpp ask about the world. This module knows neither physics nor sounds; a program connects
@@ -52,7 +52,8 @@ struct GroundHit {
 struct AnimationSurroundings {
     // * The first ground on the way from one place to the other, for the feet of `e`: not its own colliders, and no
     // people. Without it, the ground is as high as the entity. `layers`: see FootIK.
-    std::function<std::optional<GroundHit>(Entity e, Vec3 from, Vec3 to, const std::vector<std::string>& layers)> ground;
+    std::function<std::optional<GroundHit>(Entity e, Vec3 from, Vec3 to, const std::vector<std::string>& layers)>
+        ground;
     // Does the body to which `e` belongs stand on something? Nothing when there is no such body.
     std::function<std::optional<bool>(Entity e)> on_ground;
     // How fast this body walks in the world, without the movement of the ground. Nothing when there is no such body:
@@ -67,7 +68,7 @@ struct AnimationSurroundings {
 };
 
 struct AnimationSpeed3D {  // of a walk or run in place, measured from its feet
-    float speed = 0.0f;      // metres per second
+    float speed = 0.0f;  // metres per second
     float direction = 0.0f;  // degrees: 0 forward, 90 left
 };
 

@@ -1,6 +1,7 @@
 #include "maze/assets/asset_manager.hpp"
 
 #include <algorithm>
+#include <atomic>
 #include <chrono>
 #include <exception>
 #include <format>
@@ -18,6 +19,7 @@ namespace fs = std::filesystem;
 
 constexpr int kManifestVersion = 1;
 constexpr double kWatchSeconds = 0.5;
+constexpr double kPatience = 0.01;  // seconds between two calls of Meanwhile
 
 // Removes "." and ".." parts. Empty optional: the path is absolute, empty, or leaves the project folder.
 std::optional<std::string> normalize(std::string_view path) {
@@ -113,6 +115,8 @@ struct AssetManager::Impl {
     std::unordered_map<AssetId, Record> records;
     std::unordered_map<AssetId, std::vector<std::shared_ptr<AssetSlot>>> refused;  // unknown ID or wrong type
     std::vector<std::shared_ptr<Load>> active;
+    // For the workers: wait_all was stopped, so nobody needs what has not begun.
+    const std::shared_ptr<std::atomic<bool>> stopped = std::make_shared<std::atomic<bool>>(false);
 
     bool hot_reload = false;
     std::chrono::steady_clock::time_point next_check{};
@@ -214,9 +218,13 @@ struct AssetManager::Impl {
         record.load_again = false;
         active.push_back(load);
         // The worker gets copies of everything it needs and never touches this object.
-        load->handle =
-            jobs.submit([load = load.get(), root = root, paths = path_index,
-                         loader = types.find(record.type)->second.loader] { run(*load, root, paths, *loader); });
+        load->handle = jobs.submit([load = load.get(), root = root, paths = path_index,
+                                    loader = types.find(record.type)->second.loader, stopped = stopped] {
+            if (*stopped)
+                load->error = "loading was stopped";
+            else
+                run(*load, root, paths, *loader);
+        });
     }
 
     // Worker thread. `load` stays alive because it is in `active` until this is done.
@@ -490,6 +498,27 @@ void AssetManager::wait_all() {
         impl_->jobs.wait(load->handle);
         impl_->finish(load);
     }
+}
+
+bool AssetManager::wait_all(const Meanwhile& meanwhile) {
+    if (!meanwhile) {
+        wait_all();
+        return true;
+    }
+    const auto go_on = [&](std::size_t finished) {
+        if (meanwhile(finished, impl_->active.size())) return true;
+        *impl_->stopped = true;
+        return false;
+    };
+    // In the same order as without `meanwhile`.
+    for (std::size_t finished = 0; !impl_->active.empty();) {
+        const std::shared_ptr<Impl::Load> load = impl_->active.front();
+        while (!impl_->jobs.wait_for(load->handle, kPatience))
+            if (!go_on(finished)) return false;
+        impl_->finish(load);
+        if (!go_on(++finished)) return false;
+    }
+    return true;
 }
 
 void AssetManager::unload_unused() {

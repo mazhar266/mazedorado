@@ -21,11 +21,6 @@ def textiles():
     y,x = np.indices((256,256))
     grain = rng.normal(0,8,(256,256)) + 6*np.cos(x*math.pi)+4*np.cos(y*math.pi)
     write(Image.fromarray(np.uint8(np.clip(220+grain,0,255))).convert("RGB"), "weave")
-    a = np.where((x%64<21)|(y%64<21),.55,1)
-    a[(x%64<5)|(y%64<5)] = 1.5
-    pattern = a[...,None]*np.array([153,35,27])+grain[...,None]
-    pattern[(x%32==25)|(y%32==25)] += 69
-    write(Image.fromarray(np.uint8(np.clip(pattern,0,255))), "gamcha")
 
 
 def culm():

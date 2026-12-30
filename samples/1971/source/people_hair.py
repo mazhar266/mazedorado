@@ -164,6 +164,7 @@ def shell(person, kind, thick=.0025, top=.0045):
     uv = np.stack([(.5 + .12 * np.clip(b[used, 0], -1, 1)) / COLUMNS, .15 + .4 * np.clip((8.4 - b[used, 1]) / 2, 0, 1)], 1)
     c = np.full((len(used), 4), .62)
     c[:, 3] = np.clip((above[used] - .05) / (.16 if kind == "woman" else .28), .0, 1)
+    if kind == "woman": c[:, 3] *= np.where(b[used, 2] > -.35, np.clip((np.abs(b[used, 0]) - .02) / .10, 0, 1), 1)  # the parting
     return p, at.reshape(f.shape), uv, person.normal[used], c
 
 
@@ -293,7 +294,7 @@ def long(person, material="people_hair", kind="woman", seed=4, knot=KNOT["knot"]
     x = unit(np.cross([0, 1, 0], out))
     y = np.cross(out, x)
     ball = lambda a, b, r: e + r * (np.cos(a) * np.sin(b))[..., None] * x * 1.08 + r * (np.sin(a) * np.sin(b))[..., None] * y + r * .78 * np.cos(b)[..., None] * out
-    q = ball(a, b, size * .93).reshape(-1, 3)
+    q = ball(a, b, size * .985).reshape(-1, 3)
     from people_cloth import grid_faces
     f = grid_faces(11, 21)
     nn = unit(q - e)
@@ -304,16 +305,17 @@ def long(person, material="people_hair", kind="woman", seed=4, knot=KNOT["knot"]
     start, tilt, reach = rng.uniform(0, 2 * np.pi, m), rng.uniform(.35, 1.75, m), rng.uniform(.9, 1.7, m)
     steps = 6
     P, U, N, C = [], [], [], []
-    col = rng.integers(0, 6, m)
+    col = rng.integers(0, 4, m)
+    high = rng.uniform(.012, .034, m)
     for i in range(steps + 1):
         for s in (-1, 1):
             aa = start + reach * i / steps
-            bb = tilt + .25 * np.sin(aa * 1.) + s * .17
-            r = size * (1.0 + .05 * np.sin(np.pi * i / steps)) * np.where(s < 0, 1, .99)
+            bb = tilt + .25 * np.sin(aa * 1.) + s * .23
+            r = (size * (.985 + high * np.sin(np.pi * i / steps)))[:, None]
             P.append(ball(aa, bb, r))
             N.append(unit(P[-1] - e))
             U.append(np.stack([(col + .5 + s * .46) / COLUMNS, np.full(m, .06 + .7 * i / steps)], 1))
-            c = rng.uniform(.75, 1.15, m) if i == 0 and s < 0 else c
+            c = rng.uniform(.90, 1.08, m) if i == 0 and s < 0 else c
             C.append(np.stack([c, c, c, 0 * c + 1], 1))
     q = lambda v: np.array(v).transpose(1, 0, 2).reshape(m * 2 * (steps + 1), -1)
     P, U, N, C = q(P), q(U), q(N), q(C)

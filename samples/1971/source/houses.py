@@ -292,7 +292,7 @@ def sheets(m, x0, x1, eave, ridge, seed=5, rust=.2, wave=.0775, cols=10, sunk=.0
             n3 = np.zeros((3, len(x), 3)) + normal
             slope = np.sin(x / wave * TAU) * .0088 * TAU / wave
             n3 = unit(n3 + across * (slope * .55)[None, :, None])
-            m.grid("rust_tin" if old else "tin", p, uv, tone, n3)
+            m.grid("rust_tin" if old else "tin", p, uv, tone, n3, flip=True)
     return m
 
 
@@ -371,7 +371,7 @@ def finish(name, m, rough=(("mud_wall", .022), ("plinth", .03), ("plaster", .006
 
 # ---------------------------------------------------------------------------------------------------- things inside
 
-def bench(m, x, z, w, y=FLOOR, h=.42, d=.26, turn=0, shade=(214, 200, 184)):
+def bench(m, x, z, w, y=FLOOR, h=.42, d=.26, turn=0, shade=(255, 246, 232)):
     r = rot(y=turn)
     at = lambda a, b, c: tuple(np.array([x, y, z]) + r @ np.array([a, b, c]))
     m.bar((w, .038, d), at(0, h, 0), (0, turn, 0), shade=shade)
@@ -380,7 +380,7 @@ def bench(m, x, z, w, y=FLOOR, h=.42, d=.26, turn=0, shade=(214, 200, 184)):
     m.bar((w - .3, .05, .03), at(0, h * .45, 0), (0, turn, 0), shade=np.asarray(shade) * .85)
 
 
-def desk(m, x, z, w, y=FLOOR, h=.68, d=.36, shade=(206, 190, 172)):
+def desk(m, x, z, w, y=FLOOR, h=.68, d=.36, shade=(252, 240, 224)):
     m.bar((w, .04, d), (x, y + h, z), (4, 0, 0), shade=shade)
     for s in (-1, 1):
         m.bar((.05, h, d * .8), (x + s * (w / 2 - .12), y + h / 2, z), shade=np.asarray(shade) * .85)
@@ -556,7 +556,7 @@ def hut(name="hut", seed=11, roof=(255, 250, 236), extra=0):
     if extra:
         for i in range(24):                                         # jute sticks lean on the wall
             x = -2.9 + i * .06 + m.rng.uniform(-.02, .02)
-            m.round((x, y - .25, -2.72 + m.rng.uniform(-.06, .06)), (x + m.rng.uniform(-.08, .08), y + 1.75, -2.14), .011, "straw", (236, 226, 196), sides=4, pieces=2)
+            m.round((x, y - .25, -2.72 + m.rng.uniform(-.06, .06)), (x + m.rng.uniform(-.08, .08), y + 1.75, -2.14), .014, "straw", (226, 208, 170), sides=4, pieces=2)
         pot(m, -2.55, y, 2.62, .27, "clay", "motka", (220, 208, 200))
     else:
         for i in range(3):
@@ -571,7 +571,7 @@ def hut(name="hut", seed=11, roof=(255, 250, 236), extra=0):
     m.bar((.8, .46, .48), (2.1, y + .23, -1.5), shade=(170, 140, 112))
     for i in range(3):
         pot(m, .9 + i * .42, y, -1.6, .17 - .02 * i, "clay" if i else "dark_clay")
-    finish(name, m)
+    finish(name, m, keep=("straw",))                               # thin sticks would turn black
 
 
 def home(name="home", seed=21, extra=0, rust=.35):

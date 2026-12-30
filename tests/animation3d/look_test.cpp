@@ -122,7 +122,7 @@ TEST_CASE("two people look into each other's eyes") {
 
 TEST_CASE("the upper body aims: exactly with a node, or on top of the animation") {
     People w;
-    const Vec3 axis = rotate(conjugate(axes(joint("hand_r"))) , {0, 0, -1});  // of the hand, forward in the rest pose
+    const Vec3 axis = rotate(conjugate(axes(joint("hand_r"))), {0, 0, -1});  // of the hand, forward in the rest pose
     for (const float yaw : {0.0f, 40.0f, -65.0f}) {
         for (const float pitch : {0.0f, 45.0f, -40.0f}) {
             CAPTURE(yaw);
@@ -146,7 +146,8 @@ TEST_CASE("the upper body aims: exactly with a node, or on top of the animation"
             aim.node = "";
             w.registry.add(e, aim);
             w.step(40);
-            CHECK(dot(rotate(w.turned(e, "spine_03"), {0, 0, -1}), rotate(Quat::from_euler({0, 30, 0}), direction(yaw, pitch))) > 0.9999f);
+            CHECK(dot(rotate(w.turned(e, "spine_03"), {0, 0, -1}),
+                      rotate(Quat::from_euler({0, 30, 0}), direction(yaw, pitch))) > 0.9999f);
             w.registry.destroy(e);
             w.registry.destroy(same);
         }

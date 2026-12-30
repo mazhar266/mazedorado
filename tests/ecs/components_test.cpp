@@ -146,8 +146,7 @@ TEST_CASE_FIXTURE(Fixture, "a list of objects") {
     };
     CHECK(error(5) == "Bag.items: expected a list of objects, got number 5");
     CHECK(error(Json::parse("[5]")) == "Bag.items[0]: expected an object, got number 5");
-    CHECK(error(Json::parse(R"([{}, {"nam": 5}])")) ==
-          "Bag.items[1]: unknown field \"nam\" (fields: name, parts)");
+    CHECK(error(Json::parse(R"([{}, {"nam": 5}])")) == "Bag.items[1]: unknown field \"nam\" (fields: name, parts)");
     CHECK(error(Json::parse(R"([{"parts": [{"weight": -1}]}])")) ==
           "Bag.items[0].parts[0].weight: must be at least 0, got -1");
     CHECK(error(Json::parse(R"([{"parts": [{"name": "x"}, {"model": "a"}]}])")) ==

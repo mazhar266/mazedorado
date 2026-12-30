@@ -1,20 +1,19 @@
 {
   "version": 1,
   "base_color": [
-    206,
+    190,
     214,
-    204
+    200
   ],
   "roughness": 1.0,
   "metallic": 0.0,
-  "base_color_image": "images/wood_peeling_paint_weathered",
-  "normal_image": "images/wood_peeling_paint_weathered_normal",
+  "base_color_image": "images/distressed_painted_planks",
+  "normal_image": "images/distressed_painted_planks_normal",
   "normal_scale": 1.0,
-  "metallic_roughness_image": "images/wood_peeling_paint_weathered_packed",
-  "occlusion_image": "images/wood_peeling_paint_weathered_packed",
+  "metallic_roughness_image": "images/distressed_painted_planks_packed",
+  "occlusion_image": "images/distressed_painted_planks_packed",
   "uv_scale": [
-    0.90909,
-    0.90909
-  ],
-  "uv_rotation": 90
+    0.83333,
+    0.83333
+  ]
 }

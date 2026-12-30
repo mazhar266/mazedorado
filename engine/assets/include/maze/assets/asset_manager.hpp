@@ -123,6 +123,12 @@ public:
     void update();  // once per frame: finishes loaded assets
     std::size_t pending() const;  // assets still loading
     void wait_all();  // blocks until pending() is 0
+    // The same for a program that has a window: `meanwhile` runs here, on the main thread, after each asset and while
+    // the next one takes longer. It gets the number of assets that this call has finished, and of those that are left;
+    // an asset can add others. It must not load anything. If it returns false, this returns false at once, and what
+    // has not begun to load never will: for the end of the program.
+    using Meanwhile = std::function<bool(std::size_t finished, std::size_t left)>;
+    bool wait_all(const Meanwhile& meanwhile);
     void unload_unused();  // drops assets that no handle refers to
 
     // Checks file times, at most twice per second, and reloads what changed.

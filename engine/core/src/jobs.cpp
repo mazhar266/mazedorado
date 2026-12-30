@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <atomic>
+#include <chrono>
 #include <condition_variable>
 #include <deque>
 #include <exception>
@@ -56,19 +57,23 @@ struct JobSystem::Impl {
         wake.notify_all();
     }
 
+    // The queue is not empty. Called with the lock held.
+    void run_next(std::unique_lock<std::mutex>& lock) {
+        StatePtr state = std::move(queue.front());
+        queue.pop_front();
+        lock.unlock();
+        run(state);
+        state.reset();
+        lock.lock();
+    }
+
     // Runs queued jobs until `finished` is true. Called with the lock held.
     template <class F> void work_until(std::unique_lock<std::mutex>& lock, F finished) {
         while (!finished()) {
-            if (queue.empty()) {
+            if (queue.empty())
                 wake.wait(lock);
-                continue;
-            }
-            StatePtr state = std::move(queue.front());
-            queue.pop_front();
-            lock.unlock();
-            run(state);
-            state.reset();
-            lock.lock();
+            else
+                run_next(lock);
         }
     }
 
@@ -117,6 +122,21 @@ void JobSystem::wait(const JobHandle& job) {
     if (job.done()) return;
     std::unique_lock lock(impl_->mutex);
     impl_->work_until(lock, [&job] { return job.done(); });
+}
+
+bool JobSystem::wait_for(const JobHandle& job, double seconds) {
+    if (job.done()) return true;
+    using Clock = std::chrono::steady_clock;
+    const Clock::time_point end =
+        Clock::now() + std::chrono::duration_cast<Clock::duration>(std::chrono::duration<double>(seconds));
+    std::unique_lock lock(impl_->mutex);
+    while (!job.done() && Clock::now() < end) {
+        if (impl_->queue.empty())
+            impl_->wake.wait_until(lock, end);
+        else
+            impl_->run_next(lock);
+    }
+    return job.done();
 }
 
 void JobSystem::parallel_for(std::size_t count, std::size_t grain,

@@ -65,15 +65,18 @@ struct Crowd : People {
     explicit Crowd(unsigned threads, int count = 30) : People(threads) {
         floor({4, 0, 2});
         for (int i = 0; i < 20; ++i)
-            box({static_cast<float>(i % 5) * 3 - 6, 0, static_cast<float>(i / 5) * -4}, {1.5f, 0.3f, 1.5f}, {0, 20.0f * static_cast<float>(i), 0});
+            box({static_cast<float>(i % 5) * 3 - 6, 0, static_cast<float>(i / 5) * -4}, {1.5f, 0.3f, 1.5f},
+                {0, 20.0f * static_cast<float>(i), 0});
         for (int i = 0; i < count; ++i) {
-            people.push_back(person({static_cast<float>(i % 6) * 2 - 5, 0, static_cast<float>(i / 6) * -3}, 40.0f * static_cast<float>(i)));
+            people.push_back(person({static_cast<float>(i % 6) * 2 - 5, 0, static_cast<float>(i / 6) * -3},
+                                    40.0f * static_cast<float>(i)));
             add_everything(*this, people.back(), i);
         }
         AnimationSurroundings around;
         around.ground = [this](Entity, Vec3 from, Vec3 to, const std::vector<std::string>& layers) {
             std::optional<GroundHit> ground;
-            if (const auto hit = physics.raycast(from, to, {layers, {}, false})) ground = GroundHit{hit->point, hit->normal, {}};
+            if (const auto hit = physics.raycast(from, to, {layers, {}, false}))
+                ground = GroundHit{hit->point, hit->normal, {}};
             return ground;
         };
         around.wind = [](Vec3 at) { return Vec3{3 * std::sin(at.x), 0, 1}; };
@@ -140,7 +143,8 @@ TEST_CASE("far from the camera less is done, without a jump") {
     }
     // The feet are not on the uneven ground any more, but the body is the same within some centimetres.
     for (int k = 0; k < 4; ++k)
-        CHECK(length(close.at(close.people[static_cast<std::size_t>(k)], "head") - far.at(far.people[static_cast<std::size_t>(k)], "head")) < 0.25f);
+        CHECK(length(close.at(close.people[static_cast<std::size_t>(k)], "head") -
+                     far.at(far.people[static_cast<std::size_t>(k)], "head")) < 0.25f);
     // The camera comes closer: feet, face and springs come back slowly.
     const Entity e = far.people[1];
     Vec3 last = far.at(e, "foot_l") - far.registry.get<Transform>(e).position;

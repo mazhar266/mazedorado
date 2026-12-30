@@ -122,7 +122,8 @@ TEST_CASE_FIXTURE(Hanging, "a chain stays outside of the body, and within its an
     registry.get<Transform>(e).rotation = {};
     blows = {40, 0, 0};
     step(200);
-    const Vec3 bone = normalize(at(e, "scarf_2") - at(e, "scarf_1")), rest = normalize(joints()[25].at - joints()[24].at);
+    const Vec3 bone = normalize(at(e, "scarf_2") - at(e, "scarf_1")),
+               rest = normalize(joints()[25].at - joints()[24].at);
     const float angle = to_degrees(std::acos(dot(bone, rest)));
     CHECK(angle > 15);
     CHECK(angle < 25.5f);

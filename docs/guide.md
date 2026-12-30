@@ -139,7 +139,7 @@ A character with a camera that follows is built step by step in the [3D tutorial
 
 ### Quality and speed
 
-`"graphics": { "quality": "low" }` in `project.json` sets the start value; `medium` and `high` look better and need a faster graphics card. Let the player choose with `maze.graphics.set` ([graphics settings](lua-api.md#graphics-settings)). To measure a game, run it with `--benchmark times.json` ([benchmark](architecture.md#benchmark)): the file has the time of each part of the picture.
+`"graphics": { "quality": "low" }` in `project.json` sets the start value; `medium`, `high` and `ultra` look better and need a faster graphics card. Let the player choose with `maze.graphics.set` ([graphics settings](lua-api.md#graphics-settings)). To measure a game, run it with `--benchmark times.json` ([benchmark](architecture.md#benchmark)): the file has the time of each part of the picture.
 
 3D needs a graphics card with a driver for Vulkan 1.2 or Direct3D 12, or a Mac with macOS 13.3 or newer. 2D games run without all that.
 

@@ -9,6 +9,7 @@
 #include <utility>
 #include <vector>
 
+#include "loading_picture.hpp"
 #include "maze/assets/asset_manager.hpp"
 #include "maze/audio/audio.hpp"
 #include "maze/core/event_bus.hpp"
@@ -96,6 +97,7 @@ struct Engine::Impl {
     Clock clock;
     bool first_frame = true;
     bool quit = false;
+    bool closed = false;  // while the first scene was loading: there is nothing to run
     bool step_requested = false;
     std::uint64_t frames = 0;
     std::unordered_set<Entity> without_font;  // texts that were reported; a new scene starts again
@@ -501,8 +503,8 @@ Result<std::unique_ptr<Engine>> Engine::create(const EngineConfig& config, const
     e.on_unloading = e.events.subscribe<SceneUnloading>([&e](const SceneUnloading&) { e.audio->stop_effects(); });
     e.physics = std::make_unique<PhysicsWorld>(e.registry(), *e.assets, p.physics);
     if (e.graphics_3d) {
-        Result<std::unique_ptr<World3D>> world =
-            e.graphics_3d->create_world({e.registry(), *e.assets, *e.jobs, e.events, p, config.graphics, e.audio.get()});
+        Result<std::unique_ptr<World3D>> world = e.graphics_3d->create_world(
+            {e.registry(), *e.assets, *e.jobs, e.events, p, config.graphics, e.audio.get()});
         if (!world) return Error{"the 3D world could not be started: " + world.error()};
         e.world_3d = std::move(world).value();
     }
@@ -528,12 +530,28 @@ Result<std::unique_ptr<Engine>> Engine::create(const EngineConfig& config, const
     if (e.mode == EngineMode::Play) {
         if (Result<void> r = e.run_startup(); !r) return Error{r.error()};
     }
-    if (Result<void> r = e.scenes->load_now(p.start_scene); !r) return Error{r.error()};
+    AssetManager::Meanwhile meanwhile;
+    if (config.loading_picture && e.graphics_3d && e.mode == EngineMode::Play && !config.hidden_window) {
+        meanwhile =
+            [picture = std::make_shared<LoadingPicture>(*e.renderer, *e.default_font, p.name, *config.loading_picture),
+             &e](std::size_t finished, std::size_t left) {
+                e.closed = !e.window->keep_alive();
+                if (!e.closed) picture->update(finished, left);
+                return !e.closed;
+            };
+    }
+    const Result<void> loaded = e.scenes->load_now(p.start_scene, meanwhile);
+    if (e.closed) {
+        e.window->poll_events(*e.input);  // the wish to close is answered: frame() returns false
+        return engine;
+    }
+    if (!loaded) return Error{loaded.error()};
     return engine;
 }
 
 bool Engine::frame() {
     Impl& e = *impl_;
+    if (e.closed) return false;
     Profiler& profiler = Profiler::instance();
     profiler.begin_frame();
     // Loading before the first frame does not count as game time.

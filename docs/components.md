@@ -351,6 +351,7 @@ Stands, walks and runs in every direction, while `animation` of the `Animator` i
 | `response` | float | `0.12` | seconds until the legs have followed a change of the movement |
 | `blend_seconds` | float | `0.3` | between two stances, and between standing and walking |
 | `min_rate`, `max_rate` | float | `0.7`, `1.4` | how much slower or faster than made an animation may run |
+| `step_length` | float, 0.4 to 1.1 | `1` | only with [FootIK](#footik): the length of the steps compared with the animations. At `0.85` they are shorter and follow each other faster |
 
 | Key of `stances` | Meaning |
 |---|---|
@@ -707,7 +708,7 @@ Settings of the whole scene. Needs no `Transform`.
 | `sky_texture` | asset `image` | `""` | a picture of 360 by 180 degrees |
 | `sky_rotation` | float | `0` | turns the texture about y. The middle of the picture is forward, -z |
 | `sky_intensity` | float | `1` | at least 0; brightness of the sky and of its light |
-| `clouds` | float | `0` | 0 to 1: how much of the sky clouds cover. They lie before the sky, whatever its kind, and the light of the sky follows them |
+| `clouds` | float | `0` | 0 to 1: about how much of the sky clouds cover. They lie before the sky, whatever its kind, and the light of the sky follows them. They are made to be seen from the ground: one cannot fly through them, and they cast no shadow |
 | `cloud_color`, `cloud_darkness` | color, float | white, `0.5` | clouds in the light, multiplied with `sky_intensity`, and 0 to 1: how dark they are where they are thick. The brightest `DirectionalLight` shines through thin ones; to dim it behind clouds is up to a script |
 | `cloud_size`, `cloud_speed` | float | `2000`, `10` | at least 10: metres of the large ones, one kilometre above. Metres per second, with the wind of the `Weather` |
 | `ambient_color` | color | white | multiplied with the light that the sky gives from all sides |

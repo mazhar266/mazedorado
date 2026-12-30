@@ -59,7 +59,11 @@ function D:label(x,y,text,size,color,align,font,layer,alpha,wrap)
     end
     layer=layer or 5
     -- A soft edge instead of a box keeps letters clear before a bright sky.
-    if layer<8 then write(x+math.min(1.6,size*.045),y+math.min(2.4,size*.065),self:tone(D.dark,.72*(alpha or 1)),layer-1) end
+    if layer<8 then
+        local o=math.max(1,math.min(1.8,size*.055))
+        write(x+o,y+o,self:tone(D.dark,.9*(alpha or 1)),layer-1)
+        write(x-o*.7,y-o*.4,self:tone(D.dark,.5*(alpha or 1)),layer-1)
+    end
     write(x,y,self:tone(color or D.ivory,alpha),layer)
 end
 

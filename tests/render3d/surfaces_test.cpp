@@ -186,6 +186,39 @@ TEST_CASE("the highlight of hair is a line across the strands") {
     CHECK(across.gray(kX, kY + 25) > 1.3f * across.gray(kX + 30, kY + 2));
 }
 
+TEST_CASE("dark hair stays dark before the light, unless it is thin") {
+    gpu::Device* d = device();
+    if (!d) return;
+    Studio s(*d);
+    s.world.dark();
+    for (const auto& [id, through] : {std::pair{"thick", 0.0f}, {"edge", 0.2f}, {"thin", 1.0f}}) {
+        s.world.material(id, [through = through] {
+            MaterialData m = make_material({30, 20, 15}, 0, 0.5f);
+            m.kind = MaterialKind::Hair;
+            m.double_sided = true;
+            m.translucency = through;
+            return Result<MaterialData>(m);
+        });
+    }
+    s.open({"thick", "edge", "thin"});
+    const auto brightest = [&](const char* id) {
+        const Picture p = s.with(id);
+        float most = 0;
+        for (int y = 0; y < 120; ++y)
+            for (int x = 0; x < 160; ++x)
+                most = std::max(most, p.gray(x, y));
+        return most;
+    };
+    const float front = brightest("thick");
+    CHECK(brightest("thin") == doctest::Approx(front).epsilon(0.01));  // from the side of the camera it is the same
+    s.light({12, 180, 0});  // from behind, a little above
+    const float thick = brightest("thick"), edge = brightest("edge"), thin = brightest("thin");
+    MESSAGE("front " << front << ", from behind: " << thick << ", " << edge << ", " << thin);
+    CHECK(thick < 0.2f * front);
+    CHECK(edge > thick);
+    CHECK(thin > 2 * edge);
+}
+
 TEST_CASE("an eye shows its iris below a clear layer") {
     gpu::Device* d = device();
     if (!d) return;
@@ -397,10 +430,13 @@ TEST_CASE("a thing dissolves before its draw_distance instead of popping, and ch
             RenderSettings3D settings = plain_settings();
             settings.gpu_culling = on_card;
             world.renderer->set_settings(settings);
-            if (on_card)
-                for (int i = 0; i < 20; ++i)  // company, so that it is worth a draw call
-                    world.registry.get<MeshRenderer>(world.shape(MeshShape::Box, {100, 0, 0}, {4, 4, 0.1f}, "red")) =
-                        world.registry.get<MeshRenderer>(e);
+            const MeshRenderer like = world.registry.get<MeshRenderer>(e);  // new entities move the components
+            if (on_card) {
+                for (int i = 0; i < 20; ++i) {  // company, so that it is worth a draw call
+                    const Entity other = world.shape(MeshShape::Box, {100, 0, 0}, {4, 4, 0.1f}, "red");
+                    world.registry.get<MeshRenderer>(other) = like;
+                }
+            }
             world.renderer->reset_history();
             world.look({0, 0, 10}, {});
             CHECK(share(red) == 1.0f);
