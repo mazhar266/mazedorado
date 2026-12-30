@@ -14,6 +14,13 @@ option(MAZE_BUILD_TESTS "Build the tests" ON)
 option(MAZE_ENABLE_3D "Build the 3D modules; needs a larger download" ON)
 option(MAZE_WARNINGS_AS_ERRORS "Treat warnings in our own code as errors" OFF)
 
+if(WIN32 AND MAZE_ENABLE_3D AND CMAKE_SIZEOF_VOID_P EQUAL 4)
+    message(FATAL_ERROR
+        "The Windows 3D build requires a 64-bit compiler. Open the x64 Native Tools "
+        "Command Prompt for VS 2022 and configure again with --fresh "
+        "(for example, cmake --fresh --preset release).")
+endif()
+
 get_property(maze_multi_config GLOBAL PROPERTY GENERATOR_IS_MULTI_CONFIG)
 if(NOT maze_multi_config AND NOT CMAKE_BUILD_TYPE)
     set(CMAKE_BUILD_TYPE Release CACHE STRING "Build type" FORCE)
