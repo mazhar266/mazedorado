@@ -239,7 +239,7 @@ float4 upscaleFragment(Fullscreen v) : SV_Target {
     // Old light that does not fit to anything here is pulled towards what is here now. Where nothing moves and much has
     // been collected, more is allowed: thin leaves are in one picture and not in the next. Things that move collect less
     // than that, so the places that they leave get no such permission.
-    float calm = saturate((collected - 6.0) / 3.0) * saturate(1.0 - speed * 2.0);
+    float calm = saturate((collected - 6.0) / 2.0) * saturate(1.0 - speed * 2.0);
     float3 room = deviation * lerp(1.0, 2.5, calm) + 1e-4;
     float3 away = history - mean;
     float3 units = abs(away) / room;
@@ -250,7 +250,9 @@ float4 upscaleFragment(Fullscreen v) : SV_Target {
     }
     // The limits above allow colours that are nowhere around, such as blue between red and green spots.
     history = to_ycocg(clamp(from_ycocg(history), low - calm, high + calm));
-    collected = min(collected, min(lerp(16.0, 5.0, saturate(speed)), lerp(16.0, 4.0, between)));
+    collected = min(collected, lerp(16.0, 4.0, max(saturate(speed), between)));
+    // As above, less and less while pictures are collected.
+    now = lerp(mean, now, lerp(0.4, 1.0, saturate(collected * 0.5)));
     float3 result = lerp(history, now, share / (collected + share));
     return float4(max(unsqueeze(from_ycocg(result)), 0.0), collected + share);
 }

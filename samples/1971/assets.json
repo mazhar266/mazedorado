@@ -3409,6 +3409,14 @@
       "path": "images/people_teeth.jpg"
     },
     {
+      "id": "images/people_teeth_packed",
+      "type": "image",
+      "path": "images/people_teeth_packed.jpg",
+      "options": {
+        "usage": "data"
+      }
+    },
+    {
       "id": "images/people_threads",
       "type": "image",
       "path": "images/people_threads.jpg"

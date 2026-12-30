@@ -112,7 +112,7 @@ function Menu.frame(g,d)
         for _,s in ipairs(settings) do
             local val=g.opt[s[1]]
             local options=s[g.opt.lang+5] or s[6]
-            row("change",t(s[2],s[3]),options and options[val-s[4]+1] or tostring(val))
+            row("change",t(s[2],s[3]),options and options[val-s[4]+1] or d.number(val,g.opt.lang))
         end
         row("controls",t("নিয়ন্ত্রণ","Controls"))
     elseif page=="controls" then
@@ -124,7 +124,7 @@ function Menu.frame(g,d)
         title=t("শেষ নৌকা","The last ferry")
         for i=1,g.progress.unlocked do
             local cp=story.checkpoints[i]
-            row("chapter",string.format("%02d     ",i)..t(cp[5],cp[6]))
+            row("chapter",d.number(string.format("%02d",i),g.opt.lang).."     "..t(cp[5],cp[6]))
         end
     end
     if page=="letter" then row("resume",t("চিঠি রাখুন","Keep letter"))
@@ -135,7 +135,7 @@ function Menu.frame(g,d)
     if not main then d:picture(d.w*.36,d.h/2,d.w*.76,d.h*1.5,"ui_side",{4,9,10},1,0,.6) end
     d:pin(0,.5)
     if main then
-        d:label(100,108,t("মুক্তিযুদ্ধ   ·   বাংলাদেশ","The Liberation War   ·   Bangladesh"),17,d.gold,nil,"bold")
+        d:label(100,108,t("মুক্তিযুদ্ধ   /   বাংলাদেশ","LIBERATION   /   BANGLADESH"),17,d.gold,nil,"bold")
         d:label(92,190,"1971",132,d.ivory,nil,"serif")
         d:label(102,268,t("শেষ নৌকা","The Last Ferry"),27,d.ivory,nil,g.opt.lang==1 and "heavy" or "serif")
         d:picture(232,303,270,34,"ui_ornament",d.gold,4,0,.9)
@@ -144,6 +144,7 @@ function Menu.frame(g,d)
         d:picture(214,132,240,30,"ui_ornament",d.gold,4,0,.8)
         for i,s in ipairs(lines or {}) do d:label(102,152+i*37,s,20,i==1 and d.gold or d.ivory) end
     end
+    if page=="settings" or page=="controls" then d:shade(575,360,560,760,.62) end        -- behind the values
     local y0=main and 351 or lines and 205+#lines*37 or 181
     local step=page=="settings" and 40 or main and 39 or 44
     local input=maze.input
@@ -164,7 +165,7 @@ function Menu.frame(g,d)
         end
         d:label(112,y,row[2],selected and 22.5 or 21.5,selected and d.ivory or d.faint,nil,selected and "bold" or "ui",5,selected and 1 or .82)
         if row[3] then
-            d:label(575,y,row[3],20,selected and d.gold or d.faint,"center",selected and "bold" or "ui",5,selected and 1 or .82)
+            d:label(575,y,row[3],20,selected and d.gold or d.ivory,"center",selected and "bold" or "ui",5)
             if selected then
                 d:picture(478,y,13,15,"ui_arrow",d.gold,5,180)
                 d:picture(672,y,13,15,"ui_arrow",d.gold,5)
@@ -174,7 +175,7 @@ function Menu.frame(g,d)
     d:pin(0,1)
     d.fade=.8
     local u=100
-    for _,k in ipairs({{"L",t("English","বাংলা")},{"W",nil},{"S",t("নির্বাচন","Choose")},{"Enter",t("নিশ্চিত","Select"),"start"}}) do
+    for _,k in ipairs({{"L",t("English","বাংলা")},{"W",nil},{"S",t("নির্বাচন","Navigate")},{"Enter",t("নিশ্চিত","Select"),"start"}}) do
         u=u+d:key(u,674,k[1],k[3],5,27)+8
         if k[2] then
             d:label(u,674,k[2],15,d.faint)

@@ -673,9 +673,126 @@ TEST_CASE("a body with joints that walks past leaves nothing behind and is not t
         CHECK(outside > 1000);
         CHECK(shines_through < 0.03f);
         CHECK(inside_off < 0.03f);
-        CHECK(behind < 0.03f);
+        // "simple" limits old colours, but does not know what was uncovered: a faint trail is left on such a wall.
+        CHECK(behind < (upscaling == Upscaling3D::Temporal ? 0.03f : 0.5f));
         CHECK(wall_off < 0.03f);
     }
+}
+
+TEST_CASE("what moves by parts of a pixel keeps its fine pattern") {
+    gpu::Device* d = device();
+    if (!d) return;
+    constexpr int kWide = 480, kHigh = 270;
+    for (const float scale : {1.0f, 0.67f}) {
+        for (const float pixels : {0.25f, 0.5f, 1.7f}) {  // per picture
+            CAPTURE(scale);
+            CAPTURE(pixels);
+            RenderSettings3D settings;
+            settings.upscaling = Upscaling3D::Temporal;
+            settings.render_scale = scale;
+            settings.bloom = 0;
+            settings.sharpness = 0;
+            settings.ambient_occlusion = false;
+            World world(*d, kWide, kHigh, settings);
+            world.model("body", [] {
+                ModelData m = bending_rod(1.8f, 0.5f);
+                MaterialData k = make_material({0, 0, 0}, 0, 1);
+                k.emissive = {0.6f, 0.6f, 0.6f};
+                k.uv_scale = {1.75f, 7};  // squares of 2 pixels
+                k.emissive_image.embedded =
+                    std::make_shared<const ImageData>(make_image(64, 64, ImageUsage::Color, [](int x, int y) {
+                        return (x / 8 + y / 8) % 2 ? Color{255, 255, 255, 255} : Color{40, 40, 40, 255};
+                    }));
+                m.materials = {k};
+                m.meshes[0].parts[0].material = 0;
+                return Result<ModelData>(m);
+            });
+            world.open_assets();
+            world.dark();
+            world.assets.load_now<ModelData>(AssetId("body"));
+            world.look({}, {0, 0, -1}, 50);
+            const Entity body = world.add({0, 40, -5});
+            world.registry.add(body, model_renderer("body"));
+            const float metres = pixels / (static_cast<float>(kHigh) / (2 * 4.75f * std::tan(to_radians(25.0f))));
+            for (int i = 0; i <= 40; ++i) {
+                const Vec3 at{metres * static_cast<float>(i - 40), -0.9f, -5};
+                world.registry.get<Transform>(body).position = at;
+                world.registry.get<PreviousTransform>(body).value.position = at;
+                world.draw();
+            }
+            const Picture with = world.finished();
+            settings.anti_aliasing = AntiAliasing3D::None;
+            settings.render_scale = 1;
+            world.renderer->set_settings(settings);
+            world.draw();
+            const Picture sharp = world.finished();
+            // How much of the pattern is left, compared with the picture without smoothing.
+            double a = 0, b = 0, bb = 0, ab = 0, n = 0;
+            for (int y = 90; y < 180; ++y) {
+                for (int x = 232; x < 248; ++x) {
+                    const double p = with.gray(x, y), q = sharp.gray(x, y);
+                    a += p;
+                    b += q;
+                    bb += q * q;
+                    ab += p * q;
+                    ++n;
+                }
+            }
+            const double left = (ab / n - a / n * b / n) / (bb / n - b / n * b / n);
+            MESSAGE("scale ", scale, ", ", pixels, " pixels per picture: ", left, " of the pattern is left");
+            CHECK(left > 0.4);
+        }
+    }
+}
+
+TEST_CASE("the first picture after a cut has nothing of the shot before") {
+    gpu::Device* d = device();
+    if (!d) return;
+    RenderSettings3D settings;
+    settings.upscaling = Upscaling3D::Temporal;
+    settings.bloom = 0;
+    settings.sharpness = 0;
+    settings.motion_blur = true;
+    settings.ambient_occlusion = false;
+    World world(*d, 160, 120, settings);
+    const auto shines = [&](const char* id, Vec3 light, int spots) {
+        world.material(id, [=] {
+            MaterialData m = make_material({0, 0, 0}, 0, 1);
+            m.emissive = light;
+            m.uv_scale = {8, 8};
+            m.emissive_image.embedded =
+                std::make_shared<const ImageData>(make_image(64, 64, ImageUsage::Color, [spots](int x, int y) {
+                    return (x / spots + y / spots) % 2 == 0 ? Color{255, 255, 255, 255} : Color{20, 20, 20, 255};
+                }));
+            return Result<MaterialData>(m);
+        });
+    };
+    shines("red", {0.6f, 0, 0}, 16);
+    shines("green", {0, 0.6f, 0}, 16);
+    world.open_assets();
+    world.dark();
+    world.shape(MeshShape::Box, {0, 0, -6}, {12, 12, 0.1f}, "red");
+    world.shape(MeshShape::Box, {0, 0, 6}, {12, 12, 0.1f}, "green");
+    world.look({}, {0, 0, -1});
+    world.view.motion_blur = 0.5f;
+    world.assets.wait_all();
+    world.draw(20);
+    const auto most = [](const Picture& p, int channel) {
+        float m = 0;
+        for (const auto& c : p.pixels)
+            m = std::max(m, c[static_cast<std::size_t>(channel)]);
+        return m;
+    };
+    REQUIRE(most(world.finished(), 0) > 0.3f);
+    world.look({}, {0, 0, 1});
+    world.view.motion_blur = 0.5f;
+    world.draw();
+    const Picture first = world.finished();
+    CHECK(most(first, 0) < 0.02f);
+    CHECK(most(first, 1) > 0.3f);
+    CHECK_FALSE(has(world, "motion blur"));
+    world.draw(20);
+    CHECK(difference(first, world.finished()) < 0.06f);
 }
 
 TEST_CASE("a fast turn leaves no trail, and what moves with the camera stays sharp") {

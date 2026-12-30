@@ -195,7 +195,7 @@ def house(model, x, z, turn, w, d):
     part(0, .3, w + .8, d + 1.8, .18, 3.05, "roof")
     if model in ("school", "clinic", "station", "market"):           # daylight from the yard, which door and windows let in
         a, b = turned(x, z, turn, .5, d / 2 - 1.1)
-        add("daylight", (a, 1.95, b), PointLight={"color": [222, 230, 236], "range": 6, "intensity": 3.4}, tags=["daylight"])
+        add("daylight", (a, 1.95, b), PointLight={"color": [222, 230, 236], "range": 6, "intensity": 2.5}, tags=["daylight"])
     for s in (-1, 1):
         part(s * w / 2, 0, .2, d, 3, FLOOR)
         door = .98 if model not in ("hut", "home") else .55
@@ -203,6 +203,16 @@ def house(model, x, z, turn, w, d):
         if model in ("school", "clinic", "station", "market"):
             for t in (-1.6, .64):
                 part(s * 2.4, t, 2, .56, .75, FLOOR)
+
+
+def moored(x, z, yaw, big):
+    """The body of a boat for swimmers and for the camera: the hull, its high ends, the bent roof."""
+    if not big:
+        return block(x, z, 5.4, 1.1, .85, WATER - .5, yaw=yaw, name="hull")
+    block(x, z, 8.8, 1.95, 1., WATER - .55, yaw=yaw, name="hull")
+    block(x, z, 3.9, 1.9, 1.3, WATER + .42, yaw=yaw, name="hull")
+    for s in (-1, 1):
+        block(*turned(x, z, yaw, s * 4.75, 0), 1.3, .5, .85, WATER + .2, yaw=yaw, name="hull")
 
 
 def lamp(x, z, y=None, strong=1.):
@@ -279,6 +289,7 @@ def village():
     prop("jetty", 0, 52, 0, distance=0)
     block(0, 52.05, 3.8, 8.1, .2, -.19, layer="ground")
     prop("boat", 0, 57, WATER - .04, name="ferry", distance=0, WaterDisturber={"radius": 3, "strength": .4})
+    moored(0, 57, 0, True)
     prop("lantern", 0, 55, .01, name="signal")
     for i in range(-13, 14):
         prop("track", i * 12, -140, .0, distance=130)
@@ -290,6 +301,7 @@ def village():
         block(s * 8, -140, 1.6, 6.6, .3, -.25, layer="ground")
     for i, (x, z, a) in enumerate(BOATS):
         prop("boat" if i in (0, 2, 5, 7) else "dinghy", x, z, WATER - (.04 if i in (0, 2, 5, 7) else .02), yaw=a, distance=170, tags=["afloat"])
+        moored(x, z, a, i in (0, 2, 5, 7))
     for x in (-24, 58, 118):
         prop("signal", x, -136.8, 0, yaw=0, distance=150)
         block(x, -136.8, .3, .3, 5, -.1)

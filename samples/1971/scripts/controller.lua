@@ -197,7 +197,7 @@ function C.camera(g,dt)
     local damp=M.damp
     local c=g.cam
     if not c or N.distance(c.x,c.z,x,z)>4 then
-        c={x=x,y=y,z=z,room=1,lens=56,run=0,near=0}
+        c={x=x,y=y,z=z,room=1,free=1,lens=56,run=0,near=0}
         g.cam=c
     end
     g.zoom=damp(g.zoom,g.aim and 1 or 0,g.aim and 13 or 7,dt)
@@ -221,7 +221,16 @@ function C.camera(g,dt)
     local hit=maze.physics.sphere_cast(x,pivot,z,cx,cy,cz,.146,{ignore=g.player})
     local ratio=hit and M.clamp((hit.distance-.045)/dist,0,1) or 1
     c.room=ratio<c.room and ratio or damp(c.room,ratio,3.2,dt)
-    ratio=c.room
+    -- What is lower than his eyes, a boat, a cart, sandbags, may still hide him: then it comes in front of that, but slowly,
+    -- so that a post at the way does not pull it.
+    local free=1
+    if not g.aim then
+        local breast=pivot-(g.wet and .28 or g.prone and .2 or .62)
+        local between=maze.physics.raycast(x,breast,z,M.lerp(x,cx,c.room),M.lerp(pivot,cy,c.room),M.lerp(z,cz,c.room),{ignore=g.player})
+        free=between and M.clamp(c.room*between.distance/math.max(.1,dist*c.room)-.08,.3,1) or 1
+    end
+    c.free=damp(c.free,math.max(free,.3),free<c.free and 6 or 2.4,dt)
+    ratio=math.min(c.room,c.free)
     cx,cy,cz=M.lerp(x,cx,ratio),M.lerp(pivot,cy,ratio),M.lerp(z,cz,ratio)
     g.hero:set("MeshRenderer",{visible=ratio*dist>.71})
     g.camera:set_position(cx,cy,cz)

@@ -77,9 +77,9 @@ HAIR = dict(roughness=1, normal_image="images/people_hair_normal", metallic_roug
 
 def shared(path, brows):
     write(path, "people_eyes", kind="eye", base_color_image="images/people_eyes", roughness=.12, iris_center=[.5, .5], iris_radius=.186, iris_depth=.3, iris_rim=.5)
-    write(path, "people_teeth", base_color_image="images/people_teeth", roughness=.28)
+    write(path, "people_teeth", base_color_image="images/people_teeth", metallic_roughness_image="images/people_teeth_packed", occlusion_image="images/people_teeth_packed", roughness=1)
     write(path, "people_lashes", kind="hair", base_color_image="images/people_lashes", roughness=.6, alpha_mode="hashed", double_sided=True)
     for b in brows: write(path, f"people_brows_{b}", kind="hair", base_color_image=f"images/people_brows_{b}", roughness=.6, alpha_mode="hashed", double_sided=True)
-    write(path, "people_hair", kind="hair", base_color=[27, 22, 19], base_color_image="images/people_hair", **HAIR, scatter_color=[96, 66, 46], translucency=.02, alpha_mode="hashed", double_sided=True)
+    write(path, "people_hair", kind="hair", base_color=[27, 22, 19], base_color_image="images/people_hair", **HAIR, scatter_color=[96, 66, 46], translucency=0, alpha_mode="hashed", double_sided=True)
     write(path, "people_hair_grey", kind="hair", base_color_image="images/people_hair", **HAIR, translucency=.08, alpha_mode="hashed", double_sided=True)
     write(path, "people_arms_wood", **maps("people_arms_wood"), roughness=1, metallic=0)

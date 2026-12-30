@@ -34,22 +34,20 @@ public:
             return m != nullptr ? m->model : AssetId{};
         });
         scripts.reset();
-        scripts = std::make_unique<ScriptSystem>(ScriptServices{*scenes, components, assets, input, *physics, *audio,
-                                                                *saves, renderer, events, state, physics_3d.get(),
-                                                                animations.get(), [this] { return graphics; },
-                                                                [this](const Json& settings) -> Result<void> {
-                                                                    if (settings.contains("glow"))
-                                                                        return Error{"glow: unknown key"};
-                                                                    graphics = settings;
-                                                                    return {};
-                                                                },
-                                                                [](Vec3 p) -> std::optional<WaterPlace> {
-                                                                    // A slope of water that ends at x = 10.
-                                                                    if (p.x > 10) return std::nullopt;
-                                                                    return WaterPlace{p.x * 0.5f, {-0.6f, 0.8f, 0},
-                                                                                      {0, 0, 2}};
-                                                                }},
-                                                 config);
+        scripts = std::make_unique<ScriptSystem>(
+            ScriptServices{*scenes, components, assets, input, *physics, *audio, *saves, renderer, events, state,
+                           physics_3d.get(), animations.get(), [this] { return graphics; },
+                           [this](const Json& settings) -> Result<void> {
+                               if (settings.contains("glow")) return Error{"glow: unknown key"};
+                               graphics = settings;
+                               return {};
+                           },
+                           [](Vec3 p) -> std::optional<WaterPlace> {
+                               // A slope of water that ends at x = 10.
+                               if (p.x > 10) return std::nullopt;
+                               return WaterPlace{p.x * 0.5f, {-0.6f, 0.8f, 0}, {0, 0, 2}};
+                           }},
+            config);
         load(entities);
     }
     ~World3() { scripts.reset(); }

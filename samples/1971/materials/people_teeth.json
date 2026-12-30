@@ -1,5 +1,7 @@
 {
   "version": 1,
   "base_color_image": "images/people_teeth",
-  "roughness": 0.28
+  "metallic_roughness_image": "images/people_teeth_packed",
+  "occlusion_image": "images/people_teeth_packed",
+  "roughness": 1
 }

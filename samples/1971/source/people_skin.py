@@ -307,7 +307,9 @@ def shared(path, brows):
         c[m] = t[m]
     m = y * 3 >= 2
     c[m] = (linear(np.array([142, 78, 74]) / 255) * (1 + .22 * noise((n, n), 7, rng, 2))[..., None])[m]
-    # The mouth shades them: dark towards the corners and the gums, never as bright as the skin.
-    shade = .16 + .84 * np.exp(-(np.abs(x - .5) / .20) ** 3)
-    c *= (.62 * shade)[..., None]
+    # The mouth shades them: dark towards the corners, the throat and the gums, never as bright as the skin.
+    shade = .14 + .86 * np.exp(-(np.abs(x - .5) / .20) ** 3)
+    tongue = y * 3 >= 2
+    c *= np.where(tongue, .30, .50 * shade)[..., None]
+    save_image(path / "people_teeth_packed", np.stack([np.where(tongue, .12, .10 + .30 * shade), np.where(tongue, .85, .55), 0 * x], -1), 88, True)
     save_image(path / "people_teeth", srgb(c), 90)

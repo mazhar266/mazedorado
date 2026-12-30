@@ -3,7 +3,7 @@ import numpy as np
 from people_human import SCALE, base
 from people_mesh import Part, Surface, blur, height_to_normal, normals, save_image, save_normals, spread, triangles, unit
 
-COLUMNS = 8
+COLUMNS, ALL = 8, 9  # the last column has no strands: dull, for the layer below the strips
 # Lowest hair by direction, on the plain mesh in decimetres: 0 degrees is the forehead, 180 the neck.
 MAN = [(0, 7.97), (14, 7.98), (27, 8.0), (38, 7.86), (50, 7.55), (60, 7.2), (70, 7.05), (77, 7.12), (83, 7.48), (88, 7.48), (91, 7.2), (95, 6.96), (103, 6.80), (110, 6.72), (120, 6.68), (145, 6.58), (180, 6.52)]
 WOMAN = [(0, 7.93), (15, 7.95), (30, 7.9), (42, 7.76), (55, 7.56), (66, 7.44), (76, 7.44), (83, 7.50), (88, 7.46), (91, 7.2), (95, 6.96), (103, 6.80), (110, 6.72), (120, 6.70), (150, 6.6), (180, 6.55)]
@@ -61,10 +61,12 @@ def paint(path):
     rgb = spread(np.repeat(np.where(full, light, 0)[..., None], 3, 2), full, 10)
     rgb[rgb.sum(-1) == 0] = .8
     deep = np.clip(1 - 2.2 * np.maximum(blur(high, 7) - high, 0), .15, 1) * np.clip(.35 + .9 * v / .5, .35, 1)[:, None]
-    save_normals(path / "people_hair_normal", height_to_normal(blur(high, 1), 4.), 88)
-    save_image(path / "people_hair_packed", np.stack([deep, .34 + .22 * (1 - high), 0 * deep], -1), 86)
+    wider = lambda a, value: np.concatenate([a, np.broadcast_to(np.float32(value), (h, c) + a.shape[2:])], 1)
+    save_normals(path / "people_hair_normal", height_to_normal(wider(blur(high, 1), 0), 4.), 88)
+    # One smooth surface shines like a bald head, so the layer below is dull.
+    save_image(path / "people_hair_packed", wider(np.stack([deep, .34 + .22 * (1 - high), 0 * deep], -1), [.75, .74, 0]), 86)
     out = np.clip(rgb * np.array([.51, .44, .37]), 0, 1)  # grey hair; the material makes it black
-    save_image(path / "people_hair", np.concatenate([out ** (1 / 2.2), cover[..., None]], -1))
+    save_image(path / "people_hair", wider(np.concatenate([out ** (1 / 2.2), cover[..., None]], -1), [.86, .81, .76, 1]))
 
 
 def roots(person, kind, count, rng, low=.0, high=9., where=None):
@@ -136,7 +138,7 @@ def cards(person, surface, start, flow, length, width, columns, rng, lift=.5, li
         for s in (-1, 1):
             out.append(P[i] + side[i] * w[i] * s)
             nn.append(unit(N[i] * .8 + front[i] * .3 * np.sign((front[i] * N[i]).sum(1, keepdims=True)) + side[i] * s * .42))
-            uv.append(np.stack([(columns + .5 + s * .47) / COLUMNS, np.full(n, v[i])], 1))
+            uv.append(np.stack([(columns + .5 + s * .47) / ALL, np.full(n, v[i])], 1))
             c = (dark + (1 - dark) * min(1, v[i] * 1.7)) * bright
             col.append(np.stack([c, c, c, clear * (1 - (1 - clear) * .7 * (1 - v[i])) * (root if i == 0 else .45 + .55 * root if i == 1 else 1)], 1))
     q = lambda x: np.array(x).transpose(1, 0, 2).reshape(n * 2 * (steps + 1), -1)
@@ -161,7 +163,7 @@ def shell(person, kind, thick=.0025, top=.0045):
     used, at = np.unique(f, return_inverse=True)
     high = np.clip((b[used, 1] - 7.6) / .5, 0, 1)
     p = person.p[used] + person.normal[used] * (thick + (top - thick) * high)[:, None]
-    uv = np.stack([(.5 + .12 * np.clip(b[used, 0], -1, 1)) / COLUMNS, .15 + .4 * np.clip((8.4 - b[used, 1]) / 2, 0, 1)], 1)
+    uv = np.stack([(COLUMNS + .5 + .12 * np.clip(b[used, 0], -1, 1)) / ALL, .15 + .4 * np.clip((8.4 - b[used, 1]) / 2, 0, 1)], 1)
     c = np.full((len(used), 4), .62)
     c[:, 3] = np.clip((above[used] - .05) / (.16 if kind == "woman" else .28), .0, 1)
     if kind == "woman": c[:, 3] *= np.where(b[used, 2] > -.35, np.clip((np.abs(b[used, 0]) - .02) / .10, 0, 1), 1)  # the parting
@@ -298,7 +300,7 @@ def long(person, material="people_hair", kind="woman", seed=4, knot=KNOT["knot"]
     from people_cloth import grid_faces
     f = grid_faces(11, 21)
     nn = unit(q - e)
-    uv = np.stack([(.5 + .25 * np.sin(a.ravel())) / COLUMNS, .15 + .5 * b.ravel() / np.pi], 1)
+    uv = np.stack([(COLUMNS + .5 + .25 * np.sin(a.ravel())) / ALL, .15 + .5 * b.ravel() / np.pi], 1)
     if (np.cross(q[f[:, 1]] - q[f[:, 0]], q[f[:, 2]] - q[f[:, 0]]) * nn[f[:, 0]]).sum() < 0: f = f[:, ::-1]
     pieces.append((q, f, uv, nn, np.tile([.6, .6, .6, 1.], (len(q), 1))))
     m = 90
@@ -314,7 +316,7 @@ def long(person, material="people_hair", kind="woman", seed=4, knot=KNOT["knot"]
             r = (size * (.985 + high * np.sin(np.pi * i / steps)))[:, None]
             P.append(ball(aa, bb, r))
             N.append(unit(P[-1] - e))
-            U.append(np.stack([(col + .5 + s * .46) / COLUMNS, np.full(m, .06 + .7 * i / steps)], 1))
+            U.append(np.stack([(col + .5 + s * .46) / ALL, np.full(m, .06 + .7 * i / steps)], 1))
             c = rng.uniform(.90, 1.08, m) if i == 0 and s < 0 else c
             C.append(np.stack([c, c, c, 0 * c + 1], 1))
     q = lambda v: np.array(v).transpose(1, 0, 2).reshape(m * 2 * (steps + 1), -1)

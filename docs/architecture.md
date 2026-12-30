@@ -854,14 +854,15 @@ What happens to a picture of the type `image`, or inside of a model, from the fi
 | `depth` | depth of everything solid, and motion for temporal anti-aliasing and `motion_blur`, also of skeletons | |
 | `light grid` | lists the lights of each of 16 x 9 x 24 parts of the view, at most 64 per part | |
 | `occlusion`, `smooth occlusion` | ambient occlusion from the depth, at half size | `ambient_occlusion` |
-| `last light`, `depth of things`, `bounced light`, `calm bounced light` * | light between surfaces, at half size: the last picture where its things are now, how deep narrow things are (a blade of grass hides as much as it is wide), 24 looks per pixel into the neighbourhood, then the mean with neighbours and the last pictures. Replaces the two passes above. Without `bounce_light` in the settings, but with `ambient_occlusion`, only the better occlusion remains, without `last light` | `bounce_light` and `ambient_occlusion` |
+| `last light`, `depth of things`, `bounced light`, `calm bounced light` * | light between surfaces, at half size: the last picture where its things are now, how deep narrow things are (a blade of grass hides as much as it is wide), 24 looks per pixel into the neighbourhood, then the mean with neighbours and the last pictures. Replaces the two passes above. Replaced by the next two without `bounce_light` in the settings | `bounce_light` and `ambient_occlusion` |
+| `open sky`, `calm open sky` * | when a scene sets `bounce_light`, but only `ambient_occlusion` is on, as on `medium`: how much of the sky is open and in which direction, at half size. 10 looks per pixel along one line, then the mean of 16 neighbours and the last pictures | `ambient_occlusion` |
 | `near shade` * | brings one of the two to full size and adds fine shadows of the sun: at most 12 looks per pixel. Replaces `smooth occlusion` | `contact_shadows`, `bounce_light` |
-| `fog light`, `fog` * | light in the fog, in cells: 249 thousand, 0.9 or 3.1 million. Their number does not depend on the size of the picture | `volumetric_fog` 0 |
+| `fog light`, `fog` * | light in the fog, in cells: 249 thousand, 0.9 or 3.1 million. Their number does not depend on the size of the picture. In step 1 each picture finds the light of one half of them | `volumetric_fog` 0 |
 | `scene` | lit surfaces and the sky, then, unless there are reflections, transparent things and particles from back to front | |
 | `find reflections`, `blurred picture`, `trace reflections`, `calm reflections`, `reflections` * | the first one looks whether anything in the picture is smooth or wet enough; if not, the others have nothing to do. Then one ray per pixel through the depth, in half size (steps 1 and 2) or full: at most 24, 40 or 64 steps. The last one adds the result to the picture, without a copy | `reflections` 0 |
 | `below the water`, `water` * | a copy of the solid picture and its depth, then all [`Water`](components.md#water) with one draw call each. A pixel of water costs a ray through the picture with 12, 28 or 48 steps | |
 | `transparent` * | transparent things and particles, after the reflections | |
-| `temporal anti-aliasing`, or `temporal upscaling` * | mixes in the last frames. The second also makes the picture as large as the screen; everything after it has that size | `anti_aliasing`, `upscaling` |
+| `temporal anti-aliasing`, or `temporal upscaling` * | mixes in the last frames. The second also makes the picture as large as the screen; everything after it has that size. It keeps the depth of the last picture, see below | `anti_aliasing`, `upscaling` |
 | `focus`, `focus tiles`, `focus blur`, `focus fill`, `focus result` * | blur of the lens, at half size with 21, 42 or 105 samples | `depth_of_field` 0 |
 | `motion tiles`, `motion blur` * | blur of motion with 12 samples, only where something moves | `motion_blur` |
 | `count brightness`, `exposure` * | automatic exposure, on the graphics card alone | |
@@ -888,6 +889,8 @@ Memory of the graphics card for the pictures between the passes, in MB at 1920 x
 - **Colours** are linear, 16 bit float, and already multiplied with the exposure, so real light values fit.
 - **Materials** follow the metallic-roughness model of glTF, with the light that bounces between small facets, so that a surface never gives back more light than it gets. Transparent things cast no shadow. A `color` with alpha below 255 makes any material transparent.
 - **Light and fog for all shaders** are in `shaders/scene/light.slang` and `fog.slang`: everything that is drawn into the lit picture includes them, so a new kind of surface has shadows, reflected sky and fog at once.
+- **Temporal upscaling** (`upscaleFragment` in `post.slang`) decides for each pixel how much of the last pictures is still true. What something else covered then, by the depth of the last picture, starts anew: a colour alone does not tell, a leg in front of leaves is as dark as some of the leaves. What moves by parts of a pixel keeps a shorter memory and sharper samples of it, or fine patterns would blur a little more in every picture. A place with few pictures takes some of its neighbours, so that hair does not start as single dots. `"simple"` only limits the colours, so a faint trail can stay behind things that move in front of a pattern.
+- **Cuts**: when the camera turns by more than 30 degrees or moves by more than 4 metres from one picture to the next, fog, reflections, light between surfaces and temporal upscaling forget the last pictures, and there is no motion blur in that picture. Nothing needs to be called.
 - **Fog** (`scene_fog.cpp`): a formula by distance and height, or with `volumetric_fog` a grid in the shape of the view. Each cell gets its light from the shadow maps and the light grid, at another place inside of it in every picture, and nine tenths of the last picture. Without `fog_light` both give the same fog.
 - **Reflections, bounced light and contact shadows** (`scene_reflections.cpp`, `scene_near.cpp`) know only the picture. What is outside or hidden has no effect, and the sky takes its place. When reflections are on, the pass `scene` also writes normal, roughness and the mirrored part of the light of every pixel.
 - **Effects of the camera** (`scene_lens.cpp`) work on linear light. Automatic exposure multiplies the picture at the very end, so nothing that is kept from the last pictures has to follow it.
@@ -936,7 +939,7 @@ Memory of the graphics card for the pictures between the passes, in MB at 1920 x
 | `material_detail` | 0 | 1 | 2 | 2 | 0: a [ground](#material-file) has its two strongest layers at a place and nothing has a parallax, 1: a rougher parallax |
 | `texture_detail` | 1 | 1 | 1 | 1 | 0.1 to 1: how much of the size of pictures is used, in steps of a half, but never less than 512 pixels; skies stay as they are. 0.5 needs a quarter of the memory. A change loads the pictures again; those inside of models follow when the model is loaded next time |
 | `wind_shadows` | false | false | true | true | shadows of plants near the camera move in the wind; their maps are then drawn in every picture |
-| `still_shadows` | 0 | 0 | 0 | 0 | metres, 0 to 100. Above 0, the shadows of the sun of everything that stands still are kept in a second set of maps, and only what moves is drawn in every picture. They are made again when the camera has gone so many metres. Until then, things near the limits of `draw_distance` and `lod_distances` keep or miss their shadow, and kept shadows do not follow the levels of detail. Needs as much memory as the shadow maps of the sun themselves. The maps next to the camera are not kept while plants with shadows move in them (`wind_shadows`) |
+| `still_shadows` | 0 | 0 | 0 | 0 | metres, 0 to 100. Above 0, the shadows of the sun of everything that stands still are kept in a second set of maps, and only what moves is drawn in every picture: people, vehicles, cloth in the wind. The kept ones are made again when the camera has gone so many metres. Until then, plants keep the shadow of one moment of the wind, things near the limits of `draw_distance` and `lod_distances` keep or miss theirs, and kept shadows do not follow the levels of detail. Needs as much memory as the shadow maps of the sun themselves. The two maps next to the camera are not kept while plants with shadows move in them (`wind_shadows`), so it helps most without that |
 | `detail_distance` | 1 | 1 | 1 | 1 | 0.1 to 4: multiplies `draw_distance`, `fade_distance` and `lod_distances` of every `MeshRenderer`. With 0.6, a game shows less grass far away on slow computers |
 | `max_lights` | 128 | 512 | 1024 | 1024 | point and spot lights in one picture, the most important first |
 | `vsync` | true | true | true | true | |
@@ -945,10 +948,11 @@ Memory of the graphics card for the pictures between the passes, in MB at 1920 x
 
 | Effect on `medium` | Looks per pixel | Where |
 |---|---|---|
-| light in the fog | 249 thousand cells, an eighth of the pixels of 1920 x 1080, with up to 4 shadow looks each | everywhere |
-| ambient occlusion with `bounce_light` | 6 (24 at half size), and a mean of 9 | everywhere but the sky |
+| light in the fog | 124 thousand cells, a sixteenth of the pixels of 1920 x 1080, with one shadow look each, and one look into the result. Without temporal anti-aliasing four | everywhere |
+| ambient occlusion with `bounce_light` | 2.5 (10 at half size), a mean of 4 (16 at half size), and 4 | everywhere but the sky |
 | contact shadows | up to 12 | where the sun shines |
-| reflections | up to 6 (24 steps at half size) | only smooth and wet surfaces |
+| reflections | up to 6 (24 steps at half size) | only smooth and wet surfaces. Nothing smooth in the picture: only one short look for it |
+| temporal upscaling | 9 at the small picture, 10 at depth and motion, 5 at the last picture | everywhere |
 | depth of field | 5 (21 at half size) | only while a camera has a `focus_distance` |
 | motion blur | 12 | only where something moves |
 

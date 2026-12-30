@@ -157,7 +157,7 @@ function W.update(g,dt)
     -- The camera may still stand outside of the door; then the eye opens a little less, or the yard would turn white.
     local above=g.inside and not g.film and maze.physics.raycast(x,y,z,x,y+4,z,{ignore=g.player})
     local open_eye=above and (above.entity:name()=="roof" and 1 or .85) or g.inside and not g.film and .85 or g.moment and g.moment.shade and .55 or 0
-    g.adapted=M.approach(g.adapted or 0,open_eye,.08*.9)
+    g.adapted=M.approach(g.adapted or 0,open_eye,.08*1.8)
     g.rain=M.clamp(s.rain+.22*math.sin(t*.091)*(s.rain>.2 and 1 or .2),0,1)
     g.storm:set_position(x,y+5,z)
     g.storm:set("ParticleEmitter3D",{rate=g.inside and 0 or g.rain*3600})
@@ -178,7 +178,7 @@ function W.soft(g,cx,cy,cz,tx,ty,tz,k)
         return
     end
     if not g.soft then g.soft=maze.create({components={Transform={},PointLight={range=4,intensity=0,color={255,238,218}}}}) end
-    local x,y,z=tx+(cx-tx)*.62,ty+(cy-ty)*.62+.45,tz+(cz-tz)*.62
+    local x,y,z=tx+(cx-tx)*.3,ty+(cy-ty)*.3+.45,tz+(cz-tz)*.3           -- nearer to the face than to whoever listens
     local far=(x-tx)^2+(y-ty)^2+(z-tz)^2
     g.soft:set_position(x,y,z)
     g.soft:set("PointLight",{intensity=k*far,range=2.4*math.sqrt(far)+1.5})

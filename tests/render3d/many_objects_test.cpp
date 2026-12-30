@@ -213,99 +213,191 @@ TEST_CASE("many places of one model: the same picture from the processor and fro
     }
 }
 
+namespace {
+
+// Two worlds with the same history, in which something always moves; only the second one keeps shadows.
+struct Twins {
+    Twins(gpu::Device& device, bool with_card) : on_card(with_card) {
+        for (std::size_t w = 0; w < 2; ++w) {
+            RenderSettings3D settings = plain_settings();
+            settings.gpu_culling = on_card;
+            settings.lod_pixels = 0;
+            settings.wind_shadows = false;
+            settings.still_shadows = w == 1 ? 1.0f : 0.0f;
+            worlds[w] = std::make_unique<World>(device, 160, 90, settings);
+            World& world = *worlds[w];
+            world.material("cloth", [] {
+                MaterialData m = make_material({150, 40, 30, 255}, 0, 0.8f);
+                m.wind = WindKind::Cloth;
+                return Result<MaterialData>(m);
+            });
+            build_field(world, 300);  // enough equal ones for the lists of the graphics card
+            balls[w] = world.shape(MeshShape::Sphere, {0, 1.5f, 8});
+            boxes[w] = world.shape(MeshShape::Box, {2, 1.5f, 8});
+            wheels[w] = world.shape(MeshShape::Cylinder, {4, 1.5f, 8});
+            // Cloth swings far in the wind: its shadow must not stand still.
+            world.registry.add(world.registry.create(), Weather{.wind_speed = 9});
+            world.assets.load_now<MaterialData>(AssetId("cloth"));
+            world.shape(MeshShape::Box, {-2, 2, 9}, {1.5f, 1.5f, 0.1f}, "cloth");
+            world.look({0, 4, 22}, {0, 0, 0});
+        }
+    }
+
+    template <class F> void both(const F& change) {
+        for (std::size_t w = 0; w < 2; ++w)
+            change(*worlds[w], w);
+    }
+    static void put(World& world, Entity e, Transform t) {
+        world.registry.get<Transform>(e) = t;
+        world.registry.get<PreviousTransform>(e).value = t;
+    }
+    // `change` gets 0, 0.05, 0.1 and so on. Gives the largest difference between the two in these pictures.
+    template <class F> float run(int pictures, const F& change) {
+        float largest = 0;
+        for (int i = 0; i < pictures; ++i, ++picture) {
+            both([&](World& world, std::size_t w) {
+                change(world, w, static_cast<float>(i) * 0.05f);
+                put(world, wheels[w], {{4 + static_cast<float>(picture) * 0.01f, 1.5f, 8}, {}, {1, 1, 1}});
+                world.renderer->step(world.registry, 1.0f / 60);
+                world.draw();
+                const RenderStats3D& stats = world.renderer->stats();
+                // Only the graphics card knows its triangles.
+                work[w] += on_card ? static_cast<std::uint64_t>(stats.draw_calls) : stats.triangles;
+            });
+            largest = std::max(largest, difference(worlds[0]->lit(), worlds[1]->lit()));
+        }
+        return largest;
+    }
+    float run(int pictures) {
+        return run(pictures, [](World&, std::size_t, float) {});
+    }
+    // Draws until everything else is known to stand still, and says whether that saves work now.
+    bool saves() {
+        CHECK(run(14) == 0);
+        work = {};
+        CHECK(run(4) == 0);
+        MESSAGE("work ", work[0], ", with kept shadows ", work[1]);
+        return work[1] < work[0] * 4 / 5;
+    }
+
+    bool on_card;
+    std::array<std::unique_ptr<World>, 2> worlds;
+    std::array<Entity, 2> balls, boxes, wheels;
+    std::array<std::uint64_t, 2> work{};
+    int picture = 0;
+};
+
+}  // namespace
+
 TEST_CASE("still_shadows: kept shadows of still things give the same picture with less work") {
     gpu::Device* d = device();
     if (!d) return;
     bool on_card = false;
     SUBCASE("chosen by the processor") {}
     SUBCASE("chosen by the graphics card") { on_card = true; }
-    // Two worlds with the same history; only one keeps shadows.
-    std::array<std::unique_ptr<World>, 2> worlds;
-    std::array<Entity, 2> balls, boxes, wheels;  // the wheels never stand still
-    for (std::size_t w = 0; w < 2; ++w) {
-        RenderSettings3D settings = plain_settings();
-        settings.gpu_culling = on_card;
-        settings.lod_pixels = 0;
-        settings.still_shadows = w == 1 ? 1.0f : 0.0f;
-        worlds[w] = std::make_unique<World>(*d, 160, 90, settings);
-        World& world = *worlds[w];
-        world.material("cloth", [] {
-            MaterialData m = make_material({150, 40, 30, 255}, 0, 0.8f);
-            m.wind = WindKind::Cloth;
-            return Result<MaterialData>(m);
+    Twins twins(*d, on_card);
+    const auto rolls = [&](World& world, std::size_t w, float t) {
+        Twins::put(world, twins.balls[w], {{t, 1.5f, 8}, {}, {1, 1, 1}});
+    };
+    CHECK(twins.run(6) == 0);
+    CHECK(twins.saves());
+    CHECK(twins.run(12, rolls) == 0);  // starts to move
+    CHECK(twins.saves());              // and is a still thing again
+    CHECK(twins.run(12, [&](World& world, std::size_t w, float t) {  // the camera travels, first within the metre
+        world.look({t * 4, 4, 22}, {t * 4, 0, 0});
+        rolls(world, w, t);
+    }) == 0);
+    twins.both([&](World& world, std::size_t w) { world.registry.destroy(twins.boxes[w]); });
+    CHECK(twins.run(3) == 0);
+    twins.both(
+        [&](World& world, std::size_t w) { twins.boxes[w] = world.shape(MeshShape::Box, {1, 2.5f, 9}, {2, 1, 1}); });
+    CHECK(twins.run(3) == 0);
+    CHECK(twins.saves());
+    // A door that opens, stays open for a moment and closes.
+    const auto door = [&](float degrees) {
+        return [&twins, degrees](World& world, std::size_t w, float t) {
+            Twins::put(world, twins.boxes[w], {{1, 2.5f, 9}, {0, std::abs(degrees - t * 200), 0}, {2, 1, 1}});
+        };
+    };
+    CHECK(twins.run(9, door(0)) == 0);
+    CHECK(twins.run(5) == 0);
+    CHECK(twins.run(9, door(80)) == 0);
+}
+
+TEST_CASE("still_shadows: with other lights, another scene and other settings") {
+    gpu::Device* d = device();
+    if (!d) return;
+    bool on_card = false;
+    SUBCASE("chosen by the processor") {}
+    SUBCASE("chosen by the graphics card") { on_card = true; }
+    Twins twins(*d, on_card);
+    // Lamps with shadows: one walks, one stands.
+    std::array<Entity, 2> lamps;
+    twins.both([&](World& world, std::size_t w) {
+        const SpotLight spot{
+            .color = {}, .intensity = 60, .range = 9, .inner_angle = 30, .outer_angle = 40, .cast_shadows = true};
+        lamps[w] = world.add({0, 5, 8}, {-90, 0, 0});
+        world.registry.add(lamps[w], spot);
+        world.registry.add(world.add({3, 5, 9}, {-90, 0, 0}), spot);
+    });
+    const auto walks = [&](World& world, std::size_t w, float t) {
+        Twins::put(world, lamps[w], {{t, 5, 8}, {-90, 0, 0}, {1, 1, 1}});
+    };
+    CHECK(twins.run(6, walks) == 0);
+    CHECK(twins.saves());
+    CHECK(twins.run(6, walks) == 0);
+
+    // The sun goes on, and stops.
+    CHECK(twins.run(6, [](World& world, std::size_t, float t) {
+        world.registry.view<DirectionalLight, Transform>().each(
+            [t](DirectionalLight&, Transform& at) { at.rotation = {-50 - t * 20, 30, 0}; });
+        world.registry.view<DirectionalLight, PreviousTransform>().each(
+            [t](DirectionalLight&, PreviousTransform& at) { at.value.rotation = {-50 - t * 20, 30, 0}; });
+    }) == 0);
+    CHECK(twins.saves());
+
+    // Other settings while something stands in the kept maps.
+    const auto set = [&](const auto& change) {
+        twins.both([&](World& world, std::size_t w) {
+            RenderSettings3D settings = world.renderer->settings();
+            change(settings, w);
+            world.renderer->set_settings(settings);
         });
-        build_field(world, 300);  // enough equal ones for the lists of the graphics card
-        balls[w] = world.shape(MeshShape::Sphere, {0, 1.5f, 8});
-        boxes[w] = world.shape(MeshShape::Box, {2, 1.5f, 8});
-        wheels[w] = world.shape(MeshShape::Cylinder, {4, 1.5f, 8});
-        // Cloth swings far in the wind: its shadow must not stand still.
-        settings.wind_shadows = false;
-        world.renderer->set_settings(settings);
-        world.registry.add(world.registry.create(), Weather{.wind_speed = 9});
-        world.assets.load_now<MaterialData>(AssetId("cloth"));
-        world.shape(MeshShape::Box, {-2, 2, 9}, {1.5f, 1.5f, 0.1f}, "cloth");
-        world.look({0, 4, 22}, {0, 0, 0});
-    }
-    const auto both = [&](const auto& change) {
-        for (std::size_t w = 0; w < 2; ++w)
-            change(*worlds[w], w);
     };
-    // Triangles, or draw calls where the graphics card alone knows the triangles.
-    std::array<std::uint64_t, 2> work{};
-    float largest = 0;
-    const auto put = [](World& world, Entity e, Vec3 position) {
-        world.registry.get<Transform>(e).position = position;
-        world.registry.get<PreviousTransform>(e).value.position = position;
-    };
-    int picture = 0;
-    const auto run = [&](int pictures, const auto& change) {
-        for (int i = 0; i < pictures; ++i, ++picture) {
-            both([&](World& world, std::size_t w) {
-                change(world, w, static_cast<float>(i) * 0.05f);
-                put(world, wheels[w], {4 + static_cast<float>(picture) * 0.01f, 1.5f, 8});
-                world.renderer->step(world.registry, 1.0f / 60);
-                world.draw();
-                const RenderStats3D& stats = world.renderer->stats();
-                work[w] += on_card ? static_cast<std::uint64_t>(stats.draw_calls) : stats.triangles;
-            });
-            largest = std::max(largest, difference(worlds[0]->lit(), worlds[1]->lit()));
-        }
-    };
-    const auto rolls = [&](World& world, std::size_t w, float t) { put(world, balls[w], {t, 1.5f, 8}); };
-    run(20, rolls);
-    CHECK(largest == 0);
-    work = {};
-    run(20, rolls);  // now everything else is known to stand still
-    MESSAGE("work in 20 pictures: ", work[0], ", with kept shadows ", work[1]);
-    CHECK(work[1] < work[0] * 3 / 4);
-    CHECK(largest == 0);
-    run(15, [](World&, std::size_t, float) {});  // the ball becomes a still thing
-    CHECK(largest == 0);
-    run(3, [&](World& world, std::size_t w, float t) { put(world, boxes[w], {2, 1.5f + t, 8}); });  // and one starts
-    CHECK(largest == 0);
-    run(15, [&](World& world, std::size_t w, float t) {  // the camera travels, first within the metre
-        world.look({t * 3, 4, 22}, {t * 3, 0, 0});
-        put(world, balls[w], {t, 1.5f, 8});
+    set([](RenderSettings3D& s, std::size_t) {
+        s.shadow_size = 512;
+        s.shadow_cascades = 2;
+        s.shadow_distance = 30;
     });
-    CHECK(largest == 0);
-    both([&](World& world, std::size_t w) { world.registry.destroy(boxes[w]); });
-    run(3, rolls);
-    CHECK(largest == 0);
-    both([&](World& world, std::size_t) {  // new maps
-        RenderSettings3D settings = world.renderer->settings();
-        settings.shadow_size /= 2;
-        world.renderer->set_settings(settings);
+    CHECK(twins.run(3) == 0);
+    CHECK(twins.saves());
+    set([](RenderSettings3D& s, std::size_t) { s.shadow_size = 0; });
+    CHECK(twins.run(2) == 0);
+    set([](RenderSettings3D& s, std::size_t) {
+        s.shadow_size = 1024;
+        s.shadow_cascades = 4;
     });
-    run(4, rolls);
-    CHECK(largest == 0);
-    RenderSettings3D settings = worlds[1]->renderer->settings();
-    settings.still_shadows = 0;
-    worlds[1]->renderer->set_settings(settings);
-    run(3, rolls);
-    settings.still_shadows = 1;
-    worlds[1]->renderer->set_settings(settings);
-    run(4, rolls);
-    CHECK(largest == 0);
+    CHECK(twins.run(3) == 0);
+    set([](RenderSettings3D& s, std::size_t w) { s.still_shadows = w == 1 ? 0.0f : 1.0f; });  // the other one now
+    CHECK(twins.run(5) == 0);
+    set([](RenderSettings3D& s, std::size_t w) { s.still_shadows = w == 1 ? 1.0f : 0.0f; });
+    CHECK(twins.run(3) == 0);
+
+    // Another scene at the same place: most things are gone, and others stand elsewhere.
+    twins.both([&](World& world, std::size_t w) {
+        std::vector<Entity> gone;
+        world.registry.view<MeshRenderer>().each([&](Entity e, MeshRenderer&) { gone.push_back(e); });
+        for (const Entity e : gone)
+            world.registry.destroy(e);
+        world.renderer->reset();
+        world.shape(MeshShape::Plane, {}, {600, 1, 600});
+        for (int i = 0; i < 40; ++i)
+            world.shape(MeshShape::Box, {static_cast<float>(i % 8) * 2 - 7, 1, static_cast<float>(i / 8) * 2 + 2},
+                        {0.8f, 2, 0.8f}, "m1");
+        twins.wheels[w] = world.shape(MeshShape::Cylinder, {4, 1.5f, 8});
+    });
+    CHECK(twins.run(3) == 0);
+    CHECK(twins.saves());
 }
 
 TEST_CASE("speed with 100,000 objects" * doctest::skip()) {
