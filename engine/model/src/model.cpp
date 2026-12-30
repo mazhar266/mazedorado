@@ -1,6 +1,7 @@
 #include "maze/model/model.hpp"
 
 #include <algorithm>
+#include <array>
 #include <format>
 
 #include "prepare.hpp"
@@ -55,7 +56,9 @@ Result<ImageOptions> read_image_options(const Json& json) {
 }
 
 // Main thread. Checks that the image fits its purpose, and starts to load it.
-Result<void> connect(AssetManager& assets, const char* key, ImageRef& image, ImageUsage usage, const char* name) {
+Result<void> connect(AssetManager& assets, const std::string& key, ImageRef& image, ImageUsage usage) {
+    constexpr std::array kNames{"color", "data", "normal", "hdr"};
+    const char* name = kNames[static_cast<std::size_t>(usage)];
     if (image.asset.empty()) return {};
     const AssetInfo* info = assets.info(image.asset);
     if (!info || info->type != "image")
@@ -134,19 +137,9 @@ void register_model_assets(AssetManager& assets, ImagePrepare prepare) {
             if (!material) return Error{material.error()};
             auto shared = std::make_shared<MaterialData>(std::move(material).value());
             return AssetFinish<MaterialData>([&assets, shared]() -> Result<std::shared_ptr<const MaterialData>> {
-                struct Slot {
-                    const char* key;
-                    ImageRef& image;
-                    ImageUsage usage;
-                    const char* name;
-                };
-                for (const Slot& slot :
-                     {Slot{"base_color_image", shared->base_color_image, ImageUsage::Color, "color"},
-                      Slot{"metallic_roughness_image", shared->metallic_roughness_image, ImageUsage::Data, "data"},
-                      Slot{"normal_image", shared->normal_image, ImageUsage::Normal, "normal"},
-                      Slot{"occlusion_image", shared->occlusion_image, ImageUsage::Data, "data"},
-                      Slot{"emissive_image", shared->emissive_image, ImageUsage::Color, "color"}}) {
-                    if (Result<void> r = connect(assets, slot.key, slot.image, slot.usage, slot.name); !r)
+                for (const MaterialImage& slot : material_images(*shared)) {
+                    // The list points into `shared`, which nobody else has yet.
+                    if (Result<void> r = connect(assets, slot.key, const_cast<ImageRef&>(*slot.image), slot.usage); !r)
                         return Error{r.error()};
                 }
                 return std::shared_ptr<const MaterialData>(shared);

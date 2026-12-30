@@ -247,6 +247,11 @@ Looks forward. To let it follow something, give it a parent.
 | `height` | float | `10` | more than 0; orthographic: height of what is visible |
 | `near` | float | `0.1` | at least 0.001; nothing closer is drawn |
 | `far` | float | `1000` | orthographic only: nothing further is drawn. A perspective camera sees infinitely far |
+| `focus_distance` | float | `0` | at least 0; metres. What is nearer or further is blurred, as by a real lens; 0: everything is sharp |
+| `f_stop` | float | `2.8` | 0.05 to 64; smaller blurs more. The size of the blur follows from `fov` and a film of 24 mm height, so a wide angle blurs little: values below 1, which no real lens has, make up for that |
+| `motion_blur` | float | `0` | 0 to 1: part of the time of a picture that the shutter is open. 0.5 looks like film |
+
+`focus_distance` and `motion_blur` also need the [graphics settings](architecture.md#graphics-settings) `depth_of_field` and `motion_blur`, which are on in most qualities. They are for films, and for looking along a sight. To keep a person sharp, set `focus_distance` in every step to the distance between the camera and the face.
 
 ## MeshRenderer
 
@@ -261,6 +266,12 @@ Looks forward. To let it follow something, give it a parent.
 | `cast_shadows`, `receive_shadows` | bool | `true` | |
 | `draw_distance` | float | `0` | at least 0; metres. Further away it is not drawn and casts no shadow; 0: no limit |
 | `offset` | vec3 | `[0, 0, 0]` | moves the shape or model relative to the entity, along its axes. The scale of the `Transform` multiplies it, as in `Collider3D` |
+| `fade_distance` | float | `0` | at least 0; metres. Dissolves over this distance before `draw_distance`, instead of disappearing at once. Not for materials of the kind `ground` |
+| `lod_models` | asset list `model` | `[]` | up to three other models for the distance, for example a tree as crossed cards. They use the same `materials` |
+| `lod_distances` | vec3 | `[0, 0, 0]` | metres from which each of `lod_models` is drawn, rising; 0: not used. Over the last tenth of the way one dissolves into the next |
+| `wetness` | float | `0` | 0 to 1: at least so wet, whatever the [weather](#weather), such as clothes after a swim |
+
+Models already have simpler versions of their meshes for the distance, made when they are loaded. `lod_models` is for what cannot be simplified in that way: leaves on cards, or a whole tree as one picture.
 
 `offset` lifts a shape whose position is not its middle. A box with `"offset": [0, 0.5, 0]` stands on its position, and a capsule with `"offset": [0, 1, 0]` has its feet there, like a character. What a `NodeAttachment` holds moves along.
 
@@ -281,6 +292,12 @@ Plays the animations of the model of the `MeshRenderer` on the same entity. Name
 | `overlay_node` | string | `""` | this node and everything below it; empty: the whole model |
 | `overlay_speed` | float | `1` | at least 0 |
 | `overlay_loop` | bool | `false` | |
+| `inertial` | bool | `false` | true: a change of animation keeps the movement of the body and glides into the new one within `blend_seconds`, instead of mixing both. Good for people |
+| `hold` | bool | `true` | without `loop`: stays at the end. false: `animation` becomes empty at the end, and [Locomotion](#locomotion) or the rest pose is shown again |
+| `animations_from` | list of assets `model` | `[]` | models whose animations this one can play, too, see below |
+| `detail` | float | `1` | at least 0; how far away the parts below are still calculated, see [Many people](#many-people). 2: twice as far; 0: always, for a scene of a film |
+
+Many characters can share one file with animations: `"animations_from": ["models/people_motion"]`. Joints are matched by name. Rotations count from the rest pose of each skeleton, positions, too, and they are scaled with the size of the skeleton, so people of different height can walk with the same animation. If several models have an animation with the same name, the model's own one counts, then that of the first in the list. `events` belong to the model that has the animation.
 
 A character that stands, walks and runs, and can wave while it does so:
 
@@ -304,6 +321,227 @@ Holds the entity at a node of its parent's model, such as a sword in a hand. The
 `Transform` is set in each step, so changes of it are lost: change the fields here instead. Entities below this one follow it. To let go, remove the component; `Transform` stays as it was.
 
 To let it touch things, give the entity a `Collider3D`; if the parent has a `RigidBody3D`, also a `RigidBody3D` of the type `"kinematic"`.
+
+## Bodies on top of animations
+
+The next components change the pose that the `Animator` of the same entity gives. Each one works alone. Nodes are named as in the model, so any skeleton can be used. The engine reads the rest pose to know what it needs: how high an ankle is above the sole, where a knee points, where a face looks. So in the rest pose, the feet stand flat on y = 0 and the model looks along -z of the entity (option `rotation` of the [manifest](architecture.md#asset-manifest)). Nodes should have the same scale in x, y and z. A name that the model does not have gives one warning in the log.
+
+Fields that are lists of objects, such as `hands`, are written with the keys below; a key that is left out has its default. In Lua, `entity:set` replaces the whole list; the functions in [lua-api.md](lua-api.md#bodies-on-top-of-animations) change one entry. `entity:get` leaves out an empty list.
+
+### Locomotion
+
+Stands, walks and runs in every direction, while `animation` of the `Animator` is empty. It looks at how the entity moves in the world: a script only has to move and turn it.
+
+```json
+"Locomotion": {
+  "feet": ["foot_l", "foot_r"],
+  "stances": [
+    { "name": "stand", "idle": "idle", "turn_left": "turn_left", "turn_right": "turn_right",
+      "moves": [ { "animation": "walk" }, { "animation": "run" }, { "animation": "walk_back" }, { "animation": "walk_left" }, { "animation": "walk_right" } ] },
+    { "name": "crouch", "idle": "crouch", "moves": [ { "animation": "crouch_walk" } ] }
+  ]
+}
+```
+
+| Field | Type | Default | Meaning |
+|---|---|---|---|
+| `stance` | string | `""` | name of the stance that is shown; empty: the first |
+| `stances` | list of objects | `[]` | see below |
+| `feet` | list of strings | `[]` | the left and the right foot |
+| `response` | float | `0.12` | seconds until the legs have followed a change of the movement |
+| `blend_seconds` | float | `0.3` | between two stances, and between standing and walking |
+| `min_rate`, `max_rate` | float | `0.7`, `1.4` | how much slower or faster than made an animation may run |
+
+| Key of `stances` | Meaning |
+|---|---|
+| `name` | for `entity:set_stance` |
+| `idle` | animation while it stands |
+| `moves` | one entry for each animation of a walk or run. `animation`: one full cycle on the spot. `speed`: metres per second; 0, the default, reads speed and direction from the feet. `direction`: with a speed, in degrees: 0 forward, 90 to the left, 180 back |
+| `turn_left`, `turn_right` | animations that turn on the spot, by any angle. They run as far as the entity turns, and their own turning is taken away. Without them, [FootIK](#footik) makes small steps |
+
+- Between the speeds and directions of `moves`, the nearest ones are mixed. The animations do not have to begin with the same foot: the moments in which each foot carries the body are found from the feet and brought together.
+- Changes keep the movement of the body, as with `inertial`, and a walk begins with the foot that fits.
+- The speed is that of the `CharacterController3D` on the entity or above it, relative to the ground, or else the way that the entity made. `entity:set_movement` says it instead.
+- Each foot that comes down gives the event `"step_left"` or `"step_right"` with the name of the animation, for sounds.
+
+### AnimationLayers
+
+Animations on top of `animation` and `overlay`, in the order of the list. First come all layers that replace, then all that add.
+
+```json
+"AnimationLayers": { "layers": [
+  { "name": "upper", "mask": [ { "node": "spine_01", "weight": 0.4 }, { "node": "spine_02" } ], "model_space": true },
+  { "name": "breath", "animation": "breathe", "additive": true, "weight": 0.6 },
+  { "name": "recoil", "additive": true }
+] }
+```
+
+| Key of `layers` | Type | Default | Meaning |
+|---|---|---|---|
+| `name` | string | `""` | for `entity:play_layer` |
+| `animation` | string | `""` | empty: nothing |
+| `mask` | list of objects | `[]` | `node` and `weight` (0 to 1, default 1): so much of the layer counts for this node and everything below, until another entry. Empty: the whole model |
+| `additive` | bool | `false` | adds the movement of the animation instead of replacing the pose: breathing, recoil, being hit |
+| `reference` | string | `""` | for `additive`: the movement counts from the first moment of this animation; empty: from its own first moment |
+| `model_space` | bool | `false` | keeps the direction that the nodes have in the model. For a rifle that points forward while the hips swing |
+| `weight` | float | `1` | 0 to 1 |
+| `speed` | float | `1` | at least 0 |
+| `loop` | bool | `true` | |
+| `hold` | bool | `false` | without `loop`: stays at the end. Otherwise the layer goes away in time for the end, and `animation` becomes empty |
+| `fade` | float | `0.2` | seconds to come, to go, and for a new animation or weight |
+
+### FootIK
+
+Puts the feet on the ground: on slopes, steps and moving platforms. The ground is every collider except the own body and that of other characters.
+
+```json
+"FootIK": { "feet": ["foot_l", "foot_r"], "toes": ["ball_l", "ball_r"], "pelvis": "pelvis" }
+```
+
+| Field | Type | Default | Meaning |
+|---|---|---|---|
+| `feet` | list of strings | `[]` | the ankles; at most 8 |
+| `toes` | list of strings | `[]` | where the toes begin, one for each foot. Without them a foot has one point on the ground instead of two |
+| `knees`, `thighs` | list of strings | `[]` | empty: the parent of the foot, and its parent. Name them if there are more joints between, such as those for twisting |
+| `pelvis` | string | `""` | goes down when the ground is low; empty: the parent of the first thigh |
+| `weight` | float | `1` | 0 to 1 |
+| `on_ground` | bool | `true` | false: the legs move as in the animation, for example in a jump. A `CharacterController3D` on the entity or above it is asked as well |
+| `reach` | float | `0.45` | metres; how much higher or lower than the entity the ground may be |
+| `max_slope` | float | `40` | 0 to 80; feet are not turned further |
+| `plant` | bool | `true` | a foot that stands stays where it is, also when the entity moves faster or slower than the animation |
+| `plant_distance` | float | `0.22` | metres; if the animation wants the foot further away, it makes a small step, or slides while the entity walks |
+| `plant_angle` | float | `45` | the same for turning on the spot |
+| `layers` | list of strings | `[]` | layers of colliders to stand on; empty: all |
+
+Lengths are for an entity with scale 1. Make the entity with the model a child of the one with the `CharacterController3D`: then both move together. A model that a script moves in `on_late_update` is right too, but takes twice as long.
+
+### HandIK
+
+Hands that hold something: the left one the front of a rifle, or a door.
+
+```json
+"HandIK": { "hands": [ { "hand": "hand_l", "target": "rifle", "position": [0, 0.02, -0.4], "weight": 1 } ] }
+```
+
+| Key of `hands` | Type | Default | Meaning |
+|---|---|---|---|
+| `hand` | string | `""` | the wrist |
+| `elbow`, `shoulder` | string | `""` | empty: the parent of the hand, and its parent |
+| `target` | string | `""` | name of an entity: something that belongs to this one first, otherwise any. Empty: this entity |
+| `node` | string | `""` | a node of the target's model; empty: the target itself |
+| `position`, `rotation` | vec3 | `[0, 0, 0]` | of the hand, relative to the target or its node |
+| `world` | bool | `false` | true: `position` and `rotation` are a place in the world |
+| `turn` | bool | `true` | the hand gets the rotation, too |
+| `pole` | vec3 | `[0, 0, 0]` | where the elbow points, along the axes of the entity; 0: as in the animation |
+| `weight` | float | `0` | 0 to 1; 0: the arm moves as in the animation |
+| `seconds` | float | `0.2` | to take hold, to let go, and to go from one target to another |
+
+A hand follows what the same body holds with a [`NodeAttachment`](#nodeattachment) in the same step. An arm is never stretched: what is too far away is pointed at.
+
+
+### Aim
+
+Turns the upper body up, down and to the sides, for example so that a rifle points where the camera looks.
+
+```json
+"Aim": { "chain": [ { "node": "spine_01", "share": 0.3 }, { "node": "spine_02", "share": 0.5 }, { "node": "spine_03" } ], "node": "muzzle" }
+```
+
+| Field | Type | Default | Meaning |
+|---|---|---|---|
+| `chain` | list of objects | `[]` | the joints that turn, from the lowest to the highest. `node`; `share` (0 to 1, default 1): the part that it takes of what is still missing, so the last one has 1; `max_yaw` and `max_pitch` (degrees, default 90): how far it turns |
+| `node` | string | `""` | a node that points exactly there in the end, whatever the animation does. Empty: the angles are added to the animation |
+| `axis` | vec3 | `[0, 0, 0]` | the direction of `node`, along its own axes; 0: the one that is forward in the rest pose |
+| `yaw`, `pitch` | float | `0` | degrees from the forward direction of the entity: to the left, and up |
+| `max_yaw`, `max_pitch` | float | `80`, `70` | limits for them |
+| `weight` | float | `0` | 0 to 1 |
+| `seconds` | float | `0.08` | until a new direction is reached |
+
+Additive layers are not aimed away: a recoil still kicks.
+
+### LookAt
+
+A head and eyes that look at something. The eyes are there first, and stay on it while the head follows.
+
+```json
+"LookAt": { "chain": [ { "node": "spine_03", "share": 0.15, "max_yaw": 15 }, { "node": "neck", "share": 0.4, "max_yaw": 35 }, { "node": "head", "max_yaw": 50, "max_pitch": 35 } ],
+            "eyes": ["eye_l", "eye_r"], "target": "player", "node": "head", "weight": 1 }
+```
+
+| Field | Type | Default | Meaning |
+|---|---|---|---|
+| `chain` | list of objects | `[]` | as for [Aim](#aim); the last node is the head |
+| `eyes` | list of strings | `[]` | with them, the head does a smaller part of the way |
+| `eye_yaw`, `eye_pitch` | float | `28`, `18` | degrees; the eyes turn at most so far in the head |
+| `forward` | vec3 | `[0, 0, -1]` | where the face looks in the rest pose, along the axes of the entity |
+| `target` | string | `""` | name of an entity; empty: `position` is a place in the world |
+| `node` | string | `""` | of the target's model, such as its head |
+| `position` | vec3 | `[0, 0, 0]` | relative to the target or its node, along the axes of the target |
+| `weight` | float | `0` | 0 to 1 |
+| `seconds` | float | `0.4` | until the head has followed |
+| `max_angle` | float | `110` | degrees; what is further behind is not looked at |
+
+### Face
+
+```json
+"Face": { "shapes": [ { "name": "blink", "animation": "face_blink" }, { "name": "open", "animation": "face_open" }, { "name": "round", "animation": "face_round" },
+                      { "name": "brows", "nodes": [ { "node": "brow_l", "position": [0, 0.004, 0] }, { "node": "brow_r", "position": [0, 0.004, 0] } ] } ],
+          "blink": "blink", "mouth": "open", "mouth_narrow": "round", "brows": "brows", "eyes": ["eye_l", "eye_r"] }
+```
+
+| Field | Type | Default | Meaning |
+|---|---|---|---|
+| `shapes` | list of objects | `[]` | `name`; `weight` (0 to 1, default 0); and the pose: `animation`, whose last moment counts as a difference from the rest pose, or `nodes` with `node`, `rotation` and `position` along the axes of the entity in the rest pose, or both. Shapes are added to the pose of the body |
+| `blink` | string | `""` | the shape with closed eyes. The eyes blink in an uneven rhythm, and often when `LookAt` gets something new to look at |
+| `mouth`, `mouth_narrow` | string | `""` | the shapes with an open mouth and a round one. They follow the voice of `entity:speak` |
+| `brows` | string | `""` | the shape with raised brows, moved a little by the voice |
+| `look_down` | string | `""` | a shape for the upper lids, while the eyes of `LookAt` look down |
+| `eyes` | list of strings | `[]` | for small movements; those of `LookAt` count first |
+| `blink_seconds` | float | `4` | between two blinks, on average; 0: never |
+| `eye_motion` | float | `1.5` | degrees |
+| `voice_gain` | float | `1` | more than 1 opens the mouth further |
+
+### SpringBones
+
+Chains of joints that hang and swing: hair, scarves, straps, bags, skirts.
+
+```json
+"SpringBones": {
+  "chains": [ { "root": "scarf_1", "stiffness": 0.1 },
+              { "root": "skirt_1_1" }, { "root": "skirt_2_1", "linked": true }, { "root": "skirt_3_1", "linked": true, "loop": true } ],
+  "colliders": [ { "node": "thigh_l", "to_node": "calf_l", "radius": 0.09 }, { "node": "spine_02", "from": [0, -0.1, 0], "to": [0, 0.2, 0], "radius": 0.14 } ]
+}
+```
+
+| Key of `chains` | Type | Default | Meaning |
+|---|---|---|---|
+| `root` | string | `""` | the first joint; it turns, but stays at its place. The chain goes on with the first child of each joint |
+| `end` | string | `""` | the last joint; empty: until there is no child |
+| `stiffness` | float | `0.1` | 0: hangs freely, 1: as in the animation |
+| `damping` | float | `0.15` | 0 to 1; 0: swings for a long time |
+| `gravity` | float | `1` | |
+| `inertia` | float | `1` | 0 to 1; how much of the movement of the body it feels |
+| `wind` | float | `1` | how much of the wind of the scene it feels |
+| `radius` | float | `0.02` | metres, against the colliders |
+| `max_angle` | float | `90` | degrees from the animation for each joint, compared with the one before it; 180: no limit |
+| `tip` | float | `0` | metres beyond the last joint; 0: as long as the bone before |
+| `linked` | bool | `false` | joined with the chain before it in the list, as in a cloth |
+| `loop` | bool | `false` | of the last of such chains: joined with the first one, too, as in a skirt |
+
+`colliders` are capsules on the body: `node`, `from` and `to` along its axes, or `to_node`, and `radius`. `weight` (default 1) of the component goes from the animation to the springs.
+
+### Many people
+
+What nobody can see is not calculated. The distance is measured from the camera and divided by `detail` of the `Animator`; the nearest entities come first.
+
+| | Up to | At most |
+|---|---|---|
+| `Face` | 14 m | 10 entities |
+| `SpringBones` | 25 m | 16 entities |
+| `FootIK` | 35 m | 24 entities |
+| a new pose in every step; every third step beyond | 70 m | |
+
+`Aim`, `LookAt` and `HandIK` always work. A part that comes back begins softly from the pose of the animation. With `detail` 0 an entity has everything at every distance and does not count for the others: use it for people who are filmed with a long lens. Without a camera, everything is calculated.
 
 ## DirectionalLight
 
@@ -332,6 +570,87 @@ Shines forward in a cone. The fields of `PointLight`, with an `intensity` of `20
 |---|---|---|---|
 | `inner_angle` | float | `20` | 0 to 89; full light inside. From the middle of the cone |
 | `outer_angle` | float | `30` | 0.1 to 89; no light outside. If `inner_angle` is larger, it counts as this |
+
+## Weather
+
+Rain, wet surfaces and wind of the whole scene. One per scene is used, the one with the lowest entity index; the entity needs nothing else. Without it, the scene is dry, and materials with a wind move in the wind of the defaults.
+
+| Field | Type | Default | Meaning |
+|---|---|---|---|
+| `wetness` | float | `0` | 0 to 1. Rough materials get darker and smoother, see `porosity` in the [material file](architecture.md#material-file). What has something solid above it stays dry |
+| `puddles` | float | `0` | 0 to 1: how full they are. Only level places of materials with `puddles` above 0 hold water |
+| `rain` | float | `0` | 0 to 1: rings on puddles and on [`Water`](#water). The drops in the air are a `ParticleEmitter3D` |
+| `wind_direction` | float | `0` | degrees about y: where it blows to. 0 is -z, 90 is -x, as an entity turned by it looks |
+| `wind_speed` | float | `2` | metres per second, 0 to 100 |
+| `wind_gusts` | float | `0.5` | 0 to 1: how much stronger and weaker it gets from place to place. The gusts travel with the wind |
+| `gust_size` | float | `15` | metres from one gust to the next |
+
+Scripts may change all fields at any time; nothing jumps. Let `wetness` follow the rain slowly: a street needs a minute to get wet, and much longer to dry.
+
+"Something solid above" is found with a map of the heights around the camera, 96 metres wide, with a pixel every 9 cm. Leaves, people and transparent things do not count.
+
+## PlantBender
+
+Plants with `"wind": "grass"` in their material bend away from it, such as grass from people who walk through it. The 16 closest to the camera count.
+
+| Field | Type | Default | Meaning |
+|---|---|---|---|
+| `radius` | float | `0.6` | metres around the position of the entity |
+| `strength` | float | `1` | 0 to 4 |
+
+## Decal
+
+A picture on top of solid things: tracks of a cart, a stain on a wall, leaves on the ground, a poster. It is thrown along the entity's -y onto everything solid in a box around the entity, so it follows bumps and edges, and gets the same light as they do.
+
+| Field | Type | Default | Meaning |
+|---|---|---|---|
+| `material` | asset `material` | `""` | any material; the alpha of its base colour says where the picture is and how strong. Its normal map and roughness count, too |
+| `size` | vec3 | `[1, 0.5, 1]` | metres of the box: the picture is x wide and z high, with its top towards -z. y is how far it reaches above and below |
+| `color` | color | white | multiplied with the base colour, also the alpha |
+| `order` | int | `0` | higher ones lie on top |
+| `max_angle` | float | `60` | 1 to 90 degrees: steeper surfaces in the box get nothing, so tracks do not run up a wall |
+| `draw_distance` | float | `40` | at least 0; metres. Fades out over the last quarter; 0: no limit |
+| `visible` | bool | `true` | |
+
+For a wall, turn the entity: with `"rotation": [90, 0, 0]` the picture lies on a wall that faces +z. Keep y small, because people who walk through the box get the picture as well. Decals do not lie on glass and water. Many with the same material and order are one draw call; each one costs what its pixels cost.
+
+## Water
+
+A level surface of water with waves: a pond, a river, a flooded field. The entity's position is its middle, with y as the height without waves, and it turns about y only. There is no shape for the shore: the water ends where the land comes through it, so let the land go on below the surface, with a slope.
+
+```json
+"Transform": { "position": [0, -0.4, 0] },
+"Water": { "size": [40, 200], "color": [92, 84, 58], "clearness": 0.6, "wave_height": 0.08, "flow": [0, 0.5] }
+```
+
+| Field | Type | Default | Meaning |
+|---|---|---|---|
+| `size` | vec2 | `[50, 50]` | metres along x and z, times the scale of the `Transform` |
+| `color` | color | `[58, 74, 56]` | of deep water; mud is brown |
+| `clearness` | float | `1.5` | at least 0.01; metres that one sees into it. A muddy river has 0.5, a clear lake 6 |
+| `roughness` | float | `0.04` | 0 to 1 |
+| `wave_height` | float | `0.1` | 0 to 20; metres between the lowest and the highest place. 0: only ripples, for small water |
+| `wave_length` | float | `5` | at least 0.1; metres, of the longest of its six waves |
+| `wave_direction` | float | `0` | degrees about y: where the waves run to, as for `wind_direction` |
+| `wave_speed` | float | `1` | 0 to 10; 1 is as fast as real waves of this length |
+| `ripples` | float | `0.4` | 0 to 1: strength of the small ones |
+| `flow` | vec2 | `[0, 0]` | metres per second along x and z of the world, for a river |
+| `foam` | float | `0.3` | 0 to 1: along the shore, around things that stand in it, and on high waves |
+| `shore` | float | `0.08` | at least 0; metres of depth over which its edge fades in |
+| `refraction` | float | `0.5` | 0 to 1: how much the waves move what is seen below |
+
+The waves lie in the world, not on the entity: pieces of water with the same waves fit together without a seam. `maze.water.height` gives the height at a place, for boats; it is the same number on every computer. Water has no collider and stops nothing.
+
+Each `Water` in the picture is one draw call, and costs only the pixels that show it. Many small ones, such as rice fields, are no problem.
+
+## WaterDisturber
+
+Makes rings on the water while the entity moves in it: a boat, a swimmer, a duck. They are only to look at, and do not change `maze.water.height`.
+
+| Field | Type | Default | Meaning |
+|---|---|---|---|
+| `radius` | float | `0.4` | metres; also how far above or below the surface it may be |
+| `strength` | float | `1` | 0 to 4 |
 
 ## ParticleEmitter3D
 
@@ -385,13 +704,44 @@ Settings of the whole scene. Needs no `Transform`.
 | `sky_texture` | asset `image` | `""` | a picture of 360 by 180 degrees |
 | `sky_rotation` | float | `0` | turns the texture about y. The middle of the picture is forward, -z |
 | `sky_intensity` | float | `1` | at least 0; brightness of the sky and of its light |
+| `clouds` | float | `0` | 0 to 1: how much of the sky clouds cover. They lie before the sky, whatever its kind, and the light of the sky follows them |
+| `cloud_color`, `cloud_darkness` | color, float | white, `0.5` | clouds in the light, multiplied with `sky_intensity`, and 0 to 1: how dark they are where they are thick. The brightest `DirectionalLight` shines through thin ones; to dim it behind clouds is up to a script |
+| `cloud_size`, `cloud_speed` | float | `2000`, `10` | at least 10: metres of the large ones, one kilometre above. Metres per second, with the wind of the `Weather` |
 | `ambient_color` | color | white | multiplied with the light that the sky gives from all sides |
 | `ambient_intensity` | float | `1` | at least 0 |
 | `fog_color` | color | `[190, 220, 250]` | as bright as a sky of this colour: also multiplied with `sky_intensity`. Fog covers the sky at the horizon, and less above |
 | `fog_density` | float | `0` | at least 0, per metre; 0: no fog |
 | `fog_start` | float | `0` | at least 0; no fog up to this distance |
+| `fog_height`, `fog_fade_height` | float | `0`, `0` | the fog is dense up to this height in the world, and thins to a third in so many metres above. 0 for the second: the same at every height |
+| `fog_light` | float | `0` | 0 to 20: how much of the sun and the lamps is seen in the fog. 1 is natural for white mist, more makes shafts of light stronger; 0: the fog has only its colour |
+| `fog_forward` | float | `0.6` | 0 to 0.95. 0: fog throws light to all sides; near 1: straight on, so that it shines when you look towards the light |
+| `fog_noise`, `fog_noise_size` | float | `0`, `12` | 0: even, 1: clouds with holes between them. Size in metres. They move with the wind of the `Weather` |
+| `reflections` | float | `0` | 0 to 1. Smooth and wet surfaces mirror what is in the picture. What is outside of it or hidden cannot be mirrored: there they mirror the sky, as they do without this |
+| `contact_shadows` | float | `0` | 0 to 2, metres: fine shadows of the sun from things that close, at feet, in grass and thatch, where the shadow maps are too coarse. 0.1 to 0.4 is enough |
+| `bounce_light` | float | `0` | 0 to 4; 1 is natural. Surfaces throw light on others nearby, in their colour, and the light of the sky comes from the side that is open. Replaces the plain ambient occlusion by a better one, which does not darken grass and leaves. Any value above 0 does that also in the quality `medium`, where no light is thrown |
 | `exposure` | float | `0` | -24 to 24; +1 is twice as bright |
+| `auto_exposure` | bool | `false` | follows the brightness of the picture, as an eye does. `exposure` is added to it |
+| `auto_exposure_min`, `auto_exposure_max` | float | `-2`, `2` | -24 to 24: how far it may go, in the unit of `exposure` |
+| `auto_exposure_speed` | float | `1.5` | 0.01 to 100 per second: at 1, two thirds of the way in one second. A sudden change counts only after 0.4 seconds, so lightning and shots do not make it flicker |
 | `tone_mapping` | `"none"`, `"aces"`, `"agx"` | `"aces"` | how bright light is fitted into the colours of a screen |
+| `temperature`, `tint` | float | `0`, `0` | -1 to 1: from cold to warm, and from green to magenta |
+| `contrast`, `saturation` | float | `1`, `1` | 0 to 2; saturation 0 is gray |
+| `lift`, `gamma`, `gain` | vec3 | `[0, 0, 0]`, `[1, 1, 1]`, `[1, 1, 1]` | for red, green and blue: added to the dark parts (0.05 is a lot), brightens the middle, multiplies the bright parts |
+| `vignette`, `grain` | float | `0`, `0` | 0 to 1: darker corners, and the grain of film |
+
+The parts `fog_light`, `fog_noise`, `reflections`, `contact_shadows` and `bounce_light` also depend on the [graphics settings](architecture.md#graphics-settings) of the player: a scene asks for them, and the quality decides whether and how finely they are drawn. The colours and the exposure are the same in every quality. All of them can change while the game runs, for example from a script that turns day into night.
+
+## FogVolume
+
+A box of fog that lies somewhere: mist over a pond, dust in a room, smoke above a fire. Needs the graphics setting `volumetric_fog`, so it is not seen in the quality `low`: do not hide anything in it that matters. The 32 closest boxes in the picture count. The box turns and grows with the `Transform`.
+
+| Field | Type | Default | Meaning |
+|---|---|---|---|
+| `active` | bool | `true` | |
+| `size` | vec3 | `[10, 2, 10]` | metres; the entity is in the middle |
+| `density` | float | `0.1` | at least 0; as `fog_density`, to which it is added |
+| `color` | color | `[190, 220, 250]` | as `fog_color`. The light of lamps and the sun is added with the `fog_light` of the `Environment` |
+| `softness` | float | `1` | at least 0; metres in which it fades out at its sides |
 
 ## RigidBody3D
 

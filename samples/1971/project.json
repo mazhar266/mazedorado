@@ -4,10 +4,10 @@
   "name": "1971",
   "organization": "mazedorado",
   "id": "liberation-1971",
-  "window": { "width": 1280, "height": 720, "resizable": true },
+  "window": { "width": 1280, "height": 720, "resizable": true, "fit": "expand" },
   "start_scene": "scenes/shalukdia",
   "physics_3d": { "gravity": [0, -18, 0] },
-  "graphics": { "quality": "high", "shadow_distance": 54, "local_shadow_size": 0, "bloom": 0.045 },
+  "graphics": { "quality": "high", "gpu_culling": true, "shadow_distance": 56, "bloom": 0.05 },
   "input": {
     "dead_zone": 0.17,
     "actions": {

@@ -28,6 +28,9 @@ namespace maze {
 class RenderGraph;
 class RenderGraphPool;
 
+std::uint64_t texture_bytes(const gpu::TextureDesc& desc);
+std::uint64_t texture_bytes(const gpu::Device& device, gpu::Texture texture);  // 0: no such texture
+
 struct GraphTexture {
     std::uint32_t index = 0;
     std::uint32_t graph = 0;  // 0: none
@@ -166,6 +169,7 @@ public:
     Result<void> execute(const RenderGraph& graph, gpu::Device& device, gpu::CommandList& commands);
     void clear(gpu::Device& device);  // before the end of the device
     std::size_t size() const { return entries_.size(); }
+    std::uint64_t memory() const;  // bytes, of the textures that the last graph used
 
 private:
     static constexpr int kFramesUnused = 8;  // then a texture is freed

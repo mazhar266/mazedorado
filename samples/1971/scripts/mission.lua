@@ -5,6 +5,7 @@ local N=require("scripts/navigation")
 local Film=require("scripts/film")
 local Sound=require("scripts/sound")
 local Profile=require("scripts/profile")
+local Weather=require("scripts/weather")
 local Mission={}
 
 function Mission.stage(g,index)
@@ -27,14 +28,15 @@ end
 
 function Mission.load(g,chapter,opening)
     g:open(nil)
+    g.view,g.told=nil,nil
     Sound.stop(g)
     g.letter=not opening and g.progress.letter or false
     local cp=story.checkpoints[chapter]
-    g.x,g.y,g.z,g.yaw,g.facing=cp[2],.03,cp[3],cp[4],cp[4]
+    g.x,g.y,g.z,g.yaw,g.facing=cp[2],N.ground(cp[2],cp[3])+.03,cp[3],cp[4],cp[4]
     g.player:set_position(g.x,g.y,g.z)
     g.hero:set_position(g.x,g.y,g.z)
     g.hero:set_rotation(0,g.yaw,0)
-    g.ferry:set_position(0,-.15,57)
+    g.ferry:set_position(0,N.water-.04,57)
     g.film,g.clock,g.height,g.hold=nil,0,nil,nil
     N.place(g.ally,g.x-2,opening and 14 or g.z+1,180)
     C.ready(g)
@@ -43,6 +45,7 @@ function Mission.load(g,chapter,opening)
         g.theme=.07
         maze.log.info("resumed chapter",chapter)
     end
+    Weather.settle(g)
 end
 
 function Mission.update(g,dt)

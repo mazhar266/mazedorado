@@ -83,9 +83,9 @@ function C.move(g,dt)
     if input.pressed(g.bind.shoulder) then g.shoulder=-g.shoulder end
     if input.pressed(g.bind.cover) then g.low,g.prone=not g.low,false end
     if input.pressed(g.bind.prone) then g.prone,g.low=not g.prone,false end
-    g.wet=(g.z>49 and (math.abs(g.x)>1.9 or g.z>56))
-        or ((g.x+69)/14)^2+((g.z+83)/16)^2<1
-        or (math.abs(g.x)<6 and math.abs(g.z+140)>2.5 and math.abs(g.z+140)<25)
+    -- Deep water carries the player. The land below decides where that is.
+    g.depth=N.water-N.ground(g.x,g.z)
+    g.wet=g.depth>(g.wet and .72 or .86) and g.y<N.water+.45
     local eye=g.wet and .24 or g.prone and .39 or g.low and (g.aim and 1.32 or .92) or 1.48
     g.eye=M.damp(g.eye,eye,17,dt)
     local height=g.prone and .65 or g.low and 1.16 or 1.78
@@ -117,7 +117,7 @@ function C.move(g,dt)
     local _,vy=g.player:velocity()
     local grounded=g.player:on_ground()
     local fx,fz=M.ground_move(0,1,g.yaw)
-    local barrier=maze.physics.raycast(g.x,.6,g.z,g.x+fx*1.35,.6,g.z+fz*1.35,{ignore=g.player})
+    local barrier=maze.physics.raycast(g.x,g.y+.6,g.z,g.x+fx*1.35,g.y+.6,g.z+fz*1.35,{ignore=g.player})
     g.near=barrier and barrier.entity:name()=="sandbags"
     g.protected=g.near and (g.low or g.prone) and not g.aim
     if grounded and input.pressed("jump") and not g.wet then
@@ -127,6 +127,7 @@ function C.move(g,dt)
         Sound.effect(g,"cloth",.56)
     end
     if g.vault>0 then speed,x,z=4.2,fx,fz end
+    if g.wet then vy=(N.water+.2-g.y)*5+18*dt end
     g.player:set_velocity(x*speed,vy,z*speed)
     local yaw=moving and not g.aim and not input.down("fire") and N.heading(x,z) or g.yaw
     g.facing=M.approach_angle(g.facing,yaw,dt*460)
@@ -147,7 +148,7 @@ function C.move(g,dt)
             local wood=(g.z>49 and math.abs(g.x)<2) or g.inside
             local path=math.min(math.abs(g.z-10),math.abs(g.x),math.abs(g.x-94),
                 math.abs(g.x+90),math.abs(g.x+45),math.abs(g.z+55))<3
-            Sound.effect(g,g.wet and "splash" or wood and "wood" or path and "mud" or "step",.37)
+            Sound.effect(g,(g.wet or g.depth>.02) and "splash" or wood and "wood" or path and "mud" or "step",.37)
             if sprint then Sound.effect(g,"cloth",.21) end
         end
     end

@@ -692,6 +692,18 @@ TEST_CASE("3D: maze.graphics") {
     CHECK(w.graphics == before);
 }
 
+TEST_CASE("3D: maze.water") {
+    World3 w;
+    w.lua(R"(
+        assert(maze.water.height(4, 100, 0) == 2)
+        assert(maze.water.height(11, 0, 0) == nil and maze.water.at(11, 0, 0) == nil)
+        local p = maze.water.at(6, 0, 1)
+        assert(p.height == 3 and math.abs(p.normal_x + 0.6) < 1e-6 and math.abs(p.normal_y - 0.8) < 1e-6)
+        assert(p.normal_z == 0 and p.flow_x == 0 and p.flow_z == 2)
+    )");
+    w.fails("maze.water.height(1, 2)", "maze.water.height: argument 3 (z) must be a number, got nothing");
+}
+
 TEST_CASE("3D: the options menu of the documentation") {
     World3 w;
     w.script("scripts/startup", documented("-- scripts/startup.lua"));

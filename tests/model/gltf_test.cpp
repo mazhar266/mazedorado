@@ -316,6 +316,33 @@ TEST_CASE("nodes: order, scenes, matrices and mirrored scales") {
     CHECK(with_joints.skins[0].joints == std::vector<int>{1, 2});
 }
 
+TEST_CASE("one mesh at many places") {
+    GlbWriter w;
+    int indices = 0;
+    const Json square = add_square(w, indices);
+    const int node = w.mesh(square, indices);
+    const int positions = w.accessor("VEC3", std::vector<float>{0, 0, 0, 10, 0, 0, 0, 5, 0});
+    const float r = std::sqrt(0.5f);
+    const int turns = w.accessor("VEC4", std::vector<float>{0, 0, 0, 1, 0, 0, r, r, 0, 0, 0, 1});
+    const int scales = w.accessor("VEC3", std::vector<float>{1, 1, 1, 2, 2, 2, 1, 1, 1});
+    w.json["nodes"][static_cast<std::size_t>(node)]["translation"] = {100, 0, 0};
+    w.json["nodes"][static_cast<std::size_t>(node)]["extensions"]["EXT_mesh_gpu_instancing"]["attributes"] = {
+        {"TRANSLATION", positions}, {"ROTATION", turns}, {"SCALE", scales}};
+    w.json["extensionsUsed"] = {"EXT_mesh_gpu_instancing"};
+    w.json["extensionsRequired"] = {"EXT_mesh_gpu_instancing"};
+    const ModelData model = good_model(w);
+    REQUIRE(model.nodes.size() == 1);
+    REQUIRE(model.nodes[0].instances.size() == 3);
+    CHECK(near(transform_point(model.nodes[0].instances[1], {1, 0, 0}), {10, 2, 0}));  // turned by 90 degrees about z
+    CHECK(near(model.bounds.min, {100, 0, 0}));
+    CHECK(near(model.bounds.max, {110, 6, 0}));
+
+    const int fewer = w.accessor("VEC3", std::vector<float>{1, 1, 1});
+    w.json["nodes"][static_cast<std::size_t>(node)]["extensions"]["EXT_mesh_gpu_instancing"]["attributes"]["SCALE"] =
+        fewer;
+    CHECK_FALSE(read_model(w.glb()).ok());
+}
+
 TEST_CASE("the options scale and rotation change the model as a whole, with its animations") {
     const GlbWriter w = rich_model();
     const ModelData plain = good_model(w);
@@ -429,6 +456,18 @@ TEST_CASE("curved surfaces get levels of detail") {
         CHECK(distance < lod.error * 3 + 0.01f);
         CHECK(lod.error < 2);
     }
+}
+
+TEST_CASE("the option simplify") {
+    GlbWriter w;
+    int indices = 0;
+    const Json grid = add_grid(w, 24, indices);
+    w.mesh(grid, indices);
+    const auto lods = [&](Json options) { return only_part(good_model(w, std::move(options))).lods.size(); };
+    CHECK(lods(Json::object()) > 1);
+    CHECK(lods({{"simplify", true}}) > 1);
+    CHECK(lods({{"simplify", false}}) == 1);
+    CHECK(read_model(w.glb(), {{"simplify", 0}}).error() == "option \"simplify\" must be true or false");
 }
 
 TEST_CASE("many parts of one large list of vertices take only what they use") {

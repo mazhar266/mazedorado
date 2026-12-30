@@ -1,17 +1,25 @@
 local P = {}
 local defaults={lang=1,music=6,effects=7,voice=10,level=2,shake=4,sensitivity=5,size=2,quality=2}
 local keys={"interact","focus","cover","prone","reload","swap","shoulder"}
+-- Every step sets all that it needs, so that no value of another step stays.
+-- distance: how far plants and small things are drawn; it also moves the levels of detail.
 local settings={
-    {"low",.63,1024,2,32,0}, {"medium",.8,1024,2,42,.038},
-    {"high",1,1536,3,54,.05}, {"high",1,2048,4,70,.064}, {"high",1.25,2304,4,85,.073}
+    {quality="low",render_scale=.63,shadow_size=1024,shadow_cascades=2,shadow_distance=26,local_shadow_size=0,bloom=0,
+        detail_distance=.5,volumetric_fog=0,reflections=0,contact_shadows=false,depth_of_field=0,motion_blur=false,ambient_occlusion=false},
+    {quality="medium",render_scale=.8,shadow_size=1024,shadow_cascades=2,shadow_distance=38,local_shadow_size=0,bloom=.038,
+        detail_distance=.72,volumetric_fog=1,reflections=1,contact_shadows=false,depth_of_field=1,motion_blur=false,ambient_occlusion=true},
+    {quality="high",render_scale=1,shadow_size=1536,shadow_cascades=3,shadow_distance=56,local_shadow_size=1024,bloom=.05,
+        detail_distance=1,volumetric_fog=2,reflections=2,contact_shadows=true,depth_of_field=2,motion_blur=true,ambient_occlusion=true},
+    {quality="ultra",render_scale=1,shadow_size=2048,shadow_cascades=4,shadow_distance=80,local_shadow_size=2048,bloom=.06,
+        detail_distance=1.3,volumetric_fog=3,reflections=3,contact_shadows=true,depth_of_field=3,motion_blur=true,ambient_occlusion=true},
+    {quality="ultra",render_scale=1.25,shadow_size=3072,shadow_cascades=4,shadow_distance=100,local_shadow_size=4096,bloom=.066,
+        detail_distance=1.7,volumetric_fog=3,reflections=3,contact_shadows=true,depth_of_field=3,motion_blur=true,ambient_occlusion=true}
 }
 P.keys=keys
 P.labels={interact="E",focus="F",cover="C",prone="Z",reload="R",swap="Q",shoulder="V"}
 
 function P.apply(g)
-    local p=settings[g.opt.quality]
-    maze.graphics.set({quality=p[1],render_scale=p[2],shadow_size=p[3],shadow_cascades=p[4],
-        shadow_distance=p[5],bloom=p[6],local_shadow_size=0})
+    maze.graphics.set(settings[g.opt.quality])
 end
 
 function P.load(g)

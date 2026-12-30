@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "base_color": [
+    226,
+    200,
+    184
+  ],
+  "roughness": 1.0,
+  "metallic": 1.0,
+  "base_color_image": "images/rusty_corrugated_iron",
+  "normal_image": "images/rusty_corrugated_iron_normal",
+  "normal_scale": 1.0,
+  "metallic_roughness_image": "images/rusty_corrugated_iron_packed",
+  "occlusion_image": "images/rusty_corrugated_iron_packed",
+  "uv_scale": [
+    0.21505,
+    0.21505
+  ],
+  "double_sided": true
+}

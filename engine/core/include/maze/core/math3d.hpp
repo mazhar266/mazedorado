@@ -166,6 +166,10 @@ struct View3D {
     Mat4 projection;                   // camera to clip space
     Vec3 position;                     // of the camera in the world
     Vec2 viewport{1280.0f, 720.0f};    // size of the output in screen units
+    // The lens, see Camera3D in render3d. The defaults change nothing.
+    float focus_distance = 0.0f;       // metres; 0: everything is sharp
+    float f_stop = 2.8f;
+    float motion_blur = 0.0f;          // part of the time of a picture that the shutter is open
 
     // `pose` is that of the camera; its scale is ignored.
     static View3D perspective(const Pose& pose, float fov, float near_plane, Vec2 viewport);

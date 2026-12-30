@@ -13,6 +13,7 @@
 #include "scene_field.hpp"
 #include "scene_particles.hpp"
 #include "scene_resources.hpp"
+#include "scene_weather.hpp"
 
 namespace maze::scene {
 
@@ -31,8 +32,14 @@ struct Item {
     std::uint8_t lod = 0;
     bool casts = false;
     bool in_picture = false;
+    bool cover_only = false;  // seen by nobody but the map from above
+    bool decal = false;  // `previous` is the inverse of `world`
+    int order = 0;
     float distance = 0;  // along the view
     float scale = 1;  // largest
+    float fade_end = 0, fade_scale = 0;  // of ObjectData; kPartly is only set while it matters
+    float wetness = 0;
+    float level_start = 0, level_end = 0;  // of ObjectData; the same
 };
 
 struct Batch {  // items that differ only in their object data: one draw call
@@ -68,9 +75,13 @@ struct Scene {
     std::array<float, kMaxCascades> cascade_texel{};
     std::vector<ShadowMap> local_shadows;
     std::vector<ShadowViewData> shadow_views;
+    std::vector<ShadowMap> cover;  // one map from above if it rains or is wet; what lies below something stays dry
+    WeatherConstants weather;
+    bool wet = false;  // every material needs to know about it
 
     DrawList solid;  // colour matters: lit pass
     DrawList solid_depth;  // only depth matters: merged further
+    DrawList decals;  // from the lowest to the highest
     DrawList transparent;  // from back to front
     std::vector<std::uint32_t> instances;  // slots of items; the batches point here
     std::vector<ObjectData> objects;
@@ -103,6 +114,13 @@ public:
     // The result is valid until the next call.
     Scene& extract(const Registry& registry, ExtractView& view, float alpha, const RenderSettings3D& settings);
     void forget();  // the places of the last picture
+    void step(const Registry& registry, float dt) { weather_.step(registry, dt); }
+    void clear() {  // for a new scene
+        forget();
+        weather_.clear();
+    }
+    const WindField& wind() const { return weather_.wind(); }
+    double seconds(float alpha) const { return weather_.seconds(alpha); }
     Field& field() { return field_; }
     void feed_field(const Registry& registry);  // after drawing: gives it what stands still
     void forget_shadows() { drawn_maps_.clear(); }  // their textures are new
@@ -111,12 +129,15 @@ private:
     Field field_;
     bool first_picture_ = true;
     bool use_field_ = false;
+    bool wind_shadows_ = true;
+    float reach_ = 1;  // the setting detail_distance
     std::vector<std::pair<Entity, const MeshRenderer*>> asked_;
     std::vector<Field::Candidate> candidates_;
 
     struct Record {  // one entity
         Entity entity;
         const MeshRenderer* mesh = nullptr;
+        const AssetId* model_id = nullptr;  // null: mesh->model
         Pose pose = {};
         const GpuModel* model = nullptr;
         const ModelData* data = nullptr;
@@ -127,6 +148,15 @@ private:
         std::uint32_t first_joint = kNoSkin;
         bool complete = true;  // everything of it is loaded
         int still = 0;
+        // One of several models of the entity: metres from the camera where it is drawn. 0: no limit.
+        float level_start = 0, level_end = 0;
+        std::uint32_t first_of_entity = 0;  // record; those of an entity follow each other
+        // Between place_records and place_items:
+        bool known = false;
+        std::uint32_t past_item = 0;
+        Mat4 world = {};
+        Vec3 tint = {};
+        std::uint32_t joint_matrices = 0;  // first, in joint_matrices_
     };
     struct Past {
         std::uint32_t generation = 0;
@@ -136,7 +166,13 @@ private:
         std::uint32_t first_joint = kNoSkin;
         int still = 0;  // pictures without moving
     };
-    void collect(const Registry& registry, float alpha);
+    void collect(const Registry& registry, float alpha, Vec3 camera);
+    void choose_models(const Registry& registry, float alpha, Vec3 camera);
+    void place_items(const ExtractView& view, const Frustum& frustum, const RenderSettings3D& settings,
+                     std::size_t begin, std::size_t end);
+    void make_cover(const Registry& registry, const ExtractView& view);
+    void add_decals(const Registry& registry, const ExtractView& view);
+    bool has_all_models(std::size_t first_record) const;
     void place(const Registry& registry, const ExtractView& view, const RenderSettings3D& settings);
     void find_lights(const Registry& registry, const ExtractView& view, const RenderSettings3D& settings);
     void make_local_shadows(const RenderSettings3D& settings);
@@ -148,9 +184,12 @@ private:
     SceneRenderer3D::NodeMatrices node_matrices_;
     float alpha_ = 1;
     Scene scene_;
+    WeatherState weather_;
     std::vector<Record> records_;
     std::vector<const GpuMaterial*> materials_;
-    std::vector<Past> past_;  // by entity index
+    std::vector<Past> past_;  // by entity index; of all models of an entity together
+    std::vector<Mat4> joint_matrices_;
+    std::vector<std::uint8_t> moved_;  // by record
     std::vector<Mat4> past_worlds_;
     std::vector<std::uint8_t> past_lods_;
     std::vector<Vec4> past_rows_;

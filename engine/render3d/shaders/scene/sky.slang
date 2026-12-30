@@ -7,7 +7,19 @@ struct Sky {
     float turn;       // radians about y
     float intensity;  // for the texture
     float texels;     // of the texture per radian
+    float4 cloud_light;  // colour of clouds in the light * intensity; a: how much of the sky they cover
+    float4 cloud_shade;  // x: how dark thick clouds are, y: 1 kilometre / their size
+    float2 cloud_drift;  // how far the wind has carried them, in their size
+    float2 unused;
 };
+
+// Clouds without their form, for the light that the sky gives: so that it stays the same while they move.
+float3 mean_clouds(Sky sky, float3 color, float3 direction) {
+    if (sky.cloud_light.a <= 0.0) return color;
+    float cover = smoothstep(0.1, 0.8, sky.cloud_light.a);
+    float3 shown = sky.cloud_light.rgb * lerp(1.0, 0.9 - 0.55 * cover, sky.cloud_shade.x);
+    return lerp(color, shown, cover * smoothstep(0.005, 0.16, direction.y));
+}
 
 float3 sky_radiance(Sky sky, Texture2D<float4> picture, SamplerState wrap, float3 direction, float radians) {
     if (sky.kind == 0) return sky.zenith.rgb;

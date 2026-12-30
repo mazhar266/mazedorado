@@ -128,6 +128,15 @@ What you should know:
 
 A character with a camera that follows is built step by step in the [3D tutorial](tutorial-3d.md), and complete in [A third person game](lua-api.md#a-third-person-game). *Warm by Nightfall* in the [samples](../samples/README.md) is a whole game.
 
+### Land, plants, weather and water
+
+- **Ground**: one mesh with a material of the kind [`ground`](architecture.md#material-file): up to four pictures, and a mask that says where each one is. Paths, grass and mud then grow into each other, which patches of other meshes on top never do.
+- **Grass** by the thousand is one entity. Put one tuft into a model and draw it at many places with the glTF extension `EXT_mesh_gpu_instancing`. Two layers look dense and stay cheap: real blades up to 25 metres (30 blades of 5 triangles for a tuft, 6 to 9 tufts per square metre), and crossed cards with a picture of the same blades behind them, as `lod_models` of an entity with an empty `model` that begins at 10 metres. Give both a `fade_distance`, switch off `simplify` for them in the manifest, and set `"gpu_culling": true`.
+- **Colours of plants**: young leaves are brighter and more yellow than one thinks, about `[116, 154, 52]` in the middle of a blade and `[160, 190, 85]` at its tip; the root is dark. `translucency` 0.7 to 0.9 lets them glow against the light. Trees and hedges need the kind `foliage`, too.
+- **Wind** needs to know what is fixed: `wind_data` `"alpha"` with 0 in the vertex colour at the root and 255 at the tip works for everything from grass to laundry. People get a [`PlantBender`](components.md#plantbender).
+- **Rain** is a [`Weather`](components.md#weather) with `wetness`, `puddles` and `rain`, and a `ParticleEmitter3D` for the drops. Roofs keep the ground below them dry by themselves.
+- **[Water](components.md#water)** needs land that goes on below it. Tracks, stains and fallen leaves are [decals](components.md#decal).
+
 ### Quality and speed
 
 `"graphics": { "quality": "low" }` in `project.json` sets the start value; `medium` and `high` look better and need a faster graphics card. Let the player choose with `maze.graphics.set` ([graphics settings](lua-api.md#graphics-settings)). To measure a game, run it with `--benchmark times.json` ([benchmark](architecture.md#benchmark)): the file has the time of each part of the picture.

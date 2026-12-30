@@ -1,0 +1,23 @@
+{
+  "version": 1,
+  "kind": "cloth",
+  "base_color_image": "images/people_rafiq_clothes",
+  "normal_image": "images/people_rafiq_clothes_normal",
+  "metallic_roughness_image": "images/people_rafiq_clothes_packed",
+  "occlusion_image": "images/people_rafiq_clothes_packed",
+  "roughness": 1,
+  "double_sided": true,
+  "sheen_color": [
+    62,
+    62,
+    62
+  ],
+  "sheen_roughness": 0.6,
+  "detail_normal_image": "images/people_threads_normal",
+  "detail_image": "images/people_threads",
+  "detail_uv_scale": [
+    136.8,
+    136.8
+  ],
+  "detail_normal_scale": 0.45
+}

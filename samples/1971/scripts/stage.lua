@@ -20,6 +20,7 @@ function Stage:on_start()
     Weather.start(self)
     Sound.start(self)
     Sound.music(self,.52)
+    self.clock=0
     self:open("main")
     maze.events.on("window:focus_lost",function()
         if not self.menu and not self.film then self:open("pause") end
@@ -31,6 +32,11 @@ function Stage:on_update(dt)
     d:begin()
     Sound.update(self,dt)
     if self.menu then
+        if self.vista then
+            self.clock=(self.clock or 0)+dt
+            Weather.update(self,dt)
+            Film.vista(self,dt)
+        end
         Menu.frame(self,d)
     elseif self.film then
         self.clock=self.clock+dt
@@ -42,6 +48,7 @@ function Stage:on_update(dt)
     else
         self.clock=self.clock+dt
         self.saved=self.saved-dt
+        self.fade=math.max(0,(self.fade or 0)-dt*.9)
         self.x,self.y,self.z=self.player:position()
         if maze.input.pressed("debug") then self.debug=not self.debug end
         Cast.update(self,dt)

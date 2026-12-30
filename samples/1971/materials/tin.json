@@ -1,13 +1,20 @@
 {
   "version": 1,
   "base_color": [
-    255,
-    255,
-    255
+    232,
+    232,
+    226
   ],
-  "roughness": 0.53,
-  "metallic": 0.35,
+  "roughness": 1.0,
+  "metallic": 1.0,
+  "base_color_image": "images/worn_corrugated_iron",
   "normal_image": "images/worn_corrugated_iron_normal",
-  "normal_scale": 0.68,
-  "base_color_image": "images/worn_corrugated_iron"
+  "normal_scale": 0.55,
+  "metallic_roughness_image": "images/worn_corrugated_iron_packed",
+  "occlusion_image": "images/worn_corrugated_iron_packed",
+  "uv_scale": [
+    0.80645,
+    0.80645
+  ],
+  "double_sided": true
 }

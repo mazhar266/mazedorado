@@ -28,6 +28,7 @@ struct GpuModel {
         int skin = -1;
         int material = -1;
         std::uint32_t part = 0;
+        int place = -1;  // in `places`; -1: at the node itself
     };
     std::weak_ptr<const ModelData> source;  // empty for the simple shapes
     std::string error;                      // nothing could be uploaded
@@ -35,19 +36,29 @@ struct GpuModel {
     std::vector<GpuPart> parts;
     std::vector<Draw> draws;
     std::vector<Mat4> rest_pose;  // of all nodes
+    std::vector<Mat4> places;  // of instances, relative to their node
     // For skins: first joint in the list of all joints of the model.
     std::vector<std::uint32_t> skin_offset;
     std::uint32_t joint_count = 0;
 };
+
+// Places in space2, which all materials share: t0 to t4 are the pictures of glTF.
+inline constexpr std::uint32_t kMaterialPictures = 14;
+gpu::BindGroupLayout material_layout();
 
 struct GpuMaterial {
     std::uint32_t id = 0;
     gpu::BindGroup group;
     gpu::Buffer constants;
     bool mask = false, blend = false, double_sided = false;
+    bool rich = false;    // needs more than the model of glTF
+    bool ground = false;  // has layers
+    bool wind = false;    // moves in the wind
+    bool full_mesh = false;  // no simpler meshes: a flat sheet would become two triangles, which cannot have folds
+    float reach = 0;      // metres that the wind can move a vertex, for an object without scale
     std::weak_ptr<const MaterialData> source;
-    std::array<const ImageData*, 5> images{};  // that the group was made with
-    std::array<bool, 5> failed{};
+    std::vector<const ImageData*> images;  // that the group was made with
+    std::vector<bool> failed;
     std::uint64_t checked = 0;                 // in this frame already
     bool ready = false;
     bool fade = false;

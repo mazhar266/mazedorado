@@ -4,6 +4,7 @@
 
 #ifdef MAZE_ENABLE_3D
 #include <algorithm>
+#include <cmath>
 #include <optional>
 
 #include "maze/animation3d/animation_system.hpp"
@@ -225,17 +226,19 @@ int play_3d(Args& a) {
     bool restart = false;
     bool loop = true;
     float speed = 1.0f;
+    bool hold = true;
     float fade = animator.blend_seconds;
     std::vector<std::string> blend_with;
     if (lua_isboolean(a.L, 3)) {   // as in 2D
         restart = a.boolean(3, "restart");
     } else {
-        const Options options(a, 3, "options", {"restart", "loop", "speed", "fade", "blend_with"});
+        const Options options(a, 3, "options", {"restart", "loop", "speed", "fade", "blend_with", "hold"});
         restart = options.boolean("restart", false);
         loop = options.boolean("loop", true);
         speed = speed_option(a, options);
         fade = fade_option(a, options, animator);
         blend_with = options.text_list("blend_with");
+        hold = options.boolean("hold", true);
         for (const std::string& other : blend_with)
             check_animation(a, e, other);
     }
@@ -244,6 +247,7 @@ int play_3d(Args& a) {
     animator.animation = name;
     animator.blend_with = std::move(blend_with);
     animator.loop = loop;
+    animator.hold = hold;
     animator.speed = speed;
     animator.blend_seconds = fade;
     animator.playing = true;
@@ -330,6 +334,297 @@ int detach_3d(Args& a) {
     return a.none();
 }
 
+// --- Bodies on top of animations ---
+
+namespace {
+
+// Fails when the model is loaded and does not have the node.
+void check_node(const Args& a, Entity e, const std::string& name) {
+    if (name.empty() || animations(a).has_node(e, name)) return;
+    a.fail("the model of entity \"" + a.host.label(e) + "\" has no node \"" + name + "\"");
+}
+
+float weight_option(const Args& a, const Options& options) {
+    const float weight = options.number("weight", 1.0f);
+    if (weight < 0.0f || weight > 1.0f) a.fail("options.weight must be from 0 to 1");
+    return weight;
+}
+
+float seconds_option(const Args& a, const Options& options, float fallback) {
+    const float seconds = options.number("seconds", fallback);
+    if (seconds < 0.0f) a.fail("options.seconds must not be negative");
+    return seconds;
+}
+
+float seconds_argument(const Args& a, int i, float fallback) {
+    if (a.absent(i)) return fallback;
+    const float seconds = a.number(i, "seconds");
+    if (seconds < 0.0f) a.fail("seconds must not be negative");
+    return seconds;
+}
+
+// The component, with its defaults if the entity does not have it yet. Only for entities with an Animator.
+template <class T> T& need_part(const Args& a, Entity e) {
+    need<Animator>(a, e, "Animator");
+    Registry& registry = a.host.registry();
+    if (!registry.has<T>(e)) registry.add<T>(e);
+    return registry.get<T>(e);
+}
+
+}  // namespace
+
+int hold_3d(Args& a) {
+    const Entity e = a.self();
+    const std::string name(a.text(2, "hand"));
+    const Options options(a, 3, "options",
+                          {"target", "node", "x", "y", "z", "rotation_x", "rotation_y", "rotation_z", "world", "turn",
+                           "pole_x", "pole_y", "pole_z", "weight", "seconds"});
+    const bool world = options.boolean("world", false);
+    const Entity target = options.has("target") ? options.entity("target") : Entity{};
+    const std::string node = options.has("node") ? options.text("node") : std::string();
+    if (world && (target || !node.empty())) a.fail("options.world does not go with target and node");
+    check_node(a, e, name);
+    if (!node.empty()) check_node(a, target ? target : e, node);
+    const float weight = weight_option(a, options);
+
+    std::vector<HeldHand>& hands = need_part<HandIK>(a, e).hands;
+    auto hand = std::find_if(hands.begin(), hands.end(), [&](const HeldHand& h) { return h.hand == name; });
+    if (hand == hands.end()) {
+        HeldHand made;
+        made.hand = name;
+        hand = hands.insert(hands.end(), made);
+    }
+    hand->target.clear();
+    hand->entity = target;
+    hand->node = node;
+    hand->world = world;
+    hand->position = {options.number("x", 0.0f), options.number("y", 0.0f), options.number("z", 0.0f)};
+    hand->rotation = {options.number("rotation_x", 0.0f), options.number("rotation_y", 0.0f),
+                      options.number("rotation_z", 0.0f)};
+    hand->turn = options.boolean("turn", true);
+    if (options.has("pole_x") || options.has("pole_y") || options.has("pole_z"))
+        hand->pole = {options.number("pole_x", 0.0f), options.number("pole_y", 0.0f), options.number("pole_z", 0.0f)};
+    hand->weight = weight;
+    hand->seconds = seconds_option(a, options, hand->seconds);
+    return a.none();
+}
+
+int let_go_3d(Args& a) {
+    const Entity e = a.self();
+    const std::string name(a.text(2, "hand"));
+    HandIK* held = a.host.registry().try_get<HandIK>(e);
+    if (held == nullptr) return a.none();
+    for (HeldHand& hand : held->hands) {
+        if (hand.hand != name) continue;
+        hand.seconds = seconds_argument(a, 3, hand.seconds);
+        hand.weight = 0.0f;
+    }
+    return a.none();
+}
+
+int stop_animation_3d(Args& a) {
+    Animator& animator = need<Animator>(a, a.self(), "Animator");
+    animator.blend_seconds = seconds_argument(a, 2, animator.blend_seconds);
+    animator.animation.clear();
+    return a.none();
+}
+
+namespace {
+
+AnimationLayer& layer_of(const Args& a, Entity e, int index) {
+    AnimationLayers& all = need<AnimationLayers>(a, e, "AnimationLayers");
+    const std::string_view name = a.text(index, "layer");
+    std::string known;
+    for (AnimationLayer& layer : all.layers) {
+        if (layer.name == name) return layer;
+        known += " " + layer.name;
+    }
+    a.fail("entity \"" + a.host.label(e) + "\" has no layer \"" + std::string(name) + "\", it has:" + known);
+}
+
+}  // namespace
+
+int play_layer_3d(Args& a) {
+    const Entity e = a.self();
+    AnimationLayer& layer = layer_of(a, e, 2);
+    const std::string name(a.text(3, "animation"));
+    check_animation(a, e, name);
+    const Options options(a, 4, "options", {"restart", "loop", "speed", "weight", "fade", "hold"});
+    const float speed = speed_option(a, options), weight = weight_option(a, options);
+    const float fade = options.number("fade", layer.fade);
+    if (fade < 0.0f) a.fail("options.fade must not be negative");
+    layer.loop = options.boolean("loop", true);
+    layer.hold = options.boolean("hold", false);
+    layer.restart = options.boolean("restart", false);
+    layer.animation = name;
+    layer.speed = speed;
+    layer.weight = weight;
+    layer.fade = fade;
+    return a.none();
+}
+
+int stop_layer_3d(Args& a) {
+    AnimationLayer& layer = layer_of(a, a.self(), 2);
+    layer.fade = seconds_argument(a, 3, layer.fade);
+    layer.animation.clear();
+    return a.none();
+}
+
+int set_layer_weight_3d(Args& a) {
+    AnimationLayer& layer = layer_of(a, a.self(), 2);
+    const float weight = a.number(3, "weight");
+    if (weight < 0.0f || weight > 1.0f) a.fail("weight must be from 0 to 1");
+    layer.weight = weight;
+    return a.none();
+}
+
+int set_stance_3d(Args& a) {
+    const Entity e = a.self();
+    Locomotion& walk = need<Locomotion>(a, e, "Locomotion");
+    const std::string name(a.text(2, "stance"));
+    std::string known;
+    bool found = false;
+    for (const Stance& stance : walk.stances) {
+        found = found || stance.name == name;
+        known += " " + stance.name;
+    }
+    if (!found) a.fail("entity \"" + a.host.label(e) + "\" has no stance \"" + name + "\", it has:" + known);
+    walk.blend_seconds = seconds_argument(a, 3, walk.blend_seconds);
+    walk.stance = name;
+    return a.none();
+}
+
+int stance_3d(Args& a) {
+    const Locomotion& walk = need<Locomotion>(a, a.self(), "Locomotion");
+    return a.push(!walk.stance.empty() || walk.stances.empty() ? walk.stance : walk.stances.front().name);
+}
+
+int set_movement_3d(Args& a) {
+    Locomotion& walk = need<Locomotion>(a, a.self(), "Locomotion");
+    walk.given = !a.absent(2) || !a.absent(3);
+    if (walk.given) walk.velocity = {a.number(2, "x"), 0.0f, a.number(3, "z")};
+    return a.none();
+}
+
+int animation_speed_3d(Args& a) {
+    const Entity e = a.self();
+    need<Locomotion>(a, e, "Locomotion");
+    const std::string name(a.text(2, "animation"));
+    check_animation(a, e, name);
+    const std::optional<AnimationSpeed3D> measured = animations(a).animation_speed(e, name);
+    if (!measured) return a.nil();
+    a.push(measured->speed);
+    a.push(measured->direction);
+    return 2;
+}
+
+int speak_3d(Args& a) {
+    Face& face = need<Face>(a, a.self(), "Face");
+    face.voice = a.absent(2) ? 0 : static_cast<std::uint64_t>(a.integer(2, "voice", "a voice from maze.audio.play"));
+    return a.none();
+}
+
+int set_expression_3d(Args& a) {
+    const Entity e = a.self();
+    Face& face = need<Face>(a, e, "Face");
+    const std::string name(a.text(2, "shape"));
+    const float weight = a.number(3, "weight");
+    if (weight < 0.0f || weight > 1.0f) a.fail("weight must be from 0 to 1");
+    std::string known;
+    for (FaceShape& shape : face.shapes) {
+        known += " " + shape.name;
+        if (shape.name != name) continue;
+        shape.seconds = seconds_argument(a, 4, 0.3f);
+        shape.weight = weight;
+        return a.none();
+    }
+    a.fail("the face of entity \"" + a.host.label(e) + "\" has no shape \"" + name + "\", it has:" + known);
+}
+
+int blink_3d(Args& a) {
+    need<Face>(a, a.self(), "Face").blink_now = true;
+    return a.none();
+}
+
+int watch_3d(Args& a) {
+    const Entity e = a.self();
+    need<Animator>(a, e, "Animator");
+    const bool place = lua_type(a.L, 2) == LUA_TNUMBER;  // x, y, z instead of an entity
+    Entity target;
+    Vec3 position;
+    std::string node;
+    const auto read = [&](const Options& options) {
+        LookAt& look = need_part<LookAt>(a, e);
+        const float weight = weight_option(a, options), seconds = seconds_option(a, options, look.seconds);
+        look.target.clear();
+        look.entity = target;
+        look.node = node;
+        look.position = position;
+        look.weight = weight;
+        look.seconds = seconds;
+        return a.none();
+    };
+    if (place) {
+        position = a.vec3(2, "x", "y", "z");
+        return read(Options(a, 5, "options", {"weight", "seconds"}));
+    }
+    target = a.entity(2, "target");
+    const Options options(a, 3, "options", {"node", "x", "y", "z", "weight", "seconds"});
+    if (options.has("node")) check_node(a, target, node = options.text("node"));
+    position = {options.number("x", 0.0f), options.number("y", 0.0f), options.number("z", 0.0f)};
+    return read(options);
+}
+
+int stop_watching_3d(Args& a) {
+    LookAt* look = a.host.registry().try_get<LookAt>(a.self());
+    if (look == nullptr) return a.none();
+    look->seconds = seconds_argument(a, 2, look->seconds);
+    look->weight = 0.0f;
+    return a.none();
+}
+
+namespace {
+
+int aim_to(Args& a, Entity e, float yaw, float pitch, int index) {
+    const Options options(a, index, "options", {"weight", "seconds"});
+    Aim& aim = need_part<Aim>(a, e);
+    const float weight = weight_option(a, options), seconds = seconds_option(a, options, aim.seconds);
+    aim.yaw = yaw;
+    aim.pitch = pitch;
+    aim.weight = weight;
+    aim.seconds = seconds;
+    return a.none();
+}
+
+}  // namespace
+
+int aim_3d(Args& a) {
+    const Entity e = a.self();
+    return aim_to(a, e, a.number(2, "yaw"), a.number(3, "pitch"), 4);
+}
+
+int aim_at_3d(Args& a) {
+    const Entity e = a.self();
+    const Vec3 to = a.vec3(2, "x", "y", "z");
+    const Aim& aim = need_part<Aim>(a, e);
+    // From the joint that turns last: the shoulders of a person.
+    std::optional<Pose> from;
+    if (!aim.chain.empty()) from = animations(a).node_world_pose(e, aim.chain.back().node);
+    const Pose world = world_pose(a.host.registry(), e);
+    const Vec3 way = rotate(conjugate(world.rotation), to - (from ? from->position : world.position));
+    if (!(length(way) > 0.0f)) return a.none();
+    const float across = std::sqrt(way.x * way.x + way.z * way.z);
+    return aim_to(a, e, to_degrees(std::atan2(-way.x, -way.z)), to_degrees(std::atan2(way.y, across)), 5);
+}
+
+int stop_aiming_3d(Args& a) {
+    Aim* aim = a.host.registry().try_get<Aim>(a.self());
+    if (aim == nullptr) return a.none();
+    aim->seconds = seconds_argument(a, 2, aim->seconds);
+    aim->weight = 0.0f;
+    return a.none();
+}
+
 // --- Callbacks ---
 
 void Host::dispatch_contacts_3d(std::span<const ContactEvent3D> contacts) {
@@ -396,6 +691,148 @@ int node_position_3d(Args& a) { return missing(a); }
 int node_rotation_3d(Args& a) { return missing(a); }
 int attach_3d(Args& a) { return missing(a); }
 int detach_3d(Args& a) { return missing(a); }
+int hold_3d(Args& a) { return missing(a); }
+int let_go_3d(Args& a) { return missing(a); }
+int stop_animation_3d(Args& a) {
+    Animator& animator = need<Animator>(a, a.self(), "Animator");
+    animator.blend_seconds = seconds_argument(a, 2, animator.blend_seconds);
+    animator.animation.clear();
+    return a.none();
+}
+
+namespace {
+
+AnimationLayer& layer_of(const Args& a, Entity e, int index) {
+    AnimationLayers& all = need<AnimationLayers>(a, e, "AnimationLayers");
+    const std::string_view name = a.text(index, "layer");
+    std::string known;
+    for (AnimationLayer& layer : all.layers) {
+        if (layer.name == name) return layer;
+        known += " " + layer.name;
+    }
+    a.fail("entity \"" + a.host.label(e) + "\" has no layer \"" + std::string(name) + "\", it has:" + known);
+}
+
+}  // namespace
+
+int play_layer_3d(Args& a) {
+    const Entity e = a.self();
+    AnimationLayer& layer = layer_of(a, e, 2);
+    const std::string name(a.text(3, "animation"));
+    check_animation(a, e, name);
+    const Options options(a, 4, "options", {"restart", "loop", "speed", "weight", "fade", "hold"});
+    const float speed = speed_option(a, options), weight = weight_option(a, options);
+    const float fade = options.number("fade", layer.fade);
+    if (fade < 0.0f) a.fail("options.fade must not be negative");
+    layer.loop = options.boolean("loop", true);
+    layer.hold = options.boolean("hold", false);
+    layer.restart = options.boolean("restart", false);
+    layer.animation = name;
+    layer.speed = speed;
+    layer.weight = weight;
+    layer.fade = fade;
+    return a.none();
+}
+
+int stop_layer_3d(Args& a) {
+    AnimationLayer& layer = layer_of(a, a.self(), 2);
+    layer.fade = seconds_argument(a, 3, layer.fade);
+    layer.animation.clear();
+    return a.none();
+}
+
+int set_layer_weight_3d(Args& a) {
+    AnimationLayer& layer = layer_of(a, a.self(), 2);
+    const float weight = a.number(3, "weight");
+    if (weight < 0.0f || weight > 1.0f) a.fail("weight must be from 0 to 1");
+    layer.weight = weight;
+    return a.none();
+}
+
+int set_stance_3d(Args& a) {
+    const Entity e = a.self();
+    Locomotion& walk = need<Locomotion>(a, e, "Locomotion");
+    const std::string name(a.text(2, "stance"));
+    std::string known;
+    bool found = false;
+    for (const Stance& stance : walk.stances) {
+        found = found || stance.name == name;
+        known += " " + stance.name;
+    }
+    if (!found) a.fail("entity \"" + a.host.label(e) + "\" has no stance \"" + name + "\", it has:" + known);
+    walk.blend_seconds = seconds_argument(a, 3, walk.blend_seconds);
+    walk.stance = name;
+    return a.none();
+}
+
+int stance_3d(Args& a) {
+    const Locomotion& walk = need<Locomotion>(a, a.self(), "Locomotion");
+    return a.push(!walk.stance.empty() || walk.stances.empty() ? walk.stance : walk.stances.front().name);
+}
+
+int set_movement_3d(Args& a) {
+    Locomotion& walk = need<Locomotion>(a, a.self(), "Locomotion");
+    walk.given = !a.absent(2) || !a.absent(3);
+    if (walk.given) walk.velocity = {a.number(2, "x"), 0.0f, a.number(3, "z")};
+    return a.none();
+}
+
+int animation_speed_3d(Args& a) {
+    const Entity e = a.self();
+    need<Locomotion>(a, e, "Locomotion");
+    const std::string name(a.text(2, "animation"));
+    check_animation(a, e, name);
+    const std::optional<AnimationSpeed3D> measured = animations(a).animation_speed(e, name);
+    if (!measured) return a.nil();
+    a.push(measured->speed);
+    a.push(measured->direction);
+    return 2;
+}
+
+int speak_3d(Args& a) {
+    Face& face = need<Face>(a, a.self(), "Face");
+    face.voice = a.absent(2) ? 0 : static_cast<std::uint64_t>(a.integer(2, "voice", "a voice from maze.audio.play"));
+    return a.none();
+}
+
+int set_expression_3d(Args& a) {
+    const Entity e = a.self();
+    Face& face = need<Face>(a, e, "Face");
+    const std::string name(a.text(2, "shape"));
+    const float weight = a.number(3, "weight");
+    if (weight < 0.0f || weight > 1.0f) a.fail("weight must be from 0 to 1");
+    std::string known;
+    for (FaceShape& shape : face.shapes) {
+        known += " " + shape.name;
+        if (shape.name != name) continue;
+        shape.seconds = seconds_argument(a, 4, 0.3f);
+        shape.weight = weight;
+        return a.none();
+    }
+    a.fail("the face of entity \"" + a.host.label(e) + "\" has no shape \"" + name + "\", it has:" + known);
+}
+
+int blink_3d(Args& a) {
+    need<Face>(a, a.self(), "Face").blink_now = true;
+    return a.none();
+}
+
+int watch_3d(Args& a) { return missing(a); }
+int stop_watching_3d(Args& a) { return missing(a); }
+int aim_3d(Args& a) { return missing(a); }
+int aim_at_3d(Args& a) { return missing(a); }
+int stop_aiming_3d(Args& a) { return missing(a); }
+int stop_animation_3d(Args& a) { return missing(a); }
+int play_layer_3d(Args& a) { return missing(a); }
+int stop_layer_3d(Args& a) { return missing(a); }
+int set_layer_weight_3d(Args& a) { return missing(a); }
+int set_stance_3d(Args& a) { return missing(a); }
+int stance_3d(Args& a) { return missing(a); }
+int set_movement_3d(Args& a) { return missing(a); }
+int animation_speed_3d(Args& a) { return missing(a); }
+int speak_3d(Args& a) { return missing(a); }
+int set_expression_3d(Args& a) { return missing(a); }
+int blink_3d(Args& a) { return missing(a); }
 int raycast_3d(Args& a) { return missing(a); }
 int sphere_cast_3d(Args& a) { return missing(a); }
 int overlap_box_3d(Args& a) { return missing(a); }

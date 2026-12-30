@@ -14,8 +14,8 @@ namespace {
 constexpr std::uint64_t kMegabyte = std::uint64_t{1} << 20;
 
 constexpr std::string_view kExtensions[] = {"KHR_materials_emissive_strength", "KHR_texture_transform",
-                                            "KHR_mesh_quantization", "EXT_meshopt_compression",
-                                            "KHR_meshopt_compression"};
+                                            "KHR_mesh_quantization",           "EXT_meshopt_compression",
+                                            "KHR_meshopt_compression",         "EXT_mesh_gpu_instancing"};
 // Only in KHR_meshopt_compression, which cgltf does not know yet.
 constexpr cgltf_meshopt_compression_filter kColorFilter = cgltf_meshopt_compression_filter_max_enum;
 

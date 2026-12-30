@@ -137,6 +137,82 @@ TEST_CASE("culling on the graphics card gives the same picture") {
     CHECK(compare("nothing is left") == 0);
 }
 
+// A meadow as one entity: a model whose mesh stands at many places, with another one for the distance.
+ModelData meadow(int count, bool simple) {
+    ModelData model;
+    model.meshes = {shape_mesh(simple ? MeshShape::Box : MeshShape::Cylinder)};
+    model.meshes[0].parts[0].material = 0;
+    model.nodes = {{.name = "plants", .parent = -1, .local = {}, .mesh = 0, .skin = -1}};
+    const int side = static_cast<int>(std::ceil(std::sqrt(static_cast<float>(count))));
+    for (int i = 0; i < count; ++i) {
+        const Vec3 place{static_cast<float>(i % side - side / 2) + 0.3f * std::sin(static_cast<float>(i) * 7.1f), 0.2f,
+                         static_cast<float>(i / side - side / 2) + 0.3f * std::cos(static_cast<float>(i) * 3.3f)};
+        const float size = 0.25f + 0.1f * std::sin(static_cast<float>(i) * 1.9f);
+        const Mat4 m =
+            Mat4::trs(place, Quat::from_euler({0, static_cast<float>(i * 71 % 360), 0}), {size, size * 2, size});
+        model.nodes[0].instances.push_back(m);
+        model.bounds.include(transform(m, model.meshes[0].bounds));
+    }
+    MaterialData material = make_material(simple ? Color{60, 90, 200} : Color{70, 160, 60}, 0, 0.9f);
+    if (!simple) {
+        material.wind = WindKind::Grass;
+        material.wind_height = 0.5f;
+    }
+    model.materials = {material};
+    return model;
+}
+
+TEST_CASE("many places of one model: the same picture from the processor and from the graphics card") {
+    gpu::Device* d = device();
+    if (!d) return;
+    std::array<std::unique_ptr<World>, 2> worlds;
+    for (std::size_t w = 0; w < 2; ++w) {
+        RenderSettings3D settings = plain_settings();
+        settings.gpu_culling = w == 1;
+        settings.lod_pixels = 0;
+        worlds[w] = std::make_unique<World>(*d, 240, 135, settings);
+        World& world = *worlds[w];
+        world.model("near", [] { return Result<ModelData>(meadow(2500, false)); });
+        world.model("far", [] { return Result<ModelData>(meadow(2500, true)); });
+        world.open_assets();
+        for (const char* id : {"near", "far"})
+            world.assets.load_now<ModelData>(AssetId(id));
+        MeshRenderer mesh = model_renderer("near");
+        mesh.lod_models = {AssetId("far")};
+        mesh.lod_distances = {12, 0, 0};
+        mesh.draw_distance = 30;
+        mesh.fade_distance = 6;
+        world.registry.add(world.add({}), mesh);
+        world.shape(MeshShape::Plane, {}, {600, 1, 600});
+        world.registry.add(world.add({}, {-50, 30, 0}), DirectionalLight{});
+        world.registry.add(world.registry.create(), Weather{.wind_speed = 5});
+        for (int i = 0; i < 30; ++i)
+            world.renderer->step(world.registry, 1.0f / 60);
+    }
+    for (int i = 0; i < 5; ++i) {
+        CAPTURE(i);
+        for (const auto& world : worlds) {
+            const float t = static_cast<float>(i);
+            world->look({t * 2, 2.5f + t, 22 - t * 4}, {0, 0, -2 * t});
+            world->draw();
+        }
+        const Picture a = worlds[0]->lit(), b = worlds[1]->lit();
+        CHECK(difference(a, b) < 1e-4f);
+        int blue = 0, green = 0;
+        for (int n = 0; n < a.width * a.height; ++n) {
+            const Vec3 c = a.at(n % a.width, n / a.width);
+            blue += c.z > 1.5f * c.y && c.z > 0.01f;
+            green += c.y > 1.5f * c.z && c.y > 0.01f;
+        }
+        CHECK(blue > 100);  // far away
+        CHECK(green > 100);
+        // One draw call for each model and pass, not one for each plant.
+        CHECK(worlds[0]->renderer->stats().draw_calls < 60);
+        CHECK(worlds[0]->renderer->stats().gpu_objects == 0);
+        CHECK(worlds[1]->renderer->stats().gpu_objects == (i == 0 ? 0 : 5000));
+    }
+}
+
 TEST_CASE("speed with 100,000 objects" * doctest::skip()) {
     gpu::Device* d = device();
     if (!d) return;

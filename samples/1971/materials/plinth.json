@@ -1,0 +1,19 @@
+{
+  "version": 1,
+  "base_color": [
+    188,
+    180,
+    170
+  ],
+  "roughness": 1.0,
+  "metallic": 0.0,
+  "base_color_image": "images/clay_plaster",
+  "normal_image": "images/clay_plaster_normal",
+  "normal_scale": 1.4,
+  "metallic_roughness_image": "images/clay_plaster_packed",
+  "occlusion_image": "images/clay_plaster_packed",
+  "uv_scale": [
+    0.58824,
+    0.58824
+  ]
+}

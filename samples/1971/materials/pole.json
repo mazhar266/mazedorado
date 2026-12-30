@@ -1,0 +1,15 @@
+{
+  "version": 1,
+  "base_color": [
+    255,
+    255,
+    255
+  ],
+  "roughness": 0.7,
+  "metallic": 0.0,
+  "base_color_image": "images/bamboo_dry",
+  "uv_scale": [
+    3.125,
+    0.58824
+  ]
+}

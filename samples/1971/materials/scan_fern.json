@@ -1,0 +1,31 @@
+{
+  "version": 1,
+  "base_color": [
+    255,
+    255,
+    255
+  ],
+  "roughness": 1.0,
+  "metallic": 0.0,
+  "base_color_image": "images/scan_fern",
+  "normal_image": "images/scan_fern_normal",
+  "normal_scale": 1.0,
+  "metallic_roughness_image": "images/scan_fern_packed",
+  "occlusion_image": "images/scan_fern_packed",
+  "kind": "foliage",
+  "alpha_mode": "mask",
+  "alpha_cutoff": 0.4,
+  "double_sided": true,
+  "translucency": 0.7,
+  "scatter_color": [
+    196,
+    226,
+    96
+  ],
+  "porosity": 0,
+  "wind": "grass",
+  "wind_data": "alpha",
+  "wind_height": 1.0,
+  "wind_strength": 0.6,
+  "normal_up": 0.3
+}

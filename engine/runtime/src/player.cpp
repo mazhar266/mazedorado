@@ -33,6 +33,8 @@ constexpr std::string_view kHelp =
     "  --input <file>        replay input from a JSON file\n"
     "  --screenshot <file>   write the last frame as PNG (needs --frames)\n"
     "  --draw-every <n>      draw only every n-th frame, 0: none; the game runs the same\n"
+    "  --draw-last <n>       draw only the last n frames (needs --frames), for a\n"
+    "                        screenshot as good as in a run that draws them all\n"
     "  --window <w>x<h>      size of the window, instead of the project's\n"
     "  --fullscreen          fill the screen, instead of the project's setting\n"
     "  --windowed            do not fill the screen\n"
@@ -48,6 +50,7 @@ constexpr std::string_view kHelp =
 struct Options {
     EngineConfig engine;
     std::uint64_t frames = 0;  // 0: no limit
+    std::uint64_t draw_last = 0;  // 0: not asked for
     std::string input_file;
     std::string screenshot;
     std::string benchmark;
@@ -88,7 +91,7 @@ Result<Options> parse(const std::vector<std::string>& arguments) {
         const std::string& name = arguments[i];
         std::string value;
         for (std::string_view with_value : {"--scene", "--frames", "--input", "--screenshot", "--log", "--window",
-                                            "--benchmark", "--draw-every", "--graphics"}) {
+                                            "--benchmark", "--draw-every", "--draw-last", "--graphics"}) {
             if (name != with_value) continue;
             if (i + 1 >= arguments.size() || arguments[i + 1].empty()) return Error{name + " needs a value"};
             value = arguments[++i];
@@ -105,6 +108,11 @@ Result<Options> parse(const std::vector<std::string>& arguments) {
             const char* end = value.data() + value.size();
             const auto parsed = std::from_chars(value.data(), end, o.engine.draw_every);
             if (parsed.ec != std::errc() || parsed.ptr != end) return Error{"--draw-every needs a whole number"};
+        } else if (name == "--draw-last") {
+            const char* end = value.data() + value.size();
+            const auto parsed = std::from_chars(value.data(), end, o.draw_last);
+            if (parsed.ec != std::errc() || parsed.ptr != end || o.draw_last == 0)
+                return Error{"--draw-last needs a whole number above 0"};
         } else if (name == "--fixed") {
             o.engine.one_step_per_frame = true;
         } else if (name == "--hidden") {
@@ -155,6 +163,12 @@ Result<Options> parse(const std::vector<std::string>& arguments) {
         }
     }
     if (o.help || o.version) return o;
+    if (o.draw_last != 0) {
+        if (o.frames == 0) return Error{"--draw-last needs --frames"};
+        if (o.engine.draw_every != 1) return Error{"--draw-last and --draw-every do not go together"};
+        o.engine.draw_every = 0;
+        o.engine.draw_from = o.frames - std::min(o.frames, o.draw_last);
+    }
     if (!o.benchmark.empty() && o.engine.draw_every != 1)
         return Error{"--draw-every and --benchmark do not go together: a benchmark measures drawing"};
     if (!o.benchmark.empty() && o.frames == 0) o.frames = kBenchmarkFrames;

@@ -14,7 +14,8 @@ struct RawPart {
 };
 
 // Makes missing normals (flat) and tangents (from the UV set `tangent_uv`), removes vertices that are there twice, sorts
-// for the vertex cache of the graphics card, and makes the levels of detail. The same input gives the same output.
-MeshPart build_part(RawPart raw, int tangent_uv = 0);
+// for the vertex cache of the graphics card, and with `simplify` makes the levels of detail. The same input gives the
+// same output.
+MeshPart build_part(RawPart raw, int tangent_uv = 0, bool simplify = true);
 
 }  // namespace maze

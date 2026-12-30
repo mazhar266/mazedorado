@@ -2,9 +2,19 @@
   "version": 1,
   "base_color": [
     255,
-    255,
-    255
+    226,
+    160
   ],
-  "roughness": 0.87,
-  "base_color_image": "images/reed_roof_03"
+  "roughness": 1.0,
+  "metallic": 0.0,
+  "base_color_image": "images/thatch_roof_angled",
+  "normal_image": "images/thatch_roof_angled_normal",
+  "normal_scale": 1.0,
+  "metallic_roughness_image": "images/thatch_roof_angled_packed",
+  "occlusion_image": "images/thatch_roof_angled_packed",
+  "uv_scale": [
+    0.76923,
+    0.76923
+  ],
+  "alpha_mode": "opaque"
 }

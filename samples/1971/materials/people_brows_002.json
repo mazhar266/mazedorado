@@ -1,0 +1,8 @@
+{
+  "version": 1,
+  "base_color_image": "images/people_brows_002",
+  "roughness": 0.6,
+  "alpha_mode": "mask",
+  "double_sided": true,
+  "alpha_cutoff": 0.4
+}

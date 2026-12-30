@@ -1,127 +1,212 @@
 local story=require("scripts/story")
 local P=require("scripts/profile")
+local M=maze.math
 local H={}
+
+-- Things come when they are needed and leave again.
+local function show(g,name,wanted,dt,fast)
+    g.seen=g.seen or {}
+    g.seen[name]=M.approach(g.seen[name] or 0,wanted and 1 or 0,dt*(fast or 2.2))
+    return g.seen[name]
+end
+
+local function subtitle(g,d,lang)
+    if not g.line or g.opt.size==0 then return end
+    local speaker=g.line:sub(1,1)=="a" and (lang==1 and "আমিনা" or "Amina") or (lang==1 and "রফিক" or "Rafiq")
+    local size=17+g.opt.size*3.5
+    d.fade=1
+    d:pin(.5,1)
+    d:shade(640,636,1120,176,.78)
+    d:label(640,604-size*.45,speaker,15+g.opt.size,d.gold,"center","bold")
+    d:label(640,636+size*.3,story.dialogue[g.line][lang],size,d.ivory,"center")
+end
+
+local function film(g,d,t)
+    -- The bars reach to the edges of every window.
+    local bar=math.max(34,(d.h-d.w/2.2)/2)*(g.bars or 1)
+    d:pin(0,0)
+    d:box(d.w/2,bar/2-1,d.w+4,bar+2,{3,5,5},1)
+    d:box(d.w/2,d.h-bar/2+1,d.w+4,bar+2,{3,5,5},1)
+    if g.film=="arrival" then
+        d.fade=M.clamp(math.min(g.elapsed-1.2,7-g.elapsed),0,1)
+        if d.fade>0 then
+            d:label(d.w/2,d.h*.4,t("শালুকদিয়া","Shalukdia"),46,d.ivory,"center",g.opt.lang==1 and "heavy" or "serif")
+            d:picture(d.w/2,d.h*.4+46,340,42,"ui_ornament",d.gold,5)
+            d:label(d.w/2,d.h*.4+82,t("আগস্ট ১৯৭১","August 1971"),21,d.faint,"center","bold")
+        end
+        d.fade=1
+    end
+    if g.elapsed and g.elapsed>2 then
+        d:pin(1,1)
+        d.fade=.75
+        d:key(1150,694,"Enter","skip",5,26)
+        d:label(1212,694,t("এড়ান","Skip"),15,d.faint)
+        d.fade=1
+    end
+    d:cover({0,0,0,math.floor(255*(g.fade or 0))},9)
+end
+
+local function map(g,d,lang,t)
+    local ink={56,46,34}
+    local x0,y0=140,40
+    local s,mx,mz=2.2,x0+661,y0+411.6
+    d.fade=1
+    d:cover({5,9,9,176},6)
+    d:pin(.5,.5)
+    d:picture(640,360,1000,640,"chart",nil,7)
+    d:label(x0+176,y0+78,t("শালুকদিয়া","Shalukdia"),31,ink,"center",lang==1 and "heavy" or "serif",8)
+    d:picture(x0+176,y0+112,250,32,"ui_ornament",{126,64,42},8)
+    d:label(x0+50,y0+152,t("এখন","Now"),16,{140,66,42},nil,"bold",8)
+    d:label(x0+50,y0+180,g.beat.title[lang],19,ink,nil,"bold",8,1,280)
+    -- Amina's list: who has answered.
+    d:label(x0+50,y0+246,t("আমিনার তালিকা","Amina’s list"),16,{140,66,42},nil,"bold",8)
+    local names={t("পুবের খেতের পরিবার","The family in the fields"),t("সেবাকেন্দ্রের কর্মীরা","The people of the clinic"),t("স্টেশনের পরিবার","The family by the station")}
+    for i,name in ipairs(names) do
+        local done=g.index>(({5,7,10})[i])
+        d:label(x0+82,y0+252+i*31,name,18,ink,nil,nil,8,done and 1 or .75)
+        d:box(x0+60,y0+252+i*31,13,13,{56,46,34,done and 220 or 90},8,45)
+        if done then d:box(x0+60,y0+252+i*31,6,6,{238,222,186},9,45) end
+    end
+    d:label(x0+50,y0+390,t("চিঠি","The letter"),16,{140,66,42},nil,"bold",8)
+    d:label(x0+50,y0+418,g.letter and t("মাহমুদের চিঠি খাতার ভেতরে আছে।","Mahmud’s letter is in the register.") or
+        t("স্কুলের পশ্চিমে কিছু একটা পড়ে আছে।","Something lies west of the school."),17,ink,nil,nil,8,.85,280)
+    for i,k in ipairs({{"Shift",t("দৌড়","Run")},{"Space",t("লাফ","Jump")},{"Esc",t("বিরতি","Pause")}}) do
+        d:label(x0+50+(i-1)*98,y0+544,k[1],15,ink,nil,"bold",8,.8)
+        d:label(x0+50+(i-1)*98,y0+566,k[2],15,ink,nil,nil,8,.8)
+    end
+    local function place(u,v,name,align,dx,dy)
+        d:label(mx+u*s+(dx or 0),mz+v*s+(dy or 0),name,16,ink,align or "center","bold",8)
+    end
+    place(0,2,t("স্কুল","School"),"center",0,-28)
+    place(58,-22,t("ধানখেত","Fields"))
+    place(-90,-64,t("সেবাকেন্দ্র","Clinic"),"center",0,-26)
+    place(-90,-150,t("হাট","Market"),"center",0,-25)
+    place(84,-151,t("স্টেশন","Station"),"center",0,-25)
+    place(0,-140,t("সেতু","Bridge"),"left",20,-13)
+    place(-69,-83,t("পুকুর","Pond"),"center",0,0)
+    place(24,60,t("ঘাট","Landing"),"center",0,-2)
+    d:label(x0+956,y0+28,t("উ","N"),15,ink,"center","bold",8)
+    -- The way, as a row of strokes in red pencil
+    local dx,dz=(g.tx-g.x)*s,(g.tz-g.z)*s
+    local length=math.max(1,math.sqrt(dx*dx+dz*dz))
+    local turn=math.deg(math.atan(dz,dx))
+    for i=1,math.floor(length/11) do
+        local k=i*11/length
+        if k<.97 then d:box(mx+g.x*s+dx*k,mz+g.z*s+dz*k,6,2.2,{166,48,30,215},8,turn) end
+    end
+    d:picture(mx+g.tx*s,mz+g.tz*s,38,38,"ui_way",{176,52,32},9)
+    d:box(mx+g.x*s,mz+g.z*s,12,12,{40,32,26},9,45)
+    d:box(mx+g.x*s,mz+g.z*s,7,7,{232,206,150},10,45)
+end
 
 function H.frame(g,d)
     local lang=g.opt.lang
+    local dt=maze.time.step()
     local function t(a,b) return lang==1 and a or b end
     local function key(action) return P.labels[g.bind[action]] end
     if g.film then
-        d:box(640,36,1280,72,{4,8,7},1)
-        d:box(640,684,1280,72,{4,8,7},1)
-        if g.film=="arrival" and g.elapsed<6 then
-            d:label(76,123,t("শালুকদিয়া  /  আগস্ট ১৯৭১","Shalukdia   /   August 1971"),26,d.ivory,nil,"bold")
-        end
-        d:label(1210,680,t("Enter   এড়িয়ে যান","Enter   Skip"),17,d.faint,"right")
-        d:box(640,360,1280,720,{0,0,0,math.floor(255*(g.fade or 0))},9)
-    else
-        local x,y=maze.camera.to_screen(g.tx,1.92,g.tz)
-        if not x or x<66 or x>1214 or y<114 or y>567 then
-            local rx,rz=maze.math.ground_move(1,0,g.yaw)
-            x=((g.tx-g.x)*rx+(g.tz-g.z)*rz)>0 and 1214 or 66
-            y=328
-            d:label(x,295,x<640 and "‹" or "›",32,d.gold,"center")
-        end
-        if g.distance>2.2 and not g.aim then
-            d:box(x,y,16,16,d.shadow,2,45)
-            d:box(x,y,9,9,d.gold,3,45)
-            d:box(x,y+24,63,22,d.shadow)
-            d:label(x,y+24,math.floor(g.distance+.5).." m",15,d.ivory,"center","bold")
-        end
-        d:box(224,68,368,70,d.shadow)
-        d:box(42,68,4,70,d.gold,3)
-        d:label(60,52,string.format("%02d   /   11      ",g.index)..t("শেষ নৌকা","THE LAST FERRY"),15,d.gold,nil,"bold")
-        d:label(60,81,g.beat.title[lang],21,d.ivory,nil,"bold")
-        if g.saved>0 then d:label(1220,49,t("সংরক্ষিত","Checkpoint saved"),17,d.ivory,"right") end
-        local prompt
-        if g.nearLetter then prompt=key("interact").."    "..t("চিঠি পড়ুন","Read the letter")
-        elseif g.straggler then prompt=t("সঙ্গীদের কাছে ফিরে যান","Return to the group")
-        elseif g.reached then
-            if g.threats>0 then prompt=t("টহল দল সরান","Drive the patrol back")
-            elseif g.waiting then prompt=t("সবার জন্য অপেক্ষা করুন","Wait for the group")
-            else prompt=key("interact").."    "..g.beat.action[lang] end
-        elseif g.near then prompt=key("cover").."   "..t("আড়াল","Cover").."    Space   "..t("টপকান","Vault")
-        elseif g.index==1 then prompt="WASD    "..t("হাঁটুন","Move").."      "..key("focus").."    "..t("পথ দেখুন","Focus").."      Tab    "..t("মানচিত্র","Map") end
-        if prompt then
-            d:box(640,513,450,45)
-            d:label(640,513,prompt,20,d.ivory,"center","bold")
-        end
-        if g.threats>0 then
-            d:box(223,127,366,33)
-            d:label(58,127,key("focus").."    "..t("লক্ষ্য স্থির করুন     LMB   গুলি","Focus      LMB   Fire      RMB   Aim"),17,d.gold)
-        end
-        if g.aim or g.shot>0 then
-            local color=g.confirm>0 and d.red or d.ivory
-            for i=-1,1,2 do
-                d:box(640+10*i,360,9,2,color)
-                d:box(640,360+10*i,2,9,color)
-            end
-        end
-        if g.hurt>0 then
-            for _,u in ipairs({4,1276}) do d:box(u,360,9,720,d.red) end
-        end
-        d:box(149,662,206,25)
-        d:box(54+.94*g.hp,659,1.88*g.hp,5,g.hp<35 and d.red or d.ivory,3)
-        d:box(54+.94*g.stamina,667,1.88*g.stamina,3,d.gold,3)
-        d:box(1149,645,163,61)
-        local weapon=g.weapon==1 and t("রাইফেল","RIFLE") or t("কারবাইন","CARBINE")
-        d:label(1212,632,g.reload>0 and t("ভর্তি হচ্ছে","RELOADING") or weapon,15,d.gold,"right","bold")
-        d:label(1212,655,string.format("%02d    /    %02d",g.ammo[g.weapon],g.pack[g.weapon]),22,d.ivory,"right","bold")
-        if maze.input.down("map") then
-            local ink={45,45,33}
-            d:box(640,360,1280,720,{5,11,11,188},6)
-            d:draw("Sprite",640,360,{texture="images/chart",pivot={.5,.5},size={976,572}},7)
-            d:label(202,123,t("শালুকদিয়া","Shalukdia"),27,ink,nil,"bold",8)
-            d:label(1017,198,t("উ","N"),17,ink,"center","bold",8)
-            d:label(1074,123,g.beat.title[lang],22,ink,"right","bold",8)
-            local function dot(u,v,label,color)
-                local px,py=646+u*2.52,431+v*1.54
-                if label~="" then
-                    d:box(px+56,py-13,94,24,{232,216,180,221},8)
-                    d:label(px+56,py-13,label,17,ink,"center","bold",9)
-                    d:box(px,py,10,10,ink,8,45)
-                else
-                    d:box(px,py,18,18,ink,9,45)
-                    d:box(px,py,13,13,color,10,45)
-                end
-            end
-            dot(0,10,t("স্কুল","School"))
-            dot(94,10,t("ধানখেত","Fields"))
-            dot(-90,-55,t("সেবাকেন্দ্র","Clinic"))
-            dot(-90,-140,t("হাট","Market"))
-            dot(84,-140,t("রেলস্টেশন","Station"))
-            dot(0,55,t("ঘাট","Landing"))
-            local dx,dz=(g.tx-g.x)*2.52,(g.tz-g.z)*1.54
-            local ticks=math.max(1,math.ceil(math.sqrt(dx*dx+dz*dz)/8))
-            for i=1,ticks-1 do
-                d:box(646+g.x*2.52+dx*i/ticks,431+g.z*1.54+dz*i/ticks,4,4,{151,52,29},8)
-            end
-            dot(g.x,g.z,"",d.red)
-            dot(g.tx,g.tz,"",d.gold)
-            d:label(201,574,g.letter and t("চিঠি পেয়েছেন","Letter recovered") or
-                t("ঐচ্ছিক  /  স্কুলের পশ্চিমে চিঠি খুঁজুন","Optional   /   Find a letter west of the school"),19,ink,nil,"bold",8)
-            d:label(201,607,"Shift   "..t("দৌড়","Run").."      Space   "..t("লাফ","Jump").."      Esc   "..t("বিরতি ও নিয়ন্ত্রণ","Pause and controls"),18,ink,nil,nil,8)
-        end
-        if g.debug then
-            d:label(634,29,string.format("%.1f / %.1f    %.1f fps",g.x,g.z,maze.time.fps()),17,d.gold,"center")
-            for _,a in ipairs(g.guards) do
-                if a.active then
-                    local u,v=maze.camera.to_screen(a.x,2,a.z)
-                    if u then d:label(u,v,a.state,17,d.red,"center","bold") end
-                end
-            end
-            for i,node in ipairs(g.beat.path) do
-                local u,v=maze.camera.to_screen(node[1],1,node[2])
-                if u then d:label(u,v,"#"..i,19,d.gold) end
-            end
+        film(g,d,t)
+        subtitle(g,d,lang)
+        return
+    end
+    if g.told~=g.index then g.told,g.fresh=g.index,0 end
+    g.fresh=(g.fresh or 0)+dt
+    local open=maze.input.down("map")
+    local close=g.moment~=nil                                      -- a closer camera for a moment: only words
+    -- What to do, large at first and then quiet
+    d:pin(0,0)
+    d.fade=show(g,"task",not close and not open,dt)
+    if d.fade>0 then
+        local loud=M.clamp(1-(g.fresh-8)/2,0,1)
+        d:shade(230,74,520,132,.42+.2*loud,true)
+        d:box(43,74,2,46,d.gold,3)
+        d:label(58,57,d.number(string.format("%02d",g.index),lang).." / "..d.number(11,lang),14,d.gold,nil,"bold",5,.75+.25*loud)
+        d:label(58,85,g.beat.title[lang],20+2*loud,d.ivory,nil,"bold",5,.8+.2*loud)
+    end
+    d.fade=show(g,"saved",g.saved>0,dt)
+    if d.fade>0 then
+        d:pin(1,0)
+        d:picture(1132,48,170,21,"ui_ornament",d.gold,4)
+        d:label(1132,74,t("সংরক্ষিত","Progress saved"),15,d.faint,"center")
+    end
+    -- The way
+    d:pin(0,0)
+    d.fade=show(g,"way",not close and not open and not g.aim and g.distance>2.2,dt,4)
+    if d.fade>0 then
+        local x,y=maze.camera.to_screen(g.tx,(g.ty or 0)+1.92,g.tz)
+        if x and x>70 and x<d.w-70 and y>120 and y<d.h-150 then
+            local k=M.clamp(1.15-g.distance*.004,.8,1.1)
+            d:picture(x,y,34*k,34*k,"ui_way",d.gold,3)
+            d:label(x,y+25,d.number(math.floor(g.distance+.5),lang)..t(" মি"," m"),14,d.ivory,"center","bold",5,.9)
+        else
+            local rx,rz=M.ground_move(1,0,g.yaw)
+            local right=((g.tx-g.x)*rx+(g.tz-g.z)*rz)>0
+            x=right and d.w-52 or 52
+            d:picture(x,d.h*.46,26,30,"ui_arrow",d.gold,3,right and 0 or 180)
+            d:label(x,d.h*.46+29,d.number(math.floor(g.distance+.5),lang)..t(" মি"," m"),14,d.ivory,"center","bold",5,.9)
         end
     end
-    if g.line and g.opt.size>0 then
-        local speaker=g.line:sub(1,1)=="a" and t("আমিনা","Amina") or t("রফিক","Rafiq")
-        local size=16+g.opt.size*4
-        d:box(640,592,856,104,{4,10,9,222})
-        d:label(640,559,speaker,17,d.gold,"center","bold")
-        d:label(640,603,story.dialogue[g.line][lang],size,d.ivory,"center")
+    -- What can be done here
+    local items
+    if g.nearLetter then items={{key("interact"),t("চিঠি পড়ুন","Read the letter"),"interact"}}
+    elseif g.straggler then items={{nil,t("সঙ্গীরা পিছিয়ে পড়েছে","The others have fallen behind")}}
+    elseif g.reached then
+        if g.threats>0 then items={{nil,t("টহল দল এখনও কাছে","The patrol is still near"),nil,d.gold}}
+        elseif g.waiting then items={{nil,t("সবার জন্য অপেক্ষা করুন","Wait for the others")}}
+        else items={{key("interact"),g.beat.action[lang],"interact"}} end
+    elseif g.near then items={{key("cover"),t("আড়াল নিন","Take cover"),"cover"},{"Space",t("টপকান","Climb over"),"jump"}}
+    elseif g.index==1 and g.fresh<16 then items={{"WASD",t("হাঁটুন","Walk")},{key("focus"),t("পথ দেখুন","Find the way")},{"Tab",t("মানচিত্র","Map")}}
+    elseif g.threats>0 and g.fresh>3 and g.fresh<18 then
+        items={{key("focus"),t("লক্ষ্য স্থির","Focus")},{"RMB",t("তাক","Aim")},{"LMB",t("গুলি","Fire")}} end
+    if items and not close and not open then
+        d.fade=1
+        d:pin(.5,1)
+        d:prompt(640,g.line and g.opt.size>0 and 520 or 604,items)
+    end
+    -- Strength and breath, only while they matter
+    d.fade=show(g,"body",g.hp<99.5 or g.stamina<99 or g.threats>0,dt)
+    if d.fade>0 and not open then
+        d:pin(0,1)
+        d:shade(128,668,330,64,.4)
+        d:box(140,664,190,3,{255,255,255,60},2)
+        d:box(45+.95*g.hp,664,1.9*g.hp,3,g.hp<35 and d.red or d.ivory,3)
+        d:box(140,673,190,2,{255,255,255,40},2)
+        d:box(45+.95*g.stamina,673,1.9*g.stamina,2,g.exhausted and d.red or d.gold,3)
+    end
+    d.fade=show(g,"weapon",g.threats>0 or g.aim or g.reload>0 or g.shot>0,dt)
+    if d.fade>0 and not open then
+        d:pin(1,1)
+        d:shade(1160,656,300,92,.42)
+        local weapon=g.weapon==1 and t("রাইফেল","Rifle") or t("কারবাইন","Carbine")
+        d:label(1236,640,g.reload>0 and t("ভর্তি হচ্ছে","Reloading") or weapon,14,d.gold,"right","bold")
+        d:label(1236,666,d.number(string.format("%02d",g.ammo[g.weapon]),lang).."  ·  "..d.number(string.format("%02d",g.pack[g.weapon]),lang),22,d.ivory,"right","bold")
+    end
+    if g.aim or g.shot>0 then
+        d.fade=1
+        d:pin(.5,.5)
+        d:picture(640,360,30,30,"ui_sight",g.confirm>0 and d.red or d.ivory,4,0,.85)
+    end
+    if g.hurt>0 or g.hp<35 then
+        d.fade=1
+        d:cover({150,26,16,math.floor(255*math.max(g.hurt*1.5,(35-g.hp)/60))},3,"ui_edge")
+    end
+    d.fade=1
+    if open then map(g,d,lang,t) end
+    if g.fade and g.fade>0 then d:cover({0,0,0,math.floor(255*g.fade)},9) end
+    if not open then subtitle(g,d,lang) end
+    if g.debug then
+        d:pin(0,0)
+        d:label(d.w/2,26,string.format("%.1f / %.1f / %.1f    %.1f fps",g.x,g.y,g.z,maze.time.fps()),15,d.gold,"center")
+        for _,a in ipairs(g.guards) do
+            if a.active then
+                local u,v=maze.camera.to_screen(a.x,2,a.z)
+                if u then d:label(u,v,a.state,15,d.red,"center","bold") end
+            end
+        end
+        for i,node in ipairs(g.beat.path) do
+            local u,v=maze.camera.to_screen(node[1],1,node[2])
+            if u then d:label(u,v,"#"..i,16,d.gold) end
+        end
     end
 end
 

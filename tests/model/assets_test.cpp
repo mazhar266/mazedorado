@@ -143,10 +143,63 @@ TEST_CASE("material files") {
     CHECK(error_of(R"({"version": 1, "base_color": [300, 0, 0]})") ==
           "\"base_color\" must be [r, g, b] or [r, g, b, a] with integers from 0 to 255");
     CHECK(error_of(R"({"version": 1, "alpha_mode": "glass"})") ==
-          "\"alpha_mode\" must be \"opaque\", \"mask\" or \"blend\"");
+          "\"alpha_mode\" must be \"opaque\", \"mask\", \"blend\" or \"hashed\"");
     CHECK(error_of(R"({"version": 1, "normal_image": "Not An ID"})") ==
           "\"normal_image\" must be the ID of an image, or \"\"");
     CHECK(error_of(R"({"version": 1, "double_sided": 1})") == "\"double_sided\" must be true or false");
+}
+
+TEST_CASE("material files: skin, hair, eyes, cloth, leaves, ground, wind") {
+    const auto parse = [](const char* json) { return parse_material(Json::parse(json)); };
+    const MaterialData plain = parse(R"({"version": 1})").value();
+    CHECK(plain.kind == MaterialKind::Standard);
+    CHECK(plain.wind == WindKind::None);
+    CHECK_FALSE(plain.rich());
+
+    const Result<MaterialData> skin = parse(R"({ "version": 1, "kind": "skin", "scatter": 0.5, "translucency": 0.25,
+        "translucency_image": "images/ears", "detail_normal_image": "images/pores", "detail_normal_scale": 0.5,
+        "detail_uv_scale": [40, 30], "clear_coat": 0.125, "clear_coat_roughness": 0.25 })");
+    REQUIRE_MESSAGE(skin.ok(), (skin.ok() ? "" : skin.error()));
+    CHECK(skin.value().kind == MaterialKind::Skin);
+    CHECK(skin.value().scatter == 0.5f);
+    CHECK(skin.value().scatter_color.x == 1.0f);  // red goes furthest
+    CHECK(skin.value().scatter_color.z < 0.1f);
+    CHECK(skin.value().detail_uv_scale == Vec2{40, 30});
+    CHECK(skin.value().rich());
+
+    const Result<MaterialData> hair =
+        parse(R"({ "version": 1, "kind": "hair", "alpha_mode": "hashed", "strand_direction": "u" })");
+    REQUIRE_MESSAGE(hair.ok(), (hair.ok() ? "" : hair.error()));
+    CHECK(hair.value().alpha_mode == AlphaMode::Hashed);
+    CHECK(hair.value().strands_along_u);
+
+    const Result<MaterialData> ground = parse(R"({ "version": 1, "kind": "ground", "mask_image": "images/mask",
+        "layers": [ { "image": "images/mud", "uv_scale": [10, 20] }, { "packed_image": "images/grass", "roughness": 0.5 } ],
+        "puddles": 1, "porosity": 0.5 })");
+    REQUIRE_MESSAGE(ground.ok(), (ground.ok() ? "" : ground.error()));
+    REQUIRE(ground.value().layers.size() == 2);
+    CHECK(ground.value().layers[0].uv_scale == Vec2{10, 20});
+    CHECK(ground.value().layers[1].roughness == 0.5f);
+    const std::vector<MaterialImage> images = material_images(ground.value());
+    CHECK(std::ranges::count_if(images, [](const MaterialImage& i) { return !i.image->empty(); }) == 3);
+
+    const Result<MaterialData> cloth = parse(R"({ "version": 1, "wind": "cloth", "wind_data": "alpha",
+        "wind_strength": 2, "wind_height": -1.5 })");
+    REQUIRE_MESSAGE(cloth.ok(), (cloth.ok() ? "" : cloth.error()));
+    CHECK(cloth.value().wind == WindKind::Cloth);
+    CHECK(cloth.value().wind_data == WindData::Alpha);
+    CHECK(cloth.value().wind_height == -1.5f);
+    CHECK_FALSE(cloth.value().rich());  // the light on it is the usual one
+
+    CHECK(error_of(R"({"version": 1, "kind": "glass"})").starts_with("\"kind\" must be \"standard\", \"skin\""));
+    CHECK(error_of(R"({"version": 1, "kind": "ground"})") == "\"kind\": \"ground\" needs \"layers\"");
+    CHECK(error_of(R"({"version": 1, "layers": [{}]})") == "\"layers\" needs \"kind\": \"ground\"");
+    CHECK(error_of(R"({"version": 1, "kind": "ground", "layers": []})") ==
+          "\"layers\" must be a list of 1 to 4 layers");
+    CHECK(error_of(R"({"version": 1, "kind": "ground", "layers": [{}, {"scale": 1}]})") ==
+          "unknown key 'scale' in layer 2 of the material file");
+    CHECK(error_of(R"({"version": 1, "wind_height": 0})") == "\"wind_height\" must not be 0");
+    CHECK(error_of(R"({"version": 1, "pupil": 3})") == "\"pupil\" must be a number from 0.5 to 2");
 }
 
 TEST_CASE("materials load their images and check the usage") {

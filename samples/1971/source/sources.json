@@ -1,96 +1,1355 @@
 {
-  "brown_mud.jpg": {
-    "size": 501955,
-    "md5": "b141af27b413db140818d0a4998c394c",
-    "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/brown_mud/brown_mud_diff_1k.jpg",
+  "Bamboo001A": {
+    "provider": "ambientCG",
+    "page": "https://ambientcg.com/a/Bamboo001A",
+    "license": "CC0",
+    "asset": "Bamboo001A",
     "authors": {
-      "Rob Tuytel": "All"
+      "Lennart Demes": "All"
     },
-    "asset": "Brown Mud"
+    "originals": [
+      {
+        "url": "https://ambientcg.com/get?file=Bamboo001A_1K-JPG.zip",
+        "size": 5292507,
+        "md5": "579f03c00b415fd7a6ba556ebabc123d"
+      }
+    ],
+    "files": []
   },
-  "brown_mud_normal.jpg": {
-    "size": 1011780,
-    "md5": "62df05266fa5a0adc7733a7184a15dea",
-    "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/brown_mud/brown_mud_nor_gl_1k.jpg",
+  "Foliage001": {
+    "provider": "ambientCG",
+    "page": "https://ambientcg.com/a/Foliage001",
+    "license": "CC0",
+    "asset": "Foliage001",
     "authors": {
-      "Rob Tuytel": "All"
+      "Lennart Demes": "All"
     },
-    "asset": "Brown Mud"
+    "originals": [
+      {
+        "url": "https://ambientcg.com/get?file=Foliage001_2K-JPG.zip",
+        "size": 12221503,
+        "md5": "7101a6c7df6565ba8babbd890eec57cf"
+      }
+    ],
+    "files": []
   },
-  "grass_ground.jpg": {
-    "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/grass_ground/grass_ground_diff_1k.jpg",
-    "md5": "299047258586c762735b7284d3c662c3",
-    "size": 876584,
+  "Foliage002": {
+    "provider": "ambientCG",
+    "page": "https://ambientcg.com/a/Foliage002",
+    "license": "CC0",
+    "asset": "Foliage002",
     "authors": {
-      "Charlotte Baglioni": "All"
+      "Lennart Demes": "All"
     },
-    "asset": "Grass Ground"
+    "originals": [
+      {
+        "url": "https://ambientcg.com/get?file=Foliage002_1K-JPG.zip",
+        "size": 3189459,
+        "md5": "f2d80faca54867c9d8e1a333440f9b8e"
+      }
+    ],
+    "files": []
   },
-  "dark_planks.jpg": {
-    "size": 379047,
-    "md5": "8fcc9957942c4a187269030c2cdf1342",
-    "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/dark_planks/dark_planks_diff_1k.jpg",
+  "Foliage006": {
+    "provider": "ambientCG",
+    "page": "https://ambientcg.com/a/Foliage006",
+    "license": "CC0",
+    "asset": "Foliage006",
     "authors": {
-      "Rob Tuytel": "All"
+      "Lennart Demes": "All"
     },
-    "asset": "Dark Planks"
+    "originals": [
+      {
+        "url": "https://ambientcg.com/get?file=Foliage006_2K-JPG.zip",
+        "size": 4826118,
+        "md5": "e0dd1f6271e11fe1a57d73e7f7418e65"
+      }
+    ],
+    "files": []
   },
-  "clay_plaster.jpg": {
-    "size": 354209,
-    "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/clay_plaster/clay_plaster_diff_1k.jpg",
-    "md5": "aab6ac83dcf134a370279825de143c26",
+  "Grass004": {
+    "provider": "ambientCG",
+    "page": "https://ambientcg.com/a/Grass004",
+    "license": "CC0",
+    "asset": "Grass004",
+    "authors": {
+      "Lennart Demes": "All"
+    },
+    "originals": [
+      {
+        "url": "https://ambientcg.com/get?file=Grass004_2K-JPG.zip",
+        "size": 39900302,
+        "md5": "993b8a03c77c3d0b6a7f08d59bd367a5"
+      }
+    ],
+    "files": [
+      "grass004.jpg",
+      "grass004_normal.jpg",
+      "grass004_packed.jpg"
+    ]
+  },
+  "Ground051": {
+    "provider": "ambientCG",
+    "page": "https://ambientcg.com/a/Ground051",
+    "license": "CC0",
+    "asset": "Ground051",
+    "authors": {
+      "Lennart Demes": "All"
+    },
+    "originals": [
+      {
+        "url": "https://ambientcg.com/get?file=Ground051_2K-JPG.zip",
+        "size": 28035367,
+        "md5": "d9c3dfb9e9cf4a7757de4891e49472d7"
+      }
+    ],
+    "files": [
+      "ground051.jpg",
+      "ground051_normal.jpg",
+      "ground051_packed.jpg"
+    ]
+  },
+  "Lantern_01": {
+    "provider": "Poly Haven",
+    "page": "https://polyhaven.com/a/Lantern_01",
+    "license": "CC0",
+    "asset": "Lantern 01",
+    "authors": {
+      "Rajil Jose Macatangay": "All"
+    },
+    "originals": [
+      {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/Lantern_01/Lantern_01_1k.gltf",
+        "size": 4866,
+        "md5": "61fbf9f6e215ab4ff1123d6cbfd337a6"
+      },
+      {
+        "size": 229054,
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/Lantern_01/Lantern_01_brass_arm_1k.jpg",
+        "md5": "cad411a300663678f546ed8b1c9b97f1"
+      },
+      {
+        "size": 864852,
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/4k/Lantern_01/Lantern_01.bin",
+        "md5": "857a868798e7e5f40d78c2d09e6f8ea0"
+      },
+      {
+        "size": 180646,
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/Lantern_01/Lantern_01_brass_nor_gl_1k.jpg",
+        "md5": "6d6805ac7932d9927f7ec817db77b5d5"
+      },
+      {
+        "size": 140998,
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/Lantern_01/Lantern_01_brass_diff_1k.jpg",
+        "md5": "e8abf88b7ac60649c54c8d0a639f0713"
+      }
+    ],
+    "files": [
+      "scan_lantern.jpg",
+      "scan_lantern_normal.jpg",
+      "scan_lantern_packed.jpg"
+    ]
+  },
+  "LeafSet009": {
+    "provider": "ambientCG",
+    "page": "https://ambientcg.com/a/LeafSet009",
+    "license": "CC0",
+    "asset": "LeafSet009",
+    "authors": {
+      "Lennart Demes": "All"
+    },
+    "originals": [
+      {
+        "url": "https://ambientcg.com/get?file=LeafSet009_1K-JPG.zip",
+        "size": 5021446,
+        "md5": "3b492f9bf772730a5b941c1e91a76fb0"
+      }
+    ],
+    "files": []
+  },
+  "LeafSet013": {
+    "provider": "ambientCG",
+    "page": "https://ambientcg.com/a/LeafSet013",
+    "license": "CC0",
+    "asset": "LeafSet013",
+    "authors": {
+      "Lennart Demes": "All"
+    },
+    "originals": [
+      {
+        "url": "https://ambientcg.com/get?file=LeafSet013_2K-JPG.zip",
+        "size": 5565390,
+        "md5": "fe1de00a8fb73cc2b9f70f5a50ea884b"
+      }
+    ],
+    "files": []
+  },
+  "LeafSet014": {
+    "provider": "ambientCG",
+    "page": "https://ambientcg.com/a/LeafSet014",
+    "license": "CC0",
+    "asset": "LeafSet014",
+    "authors": {
+      "Lennart Demes": "All"
+    },
+    "originals": [
+      {
+        "url": "https://ambientcg.com/get?file=LeafSet014_1K-JPG.zip",
+        "size": 3868150,
+        "md5": "455e5fdff57d7b243092202b30e16a46"
+      }
+    ],
+    "files": []
+  },
+  "LeafSet018": {
+    "provider": "ambientCG",
+    "page": "https://ambientcg.com/a/LeafSet018",
+    "license": "CC0",
+    "asset": "LeafSet018",
+    "authors": {
+      "Lennart Demes": "All"
+    },
+    "originals": [
+      {
+        "url": "https://ambientcg.com/get?file=LeafSet018_1K-JPG.zip",
+        "size": 2828704,
+        "md5": "082a2574180e41f68a363b2018321194"
+      }
+    ],
+    "files": []
+  },
+  "LeafSet022": {
+    "provider": "ambientCG",
+    "page": "https://ambientcg.com/a/LeafSet022",
+    "license": "CC0",
+    "asset": "LeafSet022",
+    "authors": {
+      "Lennart Demes": "All"
+    },
+    "originals": [
+      {
+        "url": "https://ambientcg.com/get?file=LeafSet022_2K-JPG.zip",
+        "size": 11273410,
+        "md5": "c19fd45f71971adfa828ffbffedfdfd2"
+      }
+    ],
+    "files": []
+  },
+  "LeafSet023": {
+    "provider": "ambientCG",
+    "page": "https://ambientcg.com/a/LeafSet023",
+    "license": "CC0",
+    "asset": "LeafSet023",
+    "authors": {
+      "Lennart Demes": "All"
+    },
+    "originals": [
+      {
+        "url": "https://ambientcg.com/get?file=LeafSet023_1K-JPG.zip",
+        "size": 5730325,
+        "md5": "61b8678d6441f6515abc04d1918035fb"
+      }
+    ],
+    "files": []
+  },
+  "LeafSet024": {
+    "provider": "ambientCG",
+    "page": "https://ambientcg.com/a/LeafSet024",
+    "license": "CC0",
+    "asset": "LeafSet024",
+    "authors": {
+      "Lennart Demes": "All"
+    },
+    "originals": [
+      {
+        "url": "https://ambientcg.com/get?file=LeafSet024_1K-JPG.zip",
+        "size": 4744373,
+        "md5": "1d0218b9ea7584081a4c13ad13bd0ad2"
+      }
+    ],
+    "files": []
+  },
+  "anthurium_botany_01": {
+    "provider": "Poly Haven",
+    "page": "https://polyhaven.com/a/anthurium_botany_01",
+    "license": "CC0",
+    "asset": "Anthurium Botany 01",
+    "authors": {
+      "Rob Tuytel": "scanning",
+      "Rico Cilliers": "modeling"
+    },
+    "originals": [
+      {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/anthurium_botany_01/anthurium_botany_01_1k.gltf",
+        "size": 10675,
+        "md5": "2a55f9ff4645ec45971e4796acad5d1f"
+      },
+      {
+        "size": 494107,
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/anthurium_botany_01/anthurium_botany_01_nor_gl_1k.jpg",
+        "md5": "b9f023a3bf6f30ed293a35722ab14f06"
+      },
+      {
+        "size": 542795,
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/anthurium_botany_01/anthurium_botany_01_arm_1k.jpg",
+        "md5": "2c48d7e4b92b422a68c2ce579351de50"
+      },
+      {
+        "size": 1744256,
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/8k/anthurium_botany_01/anthurium_botany_01.bin",
+        "md5": "121f1e490c98ea71ebb1a61a2246c585"
+      },
+      {
+        "size": 448508,
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/anthurium_botany_01/anthurium_botany_01_diff_1k.jpg",
+        "md5": "b78dfe5b3c265e5d9290c0f75a2801f3"
+      },
+      {
+        "size": 45560,
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/png/1k/anthurium_botany_01/anthurium_botany_01_alpha_1k.png",
+        "md5": "2eeff7ab974784e30a9efa30abea8f3d"
+      }
+    ],
+    "files": [
+      "scan_arum.png",
+      "scan_arum_normal.jpg",
+      "scan_arum_packed.jpg"
+    ]
+  },
+  "bamboo_wall": {
+    "provider": "Poly Haven",
+    "page": "https://polyhaven.com/a/bamboo_wall",
+    "license": "CC0",
+    "asset": "Bamboo Wall",
     "authors": {
       "Amal Kumar": "All"
     },
-    "asset": "Clay Plaster"
+    "originals": [
+      {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/bamboo_wall/bamboo_wall_diff_1k.jpg",
+        "md5": "ad341e84a39181511ce42178c4c4e174",
+        "size": 677974
+      },
+      {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/bamboo_wall/bamboo_wall_nor_gl_1k.jpg",
+        "md5": "3aeb33fe5b27c0835a45f48dfbe8ea5d",
+        "size": 726676
+      },
+      {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/bamboo_wall/bamboo_wall_arm_1k.jpg",
+        "md5": "2de846cf523293ab944396a808d41da4",
+        "size": 586093
+      }
+    ],
+    "files": [
+      "bamboo_wall.jpg",
+      "bamboo_wall_normal.jpg",
+      "bamboo_wall_packed.jpg"
+    ]
   },
-  "reed_roof_03.jpg": {
-    "size": 661238,
-    "md5": "04a976b9cce671035a35f74d5c24bdf4",
-    "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/reed_roof_03/reed_roof_03_diff_1k.jpg",
+  "bamboo_wall_02": {
+    "provider": "Poly Haven",
+    "page": "https://polyhaven.com/a/bamboo_wall_02",
+    "license": "CC0",
+    "asset": "Bamboo Wall 02",
+    "authors": {
+      "Amal Kumar": "All"
+    },
+    "originals": [
+      {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/bamboo_wall_02/bamboo_wall_02_diff_2k.jpg",
+        "md5": "dcfd10091004538ad8b6c1cb1127df95",
+        "size": 3071155
+      },
+      {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/bamboo_wall_02/bamboo_wall_02_nor_gl_2k.jpg",
+        "md5": "c96cced84bc2c02fbf0b87c438396345",
+        "size": 3373631
+      },
+      {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/bamboo_wall_02/bamboo_wall_02_arm_2k.jpg",
+        "md5": "be78d5682d3137e28bac76277065ca95",
+        "size": 2644769
+      }
+    ],
+    "files": [
+      "bamboo_wall_02.jpg",
+      "bamboo_wall_02_normal.jpg",
+      "bamboo_wall_02_packed.jpg"
+    ]
+  },
+  "bamboo_wall_03": {
+    "provider": "Poly Haven",
+    "page": "https://polyhaven.com/a/bamboo_wall_03",
+    "license": "CC0",
+    "asset": "Bamboo Wall 03",
+    "authors": {
+      "Amal Kumar": "All"
+    },
+    "originals": [
+      {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/bamboo_wall_03/bamboo_wall_03_diff_1k.jpg",
+        "md5": "81ab48118ff2df14e8bfa508e8214c6d",
+        "size": 726063
+      },
+      {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/bamboo_wall_03/bamboo_wall_03_nor_gl_1k.jpg",
+        "md5": "cfd93cf4e339eb4ad4688c3b3df8652e",
+        "size": 758998
+      },
+      {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/bamboo_wall_03/bamboo_wall_03_arm_1k.jpg",
+        "md5": "db4fe7f487506aca4c7b7fba1a45e97b",
+        "size": 629059
+      }
+    ],
+    "files": [
+      "bamboo_wall_03.jpg",
+      "bamboo_wall_03_normal.jpg",
+      "bamboo_wall_03_packed.jpg"
+    ]
+  },
+  "bark_brown_02": {
+    "provider": "Poly Haven",
+    "page": "https://polyhaven.com/a/bark_brown_02",
+    "license": "CC0",
+    "asset": "Bark Brown 02",
     "authors": {
       "Rob Tuytel": "All"
     },
-    "asset": "Reed Roof 03"
+    "originals": [
+      {
+        "size": 659592,
+        "md5": "6669cca520594bdca19f94084984ab72",
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/bark_brown_02/bark_brown_02_diff_1k.jpg"
+      },
+      {
+        "size": 1015623,
+        "md5": "1cad3fe0349a44df2d4d1c2859c79920",
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/bark_brown_02/bark_brown_02_nor_gl_1k.jpg"
+      },
+      {
+        "size": 232742,
+        "md5": "6a566390a8930454c9ad4056273b08fb",
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/bark_brown_02/bark_brown_02_arm_1k.jpg"
+      }
+    ],
+    "files": [
+      "bark_brown_02.jpg",
+      "bark_brown_02_normal.jpg",
+      "bark_brown_02_packed.jpg"
+    ]
   },
-  "worn_corrugated_iron.jpg": {
-    "size": 868207,
-    "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/worn_corrugated_iron/worn_corrugated_iron_diff_1k.jpg",
-    "md5": "dee4306e2c337afcb3a815eb3345c7bd",
-    "authors": {
-      "Jenelle van Heerden": "Processing",
-      "Dimitrios Savva": "Photography"
-    },
-    "asset": "Worn Corrugated Iron"
-  },
-  "worn_corrugated_iron_normal.jpg": {
-    "size": 1032507,
-    "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/worn_corrugated_iron/worn_corrugated_iron_nor_gl_1k.jpg",
-    "md5": "b1fdf9a7fa3ca2764fe1621a6bdea0db",
-    "authors": {
-      "Jenelle van Heerden": "Processing",
-      "Dimitrios Savva": "Photography"
-    },
-    "asset": "Worn Corrugated Iron"
-  },
-  "bark_willow.jpg": {
-    "size": 779438,
-    "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/bark_willow/bark_willow_diff_1k.jpg",
-    "md5": "792d4f8467fe360092eee335ee60b698",
+  "bark_willow": {
+    "provider": "Poly Haven",
+    "page": "https://polyhaven.com/a/bark_willow",
+    "license": "CC0",
+    "asset": "Bark Willow",
     "authors": {
       "Dario Barresi": "Processing",
       "Dimitrios Savva": "Photography"
     },
-    "asset": "Bark Willow"
+    "originals": [
+      {
+        "size": 779438,
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/bark_willow/bark_willow_diff_1k.jpg",
+        "md5": "792d4f8467fe360092eee335ee60b698"
+      },
+      {
+        "size": 1438304,
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/bark_willow/bark_willow_nor_gl_1k.jpg",
+        "md5": "91ffa6e3a1ba8cccb714908ef50122d5"
+      },
+      {
+        "size": 979678,
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/bark_willow/bark_willow_arm_1k.jpg",
+        "md5": "ddd1bf8fc7ec3f332738696eeb222b85"
+      }
+    ],
+    "files": [
+      "bark_willow.jpg",
+      "bark_willow_normal.jpg",
+      "bark_willow_packed.jpg"
+    ]
   },
-  "overcast_soil_puresky.hdr": {
-    "size": 1195816,
-    "url": "https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/1k/overcast_soil_puresky_1k.hdr",
-    "md5": "7fbca6264f4618a787092b9e1679a578",
+  "brass_pot_02": {
+    "provider": "Poly Haven",
+    "page": "https://polyhaven.com/a/brass_pot_02",
+    "license": "CC0",
+    "asset": "Brass Pot 02",
+    "authors": {
+      "Rico Cilliers": "All"
+    },
+    "originals": [
+      {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/brass_pot_02/brass_pot_02_1k.gltf",
+        "size": 2683,
+        "md5": "97ea07f7de4deb2868c1456789d04107"
+      },
+      {
+        "size": 548206,
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/brass_pot_02/brass_pot_02_diff_1k.jpg",
+        "md5": "ddf578f47ad5cd0eb158159c8df458f7"
+      },
+      {
+        "size": 329928,
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/brass_pot_02/brass_pot_02_nor_gl_1k.jpg",
+        "md5": "c7b5cde30878f665e7abe4bd52c63349"
+      },
+      {
+        "size": 86816,
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/8k/brass_pot_02/brass_pot_02.bin",
+        "md5": "7f36616ebfc02742c0796badfefa0672"
+      },
+      {
+        "size": 444849,
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/brass_pot_02/brass_pot_02_arm_1k.jpg",
+        "md5": "08c640b747223b63d7a50fb24acb7f3c"
+      }
+    ],
+    "files": [
+      "scan_brass_pot.jpg",
+      "scan_brass_pot_normal.jpg",
+      "scan_brass_pot_packed.jpg"
+    ]
+  },
+  "brown_mud_leaves_01": {
+    "provider": "Poly Haven",
+    "page": "https://polyhaven.com/a/brown_mud_leaves_01",
+    "license": "CC0",
+    "asset": "Brown Mud Leaves 01",
+    "authors": {
+      "Rob Tuytel": "All"
+    },
+    "originals": [
+      {
+        "size": 4539452,
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/brown_mud_leaves_01/brown_mud_leaves_01_diff_2k.jpg",
+        "md5": "e8b45aee8e00a253eb3a2b08cea89776"
+      },
+      {
+        "size": 5688696,
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/brown_mud_leaves_01/brown_mud_leaves_01_nor_gl_2k.jpg",
+        "md5": "eb2c704d2889e1e5a53148dc6a2ebdf4"
+      },
+      {
+        "size": 3697743,
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/brown_mud_leaves_01/brown_mud_leaves_01_arm_2k.jpg",
+        "md5": "62ef9ac8da61a02f78e05d35ad05438d"
+      },
+      {
+        "size": 1788400,
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/brown_mud_leaves_01/brown_mud_leaves_01_disp_2k.jpg",
+        "md5": "cbf64ab799b5d9fa5ef27da55692e563"
+      }
+    ],
+    "files": [
+      "brown_mud_leaves_01.jpg",
+      "brown_mud_leaves_01_normal.jpg",
+      "brown_mud_leaves_01_packed.jpg"
+    ]
+  },
+  "clay_floor_001": {
+    "provider": "Poly Haven",
+    "page": "https://polyhaven.com/a/clay_floor_001",
+    "license": "CC0",
+    "asset": "Clay Floor 001",
+    "authors": {
+      "Dimitrios Savva": "Photography",
+      "Rico Cilliers": "Processing"
+    },
+    "originals": [
+      {
+        "size": 486125,
+        "md5": "d13c43c7e33ca1b774ff4ab003c2daa3",
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/clay_floor_001/clay_floor_001_diff_2k.jpg"
+      },
+      {
+        "size": 464460,
+        "md5": "c4edd6a9a7bd60f04f8c2f70c5db3b81",
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/clay_floor_001/clay_floor_001_nor_gl_2k.jpg"
+      },
+      {
+        "size": 401643,
+        "md5": "05fbc783113e9264b6fd3d0f1db015d9",
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/clay_floor_001/clay_floor_001_arm_2k.jpg"
+      },
+      {
+        "size": 149306,
+        "md5": "459e1f84b58f48a20c9b3bae246cfd93",
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/clay_floor_001/clay_floor_001_disp_2k.jpg"
+      }
+    ],
+    "files": [
+      "clay_floor_001.jpg",
+      "clay_floor_001_normal.jpg",
+      "clay_floor_001_packed.jpg"
+    ]
+  },
+  "clay_plaster": {
+    "provider": "Poly Haven",
+    "page": "https://polyhaven.com/a/clay_plaster",
+    "license": "CC0",
+    "asset": "Clay Plaster",
+    "authors": {
+      "Amal Kumar": "All"
+    },
+    "originals": [
+      {
+        "size": 354209,
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/clay_plaster/clay_plaster_diff_1k.jpg",
+        "md5": "aab6ac83dcf134a370279825de143c26"
+      },
+      {
+        "size": 784921,
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/clay_plaster/clay_plaster_nor_gl_1k.jpg",
+        "md5": "82e9cc526a00b3b8fddf7e43c40bdb38"
+      },
+      {
+        "size": 385592,
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/clay_plaster/clay_plaster_arm_1k.jpg",
+        "md5": "55fabcbfc3c70876b9101345b8e1f0ac"
+      }
+    ],
+    "files": [
+      "clay_plaster.jpg",
+      "clay_plaster_normal.jpg",
+      "clay_plaster_packed.jpg"
+    ]
+  },
+  "distressed_painted_planks": {
+    "provider": "Poly Haven",
+    "page": "https://polyhaven.com/a/distressed_painted_planks",
+    "license": "CC0",
+    "asset": "Distressed Painted Planks",
+    "authors": {
+      "Rob Tuytel": "All"
+    },
+    "originals": [
+      {
+        "size": 366553,
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/distressed_painted_planks/distressed_painted_planks_diff_1k.jpg",
+        "md5": "5c877bc4140e757955f37de588494115"
+      },
+      {
+        "size": 424390,
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/distressed_painted_planks/distressed_painted_planks_nor_gl_1k.jpg",
+        "md5": "b17446b5de44cb2148c13639c3356fbe"
+      },
+      {
+        "size": 368878,
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/distressed_painted_planks/distressed_painted_planks_arm_1k.jpg",
+        "md5": "a808a2b9d41dfe12470e408a9f4ed281"
+      }
+    ],
+    "files": [
+      "distressed_painted_planks.jpg",
+      "distressed_painted_planks_normal.jpg",
+      "distressed_painted_planks_packed.jpg"
+    ]
+  },
+  "fern_02": {
+    "provider": "Poly Haven",
+    "page": "https://polyhaven.com/a/fern_02",
+    "license": "CC0",
+    "asset": "Fern 02",
+    "authors": {
+      "Rob Tuytel": "scanning",
+      "Rico Cilliers": "modeling"
+    },
+    "originals": [
+      {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/fern_02/fern_02_1k.gltf",
+        "size": 6899,
+        "md5": "cf276874d37bfb73c299504a6b355b77"
+      },
+      {
+        "size": 280359,
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/fern_02/fern_02_arm_1k.jpg",
+        "md5": "1bbb2b22951f450720d28e17d93a2987"
+      },
+      {
+        "size": 315705,
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/fern_02/fern_02_diff_1k.jpg",
+        "md5": "82c18a6cfd5ae91c37c0e078f591181c"
+      },
+      {
+        "size": 367222,
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/fern_02/fern_02_nor_gl_1k.jpg",
+        "md5": "43aed63dff79554f6064627515afd9d7"
+      },
+      {
+        "size": 176176,
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/8k/fern_02/fern_02.bin",
+        "md5": "c061e9255f7d36ae9ce0e92ef3e100b2"
+      },
+      {
+        "size": 114589,
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/png/1k/fern_02/fern_02_alpha_1k.png",
+        "md5": "1421e5e36946c23a7ddcc907de89025c"
+      }
+    ],
+    "files": [
+      "scan_fern.png",
+      "scan_fern_normal.jpg",
+      "scan_fern_packed.jpg"
+    ]
+  },
+  "hessian_230": {
+    "provider": "Poly Haven",
+    "page": "https://polyhaven.com/a/hessian_230",
+    "license": "CC0",
+    "asset": "Hessian 230",
+    "authors": {
+      "colormass": "Photography",
+      "Rico Cilliers": "Processing"
+    },
+    "originals": [
+      {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/hessian_230/hessian_230_diff_1k.jpg",
+        "md5": "6d2cee5fb9e5584b7a202ab27e1a6dcc",
+        "size": 1062404
+      },
+      {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/hessian_230/hessian_230_nor_gl_1k.jpg",
+        "md5": "468a884ffa63d912053840b110674c0a",
+        "size": 1030521
+      },
+      {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/hessian_230/hessian_230_arm_1k.jpg",
+        "md5": "e9fc979421ed612efc90a26f7bc15e31",
+        "size": 1139496
+      }
+    ],
+    "files": [
+      "hessian_230.jpg",
+      "hessian_230_normal.jpg",
+      "hessian_230_packed.jpg"
+    ]
+  },
+  "nettle_plant": {
+    "provider": "Poly Haven",
+    "page": "https://polyhaven.com/a/nettle_plant",
+    "license": "CC0",
+    "asset": "Nettle Plant",
+    "authors": {
+      "Rob Tuytel": "Photography",
+      "Rico Cilliers": "modeling"
+    },
+    "originals": [
+      {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/nettle_plant/nettle_plant_1k.gltf",
+        "size": 10450,
+        "md5": "474e138cdee694335ca4270ac43f9d49"
+      },
+      {
+        "size": 467172,
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/nettle_plant/nettle_plant_arm_1k.jpg",
+        "md5": "7244d9f04fdc0b53212c3d38f5a215b4"
+      },
+      {
+        "size": 654754,
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/nettle_plant/nettle_plant_nor_gl_1k.jpg",
+        "md5": "471821200314d7eee64cbd35bf3e5bd0"
+      },
+      {
+        "size": 388629,
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/nettle_plant/nettle_plant_diff_1k.jpg",
+        "md5": "efa546b37e9a8669b214b1fea1422892"
+      },
+      {
+        "size": 956560,
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/8k/nettle_plant/nettle_plant.bin",
+        "md5": "975cb59d9f42871bb448de70aeecbc01"
+      },
+      {
+        "size": 189288,
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/png/1k/nettle_plant/nettle_plant_alpha_1k.png",
+        "md5": "57a0ce5b6285f558786511ccff178aa1"
+      }
+    ],
+    "files": [
+      "scan_nettle.png",
+      "scan_nettle_normal.jpg",
+      "scan_nettle_packed.jpg"
+    ]
+  },
+  "overcast_soil_puresky": {
+    "provider": "Poly Haven",
+    "page": "https://polyhaven.com/a/overcast_soil_puresky",
+    "license": "CC0",
+    "asset": "Overcast Soil (Pure Sky)",
     "authors": {
       "Jarod Guest": "Sky Edits",
       "Sergej Majboroda": "Original"
     },
-    "asset": "Overcast Soil (Pure Sky)"
+    "originals": [
+      {
+        "size": 1195816,
+        "url": "https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/1k/overcast_soil_puresky_1k.hdr",
+        "md5": "7fbca6264f4618a787092b9e1679a578"
+      }
+    ],
+    "files": [
+      "overcast_soil_puresky.hdr"
+    ]
+  },
+  "palm_bark": {
+    "provider": "Poly Haven",
+    "page": "https://polyhaven.com/a/palm_bark",
+    "license": "CC0",
+    "asset": "Palm Bark",
+    "authors": {
+      "Charlotte Baglioni": "All"
+    },
+    "originals": [
+      {
+        "size": 707281,
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/palm_bark/palm_bark_diff_1k.jpg",
+        "md5": "89e6474313f1547e3c12c4b68410ee39"
+      },
+      {
+        "size": 1307345,
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/palm_bark/palm_bark_nor_gl_1k.jpg",
+        "md5": "47c13a26ef585fbb0d93f5593f8f711f"
+      },
+      {
+        "size": 741466,
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/palm_bark/palm_bark_arm_1k.jpg",
+        "md5": "94ac0d9506483f206b67e20b3e4b590f"
+      }
+    ],
+    "files": [
+      "palm_bark.jpg",
+      "palm_bark_normal.jpg",
+      "palm_bark_packed.jpg"
+    ]
+  },
+  "rocky_gravel": {
+    "provider": "Poly Haven",
+    "page": "https://polyhaven.com/a/rocky_gravel",
+    "license": "CC0",
+    "asset": "Rocky Gravel",
+    "authors": {
+      "Dario Barresi": "Processing",
+      "Dimitrios Savva": "Photography"
+    },
+    "originals": [
+      {
+        "size": 1272321,
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/rocky_gravel/rocky_gravel_diff_1k.jpg",
+        "md5": "a1d5a23e5df0f2a43ec69d9a1b1c3f92"
+      },
+      {
+        "size": 1484181,
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/rocky_gravel/rocky_gravel_nor_gl_1k.jpg",
+        "md5": "9951d3f40a0ea515d799ef2aa271534d"
+      },
+      {
+        "size": 1091695,
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/rocky_gravel/rocky_gravel_arm_1k.jpg",
+        "md5": "9392f3243365cde330eb38e11755007a"
+      }
+    ],
+    "files": [
+      "rocky_gravel.jpg",
+      "rocky_gravel_normal.jpg",
+      "rocky_gravel_packed.jpg"
+    ]
+  },
+  "rough_plaster_broken": {
+    "provider": "Poly Haven",
+    "page": "https://polyhaven.com/a/rough_plaster_broken",
+    "license": "CC0",
+    "asset": "Rough Plaster Broken",
+    "authors": {
+      "Rob Tuytel": "All"
+    },
+    "originals": [
+      {
+        "size": 2753565,
+        "md5": "d5e44b86d138a9fc1356b0057421230f",
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/rough_plaster_broken/rough_plaster_broken_diff_2k.jpg"
+      },
+      {
+        "size": 1211542,
+        "md5": "9020fb714d5028e07e87cadbf3fbfba5",
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/rough_plaster_broken/rough_plaster_broken_nor_gl_2k.jpg"
+      },
+      {
+        "size": 1178223,
+        "md5": "32a0a988553b946a5b9248dd1e482252",
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/rough_plaster_broken/rough_plaster_broken_arm_2k.jpg"
+      }
+    ],
+    "files": [
+      "rough_plaster_broken.jpg",
+      "rough_plaster_broken_normal.jpg",
+      "rough_plaster_broken_packed.jpg"
+    ]
+  },
+  "rust_coarse_01": {
+    "provider": "Poly Haven",
+    "page": "https://polyhaven.com/a/rust_coarse_01",
+    "license": "CC0",
+    "asset": "Rust Coarse 01",
+    "authors": {
+      "Dimitrios Savva": "Photography",
+      "Rico Cilliers": "Processing"
+    },
+    "originals": [
+      {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/rust_coarse_01/rust_coarse_01_diff_1k.jpg",
+        "size": 845196,
+        "md5": "c2d2facc7184f216d15a8f9957d3aa4c"
+      },
+      {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/rust_coarse_01/rust_coarse_01_nor_gl_1k.jpg",
+        "size": 763053,
+        "md5": "77f701cbbf5042f6531e7a5af3a4d171"
+      },
+      {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/rust_coarse_01/rust_coarse_01_arm_1k.jpg",
+        "size": 833378,
+        "md5": "28b26e393942bc25ef62f76b55fe4649"
+      }
+    ],
+    "files": [
+      "rust_coarse_01.jpg",
+      "rust_coarse_01_normal.jpg",
+      "rust_coarse_01_packed.jpg"
+    ]
+  },
+  "rusty_corrugated_iron": {
+    "provider": "Poly Haven",
+    "page": "https://polyhaven.com/a/rusty_corrugated_iron",
+    "license": "CC0",
+    "asset": "Rusty Corrugated Iron",
+    "authors": {
+      "Charlotte Baglioni": "All"
+    },
+    "originals": [
+      {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/rusty_corrugated_iron/rusty_corrugated_iron_diff_1k.jpg",
+        "md5": "6e30158f4ff9f8492cfc800803b484dd",
+        "size": 619706
+      },
+      {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/rusty_corrugated_iron/rusty_corrugated_iron_nor_gl_1k.jpg",
+        "md5": "b4effdfcd2ec71faa91bb6c92f531f48",
+        "size": 631058
+      },
+      {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/rusty_corrugated_iron/rusty_corrugated_iron_arm_1k.jpg",
+        "md5": "9d24b3fa4c2abf82d262f18ee58e57e1",
+        "size": 427876
+      }
+    ],
+    "files": [
+      "rusty_corrugated_iron.jpg",
+      "rusty_corrugated_iron_normal.jpg",
+      "rusty_corrugated_iron_packed.jpg"
+    ]
+  },
+  "rusty_metal_04": {
+    "provider": "Poly Haven",
+    "page": "https://polyhaven.com/a/rusty_metal_04",
+    "license": "CC0",
+    "asset": "Rusty Metal 04",
+    "authors": {
+      "Amal Kumar": "All"
+    },
+    "originals": [
+      {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/rusty_metal_04/rusty_metal_04_diff_1k.jpg",
+        "md5": "91832efd8e5896387e2af18a5b49b895",
+        "size": 938338
+      },
+      {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/rusty_metal_04/rusty_metal_04_nor_gl_1k.jpg",
+        "md5": "25f7f28b3546391532a5567b86e65aeb",
+        "size": 896980
+      },
+      {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/rusty_metal_04/rusty_metal_04_arm_1k.jpg",
+        "md5": "279a6d62861e32e4ee43cce84b932e43",
+        "size": 787679
+      }
+    ],
+    "files": [
+      "rusty_metal_04.jpg",
+      "rusty_metal_04_normal.jpg",
+      "rusty_metal_04_packed.jpg"
+    ]
+  },
+  "thatch_roof_angled": {
+    "provider": "Poly Haven",
+    "page": "https://polyhaven.com/a/thatch_roof_angled",
+    "license": "CC0",
+    "asset": "Thatch Roof Angled",
+    "authors": {
+      "Rob Tuytel": "Processing",
+      "Dimitrios Savva": "Photography"
+    },
+    "originals": [
+      {
+        "size": 3225496,
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/thatch_roof_angled/thatch_roof_angled_diff_2k.jpg",
+        "md5": "d043c7e632bb9560138ccb13a036a02f"
+      },
+      {
+        "size": 5097746,
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/thatch_roof_angled/thatch_roof_angled_nor_gl_2k.jpg",
+        "md5": "cda9c9e08f034d725194a7bf49f791be"
+      },
+      {
+        "size": 3201145,
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/thatch_roof_angled/thatch_roof_angled_arm_2k.jpg",
+        "md5": "99e517dffeefee419b19aeeea09deb8e"
+      }
+    ],
+    "files": [
+      "thatch_roof_angled.jpg",
+      "thatch_roof_angled_normal.jpg",
+      "thatch_roof_angled_packed.jpg"
+    ]
+  },
+  "weathered_planks": {
+    "provider": "Poly Haven",
+    "page": "https://polyhaven.com/a/weathered_planks",
+    "license": "CC0",
+    "asset": "Weathered Planks",
+    "authors": {
+      "Dario Barresi": "Processing",
+      "Dimitrios Savva": "Photography"
+    },
+    "originals": [
+      {
+        "size": 2385451,
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/weathered_planks/weathered_planks_diff_2k.jpg",
+        "md5": "dd5f91445812117d216ed962c2607b7d"
+      },
+      {
+        "size": 3184832,
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/weathered_planks/weathered_planks_nor_gl_2k.jpg",
+        "md5": "db8ad9ad21c8de018e009f9c27c2a63d"
+      },
+      {
+        "size": 2296561,
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/weathered_planks/weathered_planks_arm_2k.jpg",
+        "md5": "dfe9c9bbefd9146d62852966f95ef096"
+      }
+    ],
+    "files": [
+      "weathered_planks.jpg",
+      "weathered_planks_normal.jpg",
+      "weathered_planks_packed.jpg"
+    ]
+  },
+  "weed_plant_02": {
+    "provider": "Poly Haven",
+    "page": "https://polyhaven.com/a/weed_plant_02",
+    "license": "CC0",
+    "asset": "Weed Plant 02",
+    "authors": {
+      "Rob Tuytel": "Photography",
+      "Rico Cilliers": "Modeling"
+    },
+    "originals": [
+      {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/weed_plant_02/weed_plant_02_1k.gltf",
+        "size": 9128,
+        "md5": "7716ffcf325cbec5c433085a0c0e5f1f"
+      },
+      {
+        "size": 679362,
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/weed_plant_02/weed_plant_02_nor_gl_1k.jpg",
+        "md5": "1f58acb112882c7d0eb7b7d8e58d65c0"
+      },
+      {
+        "size": 457595,
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/weed_plant_02/weed_plant_02_diff_1k.jpg",
+        "md5": "147c346358cf123ca50473cf05df7b86"
+      },
+      {
+        "size": 571490,
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/weed_plant_02/weed_plant_02_arm_1k.jpg",
+        "md5": "ef589b514bd7515ded97f81466e27dd8"
+      },
+      {
+        "size": 330884,
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/8k/weed_plant_02/weed_plant_02.bin",
+        "md5": "31440e5d2ad17eff90fcf83f3dbe989e"
+      },
+      {
+        "size": 182453,
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/png/1k/weed_plant_02/weed_plant_02_alpha_1k.png",
+        "md5": "2fbec8fdd3904e8709718562aa6d37d9"
+      }
+    ],
+    "files": [
+      "scan_weed.png",
+      "scan_weed_normal.jpg",
+      "scan_weed_packed.jpg"
+    ]
+  },
+  "wicker_basket_01": {
+    "provider": "Poly Haven",
+    "page": "https://polyhaven.com/a/wicker_basket_01",
+    "license": "CC0",
+    "asset": "Wicker Basket 01",
+    "authors": {
+      "Kuutti Siitonen": "All"
+    },
+    "originals": [
+      {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/wicker_basket_01/wicker_basket_01_1k.gltf",
+        "size": 2792,
+        "md5": "6910bb33f9b29c30e41c06342cba4f9b"
+      },
+      {
+        "size": 874111,
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/wicker_basket_01/wicker_basket_01_arm_1k.jpg",
+        "md5": "e456e1e051da9b8433162de9cb96cb61"
+      },
+      {
+        "size": 549218,
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/wicker_basket_01/wicker_basket_01_nor_gl_1k.jpg",
+        "md5": "4cca87156e77045fd29562b09609b41d"
+      },
+      {
+        "size": 679110,
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/wicker_basket_01/wicker_basket_01_diff_1k.jpg",
+        "md5": "54c05d9c5e4f92930cbbf67e4770fc61"
+      },
+      {
+        "size": 624920,
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/8k/wicker_basket_01/wicker_basket_01.bin",
+        "md5": "154e2cd9157175591e3585e706925fa9"
+      }
+    ],
+    "files": [
+      "scan_basket_wide.jpg",
+      "scan_basket_wide_normal.jpg",
+      "scan_basket_wide_packed.jpg"
+    ]
+  },
+  "wicker_basket_02": {
+    "provider": "Poly Haven",
+    "page": "https://polyhaven.com/a/wicker_basket_02",
+    "license": "CC0",
+    "asset": "Wicker Basket 02",
+    "authors": {
+      "Kuutti Siitonen": "All"
+    },
+    "originals": [
+      {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/wicker_basket_02/wicker_basket_02_1k.gltf",
+        "size": 4497,
+        "md5": "aed62a99730dec42ef32e51c36187f37"
+      },
+      {
+        "size": 1041220,
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/wicker_basket_02/wicker_basket_02_nor_gl_1k.jpg",
+        "md5": "502447f7dc5687b386f8c417c31feb07"
+      },
+      {
+        "size": 432572,
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/8k/wicker_basket_02/wicker_basket_02.bin",
+        "md5": "32a855c75791b16826530611f9199e82"
+      },
+      {
+        "size": 718943,
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/wicker_basket_02/wicker_basket_02_arm_1k.jpg",
+        "md5": "2967de2f99b85ee52d6bab63978c003a"
+      },
+      {
+        "size": 867277,
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/wicker_basket_02/wicker_basket_02_diff_1k.jpg",
+        "md5": "61471823114f02ca04197e7e2af13e8f"
+      }
+    ],
+    "files": [
+      "scan_basket_lid.jpg",
+      "scan_basket_lid_normal.jpg",
+      "scan_basket_lid_packed.jpg"
+    ]
+  },
+  "wood_peeling_paint_weathered": {
+    "provider": "Poly Haven",
+    "page": "https://polyhaven.com/a/wood_peeling_paint_weathered",
+    "license": "CC0",
+    "asset": "Wood Peeling Paint Weathered",
+    "authors": {
+      "Rob Tuytel": "Processing",
+      "Dimitrios Savva": "Photography"
+    },
+    "originals": [
+      {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/wood_peeling_paint_weathered/wood_peeling_paint_weathered_diff_1k.jpg",
+        "size": 890162,
+        "md5": "aefb69e623845126ade66707a6893fc2"
+      },
+      {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/wood_peeling_paint_weathered/wood_peeling_paint_weathered_nor_gl_1k.jpg",
+        "size": 892366,
+        "md5": "8f00472450256df53d39481a7a91fdd8"
+      },
+      {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/wood_peeling_paint_weathered/wood_peeling_paint_weathered_arm_1k.jpg",
+        "size": 484940,
+        "md5": "b40456c20ef902b128734223c7cce345"
+      }
+    ],
+    "files": [
+      "wood_peeling_paint_weathered.jpg",
+      "wood_peeling_paint_weathered_normal.jpg",
+      "wood_peeling_paint_weathered_packed.jpg"
+    ]
+  },
+  "wooden_bowl_01": {
+    "provider": "Poly Haven",
+    "page": "https://polyhaven.com/a/wooden_bowl_01",
+    "license": "CC0",
+    "asset": "Wooden Bowl 01",
+    "authors": {
+      "Oliver Harries": "All"
+    },
+    "originals": [
+      {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/wooden_bowl_01/wooden_bowl_01_1k.gltf",
+        "size": 2811,
+        "md5": "d4fa6acadbae81c8f66f346381b11582"
+      },
+      {
+        "size": 450565,
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/wooden_bowl_01/wooden_bowl_01_diff_1k.jpg",
+        "md5": "64626044995a55e0525dbf8ad1388914"
+      },
+      {
+        "size": 321052,
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/8k/wooden_bowl_01/wooden_bowl_01.bin",
+        "md5": "ab8f522a5b859d901de1eed742f275bd"
+      },
+      {
+        "size": 597196,
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/wooden_bowl_01/wooden_bowl_01_nor_gl_1k.jpg",
+        "md5": "ba2691b4cc8cfdbbd8ff5c5ae9bfadbc"
+      },
+      {
+        "size": 451613,
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/wooden_bowl_01/wooden_bowl_01_arm_1k.jpg",
+        "md5": "3bdbd9a9f73108f6a6b6c9a248aa1eb9"
+      }
+    ],
+    "files": [
+      "scan_bowl.jpg",
+      "scan_bowl_normal.jpg",
+      "scan_bowl_packed.jpg"
+    ]
+  },
+  "wooden_stool_01": {
+    "provider": "Poly Haven",
+    "page": "https://polyhaven.com/a/wooden_stool_01",
+    "license": "CC0",
+    "asset": "Wooden Stool 01",
+    "authors": {
+      "Kuutti Siitonen": "All"
+    },
+    "originals": [
+      {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/wooden_stool_01/wooden_stool_01_1k.gltf",
+        "size": 2715,
+        "md5": "6a3c9169ce7ade1796efca8b88c75c50"
+      },
+      {
+        "size": 233863,
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/wooden_stool_01/wooden_stool_01_diff_1k.jpg",
+        "md5": "11e0ab4da421bf248e8d9de2c34a95fb"
+      },
+      {
+        "size": 203406,
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/wooden_stool_01/wooden_stool_01_rough_1k.jpg",
+        "md5": "339c0ab3c8c1618a0ebcd281004ea5ba"
+      },
+      {
+        "size": 290924,
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/8k/wooden_stool_01/wooden_stool_01.bin",
+        "md5": "883e9617a69e90be7e19447dca83041c"
+      },
+      {
+        "size": 230812,
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/wooden_stool_01/wooden_stool_01_nor_gl_1k.jpg",
+        "md5": "99541327d77d7f8a740aad45ff86760f"
+      }
+    ],
+    "files": [
+      "scan_stool.jpg",
+      "scan_stool_normal.jpg",
+      "scan_stool_packed.jpg"
+    ]
+  },
+  "worn_corrugated_iron": {
+    "provider": "Poly Haven",
+    "page": "https://polyhaven.com/a/worn_corrugated_iron",
+    "license": "CC0",
+    "asset": "Worn Corrugated Iron",
+    "authors": {
+      "Jenelle van Heerden": "Processing",
+      "Dimitrios Savva": "Photography"
+    },
+    "originals": [
+      {
+        "size": 868207,
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/worn_corrugated_iron/worn_corrugated_iron_diff_1k.jpg",
+        "md5": "dee4306e2c337afcb3a815eb3345c7bd"
+      },
+      {
+        "size": 1032507,
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/worn_corrugated_iron/worn_corrugated_iron_nor_gl_1k.jpg",
+        "md5": "b1fdf9a7fa3ca2764fe1621a6bdea0db"
+      },
+      {
+        "size": 709754,
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/worn_corrugated_iron/worn_corrugated_iron_arm_1k.jpg",
+        "md5": "f3b57105dd0a36bac14baa49bb868264"
+      }
+    ],
+    "files": [
+      "worn_corrugated_iron.jpg",
+      "worn_corrugated_iron_normal.jpg",
+      "worn_corrugated_iron_packed.jpg"
+    ]
+  },
+  "worn_mossy_plasterwall": {
+    "provider": "Poly Haven",
+    "page": "https://polyhaven.com/a/worn_mossy_plasterwall",
+    "license": "CC0",
+    "asset": "Worn Mossy Plasterwall",
+    "authors": {
+      "Amal Kumar": "All"
+    },
+    "originals": [
+      {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/worn_mossy_plasterwall/worn_mossy_plasterwall_diff_2k.jpg",
+        "md5": "efce8e2f4012ed4afcffdcf9ee5f47db",
+        "size": 3987892
+      },
+      {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/worn_mossy_plasterwall/worn_mossy_plasterwall_nor_gl_2k.jpg",
+        "md5": "812cd2fd290d20c21cb7e7b48a2d8d4e",
+        "size": 3874111
+      },
+      {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/worn_mossy_plasterwall/worn_mossy_plasterwall_arm_2k.jpg",
+        "md5": "50996a2b9a1c0b083394dc6853e9025f",
+        "size": 2997553
+      }
+    ],
+    "files": [
+      "worn_mossy_plasterwall.jpg",
+      "worn_mossy_plasterwall_normal.jpg",
+      "worn_mossy_plasterwall_packed.jpg"
+    ]
   }
 }

@@ -42,6 +42,12 @@ public:
                                                                         return Error{"glow: unknown key"};
                                                                     graphics = settings;
                                                                     return {};
+                                                                },
+                                                                [](Vec3 p) -> std::optional<WaterPlace> {
+                                                                    // A slope of water that ends at x = 10.
+                                                                    if (p.x > 10) return std::nullopt;
+                                                                    return WaterPlace{p.x * 0.5f, {-0.6f, 0.8f, 0},
+                                                                                      {0, 0, 2}};
                                                                 }},
                                                  config);
         load(entities);
@@ -106,6 +112,7 @@ public:
                 scripts->dispatch_animations_3d(animations->events(), animations->finished());
             }
             scripts->late_update(dt);
+            if (!paused && !state.paused) animations->finish_step();
             registry.flush_destroyed();
         }
     }

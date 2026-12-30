@@ -17,11 +17,13 @@ local actions={{"কাজ","Interact"},{"দিকনির্দেশ","Focus
 
 function Menu.open(g,page)
     g.menu,g.selection,g.lastMouse=page,1,nil
-    maze.scene.set_paused(page~=nil)
-    maze.input.capture_mouse(page==nil)
     if page=="main" then g.parent="main" g.theme=.52 end
-    if page=="pause" then g.parent="pause" end
+    if page=="pause" or page=="lost" or page=="letter" then g.parent="pause" end
     if page=="end" then g.parent="main" g.theme=.52 end
+    -- Behind the main menu the village goes on living; the river is seen from the landing.
+    g.vista=page~=nil and g.parent=="main"
+    maze.scene.set_paused(page~=nil and not g.vista)
+    maze.input.capture_mouse(page==nil)
 end
 
 local function change(g,i,step)
@@ -115,7 +117,8 @@ function Menu.frame(g,d)
     elseif page=="controls" then
         title=t("নিয়ন্ত্রণ","Controls")
         for i,key in ipairs(P.keys) do row("change",actions[i][g.opt.lang],P.labels[g.bind[key]]) end
-        d:label(120,576,t("বাম বা ডান চেপে পাশের বোতামের সঙ্গে বদলান","Left or right swaps adjacent bindings."),18,d.gold)
+        d:pin(0,.5)
+        d:label(112,576,t("বাম বা ডান চেপে পাশের বোতামের সঙ্গে বদলান","Left or right swaps adjacent bindings."),17,d.gold)
     elseif page=="chapters" then
         title=t("শেষ নৌকা","The last ferry")
         for i=1,g.progress.unlocked do
@@ -125,41 +128,63 @@ function Menu.frame(g,d)
     end
     if page=="letter" then row("resume",t("চিঠি রাখুন","Keep letter"))
     elseif not main and page~="pause" and page~="end" and page~="lost" then row("back",t("ফিরুন","Back")) end
-    if main or (g.parent=="main" and page~="letter") then d:background() end
+    d:pin(0,0)
+    if not g.vista then d:cover({5,10,11,150},1) end
+    d:picture(d.w*.36,d.h/2,d.w*.76,d.h*1.5,"ui_side",{4,9,10},1,0,main and .88 or .95)
+    if not main then d:picture(d.w*.36,d.h/2,d.w*.76,d.h*1.5,"ui_side",{4,9,10},1,0,.6) end
+    d:pin(0,.5)
     if main then
-        d:box(128,101,44,4,d.red)
-        d:label(166,101,t("মুক্তিযুদ্ধ     /     বাংলাদেশ","L I B E R A T I O N     /     B A N G L A D E S H"),17,d.gold,nil,"bold")
-        d:label(94,187,"1971",137,d.ivory,nil,"serif")
-        d:label(110,269,t("শেষ নৌকা","T H E    L A S T    F E R R Y"),22,d.faint,nil,"bold")
+        d:label(100,108,t("মুক্তিযুদ্ধ   ·   বাংলাদেশ","The Liberation War   ·   Bangladesh"),17,d.gold,nil,"bold")
+        d:label(92,190,"1971",132,d.ivory,nil,"serif")
+        d:label(102,268,t("শেষ নৌকা","The Last Ferry"),27,d.ivory,nil,g.opt.lang==1 and "heavy" or "serif")
+        d:picture(232,303,270,34,"ui_ornament",d.gold,4,0,.9)
     else
-        d:box(640,360,1280,720,{5,14,15,201},1)
-        d:box(83,101,5,43,d.red)
-        d:label(116,100,title,43,d.ivory,nil,"bold")
-        for i,s in ipairs(lines or {}) do d:label(120,152+i*37,s,22,i==1 and d.gold or d.ivory) end
+        d:label(100,92,title,38,d.ivory,nil,g.opt.lang==1 and "heavy" or "serif")
+        d:picture(214,132,240,30,"ui_ornament",d.gold,4,0,.8)
+        for i,s in ipairs(lines or {}) do d:label(102,152+i*37,s,20,i==1 and d.gold or d.ivory) end
     end
-    local y0=main and 335 or lines and 205+#lines*37 or 181
-    local step=page=="settings" and 40 or main and 41 or 46
+    local y0=main and 351 or lines and 205+#lines*37 or 181
+    local step=page=="settings" and 40 or main and 39 or 44
     local input=maze.input
     local mx,my=input.mouse_screen()
+    my=my-(d.h-720)/2
     local click=input.pressed("click")
     local over
     for i,row in ipairs(entries) do
         local y=y0+(i-1)*step
-        if mx>=90 and mx<=(row[3] and 690 or 485) and math.abs(my-y)<step/2 then
+        if mx>=86 and mx<=(row[3] and 690 or 485) and math.abs(my-y)<step/2 then
             over=i
             if click or (g.lastMouse and (g.lastMouse~=mx or g.lastY~=my)) then g.selection=i end
         end
         local selected=g.selection==i
-        if selected then d:box(92,y,4,24,d.gold) end
-        d:label(116,y,row[2],23,selected and d.gold or d.ivory,nil,selected and "bold" or "ui")
-        if row[3] then d:label(575,y,"‹    "..row[3].."    ›",21,selected and d.gold or d.faint,"center") end
+        if selected then
+            d:picture(290,y,440,step*1.25,"ui_shade",d.gold,2,0,.13)
+            d:box(93,y,6,6,d.gold,4,45)
+        end
+        d:label(112,y,row[2],selected and 22.5 or 21.5,selected and d.ivory or d.faint,nil,selected and "bold" or "ui",5,selected and 1 or .82)
+        if row[3] then
+            d:label(575,y,row[3],20,selected and d.gold or d.faint,"center",selected and "bold" or "ui",5,selected and 1 or .82)
+            if selected then
+                d:picture(478,y,13,15,"ui_arrow",d.gold,5,180)
+                d:picture(672,y,13,15,"ui_arrow",d.gold,5)
+            end
+        end
     end
-    d:label(112,661,t("L    English","L    বাংলা"),18,d.ivory,nil,"bold")
-    d:label(286,661,t("W / S   নির্বাচন       Enter   নিশ্চিত","W / S   Navigate      Enter   Select"),17,d.faint)
+    d:pin(0,1)
+    d.fade=.8
+    local u=100
+    for _,k in ipairs({{"L",t("English","বাংলা")},{"W",nil},{"S",t("নির্বাচন","Choose")},{"Enter",t("নিশ্চিত","Select"),"start"}}) do
+        u=u+d:key(u,674,k[1],k[3],5,27)+8
+        if k[2] then
+            d:label(u,674,k[2],15,d.faint)
+            u=u+d.width(k[2],15)+30
+        end
+    end
+    d.fade=1
     g.lastMouse,g.lastY=mx,my
     local i=g.selection
     local id=entries[i][1]
-    if input.pressed("language") or (click and mx<245 and my>630) then
+    if input.pressed("language") or (click and mx<215 and maze.input.mouse_screen()<215 and select(2,maze.input.mouse_screen())>d.h-70) then
         g.opt.lang=3-g.opt.lang
         P.settings(g)
     elseif input.pressed("back") then

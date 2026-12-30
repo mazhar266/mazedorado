@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "base_color_image": "images/people_arms_wood",
+  "normal_image": "images/people_arms_wood_normal",
+  "metallic_roughness_image": "images/people_arms_wood_packed",
+  "occlusion_image": "images/people_arms_wood_packed",
+  "roughness": 1,
+  "metallic": 0
+}

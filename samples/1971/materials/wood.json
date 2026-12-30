@@ -1,10 +1,19 @@
 {
   "version": 1,
   "base_color": [
-    255,
-    255,
-    255
+    232,
+    220,
+    206
   ],
-  "roughness": 0.87,
-  "base_color_image": "images/dark_planks"
+  "roughness": 1.0,
+  "metallic": 0.0,
+  "base_color_image": "images/weathered_planks",
+  "normal_image": "images/weathered_planks_normal",
+  "normal_scale": 1.0,
+  "metallic_roughness_image": "images/weathered_planks_packed",
+  "occlusion_image": "images/weathered_planks_packed",
+  "uv_scale": [
+    0.66667,
+    0.66667
+  ]
 }

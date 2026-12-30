@@ -68,7 +68,7 @@ struct Engine::Impl {
     bool window_follows = false;
     bool fullscreen_asked = false;  // what the window was told last
     bool fullscreen_seen = false;  // what it said last
-    std::uint64_t draw_every = 1;
+    std::uint64_t draw_every = 1, draw_from = UINT64_MAX;
 
     // Destroyed from the last to the first: what uses a service goes before the service.
     EventBus events;
@@ -220,7 +220,8 @@ struct Engine::Impl {
             MAZE_PROFILE_SCOPE("scripts");
             scripts->update(dt);
         }
-        if (!paused && !state.paused) {
+        const bool moved_bodies = !paused && !state.paused;
+        if (moved_bodies) {
             registry().flush_destroyed();
             run_systems(StepPhase::BeforePhysics, dt);
             const bool is_3d = in_3d();  // stays the same during a step
@@ -246,9 +247,11 @@ struct Engine::Impl {
             MAZE_PROFILE_SCOPE("late scripts");
             scripts->late_update(dt);
         }
+        if (moved_bodies && in_3d()) world_3d->finish_step();
         if (!paused) {
             if (!in_3d()) update_cameras(registry(), renderer->virtual_size(), dt);
             state.time += timestep.step();
+            audio->advance(timestep.step());
         }
         registry().flush_destroyed();
         update_views();
@@ -414,6 +417,7 @@ Result<std::unique_ptr<Engine>> Engine::create(const EngineConfig& config, const
     const Project& p = e.project;
     e.one_step_per_frame = config.one_step_per_frame;
     e.draw_every = config.draw_every;
+    e.draw_from = config.draw_from;
     e.timestep = FixedTimestep(p.step_hz);
     e.state.step_seconds = e.timestep.step();
     log::info("project \"{}\" in {}", p.name, path_to_utf8(p.dir));
@@ -498,7 +502,7 @@ Result<std::unique_ptr<Engine>> Engine::create(const EngineConfig& config, const
     e.physics = std::make_unique<PhysicsWorld>(e.registry(), *e.assets, p.physics);
     if (e.graphics_3d) {
         Result<std::unique_ptr<World3D>> world =
-            e.graphics_3d->create_world({e.registry(), *e.assets, *e.jobs, e.events, p, config.graphics});
+            e.graphics_3d->create_world({e.registry(), *e.assets, *e.jobs, e.events, p, config.graphics, e.audio.get()});
         if (!world) return Error{"the 3D world could not be started: " + world.error()};
         e.world_3d = std::move(world).value();
     }
@@ -511,6 +515,7 @@ Result<std::unique_ptr<Engine>> Engine::create(const EngineConfig& config, const
         script_services.set_graphics_settings = [world](const Json& json) {
             return world->set_graphics_settings(json);
         };
+        script_services.water_at = [world](Vec3 position) { return world->water_at(position); };
     }
     e.scripts = std::make_unique<ScriptSystem>(std::move(script_services));
     e.on_loaded = e.events.subscribe<SceneLoaded>([&e](const SceneLoaded&) { e.scene_loaded(); });
@@ -546,7 +551,7 @@ bool Engine::frame() {
     e.run_steps(seconds);
     e.apply_fullscreen();
     if (e.mode == EngineMode::Play) e.audio->update(e.registry());
-    const bool drawn = e.draw_every != 0 && e.frames % e.draw_every == 0;
+    const bool drawn = (e.draw_every != 0 && e.frames % e.draw_every == 0) || e.frames >= e.draw_from;
     if (drawn || !e.screenshot.empty())
         e.draw();
     else

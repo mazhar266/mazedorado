@@ -1,0 +1,19 @@
+{
+  "version": 1,
+  "base_color": [
+    236,
+    214,
+    178
+  ],
+  "roughness": 1.0,
+  "metallic": 0.0,
+  "base_color_image": "images/rough_plaster_broken",
+  "normal_image": "images/rough_plaster_broken_normal",
+  "normal_scale": 1.0,
+  "metallic_roughness_image": "images/rough_plaster_broken_packed",
+  "occlusion_image": "images/rough_plaster_broken_packed",
+  "uv_scale": [
+    0.37037,
+    0.37037
+  ]
+}

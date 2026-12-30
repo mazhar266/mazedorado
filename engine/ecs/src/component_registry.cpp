@@ -105,6 +105,40 @@ Result<void> detail::check_field(const FieldInfo& field, const Json& value) {
     return {};
 }
 
+void detail::check_item_fields(ComponentInfo& item) {
+    std::erase_if(item.fields, [&](const FieldInfo& field) {
+        if (!field.asset_ids) return false;
+        log::error("{}.{}: a list of objects cannot have fields with asset IDs; it is ignored", item.name, field.name);
+        return true;
+    });
+}
+
+Json detail::save_item(const ComponentInfo& info, const void* item, const void* defaults) {
+    Json result = Json::object();
+    for (const FieldInfo& field : info.fields) {
+        Json value = field.get(item);
+        if (&field == &info.fields.front() || value != field.get(defaults)) result[field.name] = std::move(value);
+    }
+    return result;
+}
+
+// Errors begin with ": " or ".field: ", to follow the name and the place in the list.
+Result<void> detail::read_item(const ComponentInfo& info, void* item, const Json& value) {
+    if (value.is_array() && value.empty()) return {};
+    if (!value.is_object()) return Error{": expected an object, got " + describe_json(value)};
+    for (const auto& [name, one] : value.items()) {
+        const FieldInfo* field = info.find_field(name);
+        if (!field) {
+            std::string known;
+            for (const FieldInfo& f : info.fields)
+                known += (known.empty() ? "" : ", ") + f.name;
+            return Error{std::format(": unknown field \"{}\" (fields: {})", name, known)};
+        }
+        if (Result<void> set = field->set(item, one); !set) return Error{"." + set.error()};
+    }
+    return {};
+}
+
 const FieldInfo* ComponentInfo::find_field(std::string_view field) const {
     for (const FieldInfo& info : fields)
         if (info.name == field) return &info;
@@ -148,7 +182,7 @@ Json ComponentRegistry::save(const Registry& registry, Entity e, const Component
     std::shared_ptr<void> defaults;  // made when needed
     for (const FieldInfo& field : info.fields) {
         Json value = field.get(component);
-        if (field.options.since > info.since) {
+        if (field.only_changed || field.options.since > info.since) {
             if (!defaults) defaults = info.copy(nullptr);
             if (value == field.get(defaults.get())) continue;
         }

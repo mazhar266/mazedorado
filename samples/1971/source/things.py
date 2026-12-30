@@ -1,0 +1,653 @@
+"""Boats, jetty, railway and the things of daily life in the village. Tools and units are those of houses.py."""
+import math
+
+import numpy as np
+
+from geometry import Mesh, ball, bake, lathe, rot, save, split
+from houses import Build, TAU, bench, finish, pot, sheets, thatch
+from plants import tube, unit
+
+
+def basket(m, x, y, z, r=.24, h=.14, shade=(255, 250, 236), flat=False):
+    """A round basket of split bamboo with a thick rim."""
+    k = Mesh()
+    lathe([(r * .62, 0), (r * .86, h * .45), (r, h), (r * .94, h + .006), (r * .8, h * .45), (r * .55, .012), (0, .012)] if not flat else
+          [(r * .5, 0), (r * .92, h * .5), (r, h), (r * .95, h), (r * .86, h * .55), (0, .01)], 16, material="mat", color=shade, mesh=k, uv=(r * TAU, 1), angle=60, caps=False)
+    m.merge(k, (x, y, z), (0, m.rng.uniform(0, 360), 0))
+    ring = [(x + math.cos(a) * r, y + h, z + math.sin(a) * r) for a in np.linspace(0, TAU, 17)]
+    tube(m, "straw", ring, np.full(17, .012), 5, np.asarray(shade, float) * .84, (.1, 1))
+
+
+def goods(m, x, y, z, r, kind):
+    """Gourds, green bananas, aubergines, onions, limes: heaps of simple bodies."""
+    forms = [((196, 130, 60), (.075, .055, .075), 9), ((116, 142, 62), (.028, .03, .1), 14), ((74, 46, 78), (.038, .038, .085), 12),
+             ((168, 96, 74), (.034, .032, .034), 24), ((128, 156, 70), (.03, .03, .032), 26)]
+    colour, size, count = forms[kind % 5]
+    for i in range(count):
+        a, d = i * 2.4, r * math.sqrt((i % 12) / 12)
+        ball(1, 1, material="paint", smooth_angle=100, color=np.clip(np.array(colour) * m.rng.uniform(.72, 1.14), 0, 255), mesh=m.pile if hasattr(m, "pile") else m,
+             at=(x + math.cos(a) * d, y + size[1] * (1 + 1.5 * (i // 12)), z + math.sin(a) * d), scale=np.array(size) * m.rng.uniform(.85, 1.15))
+
+
+def sack(m, x, y, z, seed=0, open_=False, turn=None, lie=False, size=1.):
+    """A full jute sack that stands, open or tied, or lies on its side."""
+    rng = np.random.default_rng(seed + 100)
+    k = Mesh()
+    n, rows = 14, 10
+    u, v = np.meshgrid(np.linspace(0, TAU, n + 1), np.linspace(0, 1, rows))
+    body = np.interp(v, [0, .06, .3, .7, .9, 1], [.72, .96, 1.06, .98, .8, .66 if open_ else .2])
+    fold = 1 + .035 * np.sin(u * 5 + v * 4 + seed) * (.4 + v) + .02 * np.sin(u * 9 - v * 7)
+    p = np.stack([np.cos(u) * .25 * body * fold, v * .66 + .012 * np.sin(u * 4), np.sin(u) * .19 * body * fold], -1)
+    k.grid("sack", p, np.stack([u / TAU * 1.4, -v * .66], -1), np.array([255, 246, 228.]) * rng.uniform(.8, 1), flip=True)
+    if open_:
+        top = p[-1]
+        for i in range(n):
+            k.add("straw", [(0, .6, 0), top[i + 1] * (.96, .985, .96), top[i] * (.96, .985, .96)], None, [(0, 0), (.2, .1), (.2, 0)], (236, 214, 160))
+    else:
+        for i in range(7):
+            a = i / 7 * TAU
+            k.add("sack", [(0, .64, 0), (math.cos(a) * .09, .76, math.sin(a) * .08), (math.cos(a + .8) * .09, .75, math.sin(a + .8) * .08)], None, [(0, 0), (.1, .1), (.2, .1)], (236, 224, 200))
+    k.smooth(75)
+    m.merge(k, (x, y + (.2 if lie else 0), z), (90 if lie else rng.uniform(-3, 3), rng.uniform(0, 360) if turn is None else turn, 0), size)
+
+
+def stall():
+    """A stand of the bazaar: bamboo, a crooked roof of iron, baskets, a pair of scales, bananas on a string."""
+    m = Build(101)
+    for x in (-2, 2):
+        m.round((x, -.2, -1.12), (x, 2.3, -1.12), .05)
+        m.round((x, -.2, 1.12), (x, 2.68, 1.12), .05)
+        m.round((x, 2.27, -1.3), (x, 2.7, 1.45), .04, bend=.004)
+    m.round((-2.3, 2.7, 1.2), (2.3, 2.66, 1.2), .045, bend=.006)
+    m.round((-2.3, 2.32, -1.15), (2.3, 2.3, -1.15), .045, bend=.006)
+    sheets(m, -2.35, 2.35, (2.27, -1.55), (2.8, 1.6), 7, .4, sunk=.02)
+    for i in range(16):                                             # the table: split bamboo on rails
+        m.bar((4.0, .022, .07), (0, .83 + .002 * (i % 2), -.58 + i * .078), mat="pole", shade=(236, 222, 196), jitter=.006)
+    for z in (-.6, 0, .6):
+        m.round((-2.02, .79, z), (2.02, .79, z), .032, bend=.003)
+    for x in (-1.9, 0, 1.9):
+        for z in (-.55, .55):
+            m.round((x, -.15, z), (x, .8, z), .04)
+    m.wall("mat", (2.0, .62), (-2.0, .62), .1, .78, .02, (), (226, 206, 170))
+    for i in range(5):
+        x = i * .77 - 1.54
+        basket(m, x, .85, .16, .32, .16)
+        goods(m, x, .93, .16, .26, i)
+        if i % 2:
+            basket(m, x, .85, -.36, .24, .1, flat=True)
+            goods(m, x, .87, -.36, .17, i + 2)
+    for s in (-1, 1):                                               # scales
+        m.round((.9 + s * .21, 2.02, .86), (.9 + s * .21, 1.63, .86), .003, "iron", sides=4, pieces=2, bend=0)
+        lathe([(0, 0), (.1, .012), (.13, .04), (.125, .04), (.09, .016)], 12, (.9 + s * .21, 1.6, .86), material="brass", mesh=m)
+    m.round((.66, 2.03, .86), (1.14, 2.03, .86), .011, "wood", sides=5, pieces=2, bend=0)
+    m.round((.9, 2.03, .86), (.9, 2.66, 1.2), .004, "iron", sides=4, pieces=2, bend=0)
+    for i in range(30):                                             # a bunch of bananas
+        a, h = i * 2.4, i // 6 * .085
+        q = [(-1.35 + math.cos(a) * (.045 + .07 * t), 1.75 + h + .1 * t * t, .95 + math.sin(a) * (.045 + .07 * t)) for t in np.linspace(0, 1, 4)]
+        tube(m, "paint", q, [.012, .021, .02, .006], 5, np.clip(np.array([150, 160, 66]) * m.rng.uniform(.8, 1.15), 0, 255))
+    m.round((-1.35, 1.7, .95), (-1.35, 2.66, 1.18), .014, "straw", sides=5)
+    sack(m, -1.55, 0, -.85, 3)
+    sack(m, -1.0, 0, -.95, 4, True)
+    basket(m, 1.4, 0, 1.05, .3, .22)
+    finish("stall", m, cell=.09)
+
+
+def bags():
+    """Sandbags of old jute sacks, five layers, pressed by their own weight."""
+    m = Build(102)
+    for i in range(5):
+        for k, x in enumerate((-.76, 0, .76) if i % 2 == 0 else (-.38, .38) if i < 4 else (-.4, .36)):
+            n, rows = 12, 9
+            u, v = np.meshgrid(np.linspace(0, TAU, n + 1), np.linspace(-1, 1, rows))
+            end = np.sqrt(np.clip(1 - np.abs(v) ** 5, 0, 1)) * .98 + .02
+            w = m.rng.uniform(.36, .4)
+            y = np.sin(u)
+            p = np.stack([v * w * (1 + .04 * np.cos(u * 3 + i)), np.sign(y) * np.abs(y) ** .72 * .115 * end, np.cos(u) * .27 * end * (1 + .04 * np.sin(u * 4 + k + i))], -1)
+            p[..., 1] -= .02 * (1 - (v ** 2)) * (np.sin(u) > 0)
+            q = Mesh().grid("sack", p, np.stack([v * w, u / TAU * .8], -1), np.array([232, 224, 204.]) * m.rng.uniform(.7, 1), flip=True)
+            q.smooth(80)
+            m.merge(q, (x + m.rng.uniform(-.03, .03), .1 + i * .196, m.rng.uniform(-.03, .03)), (m.rng.uniform(-3, 3), m.rng.uniform(-6, 6), m.rng.uniform(-2, 2)))
+    finish("bags", m, cell=.06)
+
+
+def fence():
+    """Split bamboo, woven between stakes: 3.4 metres."""
+    m = Build(103)
+    for i in range(6):
+        m.round((i * .66, -.2, 0), (i * .66 + m.rng.uniform(-.03, .03), 1.22, .0), .024, sides=6)
+    for i in range(33):
+        h = m.rng.uniform(.88, 1.14)
+        m.bar((.038, h, .007), (.04 + i * .1, h / 2 - .02, .018 * (-1) ** i), (m.rng.uniform(-1, 1), m.rng.uniform(-9, 9), m.rng.uniform(-2.5, 2.5)), "pole", (222, 208, 184), .003)
+    for y in (.24, .62, .95):
+        m.round((-.08, y, .032), (3.38, y + m.rng.uniform(-.02, .02), .032), .013, sides=5)
+        m.round((-.08, y, -.032), (3.38, y + m.rng.uniform(-.02, .02), -.032), .013, sides=5)
+    finish("fence", m, cell=.06)
+
+
+def crate():
+    """A box of rough boards with a little of everything beside it."""
+    m = Build(104)
+    for y in (.09, .245, .4, .555, .7):
+        for s in (-1, 1):
+            m.bar((.86, .14, .02), (0, y, s * .33), shade=(214, 196, 172), jitter=.006)
+            m.bar((.02, .14, .64), (s * .43, y, 0), shade=(206, 188, 166), jitter=.006)
+    for i in range(5):
+        m.bar((.86, .02, .125), (0, .775, -.27 + i * .135), shade=(216, 200, 178), jitter=.006)
+    for x in (-.4, .4):
+        for s in (-1, 1):
+            m.bar((.07, .77, .024), (x, .385, s * .352), shade=(196, 178, 156))
+    finish("crate", m, cell=.06)
+
+
+def papers():
+    m = Build(105)                                                   # the register: a ledger with a cloth back, open
+    m.bar((.5, .012, .35), (0, .008, 0), mat="sack", shade=(150, 70, 60), jitter=.001, vary=0)
+    n = 13
+    u = np.linspace(-1, 1, n)
+    h = .014 + .026 * np.exp(-((np.abs(u) - .22) / .26) ** 2) * (np.abs(u) > 1e-6)
+    p = np.stack([np.stack([u * .235, h, np.full(n, s * .162)], -1) for s in (1, -1)])
+    m.grid("ledger", p, np.stack([np.stack([u / 2 + .5, np.full(n, v)], -1) for v in (1., 0.)]), (255, 255, 255))
+    for s in (1, -1):
+        rim = np.stack([np.stack([u * .235, h, np.full(n, s * .162)], -1), np.stack([u * .235, np.full(n, .012), np.full(n, s * .162)], -1)])
+        m.grid("paint", rim, None, (206, 190, 156), flip=s > 0)
+    m.round((.05, .046, -.05), (.17, .043, .07), .0045, "wood", (120, 60, 50), sides=5, pieces=2, bend=0)
+    save("book", m)
+    m = Build(106)                                                   # a letter that was folded, held by a stone
+    u, v = np.meshgrid(np.linspace(-1, 1, 7), np.linspace(-1, 1, 7))
+    p = np.stack([u * .075, .006 + .016 * np.abs(np.sin(v * math.pi)) * .4 + .01 * u * u, v * .105], -1)
+    m.grid("paper", p, np.stack([u / 2 + .5, v / 2 + .5], -1), (255, 250, 240), flip=True)
+    ball(.03, 1, .12, 4, "ballast", (190, 180, 170), 90, (1.3, .8, 1), (.02, .03, -.04), m)
+    save("letter", m)
+    m = Build(107)                                                   # tin box of the clinic with a red cross, bottles beside
+    m.bar((.52, .3, .28), (0, .155, 0), mat="enamel", shade=(206, 200, 184), jitter=.002)
+    m.bar((.535, .05, .295), (0, .325, 0), mat="enamel", shade=(214, 208, 192), jitter=.002)
+    for w, h in ((.18, .055), (.055, .18)):
+        m.bar((w, h, .004), (0, .17, .143), mat="enamel", shade=(150, 36, 30), jitter=0, vary=0)
+    m.round((-.09, .37, 0), (.09, .37, 0), .008, "iron", sides=5)
+    for i in range(3):
+        lathe([(.028, 0), (.028, .1), (.011, .125), (.011, .145)], 8, (.36, 0, -.08 + i * .08), material="enamel", color=[(96, 62, 34), (76, 100, 80), (200, 200, 186)][i], mesh=m)
+    finish("medicine", m, cell=.05, floor=False)
+
+
+# ---------------------------------------------------------------------------------------------------- water
+
+def hull(m, length, width, depth, seed, shade=(150, 130, 112), sheer=.72, inside=True):
+    """A country boat: planked, pointed at both ends, which rise high above the water. y = 0 is the water line."""
+    t = np.linspace(-1, 1, 41)
+    beam = np.clip(1 - np.abs(t) ** 2.35, 0, 1) ** .82
+    rise = sheer * np.abs(t) ** 3.6
+    rows = [(-1, .0, .22), (-.8, .62, .1), (-.35, .9, .02), (.25, 1.02, 0), (.8, 1.06, 0), (1., 1.09, 0)]
+    for s in (-1, 1):
+        for skin in ((0, .035) if inside else (0,)):
+            pts, uv = [], []
+            for k, (v, w, keel) in enumerate(rows):
+                y = depth * (v * .5) + rise * (1 if v > -.9 else .92) + keel * np.abs(t) ** 2
+                pts.append(np.stack([t * length / 2, y + skin * .7 * (v < .9), s * np.maximum(beam * w * width / 2 - skin, 0)], -1))
+                uv.append(np.stack([np.full(41, (v + 1) * .42), t * length / 2], -1))
+            tone = np.asarray(shade, float) * (.72 if skin else 1)
+            m.grid("wood", np.array(pts), np.array(uv), tone, flip=(s > 0) != bool(skin))
+        rim = np.stack([t * length / 2, depth * .5 + rise + .012, s * beam * 1.075 * width / 2], -1)
+        tube(m, "wood", rim, np.full(41, .03), 6, np.asarray(shade, float) * .86, (.2, 1))
+    for e in (-1, 1):
+        m.round((e * length * .47, depth * .1 + sheer * .72, 0), (e * length * .505, depth * .5 + sheer + .1, 0), .05, "wood", np.asarray(shade) * .85)
+    return lambda x: float(np.interp(abs(2 * x / length), np.abs(t[20:]), beam[20:])) * width / 2, lambda x: depth * .5 + sheer * abs(2 * x / length) ** 3.6
+
+
+def canopy(m, x0, x1, width, high, y, seed):
+    """The bent roof of mats over the middle of a boat."""
+    a = np.linspace(0, math.pi, 15)
+    x = np.linspace(x0, x1, 9)
+    for flip in (False, True):
+        k = .0 if not flip else .02
+        p = np.array([[(u, y + math.sin(b) * (high - k) + .012 * math.sin(u * 7 + b * 3), -math.cos(b) * (width / 2 - k)) for b in a] for u in x])
+        q = np.array([[(b * high, u) for b in a] for u in x])
+        m.grid("bera" if not flip else "mat", p, q, (222, 204, 170) if not flip else (176, 156, 124), flip=not flip)
+    for u in np.linspace(x0, x1, 7):                                 # hoops outside, battens along
+        tube(m, "pole", [(u, y + math.sin(b) * (high + .012), -math.cos(b) * (width / 2 + .012)) for b in a], np.full(15, .014), 5, (240, 226, 200))
+    for b in (.35, .9, math.pi / 2, math.pi - .9, math.pi - .35):
+        m.round((x0 - .05, y + math.sin(b) * (high + .025), -math.cos(b) * (width / 2 + .025)), (x1 + .05, y + math.sin(b) * (high + .025), -math.cos(b) * (width / 2 + .025)), .014, sides=5, bend=.002)
+
+
+def boats():
+    m = Build(111)                                                   # the ferry
+    half, edge = hull(m, 10.9, 2.3, .78, 3, (150, 124, 104), .74)
+    for i in range(-10, 11):                                         # deck of loose boards
+        x = i * .43
+        w = half(x) * 2 * .93
+        if w > .3:
+            m.bar((.4, .032, w), (x, .17 + .62 * abs(x / 5.45) ** 3.6, 0), (0, 0, math.degrees(math.atan(2.45 * .62 * (x / 5.45) * abs(x / 5.45) ** 1.6 / 5.45 * 1.4))), "deck", (214, 196, 176), .008)
+    for x in np.linspace(-4.2, 4.2, 9):
+        m.bar((.07, .09, half(x) * 2.02), (x, edge(x) - .1, 0), shade=(156, 134, 116))
+    canopy(m, -1.95, 1.95, 2.02, 1.32, .4, 5)
+    m.round((4.1, .5, .75), (6.4, -.5, 1.5), .035, "wood", (190, 166, 140))        # the steering oar
+    m.bar((.9, .3, .03), (6.15, -.38, 1.42), (0, 18, -23), shade=(186, 162, 138))
+    m.round((-4.6, .62, -.2), (3.2, 1.98, .42), .03, bend=.006)                     # the long pole lies on the roof
+    for x, z in ((-2.9, .45), (-2.75, -.4)):
+        basket(m, x, .24, z, .26, .24)
+    sack(m, 2.75, .2, -.4, 5)
+    pot(m, 2.65, .2, .45, .17)
+    tube(m, "sack", [(-5.1, 1.0, 0), (-5.3, .8, .1), (-5.2, .62, .25), (-4.7, .6, .2)], np.full(4, .016), 5, (200, 180, 140), (.1, 1))
+    finish("boat", m, cell=.09, floor=False)
+    m = Build(112)                                                   # a small open dinghy
+    half, edge = hull(m, 6.2, 1.25, .5, 4, (132, 116, 104), .46)
+    for x in np.linspace(-2.2, 2.2, 7):
+        m.bar((.3, .025, half(x) * 1.9), (x, .1 + .4 * abs(x / 3.1) ** 3.6, 0), mat="deck", shade=(200, 186, 170), jitter=.008)
+    for x in (-1.5, 0, 1.5):
+        m.bar((.16, .03, half(x) * 2.04), (x, edge(x) - .05, 0), shade=(170, 150, 132))
+    m.round((-1.9, .3, .1), (2.6, .52, -.25), .022, bend=.004)
+    m.bar((.5, .02, .2), (1.2, .22, .22), (0, 30, 4), shade=(190, 170, 148))
+    basket(m, -.75, .13, 0, .22, .2)
+    finish("dinghy", m, cell=.08, floor=False)
+
+
+def jetty():
+    """Bamboo piles, cross pieces with rope, and boards of uneven length. The deck is at y = 0."""
+    m = Build(113)
+    z = -3.95
+    while z < 3.95:
+        w = m.rng.uniform(.17, .27)
+        long = 3.8 + m.rng.uniform(-.14, .2)
+        m.bar((long, .045, w - .016), (m.rng.uniform(-.05, .05), -.03 + m.rng.uniform(-.006, .008), z + w / 2), (m.rng.uniform(-.4, .4), m.rng.uniform(-1.2, 1.2), m.rng.uniform(-.35, .35)), "deck",
+              (226, 214, 200), .008, .22)
+        z += w
+    for x in (-1.5, 0, 1.5):
+        m.round((x, -.12, -4), (x, -.12, 4), .065, bend=.003)
+    for i, k in enumerate((-3.7, -1.25, 1.25, 3.75)):
+        m.round((-2.05, -.23, k), (2.05, -.23, k), .06, bend=.003)
+        for s in (-1, 1):
+            m.round((s * 1.82, -2.9, k), (s * 1.86, .92 if i % 3 == 0 else .42, k + .02), .075, sides=9, bend=.004)
+            m.lash((s * 1.84, -.2, k), .1, turns=5)
+            m.round((s * 1.8, -1.8, k), (-s * .4, -.28, k), .035)
+        m.round((-.1, -2.9, k), (0, -.25, k), .06)
+    for s in (-1, 1):                                               # a rail for the hand on one half
+        m.round((s * 1.88, .86, 3.8), (s * 1.88, .3, 1.2), .03, bend=.004) if s < 0 else None
+    tube(m, "sack", [(1.9, .3, 3.76), (2.3, .06, 3.9), (3.0, -.2, 4.4), (3.7, -.12, 5.0)], np.full(4, .018), 6, (210, 190, 150), (.1, 1))
+    for a in np.linspace(0, TAU * 2, 25):                           # coil of rope
+        pass
+    ring = [(-1.45 + math.cos(a) * (.2 - .004 * a), .012 + .012 * a / TAU, 3.2 + math.sin(a) * (.2 - .004 * a)) for a in np.linspace(0, TAU * 3, 40)]
+    tube(m, "sack", ring, np.full(40, .016), 5, (206, 186, 146), (.1, 1))
+    basket(m, 1.35, 0, -2.9, .26, .24)
+    finish("jetty", m, cell=.1, floor=False)
+
+
+def nets():
+    """A net dries on poles; a trap of split bamboo; floats of gourd."""
+    m = Build(114)
+    for x, z in ((-1.7, 0), (0, .1), (1.7, -.05)):
+        m.round((x, -.3, z), (x + .05, 2.0, z), .035)
+    m.round((-1.9, 1.92, .02), (1.9, 1.88, .02), .025, bend=.008)
+    u, v = np.meshgrid(np.linspace(-1.65, 1.65, 23), np.linspace(0, 1, 8))
+    p = np.stack([u + .04 * np.sin(v * 5 + u * 3), 1.88 - v * (1.25 + .2 * np.sin(u * 2.3)), .05 + .12 * np.sin(u * 4.2) * v + .06 * np.sin(u * 11) * v], -1)
+    m.grid("net", p, np.stack([u * 1.1, v * 1.4], -1), (255, 255, 255))
+    for i in range(12):
+        lathe([(0, 0), (.035, .02), (.04, .05), (0, .08)], 7, (-1.6 + i * .29, p[-1, min(22, i * 2), 1] - .06, p[-1, min(22, i * 2), 2]), material="clay", mesh=m)
+    for k in range(22):                                             # polo, the bell-shaped trap
+        a = k / 22 * TAU
+        m.round((2.55 + math.cos(a) * .3, 0, .4 + math.sin(a) * .3), (2.55 + math.cos(a) * .08, .55, .4 + math.sin(a) * .08), .006, sides=4, pieces=3, bend=.03)
+    for h, r in ((.03, .29), (.25, .21), (.52, .09)):
+        tube(m, "pole", [(2.55 + math.cos(a) * r, h, .4 + math.sin(a) * r) for a in np.linspace(0, TAU, 15)], np.full(15, .007), 4, (230, 214, 186))
+    split(m, .9)
+    bake(m, .08, keep=("net",))
+    save("nets", m)
+    print("nets", m.triangles())
+
+
+# ---------------------------------------------------------------------------------------------------- railway
+
+def rail_profile(m, x0, x1, z, y, bend=0):
+    """Flat-bottomed rail of about 40 kg for each metre."""
+    form = [(-.056, 0), (.056, 0), (.056, .009), (.012, .024), (.0075, .04), (.0075, .092), (.031, .102), (.0315, .124), (.026, .13), (-.026, .13), (-.0315, .124), (-.031, .102), (-.0075, .092), (-.0075, .04), (-.012, .024), (-.056, .009), (-.056, 0)]
+    n = len(form)
+    p = np.array([[(x, y + b, z + a) for a, b in form] for x in (x0, x1)])
+    way = np.concatenate([[0], np.cumsum(np.hypot(*np.diff(np.array(form), axis=0).T))])
+    k = Mesh().grid("rail", p, np.array([[(w, x) for w in way] for x in (x0, x1)]), (206, 190, 178), flip=True)
+    k.smooth(35)
+    m.merge(k)
+    top = np.array([[(x, y + .1306, z + a) for a in (-.024, .02)] for x in (x0, x1)])
+    m.grid("rail_top", top, None, (255, 255, 255), flip=True)
+
+
+def track():
+    """Twelve metres: ballast of broken brick and stone, sleepers with tie plates and spikes, joints of the rails."""
+    from land import noise
+    m = Build(121)
+    x, z = np.meshgrid(np.linspace(-6, 6, 61), np.linspace(-2.7, 2.7, 37))
+    edge = np.clip((2.45 - np.abs(z)) / 1.05, -.2, 1)
+    lump = (noise(x % 12, z, .21, 71) + noise((x + 6) % 12, z, .09, 72) * .6 - .8) * .05 * np.cos(x / 6 * math.pi / 2) ** .15
+    y = -.06 + .2 * np.clip(edge, 0, 1) ** .8 + lump * np.clip(edge * 3, 0, 1)
+    y = np.where(edge <= 0, -.12, y)
+    for s in (-.72, .72):                                           # clean below the rails
+        y = np.where(np.abs(z - s) < .1, np.minimum(y, .12), y)
+    k = Mesh().grid("ballast", np.stack([x, y, z], -1), np.stack([x, z], -1), np.clip(236 + lump[..., None] * 1500, 120, 255) * np.ones(3), flip=True)
+    m.merge(k)
+    for i in range(19):
+        a = -5.7 + i * .6335
+        m.bar((.235, .13, 2.5 + m.rng.uniform(-.08, .08)), (a, .125, m.rng.uniform(-.04, .04)), (0, m.rng.uniform(-1.4, 1.4), 0), "deck", (150, 128, 112), .012, .25)
+        for s in (-1, 1):
+            m.bar((.17, .012, .24), (a, .196, s * .72), mat="rail", shade=(180, 160, 146), jitter=.001)
+            for b in (-1, 1):
+                m.bar((.03, .03, .03), (a + b * .05, .212, s * .72 + b * .085), mat="rail", shade=(170, 150, 136), jitter=.002)
+    for s in (-.72, .72):
+        rail_profile(m, -6, 6, s, .2)
+        m.bar((.56, .06, .014), (-5.95 + .28, .27, s + .02), mat="rail", shade=(190, 170, 156), jitter=.001)
+        m.bar((.56, .06, .014), (-5.95 + .28, .27, s - .02), mat="rail", shade=(190, 170, 156), jitter=.001)
+    stones = Build(122)
+    for i in range(150):
+        a, b = stones.rng.uniform(-5.9, 5.9), stones.rng.uniform(-2.7, 2.7)
+        if min(abs(b - .72), abs(b + .72)) < .12:
+            continue
+        s = stones.rng.uniform(.022, .05)
+        e = min(1, max(0, (2.45 - abs(b)) / 1.05))
+        ball(s, 0, .25, i, "ballast", np.clip(np.array([1, .93, .88]) * stones.rng.uniform(130, 235), 0, 255), 0, (1.2, .8, 1), (a, -.03 + .2 * e ** .8, b), stones)
+    m.merge(stones)
+    finish("track", m, cell=.09)
+
+
+def truss():
+    """A through truss of riveted steel, 15 metres, between abutments of brick; boards for walking beside the rails."""
+    m = Build(123)
+    tone = (206, 196, 186)
+    rivet = lambda x, y, z, s: ball(.017, 0, material="steel", color=(196, 184, 172), smooth_angle=90, mesh=m, at=(x, y, z + s * .012), scale=(1, 1, .6))
+    for s in (-1, 1):
+        z = s * 2.6
+        for y, k in ((.02, .3), (2.72, .24)):                       # chords: two angles and a plate
+            m.bar((15, k, .016), (0, y, z), mat="steel", shade=tone, jitter=0, vary=.04)
+            for e in (-1, 1):
+                m.bar((15, .02, .17), (0, y + e * k / 2, z), mat="steel", shade=tone, jitter=0, vary=.04)
+        for i in range(6):
+            x = i * 3 - 7.5
+            for e in (-1, 1):
+                m.bar((.018, 2.64, .15), (x + e * .07, 1.37, z), mat="steel", shade=tone, jitter=0, vary=.06)
+            m.bar((.15, 2.6, .012), (x, 1.37, z), mat="steel", shade=tone, jitter=0, vary=.06)
+            for y in (.12, 2.6):                                    # gusset plates with rivets
+                m.bar((.66, .46, .014), (x if 0 < i < 5 else x + (.22 if i == 0 else -.22), y, z - s * .03), mat="steel", shade=(198, 188, 178), jitter=0, vary=.05)
+                for a in range(4):
+                    for b in range(3):
+                        rivet((x if 0 < i < 5 else x + (.22 if i == 0 else -.22)) - .24 + a * .16, y - .15 + b * .15, z - s * .04, -s)
+            if i < 5:
+                turn = 41.5 * (-1) ** i
+                for e in (-1, 1):
+                    m.bar((3.95, .018, .11), (x + 1.5 - e * .05 * math.sin(math.radians(turn)), 1.37 + e * .05 * math.cos(math.radians(turn)), z), (0, 0, turn), "steel", tone, 0, .06)
+                m.bar((3.95, .1, .01), (x + 1.5, 1.37, z), (0, 0, turn), "steel", tone, 0, .06)
+        for i in range(24):
+            rivet(-7.2 + i * .63, .02, z - s * .012, -s)
+            rivet(-7.2 + i * .63, 2.72, z - s * .012, -s)
+        m.bar((15, .035, .05), (0, 1.05, z - s * .16), mat="steel", shade=tone, jitter=0)     # a rail for the hand
+    for i in range(6):                                              # cross beams below, bracing between
+        x = i * 3 - 7.5
+        m.bar((.02, .42, 5.2), (x, -.2, 0), mat="steel", shade=tone, jitter=0, vary=.06)
+        for e in (-.41, .01):
+            m.bar((.2, .02, 5.2), (x, e, 0), mat="steel", shade=tone, jitter=0, vary=.06)
+    for z in (-.72, .72):
+        m.bar((15, .3, .02), (0, -.12, z), mat="steel", shade=tone, jitter=0, vary=.04)
+        m.bar((15, .02, .2), (0, .03, z), mat="steel", shade=tone, jitter=0, vary=.04)
+    for i in range(25):
+        x = -7.35 + i * .6125
+        m.bar((.23, .13, 2.6), (x, .1, 0), (0, m.rng.uniform(-1, 1), 0), "deck", (150, 128, 112), .012, .25)
+        for s in (-1, 1):
+            m.bar((.17, .012, .24), (x, .172, s * .72), mat="rail", shade=(180, 160, 146), jitter=.001)
+    for z in (-.72, .72):
+        rail_profile(m, -7.6, 7.6, z, .175)
+    for z in (-1.7, -1.45, -.32, 0, .32, 1.45, 1.7):                 # walking boards
+        for i in range(5):
+            m.bar((3.0, .035, .23), (-6 + i * 3 + m.rng.uniform(-.03, .03), .182 + m.rng.uniform(-.004, .006), z), (0, m.rng.uniform(-.4, .4), 0), "deck", (214, 202, 188), .008, .2)
+    for s in (-1, 1):                                               # abutments
+        m.bar((1.5, 3.2, 6.6), (s * 8.05, -1.75, 0), mat="station_wall", shade=(196, 178, 160), jitter=.01, vary=0, taper=.96)
+        m.bar((1.7, .22, 6.8), (s * 8.05, -.16, 0), mat="station_wall", shade=(214, 200, 184), jitter=.006, vary=0)
+    split(m, 1.1)
+    bake(m, .12, floor=False, keep=("rail_top",))
+    save("truss", m)
+    print("truss", m.triangles())
+
+
+def signal():
+    """An arm signal beside the track, ladder and lamp."""
+    m = Build(124)
+    m.bar((.2, 6.2, .2), (0, 3.0, 0), mat="steel", shade=(206, 200, 190), jitter=0, taper=.6)
+    m.bar((1.25, .2, .02), (.62, 5.5, .12), (0, 0, 2), "enamel", (156, 44, 34), 0)
+    m.bar((.12, .2, .024), (1.05, 5.51, .12), (0, 0, 2), "enamel", (226, 220, 206), 0)
+    for s in (-1, 1):
+        m.round((s * .15, 0, -.5), (s * .15, 5.1, -.12), .014, "iron", sides=5, bend=0)
+    for i in range(16):
+        m.round((-.15, .25 + i * .31, -.48 + i * .023), (.15, .25 + i * .31, -.48 + i * .023), .009, "iron", sides=4, pieces=2, bend=0)
+    m.bar((.18, .24, .18), (0, 5.75, .14), mat="iron")
+    finish("signal", m, cell=.12)
+
+
+# ---------------------------------------------------------------------------------------------------- life in the village
+
+def cart():
+    """A two-wheeled ox cart with a load of sacks."""
+    m = Build(131)
+    for s in (-1, 1):
+        x = s * .98
+        for i in range(12):                                         # rim of six bent pieces, twelve spokes
+            a, b = i * TAU / 12, (i + 1) * TAU / 12
+            q = [(x, .73 + .68 * math.cos(t), .68 * math.sin(t)) for t in np.linspace(a, b, 4)]
+            tube(m, "wood", q, np.full(4, .055), 6, np.array([176, 150, 128.]) * m.rng.uniform(.85, 1), (.25, 1))
+            c = (a + b) / 2
+            m.round((x, .73, 0), (x, .73 + .64 * math.cos(c), .64 * math.sin(c)), .026, "wood", (186, 160, 136), sides=6, pieces=2)
+        m.round((x - .11, .73, 0), (x + .11, .73, 0), .1, "wood", (166, 140, 118), sides=10, pieces=2, bend=0)
+        ring = [(x, .73 + .735 * math.cos(t), .735 * math.sin(t)) for t in np.linspace(0, TAU, 33)]
+        tube(m, "rail", ring, np.full(33, .014), 4, (200, 180, 166), (.1, 1))
+        for y in (.92, 1.08, 1.24):
+            m.bar((.028, .1, 2.35), (s * .79, y, 0), shade=(196, 172, 146), jitter=.008)
+        for z in (-1.1, 0, 1.1):
+            m.round((s * .8, .76, z), (s * .8, 1.4, z), .03)
+        m.round((s * .66, .76, -1.2), (s * .24, .5, 3.6), .055, "wood", (186, 162, 138), bend=.004)
+    m.round((-1.0, .73, 0), (1.0, .73, 0), .06, "wood", (160, 136, 114), bend=0)
+    m.round((-.8, .56, 3.5), (.8, .56, 3.5), .05, "wood", (176, 150, 126))
+    for i in range(8):
+        m.bar((.185, .03, 2.45), (-.66 + i * .19, .83, 0), shade=(206, 186, 162), jitter=.008)
+    for i, (x, z) in enumerate(((-.4, -.75), (.35, -.7), (-.35, .05), (.4, .1), (-.38, .8), (.33, .78))):
+        sack(m, x, .85, z, 10 + i, lie=True, turn=90 * (i % 2) + 8 * i, size=.95)
+    finish("cart", m, cell=.08)
+
+
+def washing():
+    """Saris and lungis dry on a line between two bamboo poles. They sway: alpha is the weight of the wind."""
+    from plants import Plant
+    m = Build(132)
+    for x in (-2.85, 2.85):
+        m.round((x, -.3, 0), (x * 1.01, 2.45, 0), .04)
+        m.round((x * 1.01, 2.35, 0), (x * 1.28, 0, .3), .008, "sack", sides=4)
+    line = [(x, 2.3 - .2 * (1 - (x / 2.85) ** 2), 0) for x in np.linspace(-2.85, 2.85, 21)]
+    tube(m, "sack", line, np.full(21, .007), 4, (190, 176, 140), (.05, 1))
+    bake(m, .1)
+    c = Plant()
+    for part, (p, n, uv, col) in m.parts.items():
+        c.add(part, np.concatenate(p), np.concatenate(n), np.concatenate(uv), np.concatenate(col))
+    for i, (colour, rim, wide, long) in enumerate((((150, 60, 44), (214, 176, 96), 1.25, 1.35), ((214, 196, 150), (140, 50, 44), 1.1, 1.05), ((62, 116, 118), (206, 190, 150), 1.3, 1.45), ((196, 186, 162), (90, 100, 110), .8, .82))):
+        x0 = -2.45 + i * 1.32
+        u, v = np.meshgrid(np.linspace(0, 1, 23), np.linspace(0, 1, 13))
+        x = x0 + u * wide * (1 - .06 * v)
+        top = 2.3 - .2 * (1 - (x / 2.85) ** 2)
+        z = (.035 + .05 * v) * np.sin(u * 17 + i * 2 + v * 1.4) + .03 * np.sin(u * 7 + i) * v
+        p = np.stack([x, top + .01 - v * long - .03 * np.sin(u * 5 + i) * v, z], -1)
+        band = (v > .9) | (u < .05) | (u > .95)
+        col = np.where(band[..., None], np.array(rim, float), np.array(colour, float)) * (.84 + .16 * np.cos(u * 17 + i * 2 + v * 1.4))[..., None]
+        col = np.concatenate([np.clip(col, 0, 255), (v * 235)[..., None]], -1)
+        c.grid("cloth_line", p, np.stack([u * wide, v * long], -1), col, flip=True)
+    save("line", c)
+    print("line", c.triangles())
+
+
+def wreck():
+    """What a storm left of a tea stall."""
+    m = Build(133)
+    for i in range(9):
+        m.bar((.19, .035, 2.6 + m.rng.uniform(-.7, .4)), (i * .42 - 1.7, .06 + .03 * (i % 3), .3 + m.rng.uniform(-.3, .3)), (m.rng.uniform(-3, 5), i * 13 - 45, m.rng.uniform(-6, 6)), "wood", (206, 192, 176), .01, .25)
+    m.round((-1.7, -.1, -1.0), (-1.55, 1.9, -1.1), .06)
+    m.round((1.7, -.1, -1.0), (1.95, 1.35, -1.35), .06)
+    m.round((-1.9, 1.62, -1.15), (2.1, 1.05, -1.2), .05)
+    k = Build(134)
+    sheets(k, -2.05, 2.05, (0, 1.75), (1.32, -1.4), 9, .7, sunk=.12)
+    m.merge(k, (.05, .1, .1), (0, 3, -2))
+    bench(m, 1.3, 1.55, 1.3, 0, turn=24)
+    pot(m, -1.2, .0, 1.5, .16, "dark_clay", "hari", tilt=(0, 0, 74))
+    pot(m, .2, .02, 1.75, .13, tilt=(80, 0, 20))
+    basket(m, -1.9, .02, 1.1, .25, .2)
+    finish("wreck", m, cell=.09)
+
+
+def tubewell():
+    """A hand pump of cast iron on a small slab."""
+    m = Build(135)
+    m.bar((1.5, .14, 1.3), (0, .03, .25), mat="station_wall", shade=(186, 180, 168), jitter=.012, vary=0, taper=.96)
+    lathe([(.11, 0), (.11, .04), (.06, .07), (.055, .62), (.09, .64), (.095, .92), (.075, .95), (.03, .99)], 14, (0, .1, 0), material="steel", color=(150, 180, 166), mesh=m, angle=40)
+    tube(m, "steel", [(0, .82, .07), (0, .84, .2), (0, .8, .29), (0, .7, .33)], [.035, .034, .032, .03], 9, (150, 180, 166), (.2, 1))
+    m.bar((.045, .22, .05), (0, 1.14, -.09), mat="steel", shade=(150, 180, 166), jitter=0)
+    tube(m, "steel", [(0, 1.09, .06), (0, 1.22, -.09), (0, 1.12, -.42), (0, .86, -.7), (0, .8, -.76)], [.014, .022, .02, .018, .02], 7, (160, 170, 160), (.1, 1))
+    pot(m, .02, .1, .36, .17, "brass", "kolshi")
+    pot(m, .48, .1, .3, .18, "clay")
+    m.bar((.5, .09, .34), (-.5, .13, .5), mat="ballast", shade=(190, 184, 176), jitter=.03)
+    finish("tubewell", m, cell=.06)
+
+
+def haystack():
+    """Straw around a pole, combed down by the rain."""
+    from land import noise
+    m = Build(136)
+    form = [(1.35, 0), (1.62, .35), (1.74, .8), (1.66, 1.3), (1.38, 1.85), (.98, 2.35), (.52, 2.75), (.16, 3.0), (.06, 3.1)]
+    y = np.linspace(0, 1, 26) ** .9 * 3.1
+    r = np.interp(y, [b for _, b in form], [a for a, _ in form])
+    a = np.linspace(0, TAU, 41)
+    aa, yy = np.meshgrid(a, y)
+    rr = np.repeat(r[:, None], 41, 1) * (1 + .09 * (noise(np.cos(aa) * 3, np.sin(aa) * 3 + yy, 1.1, 91, 2) - .5) * 2) + .03 * (noise(aa * 9 % 60, yy * 2, .5, 92) - .5)
+    rr[:, -1] = rr[:, 0]
+    p = np.stack([np.cos(aa) * rr, yy - .05, np.sin(aa) * rr], -1)
+    tone = np.array([255, 240, 206.]) * (.72 + .3 * noise(np.cos(aa) * 3, np.sin(aa) * 3 + yy, .7, 93, 2))[..., None]
+    k = Mesh().grid("straw", p, np.stack([aa * 1.5, -yy], -1), np.clip(tone, 0, 255), flip=True)
+    k.smooth(80)
+    m.merge(k)
+    for i in range(900):
+        b, h = m.rng.uniform(0, TAU), 3.0 * m.rng.random() ** 1.3
+        q = float(np.interp(h, y, r))
+        out = np.array([math.cos(b), 0, math.sin(b)])
+        s = out * q * 1.0 + (0, h - .05, 0)
+        way = unit(out * m.rng.uniform(.3, 1) + (0, -m.rng.uniform(.4, 1.4), 0) + m.rng.normal(0, .25, 3))
+        side = unit(np.cross(way, out)) * m.rng.uniform(.005, .011)
+        tip = s + way * m.rng.uniform(.12, .36)
+        c = np.clip(np.array([230, 206, 150]) * m.rng.uniform(.55, 1.08), 0, 255)
+        w = m.rng.uniform(0, 2)
+        for f in (1, -1):
+            m.add("straw", [s - side * f, s + side * f, tip], None, [(w, 0), (w + .02, 0), (w + .01, .3)], c)
+    m.round((0, 2.8, 0), (.05, 3.9, 0), .035)
+    pot(m, .03, 3.72, 0, .13, "dark_clay", "hari", tilt=(180, 0, 0))
+    finish("haystack", m, cell=.12)
+
+
+def bicycle():
+    """A roadster leans on its stand."""
+    m = Build(137)
+    black = (120, 116, 112)
+    for x in (-.55, .55):
+        ring = lambda r, t, mat, c, n=33: tube(m, mat, [(x + math.cos(a) * r, .355 + math.sin(a) * r, 0) for a in np.linspace(0, TAU, n)], np.full(n, t), 6, c, (.05, 1))
+        ring(.335, .02, "ink", (190, 186, 180))
+        ring(.312, .009, "iron", (230, 226, 220))
+        for i in range(16):
+            a = i / 16 * TAU
+            m.round((x, .355, .018 * (-1) ** i), (x + math.cos(a) * .31, .355 + math.sin(a) * .31, 0), .0016, "iron", (240, 240, 236), sides=3, pieces=2, bend=0)
+        m.round((x, .355, -.04), (x, .355, .04), .016, "iron", sides=6, pieces=2, bend=0)
+        q = [(x + math.cos(a) * .375, .355 + math.sin(a) * .375, 0) for a in np.linspace(.35, 2.5, 12)]
+        tube(m, "iron", q, np.full(12, .02), 5, black, (.1, 1))
+    tube_ = lambda a, b, r=.014: m.round((*a, 0), (*b, 0), r, "iron", black, sides=7, pieces=2, bend=0, taper=1)
+    head, seat, pedal = (.38, .84), (-.2, .84), (-.03, .33)
+    for a, b in ((head, seat), (head, pedal), (seat, pedal), (seat, (-.55, .355)), (pedal, (-.55, .355)), ((.36, .95), (.55, .355)), (seat, (-.23, .93))):
+        tube_(a, b)
+    tube(m, "iron", [(.2, .98, -.27), (.33, 1.0, -.2), (.37, .99, 0), (.33, 1.0, .2), (.2, .98, .27)], np.full(5, .011), 6, (200, 196, 188), (.05, 1))
+    m.bar((.24, .05, .15), (-.24, .95, 0), (0, 0, 4), "sack", (110, 76, 56), .006, taper=.8)
+    m.bar((.42, .012, .13), (-.52, .75, 0), mat="iron", shade=black, jitter=0)
+    ring = [(-.03 + math.cos(a) * .09, .33 + math.sin(a) * .09, .04) for a in np.linspace(0, TAU, 17)]
+    tube(m, "iron", ring, np.full(17, .008), 4, (190, 184, 176), (.05, 1))
+    for s in (-1, 1):
+        m.round((-.03, .33, s * .05), (-.03 + s * .12, .33 - s * .11, s * .07), .009, "iron", sides=4, pieces=2, bend=0)
+        m.bar((.09, .02, .07), (-.03 + s * .12, .33 - s * .11, s * .11), mat="ink", jitter=0)
+    m.round((-.05, .33, .04), (-.2, -.01, .2), .011, "iron", black, sides=5, pieces=2, bend=0)
+    k = Mesh().merge(m, (0, 0, 0), (0, 0, 0))
+    r = Build(138)
+    r.merge(k, (0, .012, 0), (7, 0, 0))
+    finish("bicycle", r, cell=.05)
+
+
+def trellis():
+    """Macha: a frame of bamboo with gourds hanging through it. The leaves are plants placed by build.py."""
+    from plants import Plant, card
+    m = Build(139)
+    for x in (-1.5, 0, 1.5):
+        for z in (-1, 1):
+            m.round((x, -.2, z), (x + .04, 1.82, z), .035)
+    for i in range(9):
+        m.round((-1.75, 1.8, -1.1 + i * .275), (1.75, 1.8, -1.1 + i * .275), .015, sides=5)
+    for i in range(11):
+        m.round((-1.65 + i * .33, 1.83, -1.2), (-1.65 + i * .33, 1.83, 1.2), .012, sides=4)
+    for i in range(7):
+        x, z, k = m.rng.uniform(-1.4, 1.4), m.rng.uniform(-.9, .9), m.rng.uniform(.8, 1.25)
+        lathe([(0, 0), (.06, .02), (.085, .1), (.07, .2), (.04, .3), (.02, .4), (0, .42)], 12, (x, 1.76 - .42 * k, z), material="paint", color=(150, 176, 112), mesh=m, angle=70)
+    bake(m, .09)
+    c = Plant()
+    for part, (p, n, uv, col) in m.parts.items():
+        c.add(part, np.concatenate(p), np.concatenate(n), np.concatenate(uv), np.concatenate(col))
+    rng = np.random.default_rng(14)
+    for i in range(110):
+        x, z = rng.uniform(-1.7, 1.7), rng.uniform(-1.15, 1.15)
+        edge = rng.random() < .25
+        up = unit((rng.normal(0, 1), rng.uniform(-.5, .2) if edge else rng.uniform(.05, .5), rng.normal(0, 1)))
+        s = rng.uniform(.34, .56)
+        card(c, "twig_bush", (x, 1.8, z), up * s, unit(np.cross(up, (0, 1, .1))) * s * .5, int(rng.integers(2)), np.clip(np.array([226, 240, 190]) * rng.uniform(.75, 1.08), 0, 255), 90, np.array([0, .8, 0]), soft=.6)
+    save("trellis", c)
+    print("trellis", c.triangles())
+
+
+def ghat():
+    """Steps of palm trunks and brick down to the pond, with a washing stone."""
+    m = Build(141)
+    for i in range(7):
+        y, z = .02 - i * .17, i * .36
+        m.round((-1.3 + m.rng.uniform(-.1, .1), y, z), (1.3 + m.rng.uniform(-.1, .1), y + m.rng.uniform(-.02, .02), z), .1, "palm_bark", (236, 226, 210), .95, 10, .006)
+        for s in (-1, 1):
+            m.round((s * 1.1, y - .5, z + .12), (s * 1.12, y + .14, z + .13), .035)
+    m.bar((.75, .16, .55), (1.85, -.1, 1.0), (0, 18, 3), "ballast", (190, 184, 176), .05, taper=.85)
+    pot(m, -1.7, -.02, .2, .2, "brass")
+    finish("ghat", m, cell=.1)
+
+
+def small():
+    """Things that stand around a yard: water jars, baskets, a winnowing tray, an axe in a block."""
+    m = Build(142)
+    pot(m, 0, 0, 0, .33, "clay", "motka")
+    pot(m, .62, 0, .12, .26, "clay", "motka", (230, 214, 200))
+    pot(m, .25, 0, .52, .18)
+    basket(m, -.62, 0, .3, .32, .2)
+    basket(m, -.6, .02, .32, .3, .18, (226, 206, 170))
+    m.bar((.55, .02, .48), (.95, .28, .1), (70, 12, 0), "mat", (240, 224, 190), .006)
+    finish("jars", m, cell=.07)
+    m = Build(143)
+    m.round((0, -.05, 0), (.02, .4, 0), .23, "bark_brown_02", (220, 206, 190), .97, 12, 0, 2)
+    m.bar((.03, .5, .035), (.1, .62, .02), (0, 0, -28), shade=(206, 180, 146))
+    m.bar((.16, .1, .03), (-.02, .43, .02), (0, 0, -28), mat="iron")
+    for i in range(16):
+        a = m.rng.uniform(0, TAU)
+        d = m.rng.uniform(.3, .85)
+        m.bar((.07, .06, .42), (math.cos(a) * d, .03 + .05 * (i % 3), math.sin(a) * d), (m.rng.uniform(-6, 6), m.rng.uniform(0, 180), m.rng.uniform(0, 60)), "wood", (226, 200, 164), .012, .2)
+    finish("chopping", m, cell=.06)
+    m = Build(144)                                                   # chatai with rice to dry and a tray, below a roof
+    m.bar((2.0, .012, 1.35), (0, .01, 0), mat="mat", shade=(244, 230, 196), jitter=.004)
+    u, v = np.meshgrid(np.linspace(-1, 1, 17), np.linspace(-1, 1, 13))
+    h = .03 * np.clip(1 - np.maximum(np.abs(u), np.abs(v)) ** 6, 0, 1) + .006 * np.sin(v * 38)
+    m.grid("grain", np.stack([u * .85, .012 + h, v * .55], -1), np.stack([u, v], -1), (255, 255, 255), flip=True)
+    basket(m, .75, .03, -.35, .3, .06, flat=True)
+    finish("drying", m, cell=.05)
+
+
+def build(only=()):
+    jobs = dict(stall=stall, bags=bags, fence=fence, crate=crate, papers=papers, boats=boats, jetty=jetty, nets=nets, track=track, truss=truss, signal=signal,
+                cart=cart, line=washing, wreck=wreck, tubewell=tubewell, haystack=haystack, bicycle=bicycle, trellis=trellis, ghat=ghat, small=small)
+    for name, job in jobs.items():
+        if not only or name in only:
+            job()
+
+
+if __name__ == "__main__":
+    import sys
+    build(sys.argv[1:])

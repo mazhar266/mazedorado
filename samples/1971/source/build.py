@@ -1,269 +1,556 @@
-"""Bake Shalukdia and its manifest. Run after generating models and audio."""
-from geometry import ROOT, Mesh, materials, np, save, json, plank
-from characters import cast
+"""Makes the scene of Shalukdia and the manifest. Run it after the models, pictures and sounds exist."""
+from functools import lru_cache
+import json
 import math
 import random
 import struct
-from functools import lru_cache
 
+import numpy as np
+
+from geometry import ROOT
+import land
+import surfaces
+from land import at, height
+from layout import BOATS, BUILDINGS, CARTS, FIELDS, LAMPS, LILY, LINES, PALMS, POND, ROADS, SANDBAGS, STALLS, WATER, WRECKS
+
+FLOOR = .3                                                          # as in houses.py
 rng = random.Random(197108)
-entities = []
 f = rng.uniform
+entities = []
 
 
-def add(name, xyz=None, yaw=0, scale=1, tags=None, **components):
-    obj = {"name":name,"components":components}
+def add(name, xyz=None, yaw=0, scale=1, tags=None, tilt=(0, 0), **components):
+    obj = {"name": name, "components": components}
     if xyz is not None:
-        transform = {"position":[round(a,3) for a in xyz]}
-        if yaw: transform["rotation"] = [0,round(yaw,2),0]
-        if scale!=1:
-            transform["scale"] = [round(a,3) for a in (scale if isinstance(scale,list) else [scale]*3)]
+        transform = {"position": [round(float(a), 3) for a in xyz]}
+        if yaw or any(tilt):
+            transform["rotation"] = [round(tilt[0], 2), round(yaw, 2), round(tilt[1], 2)]
+        if scale != 1:
+            transform["scale"] = [round(float(a), 3) for a in (scale if isinstance(scale, (list, tuple)) else [scale] * 3)]
         components["Transform"] = transform
-    if tags: obj["tags"] = tags
+    if tags:
+        obj["tags"] = tags
     entities.append(obj)
     return obj
 
 
 @lru_cache(None)
 def slots(model):
-    raw = (ROOT/"models"/(model+".glb")).read_bytes()
-    meta = json.loads(raw[20:20+struct.unpack_from("<I",raw,12)[0]])
-    return ["materials/"+m["name"] for m in meta["materials"]]
+    raw = (ROOT / "models" / (model + ".glb")).read_bytes()
+    meta = json.loads(raw[20:20 + struct.unpack_from("<I", raw, 12)[0]])
+    return ["materials/" + m["name"] for m in meta["materials"]]
 
 
-def prop(model,x,z,y=0,yaw=0,scale=1,name=None,tags=None,distance=110,shadow=True,**kw):
-    renderer = dict(model="models/"+model,materials=slots(model),draw_distance=distance,cast_shadows=shadow)
-    return add(name or model,(x,y,z),yaw,scale,tags,MeshRenderer=renderer,**kw)
+def prop(model, x, z, y=None, yaw=0, scale=1, name=None, tags=None, distance=110, shadow=True, tint=None, levels=None, lift=0., tilt=(0, 0), fade=0, **more):
+    """A model on the ground (or at height y). levels: metres from which its _mid and its _far form are drawn."""
+    renderer = {"model": "models/" + model, "materials": slots(model)}
+    if distance:
+        renderer["draw_distance"] = distance
+    if not shadow:
+        renderer["cast_shadows"] = False
+    if levels:
+        renderer["lod_models"] = [f"models/{model}_mid", f"models/{model}_far"][:len(levels)]
+        renderer["lod_distances"] = [*levels, 0, 0, 0][:3]
+    if fade:
+        renderer["fade_distance"] = fade
+    if tint:
+        renderer["color"] = [round(c) for c in tint]
+    y = float(height(x, z)) if y is None else y
+    return add(name or model, (x, y + lift, z), yaw, scale, tags, tilt, MeshRenderer=renderer, **more)
 
 
-def block(x,z,w,d,h,y=0,name="wall"):
-    add(name,(x,y+h/2,z),Collider3D={"size":[w,h,d]})
+def seat(x, z, yaw, w, d, tilted=True):
+    """How a thing with a foot of w by d metres stands on the land: its height and how it leans."""
+    p = np.array([[(dx, dz, float(height(*turned(x, z, yaw, dx, dz)))) for dx in (-w / 2, 0, w / 2)] for dz in (-d / 2, 0, d / 2)]).reshape(-1, 3)
+    if not tilted:
+        return float(p[:, 2].min()) + .01, (0, 0)
+    a, b, c = np.linalg.lstsq(np.stack([p[:, 0], p[:, 1], np.ones(9)], 1), p[:, 2], rcond=None)[0]
+    return float(c) - .015, (-math.degrees(math.atan(b)), math.degrees(math.atan(a)))
 
 
-def terrain():
-    # The raised paths lie on the walkable monsoon floodplain. Water cuts
-    # through a lowered bed at the pond, the rail culvert and the south bank.
+def block(x, z, w, d, h, y=0., name="wall", yaw=0, layer=None):
+    """A box for physics from height y on. Boxes on the layer "ground" carry people who are moved by scripts."""
+    collider = {"size": [round(v, 3) for v in (w, h, d)]}
+    if layer:
+        collider["layer"] = layer
+    add(name, (x, y + h / 2, z), yaw, Collider3D=collider)
+
+
+def turned(x, z, yaw, dx, dz):
+    a = math.radians(yaw)
+    return x + dx * math.cos(a) + dz * math.sin(a), z - dx * math.sin(a) + dz * math.cos(a)
+
+
+def water():
+    """One level everywhere; the land decides where water is seen."""
+    def surface(name, x, z, w, d, **fields):
+        add(name, (x, WATER, z), Water=dict(size=[w, d], **fields))
+    surface("river", 0, 147, 560, 202, color=[92, 98, 78], clearness=.55, wave_height=.05, wave_length=5.5, wave_direction=70, ripples=.5, flow=[.35, 0], foam=.35, shore=.22, refraction=.5, roughness=.06)
+    px, pz, pr, ps = POND
+    surface("pond", px, pz, pr * 2 + 5, ps * 2 + 5, color=[66, 82, 56], clearness=.6, wave_height=.008, wave_length=1.6, ripples=.22, foam=.0, shore=.2, refraction=.5, roughness=.04)
+    surface("canal", 4, -128, 38, 122, color=[84, 90, 66], clearness=.55, wave_height=.012, wave_length=2., ripples=.3, flow=[0, .12], foam=.1, shore=.2, refraction=.5, roughness=.05)
+    lx, lz, lr, ls = LILY
+    surface("lily pond", lx - 3, lz - 2, lr * 2 + 12, ls * 2 + 12, color=[70, 84, 56], clearness=.6, wave_height=.004, wave_length=1.4, ripples=.15, foam=0., shore=.2, refraction=.5, roughness=.04)
+    for i, (kind, x0, x1, z0, z1, _) in enumerate(FIELDS):
+        if kind == "rice":
+            surface(f"field {i}", (x0 + x1) / 2, (z0 + z1) / 2, x1 - x0 + 2, z1 - z0 + 2, color=[104, 100, 74], clearness=.4, wave_height=.0, wave_length=1.2, ripples=.12, foam=0., shore=.06, refraction=.3, roughness=.04)
+    for x, z, w, d in ((-3.4, 30, 3, 38), (3.4, 30, 3, 38)):         # ditches along the way to the landing
+        surface("ditch", x, z, w, d, color=[92, 90, 66], clearness=.35, wave_height=0., ripples=.1, foam=0., shore=.08, refraction=.3, roughness=.05)
+
+
+def ground():
+    prop("land", 0, 0, 0, distance=0, shadow=False)
+    add("plain", (0, 0, 0), Collider3D={"shape": "mesh", "model": "models/floor", "layer": "ground", "friction": .7})
+    for x in (-128, 128):
+        block(x, -56, 1, 242, 6, -1)
+    for z in (-170, 62):
+        block(0, z, 260, 1, 6, -1)
+    water()
+
+
+def tracks():
+    """Ruts, hoof prints and bare feet in the mud: decals, not where water stands."""
+    def decal(material, x, z, yaw, size, far, order=0):
+        k = f(.8, 1.06)
+        add("track", (x, float(height(x, z)), z), yaw, Decal=dict(material="materials/" + material, size=size, order=order, draw_distance=far, color=[round(255 * min(1, k)), round(250 * min(1, k)), round(242 * min(1, k)), 255]))
+    for kind, points, width in ROADS:
+        if kind == "rail":
+            continue
+        for (ax, az), (bx, bz) in zip(points, points[1:]):
+            length = math.hypot(bx - ax, bz - az)
+            dx, dz = (bx - ax) / length, (bz - az) / length
+            yaw = math.degrees(math.atan2(-dx, -dz))
+            if kind == "cart":
+                for i in range(round(length / 4.1)):
+                    t = 2 + i * 4.1
+                    if t < length - 1.2 and land.noise(ax + dx * t, az + dz * t, 26, 301) > .34:
+                        side = .32 * math.sin(t * .11 + ax)
+                        decal("track_cart", ax + dx * t - dz * side, az + dz * t + dx * side, yaw + math.degrees(.035 * math.cos(t * .11 + ax)), [2.4, .4, 4.8], 34)
+            step_ = 3.3 if kind == "cart" else 3.1
+            for i in range(round(length / step_)):
+                t = 1.4 + i * step_ + f(-.4, .4)
+                if rng.random() < .8:
+                    side = f(-1.45, 1.45) if kind == "cart" else f(-.12, .12)
+                    x, z = ax + dx * t - dz * side, az + dz * t + dx * side
+                    if at("puddle", x, z) < .62 and at("houses", x, z) > .4:
+                        decal("track_feet", x, z, yaw + rng.choice((0, 180)) + f(-7, 7), [.9, .3, 3.6], 20, 1)
+
+
+def far_bank():
+    """The other side of the river: low land with woods in the mist, which nobody reaches."""
+    from geometry import Mesh, Node, write_glb
+    from plants import scatter
+    line = lambda x: 178 + 26 * (land.noise(x, 0, 70, 401, 2) - .5)
+    x = np.arange(-330, 331, 6.)
+    across = np.array([-7, -2, 0, 3, 9, 20, 44.])
+    rise = np.array([-1.4, -.5, -.05, .5, 1.1, 1.5, 1.8])
+    u, v = np.meshgrid(x, np.arange(len(across)))
+    z = line(u) + across[v]
+    y = WATER + rise[v] + .5 * (land.noise(u, z, 9, 402, 2) - .5) * (v > 1)
     m = Mesh()
-    xs,zs = np.meshgrid(np.arange(-160,162,2),np.arange(56,-202,-2))
-    pond = ((xs+69)/15)**2+((zs+83)/17)**2
-    bank = np.maximum(0,(zs-48-.47*np.sin(xs*.41)))
-    creek = np.minimum(7-abs(xs),26-abs(zs+140))
-    h = -.049-.009*np.cos(xs*zs*.01)-np.maximum.reduce([0*xs,1-pond,bank,creek]).clip(0,1.3)
-    m.grid("field",np.stack([xs,h,zs],axis=2),np.stack([xs/5,zs/5],axis=2))
-    save("land",m)
-    prop("land",0,0,distance=0,shadow=False)
-    m = Mesh()
-    for x,z,w,d in [(0,145,520,199),(-69,-83,31,35),(0,-140,16,54)]:
-        plank(m,(w,.02,d),(x,-.21,z),"water",uv=3)
-    save("river",m)
-    prop("river",0,0,distance=0,shadow=False)
-    block(0,-62,320,262,1,-1,"plain")
-    for x in (-128,128): block(x,-56,1,242,5)
-    for z in (-170,62): block(0,z,260,1,5)
-    roads = [(0,29,6,43),(0,10,205,5),(-45,-23,5,67),(-68,-55,50,5),
-             (-90,-108,5,67),(2,-140,190,4),(94,-64,5,154),
-             (0,6,17,13),(94,5,17,12),(-90,-58,16,12),
-             (-90,-143,28,12),(86,-144,20,10),(-95,-55,10,5),(-97.5,-65,5,21),(-94,-75,11,7)]
-    m = Mesh()
-    for i,(x,z,w,d) in enumerate(roads):
-        vert = d>w
-        length,width = (d,w) if vert else (w,d)
-        grid,uv = [],[]
-        for t in np.linspace(-length/2,length/2,int(length)+1):
-            row,coord = [],[]
-            for a in np.linspace(-1,1,5):
-                s = a*(width*.5+f(-.28,.6))+.41*math.sin(t*.38)
-                u,v = (s,-t) if vert else (t,s)
-                row.append([x+u,.001*i-.018,z+v])
-                coord.append([u/3.5,v/3.5])
-            grid.append(row)
-            uv.append(coord)
-        m.grid("mud",grid,uv)
-        for _ in range(round(length/6)):
-            u,v = f(-length/2,length/2),f(-width*.39,width*.39)
-            a,b = (x+v,z+u) if vert else (x+u,z+v)
-            r = f(.49,1.67)
-            angles = np.linspace(0,math.tau,18)
-            rim = [(a+math.cos(t)*r*f(.72,1.21),.001,b+math.sin(t)*r*.46*f(.6,1.3)) for t in angles]
-            for p,q in zip(rim,rim[1:]):
-                m.add("puddle",[(a,.001,b),q,p],uv=[(a,b),(q[0],q[2]),(p[0],p[2])])
-    save("paths",m)
-    prop("paths",0,0,distance=0,shadow=False)
-    return roads
+    m.grid("far_bank", np.stack([u, y, z], -1), np.stack([u, z], -1), color=np.where((v < 4)[..., None], (150., 128, 104), (214., 220, 196)), flip=True)
+    write_glb(ROOT / "models" / "bank.glb", [Node("bank", m)])
+    prop("bank", 0, 0, 0, distance=0, shadow=False)
+    places = {}
+    for _ in range(420):
+        a = f(-320, 320)
+        if land.noise(a, 9, 34, 403, 2) < .4 and rng.random() < .8:       # gaps, so that the line of the wood is not a wall
+            continue
+        b, s = line(a) + 5 + 34 * rng.random() ** 1.5, f(.75, 1.3)
+        model = rng.choice(["mango", "mango_b", "raintree", "coconut", "coconut", "coconut_b", "bamboo", "jackfruit", "betel", "banana"])
+        places.setdefault(model, []).append((a, WATER + .7 + .02 * (b - line(a)), b, f(-180, 180), s, s))
+    for model, rows in places.items():
+        q = np.array(rows)
+        turn = np.radians(q[:, 3]) / 2
+        scatter("set_bank_" + model, model, (q[:, :3], np.stack([0 * turn, np.sin(turn), 0 * turn, np.cos(turn)], 1), q[:, [4, 5, 4]]), ("_far",))
+        prop(f"set_bank_{model}_far", 0, 0, 0, distance=0, shadow=False, tint=(206, 214, 206))
 
 
-def lamp(x,z,y=.76):
-    prop("lantern",x,z,y,distance=48)
-    add("light",(x,y+.32,z),PointLight=dict(color=[255,158,78],range=5,intensity=4))
+def house(model, x, z, turn, w, d):
+    variant = model
+    if model in ("hut", "home") and (round(x * 7 + z * 3) % 5) < 2:
+        variant += "_b"
+    prop(variant, x, z, 0, turn, distance=0 if model in ("school", "mosque", "station") else 170)
 
-
-buildings = []
-def house(model,x,z,w,d):
-    buildings.append((x,z,w+3,d+4))
-    prop(model,x,z)
-    if model=="mosque":
-        block(x,z,w,d,4)
+    def part(dx, dz, bw, bd, bh, y=0., name="wall", layer=None):
+        a, b = turned(x, z, turn, dx, dz)
+        block(a, b, bw, bd, bh, y, name, turn, layer)
+    if model == "mosque":
+        part(0, 0, w + .6, d + .6, 4.2)
         return
-    block(x,z-d/2,w,.17,3)
-    block(x,z+.6,w+.34,d+1.58,.125)
-    block(x,z,w,d,.18,2.77,"roof")
-    for s in (-1,1):
-        block(x+s*w/2,z,.17,d,3)
-        block(x+s*(w/4+.48),z+d/2,w/2-.96,.17,3)
-        if model in ("school","clinic","station","market"):
-            for t in (-1.6,.64): block(x+s*2.4,z+t,2,.56,.91)
-    block(x,z+d/2+1.45,w,.22,.59,2.29,"roof")
+    part(0, .6, w + .4, d + 1.6, FLOOR + .3, -.3, layer="ground")
+    part(0, d / 2 + 1.72, 1.4 if model in ("hut", "home") else 2.8, .56, .45, -.3, layer="ground")
+    part(0, -d / 2, w, .2, 3, FLOOR)
+    part(0, .3, w + .8, d + 1.8, .18, 3.05, "roof")
+    for s in (-1, 1):
+        part(s * w / 2, 0, .2, d, 3, FLOOR)
+        door = .98 if model not in ("hut", "home") else .55
+        part(s * (w / 4 + door / 2), d / 2, w / 2 - door, .2, 3, FLOOR)
+        if model in ("school", "clinic", "station", "market"):
+            for t in (-1.6, .64):
+                part(s * 2.4, t, 2, .56, .75, FLOOR)
+
+
+def lamp(x, z, y=None, strong=1.):
+    y = float(height(x, z)) + .79 if y is None else y
+    prop("lantern", x, z, y, f(-180, 180), distance=60)
+    add("light", (x, y + .2, z), PointLight={"color": [255, 164, 86], "range": 6, "intensity": round(4.5 * strong, 2)}, tags=["lamp"])
 
 
 def village():
-    house("school",0,0,13,7)
-    house("home",85,-1,7,5)
-    house("clinic",-90,-64,9,6)
-    house("market",-90,-150,8,5)
-    house("station",84,-151,11,6)
-    house("mosque",-27,-3,10,8)
-    for x,z in [(-14,0),(-12,23),(15,17),(14,-1),(-32,22),(-56,0),(-67,2),(71,0),
-                (106,0),(87,23),(-106,-61),(-102,-89),(-82,-103),(-109,-149),(-72,-151),
-                (-96,-127),(45,-150),(108,-149),(81,-113),(105,-66),(85,-44),(104,-44),
-                (-36,-59),(-35,-29),(-111,23),(36,24)]:
-        if rng.random()<.54: house("hut",x,z,6,4)
-        else: house("home",x,z,7,5)
-        prop("fence",x-3,z+5.9)
-        prop("crate",x+3.1,z+4.4)
-    for x in (-102,-96,-84,-77,-70,66,74):
-        prop("stall",x,-144)
-        block(x,-144,4,1.26,.9)
-    for x,z in [(3.2,6),(-3.9,6),(-9,6),(4.5,31),(-4,39),(88,6),(-87,-58),(-82,-137),
-                (-95,-137),(87,-144),(-74,-66),(16,47),(-12,46)]:
-        prop("crate",x,z)
-        block(x,z,.89,.7,.76)
-        if x!=-9: lamp(x,z)
-    for x,z,angle in [(26,12,90),(46,7,90),(57,13,90),(68,7,90),(-45,-19,0),
-                      (-47,-32,0),(-69,-52,90),(-79,-58,90),(-92,-105,0),(-88,-119,0),
-                      (-92,-133,0),(-61,-137,90),(-29,-143,90),(24,-137,90),(54,-143,90),
-                      (67,-137,90),(92,-86,0),(96,-61,0),(28,7,90),(-4,21,0)]:
-        if x==-45: x=-43
-        prop("bags",x,z,yaw=angle)
-        block(x,z,.81 if angle else 2.26,2.26 if angle else .81,1.01,name="sandbags")
-    for x,z in [(-7,17),(12,23),(74,4),(-104,-56),(-12,39),(-58,5),(21,-147)]:
-        prop("line",x,z,yaw=13,distance=53)
-    for x,z,a in [(6,19,14),(-6,37,-16),(79,-145,-71),(-98,-136,-44),(-36,-49,55)]:
-        prop("cart",x,z,yaw=a,distance=69)
-        block(x,z,2,2.6,1.23)
-    for x,z in [(36,4),(-83,-131),(75,-151),(80,-60)]:
-        prop("wreck",x,z,distance=65)
-        block(x,z,4,2.4,1.26)
-    prop("book",0,1.72,.88,name="register")
-    prop("crate",0,1.72,.1)
-    block(0,1.72,.87,.7,.85)
-    prop("medicine",-87,-58,.77)
-    prop("book",-9,6,.76,yaw=24,name="letter")
-    prop("jetty",0,52)
-    prop("boat",0,57,-.15,name="ferry")
-    prop("lantern",0,55,.03,name="signal")
-    for i in range(-10,11):
-        prop("track",i*12,-140)
-        block(i*12,-140,12,2.24,.23)
-    prop("truss",0,-140)
-    for s in (-1,1): block(0,-140+2.6*s,15,.22,2.7)
-    for x,z in [(-17,58),(14,54),(26,62),(-35,87),(-72,-83),(43,91),(-61,55),(85,60)]:
-        prop("boat",x,z,-.19,yaw=f(-72,72))
+    for entry in BUILDINGS:
+        house(*entry)
+    for name, x, z, turn, w, d in BUILDINGS:                        # what stands around a homestead
+        if name not in ("hut", "home"):
+            continue
+        place = lambda dx, dz: turned(x, z, turn, dx, dz)
+        k = round(abs(x * 3 + z * 5)) % 6
+        a, b = place(-w / 2 - 1.7, 1.2 + d / 2)
+        prop("fence", a, b, yaw=turn + 90 + f(-6, 6), distance=75)
+        a, b = place(w / 2 + .75, d / 2 - .2)
+        y, lean = seat(a, b, 0, 1, 1)
+        prop("jars" if k % 2 else "chopping", a, b, y, yaw=0, tilt=lean, distance=60)
+        block(a, b, .8, .8, .6, -.1)
+        if at("houses", *place(w / 2 + 3.4, -1.2)) > 1.9 and at("carts", *place(w / 2 + 3.4, -1.2)) > 1.5:
+            a, b = place(w / 2 + 3.4, -1.2)
+            model, bw, bd = (("shed", 4, 2.6), ("kitchen", 3, 2.2))[k % 2]
+            prop(model, a, b, seat(a, b, turn - 90 * (k % 3 == 0), bw, bd, False)[0], yaw=turn - 90 * (k % 3 == 0), distance=110)
+            block(a, b, bw * .92, bd * .9, 1.6, -.1, yaw=turn - 90 * (k % 3 == 0))
+            if model == "kitchen":
+                add("smoke", (a, float(height(a, b)) + 1.75, b), tags=["smoke"], ParticleEmitter3D=dict(rate=5, max_particles=90, box=[1.2, .2, .8], direction=[.1, 1, 0], speed=.45, speed_random=.4, spread=16,
+                    lifetime=8.5, lifetime_random=.3, size_start=.35, size_end=2.6, size_random=.4, drag=.35, wind=[.8, .22, .25], color_start=[206, 206, 202, 46], color_end=[206, 208, 206, 0], fade_in=.12, spin=14, lit=True, softness=.8))
+        if k in (0, 3, 4):
+            a, b = place(-w / 2 - 3.6, -1.4)
+            if at("houses", a, b) > 2.2 and at("rice", a, b) < .1 and at("carts", a, b) > 2.2 and at("feet", a, b) > 1:
+                prop("haystack", a, b, yaw=f(-180, 180), scale=f(.8, 1.05), distance=130)
+                block(a, b, 2.6, 2.6, 2.4, -.1)
+        if k in (1, 5):
+            a, b = place(-1.2, d / 2 + 4.6)
+            if at("carts", a, b) > .8 and at("houses", a, b) > 2:
+                prop("trellis", a, b, yaw=turn, distance=80)
+                for s in (-1, 1):
+                    for t in (-1, 1):
+                        block(*turned(a, b, turn, s * 1.5, t), .12, .12, 1.9, -.1)
+    for x, z in STALLS:
+        a = f(-4, 4)
+        y, _ = seat(x, z, a, 4, 1.4, False)
+        prop("stall", x, z, y, yaw=a, distance=100)
+        block(x, z, 4, 1.26, .95, -.05)
+    for x, z in LAMPS:
+        y, lean = seat(x, z, 0, .9, .7)
+        prop("crate", x, z, y, tilt=lean, distance=70)
+        block(x, z, .89, .7, .79)
+        lamp(x, z)
+    prop("crate", -9, 6, yaw=8, distance=70)
+    block(-9, 6, .89, .7, .79)
+    for x, z, angle in SANDBAGS:
+        prop("bags", x, z, yaw=angle, distance=85)
+        block(x, z, .81 if angle else 2.26, 2.26 if angle else .81, 1.16, -.15, name="sandbags")
+    for x, z in LINES:
+        prop("line", x, z, yaw=13, distance=70)
+    for x, z, a in CARTS:
+        y, lean = seat(x, z, a, 1.7, 1.2)
+        prop("cart", x, z, y, yaw=a, tilt=lean, distance=85)
+        block(x, z, 2, 2.6, 1.23, yaw=a)
+    for x, z in WRECKS:
+        y, lean = seat(x, z, 0, 3.4, 2)
+        prop("wreck", x, z, y, tilt=lean, distance=80)
+        block(x, z, 4, 2.4, 1.36, -.1)
+    prop("book", 0, 1.72, FLOOR + .745, yaw=-6, name="register")
+    block(0, 1.72, .98, .68, .72, FLOOR)
+    prop("medicine", -87, -58, .785)
+    prop("letter", -9, 6, .785, yaw=24, name="letter")
+    prop("jetty", 0, 52, 0, distance=0)
+    block(0, 52.05, 3.8, 8.1, .2, -.19, layer="ground")
+    prop("boat", 0, 57, WATER - .04, name="ferry", distance=0, WaterDisturber={"radius": 3, "strength": .4})
+    prop("lantern", 0, 55, .01, name="signal")
+    for i in range(-13, 14):
+        prop("track", i * 12, -140, .0, distance=130)
+    block(0, -140, 320, 2.7, .33, -.1, layer="ground")
+    prop("truss", 0, -140, .0, distance=0)
+    for s in (-1, 1):
+        block(0, -140 + 2.6 * s, 15, .22, 2.9, -.1)
+        block(0, -140 + 1.75 * s, 15, 1.4, .4, -.2, layer="ground")
+        block(s * 8, -140, 1.6, 6.6, .3, -.25, layer="ground")
+    for i, (x, z, a) in enumerate(BOATS):
+        prop("boat" if i in (0, 2, 5, 7) else "dinghy", x, z, WATER - (.04 if i in (0, 2, 5, 7) else .02), yaw=a, distance=170, tags=["afloat"])
+    for x in (-24, 58, 118):
+        prop("signal", x, -136.8, 0, yaw=0, distance=150)
+        block(x, -136.8, .3, .3, 5, -.1)
+    # Work by the water and in the yards
+    prop("ghat", -76.5, -70.6, -.05, yaw=-46, distance=80)
+    for x, z, a in ((-9.5, 44.5, 12), (-24, 46.2, -8), (19, 45.5, 20), (-58, -92, 70)):
+        prop("nets", x, z, yaw=a, distance=80)
+    for x, z, a in ((-7.6, 8.9, 0), (90, -3.2, 180), (-86, -60.2, 150), (-79.5, -146.8, 90)):
+        prop("tubewell", x, z, yaw=a, distance=70)
+        block(x, z, .6, .8, 1.1, -.1)
+    for x, z, a, lean in ((-6.9, 3.25, 90, 0), (93.6, -154.9, 90, 0), (-94.6, -61.6, 90, 0), (-85.6, -147.8, 4, 0)):
+        prop("bicycle", x, z, 0, yaw=a, distance=60)
+    for x, z, a in ((1.9, 4.35, 90),):
+        prop("drying", x, z, FLOOR, yaw=a, scale=.62, distance=50)
 
 
-def grow(roads):
-    def space(x,z,margin):
-        return z<48 and not any(abs(x-u)<w*.5+margin and abs(z-v)<d*.5+margin
-                                 for u,v,w,d in buildings+roads+[(-69,-83,32,36),(0,-140,16,54)])
-    for x,z in [(-6,28),(6,34),(-9,14),(9,2),(-5,42),(8,46),(-16,42),(16,36)]:
-        prop("palm",x,z,scale=f(.86,1.34),yaw=f(-180,180))
-        block(x,z,.4,.4,4)
-    for i in range(610):
-        x,z = f(-144,144),f(-187,49)
-        if not space(x,z,1.2): continue
-        model = rng.choice(["mango","palm","banana","mango","bamboo"])
-        prop(model,x,z,scale=f(.67,1.4),yaw=f(-180,180),distance=95 if model!="banana" else 60)
-        block(x,z,.51,.51,3)
-    for i in range(1050):
-        x,z = f(-121,121),f(-165,49)
-        if not space(x,z,0): continue
-        crop = "paddy" if x>-20 else "jute"
-        if abs(x)<17 and z>-10 or min(abs(z-10),abs(z+140),abs(x+90),abs(x-94))<6: crop="grass"
-        prop(crop,x,z,scale=[2.18,1,2.18],yaw=f(-18,18),shadow=False,distance=49)
-    for u,v,w,d in roads[:7]:
-        for side in (-1,1):
-            for i in range(int(max(w,d)/3.2)):
-                x,z = (u+side*(w*.5+1.02),v-d*.5+i*3.2) if w<d else (u-w*.5+i*3.2,v+side*(d*.5+1.02))
-                if not space(x,z,-.5): continue
-                prop("grass",x,z,yaw=f(-174,174),scale=f(.88,1.48),shadow=False,distance=34,
-                     tags=["wind"] if i%4==0 else None)
-    for x in range(23,88,4):
-        for z in range(-13,36,4):
-            if space(x,z,.8): prop("paddy",x,z,shadow=False,distance=56,yaw=f(-18,18))
+def tint(low=.86, warm=.06):
+    """Every plant has a slightly different green."""
+    k, w = f(low, 1), f(-warm, warm)
+    return [min(255, 255 * k * (1 + w)), min(255, 255 * k), min(255, 255 * k * (1 - w * 1.4))]
 
 
-def actor(model,key,x,z,yaw=180):
-    h,w = cast[model][-2:]
-    prop(model,x,z,.01,yaw,[w,h,w],key,distance=74,Animator={"animation":"idle","overlay_node":"torso"})
+def greens(low, warm, k):
+    """Three fixed shades for the sets: fresh, dark, and yellowish."""
+    light, w = ((1, -warm * .3), (low, -warm), ((1 + low) / 2, warm))[k % 3]
+    return [min(255, 255 * light * (1 + w)), min(255, 255 * light), min(255, 255 * light * (1 - w * 1.4))]
+
+
+TREES = {  # model: distances of the levels, size of the trunk for physics, scale from and to
+    "mango": ((26, 62), .7, .82, 1.18), "mango_b": ((24, 58), .6, .8, 1.25), "jackfruit": ((24, 60), .5, .8, 1.2), "raintree": ((34, 80), .85, .85, 1.15),
+    "sapling": ((15, 40), .2, .7, 1.35), "coconut": ((26, 66), .4, .8, 1.15), "coconut_b": ((24, 60), .4, .8, 1.2), "date": ((18, 48), .45, .75, 1.2),
+    "betel": ((22, 60), .2, .8, 1.15), "banana": ((15, 42), .5, .75, 1.25), "bamboo": ((22, 60), 1.4, .8, 1.15)}
+
+
+def plant(model, x, z, solid=True, **more):
+    levels, trunk, low, high = TREES[model]
+    scale = more.pop("scale", f(low, high))
+    prop(model, x, z, yaw=f(-180, 180), scale=[scale * f(.94, 1.06), scale, scale * f(.94, 1.06)], levels=levels, distance=220, lift=-.04, tilt=(f(-3.5, 3.5), f(-3.5, 3.5)), tint=tint(), **more)
+    if solid:
+        block(x, z, trunk, trunk, 3, -.4)
+
+
+def grow():
+    """Trees around houses, along the banks and in groves; crops in the fields; grass everywhere that nobody walks."""
+    taken = []
+
+    def free(x, z, r):
+        return all((x - u) ** 2 + (z - v) ** 2 > (r + s) ** 2 for u, v, s in taken)
+
+    def open_ground(x, z, house_, road, water=.12):
+        return at("houses", x, z) > house_ and at("yards", x, z) > min(1.2, house_) and at("road", x, z) > road and at("feet", x, z) > road * .5 and height(x, z) > WATER + water \
+            and at("rice", x, z) < .02 and at("jute", x, z) < .1
+    for x, z in PALMS:
+        plant(rng.choice(["coconut", "coconut_b"]), x, z)
+        taken.append((x, z, 1.4))
+    for x, z, a in CARTS:
+        taken.append((x, z, 2.2))
+    for x, z, *_ in SANDBAGS + STALLS + WRECKS + LAMPS + LINES:
+        taken.append((x, z, 2.4))
+    # Homesteads stand in shade: fruit trees behind the house, bananas and betel palms beside it.
+    for name, x, z, turn, w, d in BUILDINGS:
+        if name in ("mosque", "station"):
+            continue
+        spots = [(-w / 2 - 3.5, -d / 2 - 2.6), (w / 2 + 2.5, -d / 2 - 4.2), (0, -d / 2 - 5), (-w / 2 - 5.5, 2.5), (w / 2 + 6.4, 1.5), (-w / 2 - 2, -d / 2 - 6.5), (w / 2 + 6, -d / 2 - 1)]
+        for k, (dx, dz) in enumerate(spots):
+            a, b = turned(x, z, turn, dx + f(-1, 1), dz + f(-1, 1))
+            model = rng.choice([["mango", "jackfruit", "mango_b"], ["banana"], ["mango", "jackfruit", "bamboo"], ["betel", "date"], ["coconut", "sapling"], ["bamboo", "mango_b"], ["banana", "betel"]][k])
+            if open_ground(a, b, 1.7 if model in ("banana", "betel") else 2.4, 1.6) and free(a, b, 1.1):
+                plant(model, a, b)
+                taken.append((a, b, 1.6 if model in ("banana", "betel", "sapling", "date") else 2.8))
+                if model == "betel":
+                    for _ in range(3):
+                        u, v = a + f(-1.8, 1.8), b + f(-1.8, 1.8)
+                        if open_ground(u, v, 1.2, 1) and free(u, v, -.6):
+                            plant("betel", u, v)
+    # Groves where the ground is covered by leaves, thinner elsewhere, thick beyond the fence of the map.
+    tries = 0
+    count = {"in": 0, "out": 0}
+    while tries < 9000:
+        tries += 1
+        x, z = f(-158, 158), f(-198, 47)
+        outside = abs(x) > 128 or z < -168
+        if count["out" if outside else "in"] >= (150 if outside else 330):
+            continue
+        shade = float(at("crown", x, z))
+        if not outside and rng.random() > .12 + .88 * shade:
+            continue
+        if not open_ground(x, z, 3.2, 2.0):
+            continue
+        wet = height(x, z) < WATER + .25 or at("shore", x, z) < 4
+        model = rng.choice(["date", "coconut", "coconut_b", "bamboo"] if wet else ["mango", "mango_b", "jackfruit", "raintree", "bamboo", "sapling", "sapling", "coconut", "betel", "banana", "date"])
+        if outside and model in ("sapling", "banana", "betel", "date"):
+            model = rng.choice(["mango", "raintree", "bamboo", "jackfruit"])
+        r = {"mango": 2.7, "raintree": 3.8, "jackfruit": 2.1, "mango_b": 2.4, "bamboo": 1.9}.get(model, 1.2)
+        if free(x, z, r):
+            plant(model, x, z)
+            taken.append((x, z, r))
+            count["out" if outside else "in"] += 1
+
+    sets = {}
+
+    def carpet(model, step_, chance, levels, distance, scale=(.85, 1.2), jitter=.45, lift=0., green=(.8, .1), area=(-127, 127, -168, 49), shades=1):
+        n = 0
+        for i in range(round((area[1] - area[0]) / step_)):
+            for j in range(round((area[3] - area[2]) / step_)):
+                x, z = area[0] + (i + .5 + f(-jitter, jitter)) * step_, area[2] + (j + .5 + f(-jitter, jitter)) * step_
+                p = chance(x, z)
+                if p > 0 and rng.random() < p:
+                    s = f(*scale)
+                    # Three greens. A plot of rice has one of them, single tufts any.
+                    shade = (int(land.noise(x, z, 14, 221) * 3.6) % shades) if model == "rice" else rng.randrange(shades)
+                    group = sets.setdefault((model, shade), dict(levels=levels, distance=distance, green=green, places=[]))
+                    group["places"].append((x, float(height(x, z)) + lift, z, f(-180, 180), s, s * f(.8, 1.15)))
+                    n += 1
+        print(model, n)
+
+    def plant_sets():
+        """All tufts of one kind and green are one model with many places, and one entity."""
+        from plants import scatter
+        for old in (ROOT / "models").glob("set_*.glb"):
+            old.unlink()
+        for (model, shade), group in sorted(sets.items()):
+            a = np.array(group["places"])
+            turn = np.radians(a[:, 3]) / 2
+            scatter(f"set_{model}{shade}", model, (a[:, :3], np.stack([0 * turn, np.sin(turn), 0 * turn, np.cos(turn)], 1), a[:, [4, 5, 4]]))
+            prop(f"set_{model}{shade}", 0, 0, 0, levels=group["levels"], distance=group["distance"], fade=group["distance"] * .16, shadow=False, tint=greens(*group["green"], shade))
+    # Everything is read once for a grid of points, which is much faster than asking for each place.
+    names = ("grass", "leaves", "clay", "rice", "jute", "dyke", "road", "feet", "yards", "houses", "shore", "h", "crown", "carts", "river")
+
+    def near_route(x, z):
+        return min(abs(z - 10), abs(x), abs(x + 45), abs(z + 55), abs(x + 90), abs(x - 94), abs(z + 140))
+
+    def info(x, z):
+        return {k: float(at(k, x, z)) for k in names}
+
+    def grass(x, z):
+        k = info(x, z)
+        if k["h"] < WATER + .06 or k["road"] < .15 or k["houses"] < .5 or k["yards"] < .1 or k["rice"] > .2:
+            return 0
+        edge = 1.0 if k["road"] < 2.4 or k["dyke"] > .4 else .0
+        return min(1, k["grass"] * 1.1 + .5 * edge) * (1 - .6 * k["jute"])
+
+    def turf(x, z):
+        k = info(x, z)
+        if k["h"] < WATER + .06 or k["houses"] < .3 or k["rice"] > .3 or near_route(x, z) > 32:
+            return 0
+        return min(1, max(0, k["grass"] - .2) * 2.2)                # where the ground is painted green, thinner at its edge
+
+    def tall(x, z):
+        k = info(x, z)
+        if k["h"] < WATER - .06 or k["road"] < .9 or k["feet"] < .6 or k["houses"] < 1.2 or k["yards"] < 1 or k["rice"] > .1:
+            return 0
+        return .5 if k["shore"] < 2.2 else .16 * k["grass"] + .2 * (k["road"] < 2.2)
+
+    def reeds(x, z):
+        k = info(x, z)
+        return (.75 if -.75 < k["h"] - WATER < .08 and k["shore"] < 1.6 and k["rice"] < .1 and not (abs(x) < 5.5 and z > 44) and not (abs(x) < 9 and abs(z + 140) < 5) else 0) * (.35 + .65 * (land.noise(x, z, 7, 201) > .45))
+
+    def bushes(x, z):
+        k = info(x, z)
+        if k["h"] < WATER + .1 or k["road"] < 1.5 or k["feet"] < 1 or k["houses"] < 1.4 or k["yards"] < 1.4 or k["rice"] > .02 or k["jute"] > .1:
+            return 0
+        return .16 + .55 * k["crown"]
+    carpet("grass", 1.3, grass, (9, 20), 60, (.6, 1.3), green=(.82, .08), shades=3)
+    carpet("turf", .86, turf, (6, 13), 30, (.8, 1.35), green=(.84, .08), shades=3)
+    carpet("tall", 3.1, tall, (11, 26), 60, (.7, 1.25), green=(.74, .14))
+    carpet("reeds", 1.9, reeds, (13, 30), 75, (.75, 1.25), lift=-.12, green=(.8, .12))
+    carpet("bush", 5.2, bushes, (13, 32), 80, (.7, 1.5), green=(.74, .1))
+    carpet("scrub", 6.1, bushes, (13, 32), 75, (.7, 1.35), green=(.74, .1))
+    carpet("taro", 3.4, lambda x, z: 0 if (k := info(x, z))["h"] < WATER - .05 or k["road"] < .7 or k["rice"] > .1 or k["clay"] > .3 or k["houses"] < .35 or k["feet"] < .4
+           else (.4 if k["shore"] < 2.4 or 0.35 < k["houses"] < 1.3 else .16 * k["crown"]), (10, 24), 46, (.8, 1.5), green=(.8, .08))
+    def under(x, z):
+        k = info(x, z)
+        if k["h"] < WATER + .08 or k["road"] < 1 or k["feet"] < .5 or k["houses"] < .5 or k["rice"] > .05 or k["clay"] > .2 or near_route(x, z) > 36:
+            return 0
+        return .1 + .5 * k["crown"] + .3 * (.5 < k["houses"] < 1.5)
+    carpet("fern", 3.7, under, (7, 15), 34, (.8, 1.5), green=(.8, .08))
+    carpet("weed", 3.5, under, (7, 15), 34, (.8, 1.5), green=(.8, .08))
+    carpet("nettle", 4.1, under, (7, 15), 34, (.7, 1.3), green=(.8, .08))
+    carpet("arum", 4.3, under, (7, 15), 34, (.8, 1.5), green=(.8, .08))
+    carpet("rice", 2.0, lambda x, z: 1 if at("rice", x, z) > .55 else 0, (12, 28), 140, (1.0, 1.0), .02, lift=.04, green=(.84, .12), shades=3, area=(-128, 128, -136, 46))
+    carpet("jute", 1.8, lambda x, z: .97 if at("jute", x, z) > .55 else 0, (13, 30), 95, (.85, 1.12), .25, green=(.82, .1), shades=2, area=(-90, -44, -134, 46))
+    # On the water: drifts of hyacinth in the pond, the canal and along the river; lilies in the shallow end.
+    for x0, x1, z0, z1, step_, limit in ((-85, -53, -101, -65, 1.35, .56), (-8, 20, -166, -60, 1.35, .6), (-60, 80, 50, 60, 1.5, .64)):
+        for i in range(round((x1 - x0) / step_)):
+            for j in range(round((z1 - z0) / step_)):
+                x, z = x0 + (i + f(0, 1)) * step_, z0 + (j + f(0, 1)) * step_
+                if height(x, z) < WATER - .1 and land.noise(x, z, 8, 211, 2) > limit and not (abs(x) < 7 and z > 48) and abs(z + 140) > 4:
+                    s = f(.8, 1.25)
+                    sets.setdefault(("hyacinth", 0), dict(levels=(10, 24), distance=75, green=(.9, .05), places=[]))["places"].append((x, WATER, z, f(-180, 180), s, s))
+    lx, lz, lr, ls = LILY
+    for _ in range(90):
+        x, z = lx + f(-lr, lr), lz + f(-ls, ls)
+        if height(x, z) < WATER - .12:
+            s = f(.8, 1.3)
+            sets.setdefault(("lilies", 0), dict(levels=(12, 28), distance=70, green=(.9, .05), places=[]))["places"].append((x, WATER + .004, z, f(-180, 180), s, s))
+    plant_sets()
+
+
+def actor(model, key, x, z, yaw=180):
+    from characters import cast
+    h, w = cast[model][-2:]
+    prop(model, x, z, .01, yaw, [w, h, w], key, distance=74, Animator={"animation": "idle", "overlay_node": "torso"})
 
 
 def scene():
-    materials()
-    add("sky",Environment=dict(sky="texture",sky_texture="images/overcast_soil_puresky",
-        sky_intensity=1.1,ambient_intensity=.8,exposure=-.25,tone_mapping="aces",
-        fog_start=7,fog_density=.018,fog_color=[163,177,177]))
-    sun = add("sun",(0,20,0),DirectionalLight=dict(intensity=2.1,color=[255,223,174]))
-    sun["components"]["Transform"]["rotation"] = [-29,-132,0]
-    add("camera",(0,2,39),Camera3D=dict(fov=54))
-    roads = terrain()
+    surfaces.build()
+    add("sky", Environment=dict(sky="texture", sky_texture="images/overcast_soil_puresky", sky_intensity=1.1, ambient_intensity=.95, exposure=.14, tone_mapping="aces",
+                                fog_start=4, fog_density=.0085, fog_color=[176, 188, 190], fog_height=WATER, fog_fade_height=11, fog_light=1.3, fog_forward=.7, fog_noise=.35, fog_noise_size=14,
+                                reflections=1, contact_shadows=.25, bounce_light=1, contrast=1.08, saturation=1.05, vignette=.18, grain=.08))
+    add("weather", Weather=dict(rain=.5, wetness=.8, puddles=.8, wind_direction=250, wind_speed=3, wind_gusts=.55, gust_size=14))
+    sun = add("sun", (0, 20, 0), DirectionalLight=dict(intensity=2.1, color=[255, 228, 190]))
+    sun["components"]["Transform"]["rotation"] = [-40, -132, 0]
+    flash = add("flash", (0, 20, 0), DirectionalLight=dict(intensity=0, color=[206, 220, 255], cast_shadows=False))
+    flash["components"]["Transform"]["rotation"] = [-52, 40, 0]
+    add("camera", (0, 2, 39), Camera3D=dict(fov=54))
+    ground()
+    tracks()
+    far_bank()
     village()
-    grow(roads)
-    add("player",(0,.05,36),CharacterController3D=dict(height=1.78,radius=.278))
-    actor("rafiq","hero",0,36,0)
-    actor("hasan","ally",-2,14)
-    actor("amina","teacher",.7,10)
-    for i,model in enumerate(["farmer","weaver","medic","porter","weaver","farmer"]):
-        x,z = [(94,10),(-90,-55),(84,-140)][i//2]
-        actor(model,"guest"+str(i+1),x+1.32*(i%2),z-1)
-    for i in range(3): actor("patrol","guard"+str(i+1),i,-178)
-    add("rain",(0,6,36),ParticleEmitter3D=dict(rate=1800,max_particles=3000,box=[19,2,19],
-        direction=[.16,-1,.026],speed=10,spread=3,lifetime=.72,size_start=.025,size_end=.022,
-        color_start=[193,218,229,107],color_end=[177,211,228,38],stretch=.028))
-    add("stage",Script={"script":"scripts/stage"})
+    grow()
+    for x, z, w, d, dense in ((POND[0], POND[1], 34, 38, .05), (0, -138, 22, 60, .045), (LILY[0], LILY[1], 32, 24, .05), (0, 58, 190, 22, .03)):
+        add("mist", (x, WATER + .9, z), FogVolume=dict(size=[w, 2.6, d], density=dense, color=[206, 214, 214], softness=3))
+    add("player", (0, .05, 36), CharacterController3D=dict(height=1.78, radius=.278))
+    actor("rafiq", "hero", 0, 36, 0)
+    actor("hasan", "ally", -2, 14)
+    actor("amina", "teacher", .7, 10)
+    for i, model in enumerate(["farmer", "weaver", "medic", "porter", "weaver", "farmer"]):
+        x, z = [(94, 10), (-90, -55), (84, -140)][i // 2]
+        actor(model, "guest" + str(i + 1), x + 1.32 * (i % 2), z - 1)
+    for i in range(3):
+        actor("patrol", "guard" + str(i + 1), i, -178)
+    add("rain", (0, 6, 36), ParticleEmitter3D=dict(rate=1800, max_particles=3000, box=[19, 2, 19], direction=[.16, -1, .026], speed=10, spread=3, lifetime=.72, size_start=.012, size_end=.011,
+        color_start=[206, 222, 230, 92], color_end=[196, 214, 226, 40], stretch=.045, lit=True))
+    add("stage", Script={"script": "scripts/stage"})
 
 
 def manifest():
-    assets,preload = [],["models/carbine"]
-    fonts = {"NotoSans-Regular":"ui","NotoSans-Bold":"bold","NotoSerif-Bold":"serif",
-             "NotoSansBengali-Regular":"bn","NotoSansBengali-Bold":"heavy"}
-    for kind in ("scene","script","model","material","image","font","sound"):
-        for path in sorted((ROOT/(kind+"s")).glob("*")):
-            if path.suffix==".txt": continue
-            key = path.stem
-            options = {}
-            typ = kind
-            if kind=="font":
+    assets, preload = [], ["models/carbine"]
+    fonts = {"NotoSans-Regular": "ui", "NotoSans-Bold": "bold", "NotoSerif-Bold": "serif", "NotoSansBengali-Regular": "bn", "NotoSansBengali-Bold": "heavy"}
+    for kind in ("scene", "script", "model", "material", "image", "font", "sound"):
+        for path in sorted((ROOT / (kind + "s")).glob("*")):
+            if path.suffix == ".txt":
+                continue
+            key, options, typ = path.stem, {}, kind
+            if kind == "font":
                 key = fonts[key]
-                if key in ("ui","bold"): options["fallbacks"]=["fonts/"+("bn" if key=="ui" else "heavy")]
-            if kind=="image":
-                if key in ("landing","chart"):
+                if key in ("ui", "bold"):
+                    options["fallbacks"] = ["fonts/" + ("bn" if key == "ui" else "heavy")]
+            if kind == "image":
+                if key in ("landing", "chart") or key.startswith("ui_"):
                     typ = "texture"
-                    options["filter"]="linear"
-                elif path.suffix==".hdr": options["usage"]="hdr"
-                elif key.endswith("_normal") or key=="ripple": options["usage"]="normal"
-            if key=="crossing": options["stream"]=True
-            entry = dict(id=kind+"s/"+key,type=typ,path=str(path.relative_to(ROOT)))
-            if options: entry["options"]=options
-            if typ in ("font","texture","sound") and not options.get("stream"): preload.append(entry["id"])
+                    options["filter"] = "linear"
+                elif path.suffix == ".hdr":
+                    options["usage"] = "hdr"
+                elif key.endswith("_normal"):
+                    options["usage"] = "normal"
+                elif key.endswith(("_packed", "_mask", "_data")):
+                    options["usage"] = "data"
+            if key == "crossing":
+                options["stream"] = True
+            entry = dict(id=kind + "s/" + key, type=typ, path=str(path.relative_to(ROOT)))
+            if kind == "model" and (key.startswith("set_") or key.split("_")[0] in ("mango", "jackfruit", "raintree", "sapling", "coconut", "date", "betel", "banana", "bamboo")):
+                options["simplify"] = False                          # plants bring their own levels
+            if options:
+                entry["options"] = options
+            if typ in ("font", "texture", "sound") and not options.get("stream"):
+                preload.append(entry["id"])
             assets.append(entry)
-    (ROOT/"assets.json").write_text(json.dumps(dict(version=1,assets=assets),indent=2)+"\n")
+    (ROOT / "assets.json").write_text(json.dumps(dict(version=1, assets=assets), indent=2) + "\n")
     return preload
 
 
-if __name__=="__main__":
+if __name__ == "__main__":
     scene()
-    path = ROOT/"scenes"/"shalukdia.json"
+    path = ROOT / "scenes" / "shalukdia.json"
     path.touch()
-    header = dict(version=2,dimension="3d",preload=manifest())
-    path.write_text(json.dumps(header)[:-1]+',\n"entities": [\n'+
-                    ",\n".join(json.dumps(obj) for obj in entities)+"\n]}\n")
-    print(len(entities),"entities")
+    header = dict(version=2, dimension="3d", preload=manifest())
+    path.write_text(json.dumps(header)[:-1] + ',\n"entities": [\n' + ",\n".join(json.dumps(obj, separators=(",", ":")) for obj in entities) + "\n]}\n")
+    print(len(entities), "entities")

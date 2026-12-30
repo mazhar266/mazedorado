@@ -42,7 +42,8 @@ float3 ggx_half(float2 random, float alpha) {
     return float3(cos(angle) * sine, sin(angle) * sine, cosine);
 }
 float3 look(float3 direction, float radians) {
-    return min(sky_radiance(sky, sky_picture, sky_sampler, direction, radians), 10000.0);
+    float3 color = sky_radiance(sky, sky_picture, sky_sampler, direction, radians);
+    return min(mean_clouds(sky, color, direction), 10000.0);
 }
 
 [shader("compute")]

@@ -93,6 +93,8 @@ int set_position(Args& a) {
     return a.none();
 }
 
+int level(Args& a) { return a.push(a.host.services.audio.level(voice(a)).value_or(0.0f)); }
+
 int playing(Args& a) { return a.push(a.host.services.audio.playing(voice(a))); }
 
 int play_music(Args& a) {
@@ -291,6 +293,33 @@ int reset_graphics(Args& a) {
     return a.none();
 }
 
+// --- maze.water ---
+
+std::optional<WaterPlace> water_place(Args& a) {
+    if (!a.host.services.water_at) a.fail("works only in 3D projects, and project.json does not say \"dimension\": \"3d\"");
+    return a.host.services.water_at(a.vec3(1, "x", "y", "z"));
+}
+int water_height(Args& a) {
+    const std::optional<WaterPlace> water = water_place(a);
+    if (water) return a.push(water->height);
+    lua_pushnil(a.L);
+    return 1;
+}
+int water_at(Args& a) {
+    const std::optional<WaterPlace> water = water_place(a);
+    if (water) {
+        push_json(a.L, Json{{"height", water->height},
+                            {"normal_x", water->normal.x},
+                            {"normal_y", water->normal.y},
+                            {"normal_z", water->normal.z},
+                            {"flow_x", water->flow.x},
+                            {"flow_z", water->flow.z}});
+    } else {
+        lua_pushnil(a.L);
+    }
+    return 1;
+}
+
 // --- maze.window ---
 
 int fullscreen(Args& a) { return a.push(a.host.services.state.fullscreen); }
@@ -415,6 +444,7 @@ constexpr Binding kAudio[] = {
     {"maze.audio.set_pitch", set_pitch},
     {"maze.audio.set_position", set_position},
     {"maze.audio.playing", playing},
+    {"maze.audio.level", level},
     {"maze.audio.play_music", play_music},
     {"maze.audio.stop_music", stop_music},
     {"maze.audio.set_master_volume", set_master_volume},
@@ -449,6 +479,10 @@ constexpr Binding kGraphics[] = {
     {"maze.graphics.set", set_graphics},
     {"maze.graphics.reset", reset_graphics},
 };
+constexpr Binding kWater[] = {
+    {"maze.water.height", water_height},
+    {"maze.water.at", water_at},
+};
 constexpr Binding kWindow[] = {
     {"maze.window.fullscreen", fullscreen},
     {"maze.window.set_fullscreen", set_fullscreen},
@@ -475,6 +509,7 @@ void add_service_api(sol::state& lua, sol::table& maze) {
     add("time", kTime);
     add_math_api(maze);
     add("graphics", kGraphics);
+    add("water", kWater);
     add("window", kWindow);
     add("debug", kDebug);
 

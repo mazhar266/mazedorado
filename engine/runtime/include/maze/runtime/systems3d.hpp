@@ -15,11 +15,13 @@
 #include "maze/core/math3d.hpp"
 #include "maze/core/result.hpp"
 #include "maze/render2d/renderer.hpp"
+#include "maze/script/script_system.hpp"
 
 namespace maze {
 
 class AnimationSystem3D;
 class AssetManager;
+class AudioSystem;
 class ComponentRegistry;
 class EventBus;
 class JobSystem;
@@ -36,6 +38,7 @@ struct World3DServices {
     EventBus& events;
     const Project& project;
     Json graphics = Json::object();  // settings that win over the project's and those of scripts, see EngineConfig
+    const AudioSystem* audio = nullptr;  // for faces that speak
 };
 
 struct Draw3D {
@@ -56,6 +59,10 @@ public:
     virtual void dispatch_contacts(ScriptSystem& scripts) = 0;
     virtual void step_animations(float dt) = 0;
     virtual void dispatch_animations(ScriptSystem& scripts) = 0;
+    // After on_late_update: puts right what belongs to places in the world, such as feet, when a script has moved it.
+    virtual void finish_step() {}
+    // The component Water: its surface above or below this place, at the time of the last step.
+    virtual std::optional<WaterPlace> water_at(Vec3) const { return std::nullopt; }
 
     virtual std::optional<View3D> camera_view(Vec2 viewport, float alpha) const = 0;
     // Draws into the current target of Graphics3D::renderer_2d, over the whole target. 2D drawing that follows lies on

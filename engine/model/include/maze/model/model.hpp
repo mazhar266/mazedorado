@@ -71,9 +71,39 @@ struct ImageRef {  // at most one of `asset` and `embedded` is set
     const ImageData* get() const { return embedded ? embedded.get() : handle.get(); }  // nullptr until loaded
 };
 
-enum class AlphaMode { Opaque, Mask, Blend };
+// Hashed: like Mask, but the opacity becomes fine noise that temporal anti-aliasing turns into soft edges. For hair.
+enum class AlphaMode { Opaque, Mask, Blend, Hashed };
 
-struct MaterialData {  // manifest type "material"; the meaning of each value is that of glTF
+// How light meets the surface. Everything but Standard is not part of glTF and only comes from a material file.
+enum class MaterialKind {
+    Standard,
+    Skin,  // light goes in and comes out red nearby, two highlights
+    Hair,  // highlights along the strands
+    Eye,  // a clear wet layer, the iris lies below it
+    Cloth,  // a soft shine at the edges
+    Foliage,  // light comes through
+    Ground  // up to four layers
+};
+
+// How the wind moves the vertices.
+enum class WindKind { None, Grass, Tree, Cloth };
+enum class WindData {  // how free a vertex is
+    Height,  // y / wind_height
+    Alpha,  // the alpha of the vertex colour, which is no opacity then
+    Color  // red: sways, green: flutters, blue: a phase of its own; no tint then
+};
+
+struct GroundLayer {
+    ImageRef image, normal_image;
+    ImageRef packed_image;  // red: occlusion, green: roughness, blue: height
+    Vec3 color{1, 1, 1};  // linear
+    float roughness = 1.0f;
+    float normal_scale = 1.0f;
+    Vec2 uv_scale{1, 1};
+};
+inline constexpr std::size_t kMaxGroundLayers = 4;
+
+struct MaterialData {  // manifest type "material"; the meaning of each value up to uv_rotation is that of glTF
     Vec4 base_color{1, 1, 1, 1};  // linear, like emissive
     Vec3 emissive;  // multiplied with emissive_strength already
     float metallic = 0.0f;
@@ -88,11 +118,61 @@ struct MaterialData {  // manifest type "material"; the meaning of each value is
     Vec2 uv_scale{1, 1};
     Vec2 uv_offset;
     float uv_rotation = 0.0f;  // degrees
+
+    // The rest is documented in docs/architecture.md, "Material file". The defaults change nothing.
+    MaterialKind kind = MaterialKind::Standard;
+    Vec3 scatter_color{1, 1, 1};  // linear; colour of the light inside
+    float scatter = 1.0f;  // Skin: how far it goes
+    float translucency = 0.0f;  // light that comes through from behind
+    ImageRef translucency_image;
+    Vec3 sheen_color;  // linear
+    float sheen_roughness = 0.5f;
+    float clear_coat = 0.0f;
+    float clear_coat_roughness = 0.05f;
+    bool strands_along_u = false;  // Hair; false: along v
+    float strand_shift = 0.0f;
+    Vec2 iris_center{0.5f, 0.5f};  // Eye, in UV units, like the radius
+    float iris_radius = 0.12f;
+    float iris_depth = 0.35f;
+    float iris_rim = 0.6f;
+    float pupil = 1.0f;
+    float normal_up = 0.0f;  // Foliage: turns the normals to the sky
+
+    ImageRef detail_image, detail_normal_image;
+    float detail_normal_scale = 1.0f;
+    Vec2 detail_uv_scale{8, 8};  // on top of uv_scale
+
+    std::vector<GroundLayer> layers;  // Ground: 1 to kMaxGroundLayers
+    ImageRef mask_image;  // red, green, blue: layers 2, 3 and 4; alpha: puddles
+    bool layers_from_color = false;  // the vertex colour instead of mask_image
+    float layer_sharpness = 0.7f;
+    float layer_variation = 0.5f;
+
+    ImageRef height_image;  // red
+    float height_scale = 0.0f;  // metres
+    float porosity = -1.0f;  // how much darker it gets when it is wet; negative: from the roughness
+    float puddles = 0.0f;  // part of the puddles of the weather that it can hold
+
+    WindKind wind = WindKind::None;
+    WindData wind_data = WindData::Height;
+    float wind_strength = 1.0f;
+    float wind_height = 1.0f;  // metres; negative for what hangs down from its origin
+
+    // Whether the light on it needs more than the model of glTF. Wetness and wind do not count.
+    bool rich() const;
 };
 Vec2 transform_uv(const MaterialData& material, Vec2 uv);  // what the shader has to do
 
 // The JSON of a material file. The images are not loaded: only the asset type "material" sets ImageRef::handle.
 Result<MaterialData> parse_material(const Json& json);
+
+// All pictures of a material, for loading and drawing them. `key`: where the name stands in the file.
+struct MaterialImage {
+    std::string key;
+    const ImageRef* image;
+    ImageUsage usage;
+};
+std::vector<MaterialImage> material_images(const MaterialData& material);
 
 // --- Meshes --------------------------------------------------------------------------------------------------
 
@@ -146,6 +226,9 @@ struct ModelNode {
     Pose local;  // the options scale and rotation are in the nodes without parent
     int mesh = -1;
     int skin = -1;  // a mesh with a skin is placed by its joints alone, not by this node
+    // EXT_mesh_gpu_instancing: the mesh stands at each of these places relative to the node instead of at the node
+    // itself. Empty: once. For drawing only; a collider uses the mesh once.
+    std::vector<Mat4> instances = {};
 };
 
 struct Skin {
@@ -201,7 +284,7 @@ void node_matrices(const ModelData& model, std::span<const Pose> local, std::vec
 // Position, rotation and scale of an affine matrix. Skew is left out; a mirrored matrix gets a negative scale in x.
 Pose pose_from_matrix(const Mat4& matrix);
 
-// Reads .glb and .gltf, with the options `scale`, `rotation` and `events` of the manifest. Any thread; the asset type "model"
+// Reads .glb and .gltf, with the options `scale`, `rotation`, `simplify` and `events` of the manifest. Any thread; the asset type "model"
 // calls it on a worker. What it leaves out is said in one warning in the log.
 Result<ModelData> parse_model(const AssetSource& source, const ImagePrepare& prepare = {});
 

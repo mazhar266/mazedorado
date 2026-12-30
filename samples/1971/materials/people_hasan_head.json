@@ -1,0 +1,16 @@
+{
+  "version": 1,
+  "kind": "skin",
+  "base_color_image": "images/people_hasan_head",
+  "normal_image": "images/people_hasan_head_normal",
+  "metallic_roughness_image": "images/people_hasan_head_packed",
+  "occlusion_image": "images/people_hasan_head_packed",
+  "roughness": 1,
+  "normal_scale": 0.8,
+  "detail_normal_image": "images/people_pores_normal",
+  "detail_uv_scale": [
+    9.6,
+    17.6
+  ],
+  "detail_normal_scale": 0.45
+}

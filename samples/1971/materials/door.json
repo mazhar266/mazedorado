@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "base_color": [
+    206,
+    214,
+    204
+  ],
+  "roughness": 1.0,
+  "metallic": 0.0,
+  "base_color_image": "images/wood_peeling_paint_weathered",
+  "normal_image": "images/wood_peeling_paint_weathered_normal",
+  "normal_scale": 1.0,
+  "metallic_roughness_image": "images/wood_peeling_paint_weathered_packed",
+  "occlusion_image": "images/wood_peeling_paint_weathered_packed",
+  "uv_scale": [
+    0.90909,
+    0.90909
+  ],
+  "uv_rotation": 90
+}

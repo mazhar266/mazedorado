@@ -28,6 +28,8 @@ namespace maze {
 // A scene is either 2D or 3D.
 enum class Dimension { Two, Three };
 
+inline constexpr std::size_t kMaxListItems = 256;  // of a ComponentBuilder::list_field
+
 enum class FieldType { Bool, Int, Float, String, Vec2, Vec3, Rect, Color, Asset, Enum, StringList, Json };
 
 struct FieldOptions {
@@ -46,6 +48,7 @@ struct FieldInfo {
     FieldType type = FieldType::Json;
     FieldOptions options;
     std::vector<std::string> enum_values;
+    bool only_changed = false;  // left out by ComponentRegistry::save while it has its default, whatever `since` says
     std::function<Json(const void* component)> get;
     // Only for fields that hold asset IDs: the same without JSON, for loops over many entities.
     std::function<std::span<const AssetId>(const void* component)> asset_ids;
@@ -120,6 +123,17 @@ public:
     template <class E>
     ComponentBuilder& enum_field(std::string name, E T::*member,
                                  std::vector<std::pair<std::string, std::type_identity_t<E>>> values,
+                                 FieldOptions options = {});
+    // A list of objects. `describe` names the fields of one of them, in the same way as those of a component:
+    //     .list_field("layers", &Layers::layers, [](ComponentBuilder<Layer>& layer) {
+    //         layer.field("name", &Layer::name).field("weight", &Layer::weight, {.min = 0});
+    //     })
+    // Setting it replaces the whole list; an error in one object changes nothing. The type is Json. Saved are the
+    // first field of each object and those that are not the default, and nothing at all when the list is the default.
+    // The objects cannot have fields with asset IDs, because asset_ids could not find them.
+    template <class E>
+    ComponentBuilder& list_field(std::string name, std::vector<E> T::*member,
+                                 const std::function<void(ComponentBuilder<std::type_identity_t<E>>&)>& describe,
                                  FieldOptions options = {});
     ComponentBuilder& only_in(Dimension dimension) {
         info_->only_in = dimension;

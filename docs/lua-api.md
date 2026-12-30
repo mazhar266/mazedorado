@@ -201,6 +201,7 @@ local on_ground = #maze.physics.overlap_box(x, y + 17, 20, 4, { ignore = self.en
 | `set_volume(voice, volume)` | | |
 | `set_pitch(voice, pitch)` | | while the sound plays, for example for an engine. Limits as in `play` |
 | `playing(voice)` | bool | |
+| `level(voice)` | 0 to 1 | how loud the recording is at this moment: 1 is its loudest one. For lights, meters and mouths. Volume and distance do not count. It comes from the file and the time of the game, so it is the same in every recorded run. 0 when the voice has ended |
 | `play_music(sound, options?)` | | options: `volume` (1), `fade` (0 seconds), `loop` (true). Continues across scenes |
 | `stop_music(fade?)` | | |
 | `set_master_volume(volume)`, `set_sfx_volume(volume)`, `set_music_volume(volume)` | | 0 to 1 |
@@ -457,7 +458,7 @@ For entities with an [`Animator`](components.md#animator). If the entity has a `
 
 | Function | Returns | Notes |
 |---|---|---|
-| `play(animation, options?)` | | does nothing if it already plays, except setting the options. One that reached its end starts again. Options: `loop` (true), `speed` (1), `blend_with` (list, empty), `fade` (seconds to change over; default: `blend_seconds` of the component), `restart` (false). `true` instead of the table is the same as `restart = true` |
+| `play(animation, options?)` | | does nothing if it already plays, except setting the options. One that reached its end starts again. Options: `loop` (true), `hold` (true; false: without `loop`, gives the body back at the end), `speed` (1), `blend_with` (list, empty), `fade` (seconds to change over; default: `blend_seconds` of the component), `restart` (false). `true` instead of the table is the same as `restart = true` |
 | `set_blend(blend)` | | place in `blend_with`: 0 is the animation itself, 1 the first of the list |
 | `play_overlay(animation, options?)` | | plays it on top for a part of the body. Options: `node` (default: `overlay_node` of the component), `loop` (false), `speed`, `fade`, `restart` |
 | `stop_overlay()` | | |
@@ -484,6 +485,54 @@ end
 
 function Soldier:on_animation_end(animation)
     if animation == "attack" then self.entity:stop_overlay() end
+end
+```
+
+### Bodies on top of animations
+
+For entities with an `Animator`. The functions change the components of the same part in [components.md](components.md#bodies-on-top-of-animations), and add them when they are missing. What does not change while the game runs, such as the names of nodes, is best written in the prefab.
+
+| Function | Result | |
+|---|---|---|
+| `set_stance(name, seconds?)` | | another stance of [`Locomotion`](components.md#locomotion), such as crouching |
+| `stance()` | name | |
+| `set_movement(x, z)` | | the legs move for this velocity in the world, in metres per second, whatever the entity does. Without arguments, they follow the entity again |
+| `stop_animation(seconds?)` | | ends what `play` began: `Locomotion` or the rest pose is shown again |
+| `animation_speed(animation)` | speed, direction or `nil` | metres per second and degrees, measured from the feet. `nil` if it does not walk |
+| `play_layer(layer, animation, options?)` | | plays it on a layer of [`AnimationLayers`](components.md#animationlayers). Options: `loop` (true), `weight` (1), `speed` (1), `hold` (false), `restart` (false), `fade` (as before) |
+| `stop_layer(layer, seconds?)` | | |
+| `set_layer_weight(layer, weight)` | | 0 to 1 |
+| `hold(hand, options)` | | the hand goes to a place and stays there. Options: `target` (an entity; default: this one), `node` (of its model), `x`, `y`, `z`, `rotation_x`, `rotation_y`, `rotation_z` (relative to them), `world` (false; true: a place in the world, without `target` and `node`), `turn` (true), `pole_x`, `pole_y`, `pole_z` (where the elbow points), `weight` (1), `seconds` (as before) |
+| `let_go(hand, seconds?)` | | the arm moves as in the animation again |
+| `aim(yaw, pitch, options?)` | | the upper body points there, in degrees from the forward direction of the entity, to the left and up. Call it as often as the direction changes. Options: `weight` (1), `seconds` (as before) |
+| `aim_at(x, y, z, options?)` | | the same for a place in the world, as it is now |
+| `stop_aiming(seconds?)` | | |
+| `watch(target, options?)`, `watch(x, y, z, options?)` | | head and eyes look at an entity and follow it, or at a place. Options: `weight` (1), `seconds` (as before), and for an entity `node`, `x`, `y`, `z` |
+| `stop_watching(seconds?)` | | |
+| `speak(voice)` | | the mouth follows a voice from `maze.audio.play` until its end. Without an argument it stops |
+| `set_expression(shape, weight, seconds?)` | | a shape of [`Face`](components.md#face), 0 to 1, within `seconds` (0.3) |
+| `blink()` | | now |
+
+Those for `Locomotion`, `AnimationLayers` and `Face` need the component, because it says what there is. An animation, node, layer, stance or shape that does not exist is an error.
+
+```lua
+self.rifle:attach(self.entity, "hand_r")
+self.entity:hold("hand_l", { target = self.rifle, z = -0.38, rotation_y = 90 })
+self.entity:play_layer("upper", "rifle_aim")
+
+function Hero:on_late_update()
+    -- The body follows the camera, and the rifle points where it looks.
+    self.entity:aim(self.camera_yaw - self.yaw, self.camera_pitch)
+end
+
+function Hero:shoot()
+    self.entity:play_layer("recoil", "fire", { loop = false, restart = true, fade = 0.04 })
+end
+
+function Villager:greet(other)
+    self.entity:watch(other, { node = "head" })
+    self.entity:set_expression("smile", 0.5)
+    self.entity:speak(maze.audio.play("sounds/hello", { x = self.x, y = 1.6, z = self.z }))
 end
 ```
 
@@ -534,6 +583,30 @@ Nothing here makes tables, so it is fast enough for every step. Rotations are th
 | `maze.math.orbit(x, y, z, yaw, pitch, distance)` | x, y, z | place of a camera with this yaw and pitch that sees the given place from this distance |
 | `maze.math.ground_move(right, forward, yaw)` | x, z | a movement as a camera with this yaw sees it, on the ground. At most 1 long, so that diagonal is not faster |
 
+### Water
+
+For the component [`Water`](components.md#water) in 3D scenes. In a 2D project these functions raise an error.
+
+| Function | Returns | Notes |
+|---|---|---|
+| `maze.water.height(x, y, z)` | number or `nil` | y of the surface with its waves, straight above or below the place, whatever lies between; `nil` where there is no water. If there are several, the highest |
+| `maze.water.at(x, y, z)` | table or `nil` | `height`, `normal_x`, `normal_y`, `normal_z`, and `flow_x`, `flow_z` in metres per second |
+
+The numbers belong to the last step and are the same on every computer. `y` does not matter for the result. A boat that floats and leans with the waves:
+
+```lua
+function Boat:on_late_update()
+    local x, _, z = self.entity:position()
+    local w = maze.water.at(x, 0, z)
+    if not w then return end
+    self.entity:set("Transform", {
+        position = { x, w.height - 0.15, z },
+        rotation = { math.deg(w.normal_z), self.properties.yaw, -math.deg(w.normal_x) } })
+end
+```
+
+A large boat is calmer: take the mean of `height` at its bow, its stern and its sides.
+
 ### Graphics settings
 
 For 3D projects, also in the startup script and in 2D scenes. In a 2D project these functions raise an error.
@@ -541,7 +614,7 @@ For 3D projects, also in the startup script and in 2D scenes. In a 2D project th
 | Function | Returns | Notes |
 |---|---|---|
 | `maze.graphics.get()` | table | `quality` and all keys that `project.json` or a script has set. The others have the value of the quality |
-| `maze.graphics.set(settings)` | | changes the keys in the table and keeps all others, from the next frame on. `quality` is `"low"`, `"medium"` or `"high"`; [all keys](architecture.md#graphics-settings). A wrong key or value is an error, and then nothing changes |
+| `maze.graphics.set(settings)` | | changes the keys in the table and keeps all others, from the next frame on. `quality` is `"low"`, `"medium"`, `"high"` or `"ultra"`; [all keys](architecture.md#graphics-settings). A wrong key or value is an error, and then nothing changes |
 | `maze.graphics.reset()` | | back to the settings of `project.json` |
 
 A key that was set on its own keeps its value when the quality changes: after `set({ bloom = 0 })` there is no bloom in any quality. The settings stay when the scene changes and end with the program, so save them.

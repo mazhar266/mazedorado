@@ -1,0 +1,19 @@
+{
+  "version": 1,
+  "base_color": [
+    232,
+    220,
+    194
+  ],
+  "roughness": 1.0,
+  "metallic": 0.0,
+  "base_color_image": "images/bamboo_wall_02",
+  "normal_image": "images/bamboo_wall_02_normal",
+  "normal_scale": 1.0,
+  "metallic_roughness_image": "images/bamboo_wall_02_packed",
+  "occlusion_image": "images/bamboo_wall_02_packed",
+  "uv_scale": [
+    0.52632,
+    0.52632
+  ]
+}

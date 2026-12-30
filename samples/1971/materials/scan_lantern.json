@@ -1,0 +1,15 @@
+{
+  "version": 1,
+  "base_color": [
+    255,
+    255,
+    255
+  ],
+  "roughness": 1.0,
+  "metallic": 1,
+  "base_color_image": "images/scan_lantern",
+  "normal_image": "images/scan_lantern_normal",
+  "normal_scale": 1.0,
+  "metallic_roughness_image": "images/scan_lantern_packed",
+  "occlusion_image": "images/scan_lantern_packed"
+}

@@ -1,0 +1,19 @@
+{
+  "version": 1,
+  "base_color": [
+    206,
+    192,
+    178
+  ],
+  "roughness": 1.0,
+  "metallic": 0.0,
+  "base_color_image": "images/rocky_gravel",
+  "normal_image": "images/rocky_gravel_normal",
+  "normal_scale": 1.0,
+  "metallic_roughness_image": "images/rocky_gravel_packed",
+  "occlusion_image": "images/rocky_gravel_packed",
+  "uv_scale": [
+    0.66667,
+    0.66667
+  ]
+}

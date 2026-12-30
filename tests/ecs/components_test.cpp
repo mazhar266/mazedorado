@@ -107,6 +107,60 @@ TEST_CASE_FIXTURE(Fixture, "a field that is newer than its component is saved on
     CHECK(components.save(registry, entity, old) == Json{{"first", 1}, {"added", 6}});
 }
 
+TEST_CASE_FIXTURE(Fixture, "a list of objects") {
+    struct Part {
+        std::string name;
+        float weight = 1;
+        std::vector<std::string> tags;
+        AssetId model;
+    };
+    struct Item {
+        std::string name;
+        std::vector<Part> parts;
+    };
+    struct Bag {
+        std::vector<Item> items;
+    };
+    components.add<Bag>("Bag").list_field("items", &Bag::items, [](ComponentBuilder<Item>& item) {
+        item.field("name", &Item::name).list_field("parts", &Item::parts, [](ComponentBuilder<Part>& part) {
+            part.field("name", &Part::name)
+                .field("weight", &Part::weight, {.min = 0})
+                .field("tags", &Part::tags)
+                .field("model", &Part::model, {.asset_type = "model"});  // refused, with an error in the log
+        });
+    });
+    const ComponentInfo& bag = *components.find("Bag");
+    const FieldInfo& field = *bag.find_field("items");
+    CHECK(field.type == FieldType::Json);
+    CHECK_FALSE(field.asset_ids);
+    const Json items = Json::parse(R"([{"name": "a", "parts": [{"name": "x", "weight": 0.5}, {"name": ""}]},
+                                       {"name": "b"}])");
+    REQUIRE(components.apply(registry, entity, bag, {{"items", items}}).ok());
+    CHECK(registry.get<Bag>(entity).items[0].parts[0].weight == 0.5f);
+    CHECK(registry.get<Bag>(entity).items[0].parts[1].weight == 1);
+    CHECK(components.save(registry, entity, bag) == Json{{"items", items}});
+
+    const auto error = [&](const Json& value) {
+        const Result<void> r = components.apply(registry, entity, bag, {{"items", value}});
+        return r ? std::string() : r.error();
+    };
+    CHECK(error(5) == "Bag.items: expected a list of objects, got number 5");
+    CHECK(error(Json::parse("[5]")) == "Bag.items[0]: expected an object, got number 5");
+    CHECK(error(Json::parse(R"([{}, {"nam": 5}])")) ==
+          "Bag.items[1]: unknown field \"nam\" (fields: name, parts)");
+    CHECK(error(Json::parse(R"([{"parts": [{"weight": -1}]}])")) ==
+          "Bag.items[0].parts[0].weight: must be at least 0, got -1");
+    CHECK(error(Json::parse(R"([{"parts": [{"name": "x"}, {"model": "a"}]}])")) ==
+          "Bag.items[0].parts[1]: unknown field \"model\" (fields: name, weight, tags)");
+    CHECK(error(Json::array_t(kMaxListItems + 1, Json::object())) ==
+          "Bag.items: has 257 entries, but at most 256 are allowed");
+    CHECK(registry.get<Bag>(entity).items.size() == 2);  // an error changes nothing
+    CHECK(error(Json::array_t(kMaxListItems, Json::object())).empty());
+    CHECK(error(Json::object()).empty());  // an empty Lua table
+    CHECK(registry.get<Bag>(entity).items.empty());
+    CHECK(components.save(registry, entity, bag).empty());
+}
+
 TEST_CASE_FIXTURE(Fixture, "missing fields have defaults, and later keep their value") {
     REQUIRE(components.apply(registry, entity, info(), Json::object()).ok());
     CHECK(registry.get<Everything>(entity).count == 3);

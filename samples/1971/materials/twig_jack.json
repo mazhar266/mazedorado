@@ -1,0 +1,28 @@
+{
+  "version": 1,
+  "base_color": [
+    255,
+    255,
+    255
+  ],
+  "roughness": 0.42,
+  "metallic": 0.0,
+  "base_color_image": "images/twig_jack",
+  "normal_image": "images/twig_jack_normal",
+  "normal_scale": 1.0,
+  "kind": "foliage",
+  "alpha_mode": "mask",
+  "alpha_cutoff": 0.4,
+  "double_sided": true,
+  "translucency": 0.45,
+  "scatter_color": [
+    196,
+    226,
+    96
+  ],
+  "porosity": 0,
+  "wind": "tree",
+  "wind_data": "alpha",
+  "wind_height": 9,
+  "wind_strength": 1.0
+}

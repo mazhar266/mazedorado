@@ -10,7 +10,27 @@ RenderSettings3D RenderSettings3D::preset(Quality3D quality) {
     RenderSettings3D s;
     switch (quality) {
     case Quality3D::High: break;
+    case Quality3D::Ultra:
+        s.upscaling = Upscaling3D::Temporal;
+        s.shadow_size = 4096;
+        s.shadow_distance = 150.0f;
+        s.local_shadow_size = 8192;
+        s.volumetric_fog = 3;
+        s.volumetric_fog_distance = 150.0f;
+        s.reflections = 3;
+        s.depth_of_field = 3;
+        s.anisotropy = 16;
+        s.lod_pixels = 0.7f;
+        s.min_pixels = 0.5f;
+        break;
     case Quality3D::Medium:
+        s.volumetric_fog = 1;
+        s.volumetric_fog_distance = 80.0f;
+        s.material_detail = 1;
+        s.wind_shadows = false;
+        s.reflections = 1;
+        s.bounce_light = false;
+        s.depth_of_field = 1;
         s.shadow_size = 1536;
         s.shadow_cascades = 3;
         s.shadow_distance = 80.0f;
@@ -31,6 +51,15 @@ RenderSettings3D RenderSettings3D::preset(Quality3D quality) {
         s.local_shadow_size = 1024;
         s.shadow_filter = 0;
         s.ambient_occlusion = false;
+        s.volumetric_fog = 0;
+        s.volumetric_fog_distance = 50.0f;
+        s.material_detail = 0;
+        s.wind_shadows = false;
+        s.reflections = 0;
+        s.contact_shadows = false;
+        s.bounce_light = false;
+        s.depth_of_field = 1;
+        s.motion_blur = false;
         s.bloom = 0.0f;
         s.anisotropy = 2;
         s.lod_pixels = 2.5f;
@@ -70,8 +99,12 @@ Result<void> read(const Json& value, E& target, const std::array<std::pair<const
     return Error{"must be one of " + known};
 }
 
-constexpr std::array<std::pair<const char*, Quality3D>, 3> kQualities{
-    {{"low", Quality3D::Low}, {"medium", Quality3D::Medium}, {"high", Quality3D::High}}};
+constexpr std::array<std::pair<const char*, Quality3D>, 4> kQualities{{{"low", Quality3D::Low},
+                                                                       {"medium", Quality3D::Medium},
+                                                                       {"high", Quality3D::High},
+                                                                       {"ultra", Quality3D::Ultra}}};
+constexpr std::array<std::pair<const char*, Upscaling3D>, 2> kUpscaling{
+    {{"simple", Upscaling3D::Simple}, {"temporal", Upscaling3D::Temporal}}};
 constexpr std::array<std::pair<const char*, AntiAliasing3D>, 3> kAntiAliasing{
     {{"none", AntiAliasing3D::None}, {"fast", AntiAliasing3D::Fast}, {"temporal", AntiAliasing3D::Temporal}}};
 
@@ -88,6 +121,8 @@ Result<void> read_field(const std::string& key, const Json& value, RenderSetting
     if (key == "vsync") return read(value, s.vsync);
     if (key == "render_scale") return read(value, s.render_scale, 0.25, 2);
     if (key == "anti_aliasing") return read(value, s.anti_aliasing, kAntiAliasing);
+    if (key == "upscaling") return read(value, s.upscaling, kUpscaling);
+    if (key == "sharpness") return read(value, s.sharpness, 0, 2);
     if (key == "shadow_size") return read_map_size(value, s.shadow_size, 8192);
     if (key == "shadow_cascades") return read(value, s.shadow_cascades, 1, 4);
     if (key == "shadow_distance") return read(value, s.shadow_distance, 1, 10000);
@@ -96,6 +131,16 @@ Result<void> read_field(const std::string& key, const Json& value, RenderSetting
     if (key == "ambient_occlusion") return read(value, s.ambient_occlusion);
     if (key == "ambient_occlusion_radius") return read(value, s.ambient_occlusion_radius, 0.01, 100);
     if (key == "bloom") return read(value, s.bloom, 0, 1);
+    if (key == "volumetric_fog") return read(value, s.volumetric_fog, 0, 3);
+    if (key == "volumetric_fog_distance") return read(value, s.volumetric_fog_distance, 1, 10000);
+    if (key == "detail_distance") return read(value, s.detail_distance, 0.1, 4);
+    if (key == "material_detail") return read(value, s.material_detail, 0, 2);
+    if (key == "wind_shadows") return read(value, s.wind_shadows);
+    if (key == "reflections") return read(value, s.reflections, 0, 3);
+    if (key == "contact_shadows") return read(value, s.contact_shadows);
+    if (key == "bounce_light") return read(value, s.bounce_light);
+    if (key == "depth_of_field") return read(value, s.depth_of_field, 0, 3);
+    if (key == "motion_blur") return read(value, s.motion_blur);
     if (key == "anisotropy") return read(value, s.anisotropy, 1, 16);
     if (key == "lod_pixels") return read(value, s.lod_pixels, 0, 100);
     if (key == "gpu_culling") return read(value, s.gpu_culling);
