@@ -81,10 +81,10 @@ A replay depends on the exact positions in the game. After a change to a level o
 
 ## Origin of the files
 
-- Pictures, helicopter sound and maps in `tank`: version 1 of this repository. The pictures, sounds and maps of `shooter`, `platformer` and `rpg` were made for these samples and have the licence of this repository.
+- Pictures, helicopter sound and maps in `tank`: version 1 of this repository. The licence of this repository does not cover them, so do not use them in your own game. The pictures, sounds and maps of `shooter`, `platformer` and `rpg` were made for these samples and have the licence of this repository.
 - Pictures and sounds in `beat-them-up`: public domain (CC0) from OpenGameArt.org, listed in [CREDITS.md](beat-them-up/CREDITS.md).
-- `skyhop` has original 3D models, a painted sky, synthesized effects, CC0 birdsong and the Lilita One font. See [CREDITS.md](skyhop/CREDITS.md).
-- `1971` uses procedurally built models, original sound and art, CC0 surfaces and birdsong, and Noto fonts. See [CREDITS.md](1971/CREDITS.md).
+- `skyhop` has the [GPL v3](skyhop/LICENSE), with original 3D models, a painted sky, synthesized effects, CC0 birdsong and the Lilita One font. See [CREDITS.md](skyhop/CREDITS.md).
+- `1971` has the [GPL v3](1971/LICENSE), with procedurally built models, original sound and art, CC0 surfaces and birdsong, and Noto fonts. See [CREDITS.md](1971/CREDITS.md).
 - Everything in `warm-by-nightfall`: public domain (CC0). The models, pictures and some sounds are made by the scripts in its `source` folder; the authors of the music, the other sounds and the fonts are in [CREDITS.md](warm-by-nightfall/CREDITS.md).
 - `kadamati`: built on the author's own Godot project, with models, land and pictures made by the scripts in its `source` folder, and CC0 music and sounds. All of it is listed in [CREDITS.md](kadamati/CREDITS.md).
 - Fonts of the other games: *Press Start 2P*, *Silkscreen* and *VT323*, SIL Open Font License 1.1. The licence is next to each font file.
