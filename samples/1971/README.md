@@ -33,7 +33,7 @@ Bangla is the default. Press **L** in a menu for English. Speech stays in Bangla
 
 **Focus** turns toward a nearby visible patrol and stops guided movement. Hold fire to drive the patrol back, or release focus to move and aim freely. Reloading starts automatically on empty with reserves. Let the families catch up before taking attendance. Water outside the jetty and in the pond triggers swimming. Look for an optional letter west of the school.
 
-Settings include difficulty, camera shake, sensitivity, subtitle size, three audio levels and five graphics presets. Low leaves out volumetric fog, reflections and depth of field and draws plants less far; Medium, the default, has all of them in a simple form and draws the 3D picture at 0.62 of the width and height; High, Ultra and Cinematic raise resolution, shadows and distances. The present version was not yet measured on a graphics card, see [the benchmark](BENCHMARK.md). In Controls, swap adjacent action bindings with left/right. Edit [project.json](project.json) for arbitrary physical key assignments. F3 toggles route and AI diagnostics.
+Settings include difficulty, camera shake, sensitivity, subtitle size, three audio levels and five graphics presets. Low leaves out volumetric fog, reflections and depth of field and draws plants less far; Medium, the default, has all of them in a simple form and draws the 3D picture at 0.62 of the width and height; High, Ultra and Cinematic raise resolution, shadows and distances. On an NVIDIA RTX 3060 Laptop it runs at 140 to 171 pictures per second on Low, Medium and High, see [the benchmark](BENCHMARK.md). In Controls, swap adjacent action bindings with left/right. Edit [project.json](project.json) for arbitrary physical key assignments. F3 toggles route and AI diagnostics.
 
 ## Verification and packaging
 
@@ -48,7 +48,7 @@ For a Linux folder and zip, run `python3 samples/1971/source/package.py` after t
 
 ## Known limits
 
-- The author has played the present version on an NVIDIA RTX 3060, where it looks good. Its frame rate was not measured yet, see [the benchmark](BENCHMARK.md).
+- The speed was measured on one computer only, with an NVIDIA RTX 3060 Laptop and Direct3D 12, and not on Ultra and Cinematic. Graphics cards of AMD, Intel and Apple were not tried with this version.
 - Bare feet look too orange under water.
 - When the player comes out of the water, he stands up for about a third of a second with his legs wide apart.
 - The families follow fixed ways. Only the guided walk of the player goes around obstacles by itself.

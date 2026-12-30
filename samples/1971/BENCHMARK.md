@@ -1,8 +1,26 @@
 # Benchmark
 
-Two things are kept apart here: frame times on a real graphics card, which are **from before** the village, the people and the effects were made anew, and counts of the present version, which do not depend on the computer.
+**On an NVIDIA GeForce RTX 3060 Laptop the game runs at 140 to 171 pictures per second** in 1920 × 1080, on Low, Medium and High. It was not measured on other graphics cards. If it is not smooth on yours, choose a lower quality; Medium is the default.
 
-**Not measured yet: the frame rate of the present version on any graphics card.** It was made on a computer without one. Nothing below says how fast it is now. Until somebody measures it, start with Medium; if it is not smooth, choose Low. One command measures it, see the next part.
+Three things are kept apart here: frame times of the present version, frame times of the first version, from **before** the village, the people and the effects were made anew, and counts that do not depend on the computer.
+
+## Frame times of the present version
+
+Measured by the author on 30 December 2026 with the command of the next part: NVIDIA GeForce RTX 3060 Laptop GPU, driver 32.0.16.2147, Windows on x86-64, Direct3D 12, 1920 × 1080, 900 pictures for each line, the first 60 not counted, without vertical synchronization. Times in milliseconds; 60 pictures per second need 16.67 or less.
+
+| Place | Quality | Pictures per second | Mean | Median | p95 | p99 | Slowest passes on the graphics card |
+|---|---|---:|---:|---:|---:|---:|---|
+| Opening | Low | 171 | 5.8 | 5.8 | 6.7 | 7.4 | scene 0.9, depth 0.2, tone mapping 0.2, smooth edges 0.2, shadows of still things 0.2 |
+| Opening | Medium | 165 | 6.1 | 6.0 | 6.8 | 7.4 | scene 0.8, temporal upscaling 0.3, depth 0.2, tone mapping 0.1, shadows of still things 0.1 |
+| Opening | High | 150 | 6.7 | 6.6 | 7.7 | 8.3 | scene 1.8, motion blur 0.9, temporal upscaling 0.4, near shade 0.4, depth 0.4 |
+| Market road | Low | 160 | 6.3 | 6.2 | 6.9 | 7.6 | scene 1.1, depth 0.3, tone mapping 0.2, smooth edges 0.2, shadows of still things 0.1 |
+| Market road | Medium | 145 | 6.9 | 6.9 | 7.5 | 8.2 | scene 1.0, temporal upscaling 0.3, depth 0.2, tone mapping 0.1, trace reflections 0.1 |
+| Market road | High | 140 | 7.1 | 7.0 | 8.1 | 8.6 | scene 2.3, motion blur 1.0, depth 0.4, temporal upscaling 0.4, near shade 0.4 |
+
+- 99 of 100 pictures are ready in 8.6 ms or less, about half of the time that 60 pictures per second allow.
+- High costs only about one millisecond more than Low, and the slowest passes of the graphics card are short. So on this computer most of the time is probably not spent on the graphics card but on the processor.
+- Ultra and Cinematic were not measured. `--all` adds them.
+- The two places are short parts of the game. The whole mission was not measured.
 
 ## Measure it on your computer
 
@@ -26,7 +44,7 @@ It plays two places without a window, the opening and the market road in the rai
 
 The lines differ only in the name of the file; the quality is the one you chose. In the repository the player is `./build/release/bin/maze_player`. The first run after a change of quality also prepares pictures, so take the second one. It starts a new game: Continue then begins at the first chapter, and chapters that were open stay open.
 
-## Frame times before the change
+## Frame times of the first version
 
 All numbers of this part belong to the first version of the sample. Medium has a smaller 3D scale now (0.62 with temporal upscaling instead of 0.80), High 0.8 instead of 1.
 

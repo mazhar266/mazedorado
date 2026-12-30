@@ -6,7 +6,7 @@ Last updated: 30 December 2026.
 |---|---|---|
 | Mazedorado 1 | 2D engine in C++17, SDL2 and Lua | Done, branch `v1` |
 | Mazedorado 2 | General purpose **2D** engine | Released as [2.0.0](https://github.com/mazhar266/mazedorado/releases/tag/v2.0.0) on 30 December 2026. Branch `v2` |
-| Mazedorado 3 | General purpose **2D and 3D** engine. Extends version 2, does not replace it | All parts of 3.0 are written and tested on software drivers. The author has played it on an NVIDIA RTX 3060; measured speed is next. Branch `main` |
+| Mazedorado 3 | General purpose **2D and 3D** engine. Extends version 2, does not replace it | All parts of 3.0 are written and tested on software drivers. *1971* runs at 140 to 171 pictures per second on an NVIDIA RTX 3060 Laptop. Branch `main` |
 
 "General purpose" here means that one engine can make a shooter, a platformer, an RPG or a puzzle game **without changing C++ code**.
 
@@ -215,22 +215,22 @@ N0 to N2 were checkpoints: the work after them started only when they were met o
 
 ### Status
 
-As of 26 December 2026. CI builds the engine and passes all tests on Linux, Windows and macOS. **Its machines have no graphics card.** Linux draws with Mesa's lavapipe and Windows with WARP: both are software drivers, where the processor does the work. macOS draws on a virtual Mac through MoltenVK. So the pictures are checked, but nothing is known about speed, and little about the drivers of NVIDIA, AMD, Intel and Apple. "Met" in this table means: with this limit.
+As of 30 December 2026. CI builds the engine and passes all tests on Linux, Windows and macOS. **Its machines have no graphics card.** Linux draws with Mesa's lavapipe and Windows with WARP: both are software drivers, where the processor does the work. macOS draws on a virtual Mac through MoltenVK. So CI checks the pictures, but not the speed or the drivers of real graphics cards. Two were tried by hand with the sample *1971*: an NVIDIA RTX 3060 Laptop with Direct3D 12 on Windows, and, with the first version of the game, the AMD Radeon of a Ryzen 7 7730U with Vulkan on Linux; the numbers are in [its benchmark](../samples/1971/BENCHMARK.md). Nothing is known about Intel and Apple. "Met" in this table means: with this limit.
 
 | # | Status | Evidence | Missing |
 |---|---|---|---|
 | N0 | Met | The five games of version 2 with their replays, and `tests/compat`, are unchanged and pass on every change | |
-| N1 | Partly met | `maze_gpu_demo` and `tests/gpu` draw on all three systems, with text and an ImGui window on top; Vulkan without validation messages | A run on real graphics cards, above all with Direct3D 12 |
+| N1 | Partly met | `maze_gpu_demo` and `tests/gpu` draw on all three systems, with text and an ImGui window on top; Vulkan without validation messages. *1971* ran on real cards with Direct3D 12 (NVIDIA) and Vulkan (AMD) | A run on a real Mac |
 | N2 | Met | `tests/scene`, `tests/compat`: a 3D scene saves and loads back the same. Coordinates and formats are in [architecture.md](architecture.md) | |
-| N3 | Partly met | `tests/render3d` draws scenes through the render graph on all three systems | Real graphics cards |
+| N3 | Partly met | `tests/render3d` draws scenes through the render graph on all three systems; *1971* does it on real cards with Windows and Linux | A run on a real Mac |
 | N4 | Met | `tests/model`, `tests/render3d`: glTF models with textures; damaged files give errors | |
 | N5 | Met | Sun, point and spot lights with shadows, HDR, bloom, ambient occlusion and temporal anti-aliasing in `tests/render3d` and in the sample game | |
 | N6 | Met | Fenn walks, jumps, pushes and rides through the level of Warm by Nightfall, controlled by Lua | |
-| N7 | Partly met | Culling, levels of detail, instancing; textures and models load in the background and are uploaded a part per frame | Any measurement on a real card. Parts of a scene are not loaded and unloaded while walking |
+| N7 | Partly met | Culling, levels of detail, instancing; textures and models load in the background and are uploaded a part per frame. *1971* stays under 9 ms in 99 of 100 pictures on an RTX 3060 Laptop, in 1920 x 1080 on High | Parts of a scene are not loaded and unloaded while walking |
 | N8 | Partly met | `gpu_culling` gives the same picture as culling on the processor. A test with 100,000 objects can be started by hand | A measured gain on a real card; until then it is off by default |
 | N9 | Met | `tests/animation3d`: blending, mixes, overlays and events; particles in `tests/render3d`. Particles are calculated on the processor | |
 | N10 | Partly met | `tests/editor3d` makes, saves and plays a 3D level through the editor; the tests of 2D projects pass | A person making a 3D level with the mouse |
-| N11 | Partly met | Warm by Nightfall, without C++ of its own. A replay plays it from the title to the end. Packages for all three systems start it in CI | 60 frames per second in 1920 x 1080 on the RTX 3060; a person who plays it to the end; the 3.0 tag |
+| N11 | Partly met | Warm by Nightfall, without C++ of its own. A replay plays it from the title to the end. Packages for all three systems start it in CI | A measurement of this game on the RTX 3060 (the goal is 60 frames per second in 1920 x 1080; *1971* has more than twice that); a person who plays it to the end; the 3.0 tag |
 
 N12 to N14 are not started; they belong to version 3.x.
 
