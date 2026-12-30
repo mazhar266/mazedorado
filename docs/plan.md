@@ -6,7 +6,7 @@ Last updated: 30 December 2026.
 |---|---|---|
 | Mazedorado 1 | 2D engine in C++17, SDL2 and Lua | Done, branch `v1` |
 | Mazedorado 2 | General purpose **2D** engine | Released as [2.0.0](https://github.com/mazhar266/mazedorado/releases/tag/v2.0.0) on 30 December 2026. Branch `v2` |
-| Mazedorado 3 | General purpose **2D and 3D** engine. Extends version 2, does not replace it | All parts of 3.0 are written and tested on software drivers; the test on real graphics cards is next. Branch `main` |
+| Mazedorado 3 | General purpose **2D and 3D** engine. Extends version 2, does not replace it | All parts of 3.0 are written and tested on software drivers. The author has played it on an NVIDIA RTX 3060; measured speed is next. Branch `main` |
 
 "General purpose" here means that one engine can make a shooter, a platformer, an RPG or a puzzle game **without changing C++ code**.
 
@@ -276,6 +276,7 @@ What the review before the release candidate left for later, in this order:
 | 3D projects | `project.json` says `"dimension": "3d"`; then the 3D renderer draws everything, also 2D scenes and elements. 2D projects keep `SDL_Renderer` | Decided |
 | File versions | A file is version 2 only when it uses something new; version 2 names its dimension | Decided |
 | Vendor SDKs (DLSS, XeSS) | Not included: their terms have to be accepted by the person who publishes a game | Decided |
+| Licence | MIT, so that people can make closed games and sell them. Libraries must allow that too | Decided |
 | Reference PC for speed | NVIDIA RTX 3060: the sample game of 3.0 runs at 60 frames per second in 1920 x 1080 | Decided |
 | 3D rendering | Own renderer on NRI, shaders in Slang, compiled while the engine is built | Decided in N1 |
 | Graphics APIs | Vulkan on Linux, Direct3D 12 on Windows (Vulkan can be chosen), Vulkan through MoltenVK on macOS 13.3 and newer | Decided |

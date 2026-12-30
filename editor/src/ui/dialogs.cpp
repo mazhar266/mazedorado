@@ -400,8 +400,8 @@ void EditorUi::draw_dialogs() {
         ImGui::Spacing();
         ImGui::PushTextWrapPos(width);
         ImGui::Text("Graphics: %s", card.c_str());
-        ImGui::TextUnformatted("Free software under the GNU General Public License, version 3. The licences of the "
-                               "libraries in it are in the folder licenses of the package.");
+        ImGui::TextUnformatted("Free software with the MIT licence: you may also sell the games that you make with it. "
+                               "The licences of the libraries in it are in the folder licenses of the package.");
         ImGui::PopTextWrapPos();
         ImGui::Spacing();
         if (ImGui::Button("Copy")) ImGui::SetClipboardText((engine_version_text() + "\nGraphics: " + card).c_str());

@@ -73,7 +73,7 @@ From these atlases by Lennart Demes (ambientCG, CC0) [leaves.py](source/leaves.p
 
 ## Original sample material
 
-The following groups are supplied with the sample under the repository's [GPL v3](../../LICENSE). Keep applicable notices and provide corresponding source when distributing the covered program. Source files are local unless linked. There is no third-party stock license for the generated work.
+The following groups are supplied with the sample under the [GPL v3](LICENSE), the licence of this game. Keep applicable notices and provide corresponding source when distributing the covered program. Source files are local unless linked. There is no third-party stock license for the generated work.
 
 | Files | Origin and processing |
 |---|---|

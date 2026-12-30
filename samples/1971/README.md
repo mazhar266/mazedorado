@@ -44,18 +44,17 @@ python3 samples/1971/source/check.py
 
 CTest runs the player, editor and three fixed-step replays with isolated saves. The optional offline check uses ffprobe. `python3 samples/1971/source/benchmark.py` measures the frame times on your computer, see [the benchmark](BENCHMARK.md). The normal player stores settings and the latest checkpoint in the Mazedorado preference directory under `mazedorado/liberation-1971/saves`. Selecting a chapter changes Continue and preserves unlocked chapters. New game restarts the mission and clears the optional letter.
 
-For a Linux folder and zip, run `python3 samples/1971/source/package.py` after the release build. Extract the archive and launch `maze_player` beside `game/`. For other platforms, follow the [native packaging guide](../../docs/guide.md#publishing) with the matching player, licenses and platform libraries. Keep corresponding engine source available when distributing a build.
+For a Linux folder and zip, run `python3 samples/1971/source/package.py` after the release build. Extract the archive and launch `maze_player` beside `game/`. For other platforms, follow the [native packaging guide](../../docs/guide.md#publishing) with the matching player, licenses and platform libraries. This game has the [GPL v3](LICENSE), other than the engine: who passes it on, also changed, has to offer its source too.
 
 ## Known limits
 
-- The present version was never seen on a graphics card, only with a driver that draws with the processor. Its frame rate is not known, see [the benchmark](BENCHMARK.md).
+- The author has played the present version on an NVIDIA RTX 3060, where it looks good. Its frame rate was not measured yet, see [the benchmark](BENCHMARK.md).
 - Bare feet look too orange under water.
 - When the player comes out of the water, he stands up for about a third of a second with his legs wide apart.
 - The families follow fixed ways. Only the guided walk of the player goes around obstacles by itself.
 - On Low, Medium and High the shadows of plants do not move in the wind. They are drawn again when the camera has moved one or two metres. Ultra and Cinematic draw them in every picture.
 - On High, Ultra and Cinematic the game loads its pictures twice at the start, first in the size for Medium. That takes longer and needs more memory.
 - The voices are synthetic. Native speakers have not reviewed them yet.
-- On Windows and macOS only automatic tests played this version, on computers without a graphics card.
 
 ## Project notes
 

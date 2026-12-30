@@ -168,4 +168,14 @@ The [wiki](https://github.com/mazhar266/mazedorado/wiki) has the same pages in s
 - Mazhar Ahmed
 - Version 1 started from the course [2D game engine](https://courses.pikuma.com/courses/2dgameengine) by Pikuma
 
-Mazedorado has the GNU General Public License, version 3; the text is in [LICENSE](LICENSE). Licences of the libraries are in the folder `licenses` of every package.
+## Licence
+
+Mazedorado has the [MIT licence](LICENSE). You may use and change it, make games with it, keep the source of your game closed, and sell it. Give the file `LICENSE` and the folder `licenses`, with the licences of the libraries, along with your game.
+
+Not everything in this repository has the MIT licence:
+
+- The sample games [1971](samples/1971) and [Skyhop](samples/skyhop) have the GNU General Public License, version 3; the text is in their folders.
+- The pictures, the helicopter sound and the maps of the sample [tank](samples/tank) come from version 1 and are not covered by the MIT licence. Do not use them in your own game.
+- Fonts, music, sounds and pictures of others keep their licences. They are named in the folder of each game and in [samples/README.md](samples/README.md#origin-of-the-files).
+
+Version 1 and the release 2.0.0 were published under the GNU General Public License, version 3.

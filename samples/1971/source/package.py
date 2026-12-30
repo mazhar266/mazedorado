@@ -29,7 +29,7 @@ def package():
         shutil.copy2(staging/"samples/kadamati/source/kit.py",folder/"game/source/kit.py")
         shutil.copy2(repo/"samples/1971/smoke.json",folder/"game/smoke.json")
         for path in (folder/"game").glob("*.md"):
-            content = path.read_text().replace("(../../LICENSE)", "(../LICENSE)")
+            content = path.read_text()
             content = content.replace("(../kadamati/source/kit.py)", "(source/kit.py)")
             path.write_text(content)
         (folder/"PLAY.txt").write_text(

@@ -211,7 +211,7 @@ Star Catcher/
 1. Take `maze_player` from the package for the system of your players. Each system needs its own: a Windows program does not run on a Mac.
 2. Put your folder beside it and name it `game`. A double click on `maze_player` then starts your game. (It also starts a `project.json` that lies directly beside it.)
 3. On macOS, 3D games also need `libMoltenVK.dylib` from the package beside the program.
-4. Add `LICENSE` and the folder `licenses` of the package, and the licence files of fonts, pictures, models and sounds that you did not make yourself.
+4. Add `LICENSE` and the folder `licenses` of the package, and the licence files of fonts, pictures, models and sounds that you did not make yourself. Nothing else is asked for: you may sell your game and keep its source closed.
 5. Try it in a new, empty folder, best on another computer. `id` in `project.json` names the folder for saved games, so do not change it after the first release.
 
 You may give the program another name, such as `star-catcher.exe`. When a game cannot start, the player shows a box with the reason and the place of the log file. Ask your players for that file.

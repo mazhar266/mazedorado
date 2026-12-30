@@ -1,11 +1,13 @@
 ## The engine
 
-Mazedorado has the [GNU General Public License, version 3](repo:LICENSE). In short, and without replacing the text of the licence:
+Mazedorado has the [MIT licence](repo:LICENSE). In short, and without replacing the text of the licence:
 
-- You may use, study, change and share it.
-- Who gives a program that contains the engine to others must offer them its source code under the same licence. A published game contains `maze_player`, so this concerns the player that you ship with it.
+- You may use it, change it and share it, also for money.
+- You may make closed games with it and sell them. You do not have to show the source of your game or of your changes to the engine.
+- Your game has to come with the file `LICENSE` and the folder `licenses` of the package.
+- There is no warranty.
 
-Read the licence before you publish or sell something.
+Version 1 and the release 2.0.0 were published under the GNU General Public License, version 3, which asks for more.
 
 ## Libraries
 
@@ -22,7 +24,9 @@ They are linked into the programs, and every package has their licence texts in 
 
 ## Sample games
 
-Pictures, models and sounds are original or free to use. Each game lists its sources:
+The scripts have the MIT licence too, with two exceptions: [1971](repo:samples/1971/LICENSE) and [Skyhop](repo:samples/skyhop/LICENSE) have the GNU General Public License, version 3. The pictures, the helicopter sound and the maps of the tank game are not covered by the MIT licence; do not use them in your own game.
+
+Each game lists where its pictures, models, sounds and fonts come from:
 
 | Game | Sources |
 |---|---|
