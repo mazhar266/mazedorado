@@ -30,6 +30,7 @@ end
 function Mission.load(g,chapter,opening)
     g:open(nil)
     g.view,g.told,g.moment,g.back=nil,nil,nil,nil
+    Weather.soft(g)
     Sound.stop(g)
     g.letter=not opening and g.progress.letter or false
     local cp=story.checkpoints[chapter]

@@ -786,9 +786,70 @@ def egrets():
         finish(name, m, cell=.06, floor=False)
 
 
+def luggage():
+    """What a family can carry: a painted tin trunk, a cloth bundle with its corners tied, a rolled mat, an umbrella."""
+    m = Build(161)
+    m.bar((.74, .3, .42), (0, .15, 0), (0, 4, 0), "paint", (62, 96, 92), .002, .05)
+    m.bar((.76, .085, .44), (0, .335, 0), (0, 4, 0), "paint", (70, 108, 102), .002, .05, taper=.97)
+    for x in (-.24, .24):
+        m.bar((.045, .39, .45), (x, .192, -x * .07), (0, 4, 0), "paint", (120, 96, 60), .001, .05)
+    m.bar((.07, .08, .012), (.015, .28, .222), (0, 4, 0), "brass", (255, 240, 200), 0, 0)
+    for x in (-.375, .375):
+        tube(m, "iron", [(x, .22, -.07), (x * 1.09, .19, -.05), (x * 1.09, .19, .05), (x, .22, .07)], np.full(4, .007), 5, (120, 116, 110), (.1, 1))
+    m.merge(pillow(m.rng, .25, .15, .2, np.array([236, 214, 190.]), 0), (-.08, .51, 0), (0, 24, 4))
+    for a in range(4):                                               # the four corners of the cloth, knotted
+        t = a * TAU / 4 + .5
+        tube(m, "sack", [(-.08, .645, 0), (-.08 + .06 * math.cos(t), .7, .06 * math.sin(t)), (-.08 + .15 * math.cos(t), .665 - .02 * (a % 2), .15 * math.sin(t))], [.03, .026, .004], 6, (226, 200, 176), (.2, 1))
+    m.round((.26, .1, .36), (-.62, .1, .4), .085, "mat", (240, 226, 200), sides=12, taper=1, bend=0)
+    for x in (.06, -.42):
+        tube(m, "sack", [(x + .0, .1 + .092 * math.cos(t), .37 + .012 * (x < 0) * 2 + .092 * math.sin(t)) for t in np.linspace(0, TAU, 11)], np.full(11, .006), 4, (190, 170, 130), (.1, 1))
+    tube(m, "cloth_line", [(.44, .02, .16), (.41, .4, .2), (.4, .62, .21)], [.012, .036, .014], 8, (52, 50, 54), (.2, 1))
+    tube(m, "pole", [(.4, .6, .21), (.395, .72, .215), (.41, .78, .2), (.45, .77, .17)], np.full(4, .011), 6, (190, 150, 110), (.1, 1))
+    finish("luggage", m, cell=.06)
+
+
+def poultry():
+    """Hens of the yards and ducks of the pond. The body of a hen turns about its hip, so that scripts/life.lua can let it peck."""
+    m = Build(171)
+    plain, comb, bill = (236, 226, 210), (214, 52, 40), (224, 180, 96)
+    m.merge(ball(1, 2, .03, 3, material="paint", color=plain, smooth_angle=100, scale=(.078, .085, .125)), (0, .045, -.005), (12, 0, 0))
+    for i in range(5):                                               # tail feathers
+        a = (i - 2) * .2
+        tube(m, "paint", [(a * .06, .08, .09), (a * .14, .17, .15), (a * .2, .2 - .02 * abs(i - 2), .2)], [.026, .02, .004], 5, tuple(np.array(plain) * (.62 + .06 * (i % 2))), (.1, 1))
+    for s in (-1, 1):
+        m.merge(ball(1, 1, material="paint", color=tuple(np.array(plain) * .84), smooth_angle=100, scale=(.02, .052, .095)), (s * .068, .05, .012), (8, 0, 0))
+    tube(m, "paint", [(0, .07, -.08), (0, .13, -.125), (0, .185, -.135)], [.056, .036, .025], 8, tuple(np.array(plain) * .94), (.1, 1))
+    m.merge(ball(1, 1, material="paint", color=plain, smooth_angle=100, scale=(.024, .025, .03)), (0, .2, -.142))
+    tube(m, "paint", [(0, .197, -.165), (0, .19, -.198)], [.01, .002], 5, bill, (.1, 1))
+    m.bar((.006, .03, .045), (0, .23, -.145), mat="paint", shade=comb, jitter=.003, vary=0, taper=.6)
+    m.bar((.008, .026, .012), (0, .17, -.166), mat="paint", shade=comb, jitter=.001, vary=0)
+    for s in (-1, 1):
+        m.merge(ball(1, 0, material="ink", color=(30, 24, 20), smooth_angle=90, scale=(.003, .005, .005)), (s * .023, .205, -.15))
+    finish("hen", m, cell=.04, floor=False)
+    m = Build(172)
+    for s in (-1, 1):
+        tube(m, "paint", [(s * .035, .15, .01), (s * .036, .08, .02), (s * .036, .008, 0)], [.018, .008, .007], 5, bill, (.1, 1))
+        for a in (-.5, 0, .5):
+            tube(m, "paint", [(s * .036, .008, 0), (s * .036 + .035 * math.sin(a), .004, -.045 * math.cos(a))], [.006, .002], 4, bill, (.1, 1))
+    finish("hen_legs", m, cell=.04, floor=False)
+    m = Build(173)
+    body, head = (214, 196, 166), (232, 222, 200)
+    m.merge(ball(1, 2, .02, 5, material="paint", color=body, smooth_angle=100, scale=(.09, .07, .165)), (0, .035, 0), (-4, 0, 0))
+    tube(m, "paint", [(0, .06, .13), (0, .09, .19), (0, .115, .215)], [.045, .022, .004], 6, tuple(np.array(body) * .8), (.1, 1))
+    for s in (-1, 1):
+        m.merge(ball(1, 1, material="paint", color=tuple(np.array(body) * .8), smooth_angle=100, scale=(.022, .045, .12)), (s * .076, .055, .025), (-6, 0, 0))
+    tube(m, "paint", [(0, .05, -.12), (0, .12, -.17), (0, .19, -.165)], [.046, .026, .023], 8, head, (.1, 1))
+    m.merge(ball(1, 1, material="paint", color=head, smooth_angle=100, scale=(.027, .027, .036)), (0, .21, -.178))
+    m.bar((.03, .01, .06), (0, .2, -.232), (6, 0, 0), "paint", (222, 160, 60), .001, 0)
+    for s in (-1, 1):
+        m.merge(ball(1, 0, material="ink", color=(26, 22, 20), smooth_angle=90, scale=(.003, .005, .005)), (s * .026, .217, -.186))
+    finish("duck", m, cell=.04, floor=False)
+
+
 def build(only=()):
     jobs = dict(stall=stall, bags=bags, fence=fence, crate=crate, papers=papers, boats=boats, jetty=jetty, nets=nets, track=track, truss=truss, signal=signal,
-                cart=cart, line=washing, wreck=wreck, tubewell=tubewell, haystack=haystack, bicycle=bicycle, trellis=trellis, ghat=ghat, small=small, egrets=egrets)
+                cart=cart, line=washing, wreck=wreck, tubewell=tubewell, haystack=haystack, bicycle=bicycle, trellis=trellis, ghat=ghat, small=small, egrets=egrets,
+                luggage=luggage, poultry=poultry)
     for name, job in jobs.items():
         if not only or name in only:
             job()

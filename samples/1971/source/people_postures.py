@@ -4,7 +4,8 @@
 
 Plays the run on a copy of the game, notes the joints of every visible person three times per second, and lists what a
 body does not do: a knee up while it stands, a bent neck or back, feet below the ground or above the hips, arms that
-stay up after a gesture. The exit code is 1 if there is anything. The frightened old man bends far on purpose.
+stay up after a gesture. The exit code is 1 if there is anything. Who sits has feet and hips at one height, and who is
+frightened bends far: neither is listed.
 """
 import collections
 import json
@@ -79,8 +80,8 @@ def odd(postures):
         if stands and max(p.knee_l, p.knee_r) > .68: found["knee up while standing"].append(p)
         if stands and p.hips < .72: found["low hips while standing"].append(p)
         if min(p.foot_l, p.foot_r) < -.12: found["foot below the ground"].append(p)
-        if p.clip not in LOW and max(p.foot_l, p.foot_r) > p.hips: found["foot above the hips"].append(p)
-        if p.clip not in LOW and p.neck > 52: found["neck bent"].append(p)
+        if p.clip not in LOW and p.hips > .45 and max(p.foot_l, p.foot_r) > p.hips: found["foot above the hips"].append(p)
+        if p.clip not in LOW and p.neck > (80 if p.clip == "crouch" else 52): found["neck bent"].append(p)
         if p.clip not in LOW + ("boat", "crouch") and p.back > 50: found["back bent"].append(p)
         if p.held > 200: found["arms stay up"].append(p)
     return found

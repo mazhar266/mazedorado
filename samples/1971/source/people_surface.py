@@ -80,6 +80,6 @@ def shared(path, brows):
     write(path, "people_teeth", base_color_image="images/people_teeth", roughness=.28)
     write(path, "people_lashes", kind="hair", base_color_image="images/people_lashes", roughness=.6, alpha_mode="hashed", double_sided=True)
     for b in brows: write(path, f"people_brows_{b}", kind="hair", base_color_image=f"images/people_brows_{b}", roughness=.6, alpha_mode="hashed", double_sided=True)
-    write(path, "people_hair", kind="hair", base_color=[27, 22, 19], base_color_image="images/people_hair", **HAIR, scatter_color=[96, 66, 46], alpha_mode="hashed", double_sided=True)
-    write(path, "people_hair_grey", kind="hair", base_color_image="images/people_hair", **HAIR, alpha_mode="hashed", double_sided=True)
+    write(path, "people_hair", kind="hair", base_color=[27, 22, 19], base_color_image="images/people_hair", **HAIR, scatter_color=[96, 66, 46], translucency=.02, alpha_mode="hashed", double_sided=True)
+    write(path, "people_hair_grey", kind="hair", base_color_image="images/people_hair", **HAIR, translucency=.08, alpha_mode="hashed", double_sided=True)
     write(path, "people_arms_wood", **maps("people_arms_wood"), roughness=1, metallic=0)

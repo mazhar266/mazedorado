@@ -186,37 +186,46 @@ TEST_CASE("the highlight of hair is a line across the strands") {
     CHECK(across.gray(kX, kY + 25) > 1.3f * across.gray(kX + 30, kY + 2));
 }
 
-TEST_CASE("dark hair stays dark before the light, unless it is thin") {
+TEST_CASE("dark hair stays dark before the sun, with a bright edge") {
     gpu::Device* d = device();
     if (!d) return;
     Studio s(*d);
     s.world.dark();
-    for (const auto& [id, through] : {std::pair{"thick", 0.0f}, {"edge", 0.2f}, {"thin", 1.0f}}) {
+    s.world.material("skull", [] { return Result<MaterialData>(make_material({0, 0, 0}, 0, 1)); });
+    for (const auto& [id, through] : {std::pair{"thick", 0.0f}, {"thin", 1.0f}}) {
         s.world.material(id, [through = through] {
-            MaterialData m = make_material({30, 20, 15}, 0, 0.5f);
+            MaterialData m = make_material({30, 24, 20}, 0, 1);
             m.kind = MaterialKind::Hair;
             m.double_sided = true;
             m.translucency = through;
             return Result<MaterialData>(m);
         });
     }
-    s.open({"thick", "edge", "thin"});
-    const auto brightest = [&](const char* id) {
-        const Picture p = s.with(id);
-        float most = 0;
-        for (int y = 0; y < 120; ++y)
-            for (int x = 0; x < 160; ++x)
-                most = std::max(most, p.gray(x, y));
-        return most;
-    };
-    const float front = brightest("thick");
-    CHECK(brightest("thin") == doctest::Approx(front).epsilon(0.01));  // from the side of the camera it is the same
-    s.light({12, 180, 0});  // from behind, a little above
-    const float thick = brightest("thick"), edge = brightest("edge"), thin = brightest("thin");
-    MESSAGE("front " << front << ", from behind: " << thick << ", " << edge << ", " << thin);
-    CHECK(thick < 0.2f * front);
-    CHECK(edge > thick);
-    CHECK(thin > 2 * edge);
+    s.open({"skull", "thick", "thin"});
+    s.world.shape(MeshShape::Sphere, {}, {0.96f, 0.96f, 0.96f}, "skull");
+    s.world.registry.get<DirectionalLight>(s.sun).cast_shadows = true;
+    const auto mean = [&](const char* id) { return brightness(s.with(id), 30, 10, 130, 110); };
+    const float front = mean("thick");
+    CHECK(mean("thin") == doctest::Approx(front).epsilon(0.01));  // from the side of the camera it is the same
+    s.light({-30, 0, 0});
+    CHECK(mean("thin") == doctest::Approx(mean("thick")).epsilon(0.01));
+    // Strands on top stand free: the skull does not shade them. Without shadows that is all of the hair, the worst case.
+    s.light({-38, 145, 0});  // the sun is behind the head, above it and a little to the side
+    s.world.registry.get<DirectionalLight>(s.sun).cast_shadows = false;
+    const Picture before_the_sun = s.with("thick");
+    const float free = brightness(before_the_sun, 30, 10, 130, 110), thin = mean("thin");
+    float edge = 0;
+    for (int y = 0; y < kY; ++y)
+        for (int x = 0; x < 160; ++x)
+            edge = std::max(edge, before_the_sun.gray(x, y));
+    s.world.registry.get<DirectionalLight>(s.sun).cast_shadows = true;
+    const float shaded = mean("thick");
+    MESSAGE("mean: front " << front << ", before the sun " << free << ", thin hair " << thin << ", behind the skull "
+                           << shaded << "; edge " << edge);
+    CHECK(free < 0.2f * front);
+    CHECK(shaded < 0.05f * front);
+    CHECK(edge > 5 * free);
+    CHECK(thin > 2 * free);
 }
 
 TEST_CASE("an eye shows its iris below a clear layer") {

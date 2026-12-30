@@ -506,7 +506,10 @@ bool AssetManager::wait_all(const Meanwhile& meanwhile) {
         return true;
     }
     const auto go_on = [&](std::size_t finished) {
-        if (meanwhile(finished, impl_->active.size())) return true;
+        // They are finished in their order, so that many can wait for a slow one.
+        const auto ready = static_cast<std::size_t>(
+            std::ranges::count_if(impl_->active, [](const auto& load) { return load->handle.done(); }));
+        if (meanwhile(finished + ready, impl_->active.size() - ready)) return true;
         *impl_->stopped = true;
         return false;
     };

@@ -75,7 +75,7 @@ def person(name, distance=80):
     ways = stances(kind)
     ways[0]["idle"] = IDLES.get(name, ways[0]["idle"])
     c = dict(
-        MeshRenderer=renderer("people_" + name, draw_distance=distance),
+        MeshRenderer=renderer("people_" + name, draw_distance=distance, lod_models=[f"models/people_{name}_mid", f"models/people_{name}_far"], lod_distances=[8, 22, 0]),
         Animator=dict(animation="", animations_from=library, inertial=True, blend_seconds=.28, overlay_node="torso"),
         Locomotion=dict(stance="stand", feet=["foot_l", "foot_r"], stances=ways, response=.16, blend_seconds=.30, min_rate=.6, max_rate=1.5),
         FootIK=dict(feet=["foot_l", "foot_r"], toes=["toes_l", "toes_r"], pelvis="hips", layers=["ground"], reach=.45),
@@ -102,7 +102,7 @@ def entities(add, key, x, z, yaw):
     if held:
         add(key + "_holds", (0, 0, 0), MeshRenderer=renderer(held[0], draw_distance=40), NodeAttachment=dict(node=held[1]))["parent"] = key
     if key == "hero":  # what he hands over, for a moment; body.lua shows it
-        add("hero_holds", (0, 0, 0), MeshRenderer=renderer("people_register", draw_distance=40, visible=False), NodeAttachment=dict(node="hand_r", position=[0.069, -0.099, -0.156], rotation=[-28.1, -29.3, 114.8]))["parent"] = key
+        add("hero_holds", (0, 0, 0), MeshRenderer=renderer("people_register", draw_distance=40, visible=False), NodeAttachment=dict(node="hand_r", position=[0.044, -0.091, -0.13], rotation=[-28.1, -29.3, 122.8]))["parent"] = key
     if key == "guest5": entities(add, "child", x + .5, z + .3, yaw)
 
 

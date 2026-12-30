@@ -12,6 +12,7 @@ Mazedorado owns the render loop, native input, graphics backend, Jolt physics, t
 | body | How people move and look: turns what the rules say (idle, walk, aim, crouch) into motions, steps, aiming, eyes, expressions and moving lips |
 | controller | Jolt capsule velocity, guided walk around obstacles, stances, stamina, pose blending, soft collision-aware shoulder camera and combat |
 | weather | The sky of each beat: sun, clouds, fog, grading, rain, wetness, lamps, far lightning, drops from the eaves, fireflies |
+| life | What moves without being asked: a flock of egrets, hens in the yards, ducks on the pond, boats at their ropes. It follows from the time alone and takes nothing from `math.random`, so recorded games stay as they are |
 | life | Egrets in the sky and boats that follow the waves. Uses no random numbers of the game, so recorded runs stay the same |
 | sound | Sound layers, spatial falloff and dialogue queue |
 | film, moment | Timed in-engine shots, actors, fades, letterbox and skip; a closer camera while people talk, which any key ends |
@@ -72,6 +73,8 @@ The first version was flat. Its recorded games, its paths for people and its sig
 ## Plants and distance
 
 Trees grow by space colonisation and have three levels of detail; the last is a few cards with pictures of the tree itself. Ground cover is one model for each patch of land with thousands of instances (`EXT_mesh_gpu_instancing`). Shade in rooms and below eaves is baked into the vertex colours.
+
+People have three models with the same skeleton and materials: the full one with 31,000 to 58,000 triangles, from 8 metres one with 7,000 to 8,800, and from 22 metres one with 2,100 to 2,400. The engine makes simpler levels of each by itself. [people_far.py](source/people_far.py) makes the two for the distance from the finished person: it leaves out what a layer of cloth hides, joins edges where that changes the shape least, and makes fewer but wider cards of hair. `people.py` runs it for each person. In films, whose long lenses show faces large from afar, [body.lua](scripts/body.lua) moves the borders to 26 and 48 metres.
 
 ## Performance boundaries
 

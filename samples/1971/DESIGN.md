@@ -32,7 +32,7 @@ The eleven objectives form seven playable sections, each with a restart point. T
 The map, the route, the positions of buildings and people and the rules are those of the first version. What changed is how the village looks.
 
 - **Land.** Paths are worn into the ground, with a ridge of grass between the ruts, footprints and puddles. Dykes divide the flooded fields. Banks of mud go down to the pond, the canal and the river. Grass grows from the edges towards the way, never over it.
-- **Building.** Mud plinths, woven bamboo and jute sticks, thatch with loose ends, patched iron, limewash with stains. Rooms hold what people would leave behind: beds and bottles in the clinic, desks and a board in the school, pots, baskets, stools, mats and a few hurricane lamps. The mosque is part of the village and quiet: no fighting, no pickups, nothing to hide behind inside.
+- **Building.** Mud plinths, woven bamboo and jute sticks, thatch with loose ends, patched iron, limewash with stains. Rooms hold what people would leave behind: beds, bottles, a folding screen and a wash-stand in the clinic, desks, slates and a board in the school, a ticket window and a clock that stopped in the station, pots, baskets, stools, mats and a few hurricane lamps. Tin trunks and tied bundles stand where families wait. Hens and ducks were left behind and go on as always. The mosque is part of the village and quiet: no fighting, no pickups, nothing to hide behind inside.
 - **Life.** Egrets stand in the fields and sometimes cross the sky, boats rock on the water, drops fall from the eaves after rain, smoke comes from the kitchens, and fireflies come out towards the evening.
 
 ### Light tells the story

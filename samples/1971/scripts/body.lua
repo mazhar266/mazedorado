@@ -57,7 +57,7 @@ function B.start(g)
     g.everybody = all
     for i,a in ipairs(g.guards) do a.gun = maze.find("guard"..i.."_rifle") end
     g.book,g.gift = maze.find("teacher_holds"),maze.find("hero_holds")
-    g.giving,g.had = nil,nil
+    g.giving,g.had,g.filmed = nil,nil,nil
     g.child = maze.find("child")
 end
 
@@ -227,7 +227,7 @@ function B.update(g,dt)
     local teacher = g.teacher
     if g.index==4 and g.had==3 and not g.film and near(teacher,g.x,g.z)<9 then
         g.giving = 0
-        once(teacher,"interact",.15)
+        once(teacher,"receive",.15)
     end
     g.had = g.index
     if g.giving then
@@ -236,7 +236,7 @@ function B.update(g,dt)
     end
     g.gift:set("MeshRenderer",{visible=g.giving~=nil and g.giving>.14})
     if teacher.clip=="idle" and not teacher.shown and has_register(g) and not g.giving then show(teacher,"read",{fade=.45}) end
-    g.book:set("MeshRenderer",{visible=teacher.shown=="read" and teacher.body:get("MeshRenderer","visible")})
+    g.book:set("MeshRenderer",{visible=teacher.shown=="read" and not g.giving and teacher.body:get("MeshRenderer","visible")})
     -- The boat carries them: their legs stand still, although the way they make is long. Nobody aims at the farewell.
     local leaving = g.film=="departure"
     if leaving~=(g.leaving or false) then
@@ -244,6 +244,14 @@ function B.update(g,dt)
         for _,a in ipairs(g.everybody) do
             if not a.hero and leaving then a.body:set_movement(0,0) a.vx,a.vz = 0,0 end
         end
+    end
+    -- The long lenses of the films show people large from afar: the simpler models come much later there.
+    local film = g.film~=nil
+    if film~=(g.filmed or false) then
+        g.filmed = film
+        local far = film and {26,48,0} or {8,22,0}
+        for _,a in ipairs(g.everybody) do a.body:set("MeshRenderer",{lod_distances=far}) end
+        if g.child then g.child:set("MeshRenderer",{lod_distances=far}) end
     end
     -- A film moves the hero itself. If it plays no clip, his legs take the speed of his way.
     if g.film then

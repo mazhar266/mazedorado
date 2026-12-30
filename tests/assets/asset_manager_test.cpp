@@ -357,7 +357,7 @@ TEST_CASE_FIXTURE(Fixture, "something else happens while all assets load") {
     CHECK(b->text == "beta");
     REQUIRE_FALSE(calls.empty());
     CHECK(calls.back() == std::pair<std::size_t, std::size_t>{3, 0});
-    CHECK(std::ranges::count(calls, std::pair<std::size_t, std::size_t>{1, 2}) >= 1);  // the third is known now
+    CHECK(std::ranges::all_of(calls, [](const auto& c) { return c.first + c.second == 2 || c.first + c.second == 3; }));
     CHECK(std::ranges::is_sorted(calls, {}, &std::pair<std::size_t, std::size_t>::first));
     CHECK(assets.wait_all({}));
 }

@@ -1,4 +1,12 @@
-# Native frame timing
+# Benchmark
+
+Two things are kept apart here: frame times on a real graphics card, which are **from before** the village, the people and the effects were made anew, and counts of the present version, which do not depend on the computer.
+
+**Not measured yet: the frame rate of the present version on any graphics card.** It was made on a computer without one. Nothing below says how fast it is now. Until somebody measures it, start with Medium; if it is not smooth, choose Low.
+
+## Frame times before the change
+
+All numbers of this part belong to the first version of the sample. Medium has a smaller 3D scale now (0.67 with temporal upscaling instead of 0.80), High 0.8 instead of 1.
 
 Measured on Linux x86-64 with an AMD Ryzen 7 7730U, its integrated AMD Radeon Graphics adapter (RADV RENOIR), Vulkan and the Mazedorado 3.0.0 release player. There was no browser. The output window was 1920 × 1080. The game uses a fixed internal 3D scale for each preset. Menus and text render at output resolution.
 
@@ -12,9 +20,11 @@ Each run played [smoke.json](smoke.json) once with a fresh preference folder, du
 | Ultra | 1.00 | 38.27 | 26.13 | 26.38 | 28.86 | 29.95 | 31.72 |
 | Cinematic | 1.25 | 25.90 | 38.61 | 38.84 | 41.08 | 45.58 | 112.58 |
 
-**Medium is the default.** It stayed under the 16.67 ms target through the 99th percentile in this segment. Full internal 1080p on High fell short of 60 FPS. Lower quality first if frame pacing suffers. Hardware, display, thermal load and scene complexity can change these results. No Windows, macOS or physical controller measurements were made.
+**Medium is the default.** In the first version it stayed under the 16.67 ms target through the 99th percentile in this segment. Full internal 1080p on High fell short of 60 FPS. Lower quality first if frame pacing suffers. Hardware, display, thermal load and scene complexity can change these results. No Windows, macOS or physical controller measurements were made.
 
-To reproduce from the repository root after building Release, run
+## Measure again
+
+From the repository root after building Release, run
 
 ```sh
 python3 samples/1971/source/check.py --benchmark build/1971-check

@@ -32,7 +32,8 @@ public:
     JobHandle submit(std::function<void()> job);
     // Any thread, also inside a job: runs other queued jobs while waiting, so nesting cannot deadlock.
     void wait(const JobHandle& job);
-    // The same, but gives up after about so many seconds, or after the queued job that it is running then. True: done.
+    // Gives up after so many seconds. True: the job is done. Not inside a job: it runs no other jobs meanwhile, because
+    // one of them could take much longer.
     bool wait_for(const JobHandle& job, double seconds);
     // Calls body(begin, end) for ranges of at most `grain` items covering [0, count). Returns when all are done.
     void parallel_for(std::size_t count, std::size_t grain, const std::function<void(std::size_t, std::size_t)>& body);

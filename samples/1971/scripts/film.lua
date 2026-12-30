@@ -9,15 +9,16 @@ local function ease(a,b,t)
     return t*t*(3-2*t)
 end
 
+local function far(x,y,z,u,h,v)
+    return math.sqrt((x-u)^2+(y-h)^2+(z-v)^2)
+end
+
 -- One picture of a film: where the camera stands, what it looks at, the lens, and what is sharp.
 local function look(g,x,y,z,u,h,v,fov,focus,stop)
     g.camera:set_position(x,y,z)
     g.camera:look_at(u,h,v)
     g.camera:set("Camera3D",{fov=fov,focus_distance=focus or 0,f_stop=stop or 2.4})
-end
-
-local function far(x,y,z,u,h,v)
-    return math.sqrt((x-u)^2+(y-h)^2+(z-v)^2)
+    if g.film and focus then Weather.soft(g,x,y,z,x+(u-x)*focus/far(x,y,z,u,h,v),y+(h-y)*focus/far(x,y,z,u,h,v),z+(v-z)*focus/far(x,y,z,u,h,v),1) end
 end
 
 local function ferry(g,x,z,t)
@@ -63,12 +64,6 @@ end
 -- Departure, 18 seconds: the lamp and the register, the boat leaves, and the river takes it. Each of the two lines has
 -- its own pictures.
 local function departure(g,t)
-    -- As on every film set, a soft light beside the camera keeps faces clear before a bright sky.
-    if t<8 then g.fill:set_position(1.6,2.5,56.3)
-    elseif t<12.7 then
-        local x,_,z=g.ferry:position()
-        g.fill:set_position(x+3.6,2.3,z+3.1)
-    else g.fill:set("PointLight",{intensity=0}) end
     if t<8 then
         ferry(g,0,57,t)
         N.pose(g.teacher,"idle")
@@ -126,7 +121,6 @@ function Film.start(g,id)
     if id=="departure" then
         g.signal:set("MeshRenderer",{visible=true})
         g.signal:add("PointLight",{range=9,intensity=16,color={255,158,73},cast_shadows=true})
-        g.fill=maze.create({components={Transform={position={1.6,2.5,56.3}},PointLight={range=7,intensity=7,color={255,232,208}}}})
         Sound.effect(g,"boat",.65)
     end
 end
@@ -141,7 +135,7 @@ function Film.update(g,dt)
         g.ferry:set_rotation(0,0,0)
         if first then g.ferry:set_position(0,N.water-.04,57) end
         g.camera:set("Camera3D",{focus_distance=0})
-        if g.fill then g.fill:destroy() g.fill=nil end
+        Weather.soft(g)
         Weather.settle(g)
         Sound.stop(g)
         if first then

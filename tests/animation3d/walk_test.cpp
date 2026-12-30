@@ -511,7 +511,7 @@ TEST_CASE("nothing that a script does breaks the pose of a body") {
             CAPTURE(every);
             std::vector<std::pair<Vec3, Vec3>> usual;
             const std::vector<Vec3> places = restless(every, 1, feet, &usual);
-            const std::size_t count = usual.size(), hips = static_cast<std::size_t>(joint("pelvis"));
+            const std::size_t count = usual.size();
             float off = 0, highest = -10, knees = 0;
             bool finite = true;
             std::size_t worst = 0;

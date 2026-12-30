@@ -1,6 +1,7 @@
 -- While people talk to each other, the camera comes closer. It is only a view: time goes on, nothing waits for it, and any
 -- key of the player ends it. Who holds a key while the talk begins never sees it.
 local N=require("scripts/navigation")
+local Weather=require("scripts/weather")
 local Moment={}
 local input,M=maze.input,maze.math
 
@@ -23,6 +24,7 @@ local function stop(g)
     local p,q=g.camera:rotation()
     g.back={x=x,y=y,z=z,pitch=p,yaw=q,left=.5}
     g.moment=nil
+    Weather.soft(g)
 end
 
 -- A place beside the listener's shoulder from which the face of the speaker can be seen.
@@ -82,6 +84,7 @@ function Moment.camera(g,dt)
         g.hero:set("MeshRenderer",{visible=true})
         g.camera:set_position(x,y,z)
         g.camera:look_at(m.u,m.h,m.v)
+        Weather.soft(g,x,y,z,m.u,m.h,m.v,1)
         g.camera:set("Camera3D",{fov=34,focus_distance=math.sqrt((x-m.u)^2+(y-m.h)^2+(z-m.v)^2),f_stop=1.6})
         return
     end

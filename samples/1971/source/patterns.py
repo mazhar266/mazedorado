@@ -164,8 +164,95 @@ def limewash():
     save_jpg(Image.fromarray(np.uint8(np.clip(out, 0, 255))), "limewash")
 
 
+def old_lime():
+    """Lime wash that nobody has renewed for years: yellowed, with runs of damp, patches where clay shows, dirt of hands."""
+    a = np.asarray(Image.open(ROOT / "images/worn_mossy_plasterwall.jpg").convert("RGB"), float)
+    h, w = a.shape[:2]
+    roll = np.random.default_rng(31)
+
+    def cloud(cells, power=1.):                                      # soft noise that repeats at the edges
+        q = roll.random((cells, cells))
+        q = np.asarray(Image.fromarray(np.uint8(np.pad(q, 2, mode="wrap") * 255)).resize((w * (cells + 4) // cells, h * (cells + 4) // cells), Image.BICUBIC), float) / 255
+        k, j = 2 * h // cells, 2 * w // cells
+        return q[k:k + h, j:j + w] ** power
+    grey = a @ np.array([.3, .59, .11])
+    fine = (grey / np.median(grey)) ** .55
+    big, mid, small = cloud(3), cloud(8), cloud(26)
+    out = np.array([214, 209, 194.]) * np.clip(fine * .62 + .38, .55, 1.08)[..., None]
+    out *= (1 - .26 * np.clip(big * .6 + mid * .4 - .38, 0, 1)[..., None] * np.array([.6, .9, 1.5]))
+    runs = np.asarray(Image.fromarray(np.uint8(np.repeat(roll.random((1, 90)), 4, 0) * 255)).resize((w, h), Image.BICUBIC), float) / 255
+    out *= (1 - .3 * np.clip(runs - .62, 0, 1) * 2.4 * np.clip(mid * 1.6 - .3, 0, 1))[..., None]
+    bare = np.clip((mid * .55 + small * .45 + (1 - np.clip(fine, .6, 1.2)) * .35 - .69) * 16, 0, 1)[..., None]
+    out = out * (1 - bare) + np.array([158, 132, 104.]) * np.clip(fine, .7, 1.15)[..., None] * bare
+    save_jpg(Image.fromarray(np.uint8(np.clip(out, 0, 255))), "limewash_old")
+
+
+def papers():
+    """Notices written by hand, and drawings of the school's children."""
+    bold, plain = (str(ROOT / f"fonts/NotoSansBengali-{k}.ttf") for k in ("Bold", "Regular"))
+
+    def sheet(size, tint, seed):
+        roll = np.random.default_rng(seed)
+        q = np.asarray(Image.fromarray(np.uint8(roll.random((12, 12)) * 255)).resize(size, Image.BICUBIC), float) / 255
+        x, y = np.meshgrid(np.linspace(-1, 1, size[0]), np.linspace(-1, 1, size[1]))
+        edge = np.clip(np.maximum(np.abs(x), np.abs(y)) - .8, 0, 1) * 1.2
+        c = np.array(tint, float) * (1 - .14 * q - .5 * edge)[..., None] * np.array([1, .97, .9]) ** (q + edge * 3)[..., None]
+        im = Image.fromarray(np.uint8(np.clip(c, 0, 255)))
+        return im, ImageDraw.Draw(im), roll
+    for name, title, lines in (("clinic", "মনে রাখুন", ("পানি ফুটিয়ে পান করুন", "খাওয়ার আগে হাত ধোন", "ঘা ঢেকে রাখুন", "শিশুদের আগে দেখা হবে")),
+                               ("station", "টিকিট ঘর", ("সকাল ও বিকাল", "লাইনে দাঁড়ান", "ট্রেনের খবর নাই"))):
+        im, d, roll = sheet((384, 512), (226, 212, 176), len(title))
+        d.text((192, 74), title, font=ImageFont.truetype(bold, 50), anchor="mm", fill=(124, 40, 30))
+        d.line((60, 116, 324, 112), fill=(124, 40, 30), width=4)
+        for i, line in enumerate(lines):
+            t = Image.new("L", (360, 70), 0)
+            ImageDraw.Draw(t).text((180, 35), line, font=ImageFont.truetype(plain, 29), anchor="mm", fill=235)
+            t = t.rotate(roll.uniform(-1.6, 1.6), Image.BICUBIC)
+            im.paste((40, 44, 78), (12, 150 + i * 80), t)
+        write(im, "notice_" + name)
+    whole = Image.new("RGB", (768, 256))
+    for k in range(3):
+        im, d, roll = sheet((256, 256), (232, 222, 194), 40 + k)
+
+        def crayon(points, colour, width=5):
+            for _ in range(3):
+                d.line([(x + roll.normal(0, 1.6), y + roll.normal(0, 1.6)) for x, y in points], fill=colour, width=width - 2)
+
+        def fill(box, colour):
+            x0, y0, x1, y1 = box
+            crayon([(x0 + (x1 - x0) * (i % 2), y0 + (y1 - y0) * i / 22) for i in range(23)], colour, 5)
+        if k == 0:                                                   # a boat on the river, the sun
+            fill((20, 176, 236, 236), (74, 122, 170))
+            crayon([(50, 150), (80, 178), (180, 178), (212, 148), (50, 150)], (120, 70, 40))
+            crayon([(100, 150), (110, 116), (152, 116), (162, 150)], (150, 100, 50))
+            crayon([(196 + 24 * math.cos(t), 60 + 24 * math.sin(t)) for t in np.linspace(0, 6.3, 16)], (214, 84, 40))
+            fill((180, 46, 212, 74), (226, 130, 50))
+        elif k == 1:                                                 # a house below a tree
+            crayon([(60, 210), (60, 140), (150, 140), (150, 210), (60, 210)], (120, 70, 40))
+            crayon([(44, 142), (104, 88), (166, 142), (44, 142)], (176, 120, 50))
+            crayon([(92, 210), (92, 166), (118, 166), (118, 210)], (70, 60, 110))
+            crayon([(200, 212), (200, 120)], (110, 70, 44), 8)
+            fill((172, 60, 230, 124), (60, 130, 66))
+            crayon([(16, 214), (240, 214)], (70, 140, 70))
+        else:                                                        # a water lily
+            for a in np.linspace(-1.2, 1.2, 7):
+                tip = (128 + 84 * math.sin(a), 150 - 84 * math.cos(a))
+                crayon([(120, 156), ((120 + tip[0]) / 2 - 12 * math.cos(a), (156 + tip[1]) / 2 - 12 * math.sin(a)), tip, ((136 + tip[0]) / 2 + 12 * math.cos(a), (156 + tip[1]) / 2 + 12 * math.sin(a)), (136, 156)], (196, 80, 120))
+            crayon([(128, 158), (124, 236)], (60, 130, 66))
+            fill((40, 206, 104, 226), (60, 130, 66))
+        whole.paste(im, (256 * k, 0))
+    write(whole, "drawings")
+
+
 def pressed(name, height, wet, alpha, colours, metre):
     """A decal of something pressed into mud: colour with alpha, normal map, and its roughness (wet at the bottom)."""
+    def soft(a, reach):                                             # rain has washed the edges round; reach in metres
+        r = max(1, round(reach / metre)) * 3
+        k = np.exp(-.5 * (np.arange(-r, r + 1) / (reach / metre)) ** 2); k /= k.sum()
+        for axis in (0, 1):
+            a = np.apply_along_axis(lambda row: np.convolve(np.pad(row, r, mode="edge"), k, "valid"), axis, a)
+        return a
+    height, wet, alpha = soft(height, .011) * .5, soft(np.clip(wet, 0, 1), .008), soft(np.clip(alpha, 0, 1), .008) * .78
     dy, dx = np.gradient(height)
     n = np.stack([-dx / metre, dy / metre, np.ones_like(dx)], -1)
     n /= np.linalg.norm(n, axis=-1, keepdims=True)
@@ -175,7 +262,7 @@ def pressed(name, height, wet, alpha, colours, metre):
     alpha = np.clip(alpha, 0, 1) * (fade * fade * (3 - 2 * fade))[:, None]
     save_png(Image.fromarray(np.uint8(np.clip(np.dstack([colour, alpha * 255]), 0, 255)), "RGBA"), name)
     save_jpg(Image.fromarray(np.uint8(127.5 + 127 * n)), name + "_normal")
-    rough = np.clip(.86 - .5 * np.clip(wet, 0, 1), 0, 1) * 255
+    rough = np.clip(.88 - .26 * np.clip(wet, 0, 1), 0, 1) * 255
     save_jpg(Image.fromarray(np.uint8(np.dstack([np.full_like(rough, 255), rough, np.zeros_like(rough)]))), name + "_packed")
 
 
@@ -218,7 +305,7 @@ def tracks():
         for i in range(8):
             for foot in (-.09, .09):
                 stamp(lane + foot + roll.normal(0, .02), .3 + i * .56 + (.28 if foot > 0 else 0) + roll.normal(0, .04), roll.normal(0, .14), hoof, .026 * roll.uniform(.5, 1), .13)
-    pressed("track_cart", height, wet, alpha, ((104, 84, 62), (52, 40, 29)), m)
+    pressed("track_cart", height, wet, alpha, ((112, 91, 68), (80, 63, 46)), m)
     # Feet: 0.9 m by 3.6 m
     h, w, m = 1024, 256, 3.6 / 1024
     height, wet, alpha = np.zeros((h, w)), np.zeros((h, w)), np.zeros((h, w))
@@ -237,7 +324,7 @@ def tracks():
         stamp(s * .09 + roll.normal(0, .018), .36 + i * .56 + roll.normal(0, .03), s * .13 + roll.normal(0, .06), foot(s), .016 * roll.uniform(.6, 1), .19)
         if i % 3 != 1:                                              # somebody smaller went the same way
             stamp(s * .06 + .24 + roll.normal(0, .02), .2 + i * .52, s * .12, lambda u, v, s=s: foot(s)(u * 1.35, v * 1.35), .011, .16)
-    pressed("track_feet", height, wet, alpha, ((104, 84, 62), (56, 44, 32)), m)
+    pressed("track_feet", height, wet, alpha, ((112, 91, 68), (82, 65, 48)), m)
 
 
 if __name__ == "__main__":
@@ -251,4 +338,6 @@ if __name__ == "__main__":
     textiles()
     signs()
     limewash()
+    old_lime()
+    papers()
     tracks()

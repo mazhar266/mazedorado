@@ -213,8 +213,21 @@ def book():
         n = normals(p, triangles(f))
         if (n[:, 1].mean() > 0) == flip: f, uf = f[:, ::-1], uf[:, ::-1]
         return garment(p, f, uv * [.32, .23], uf, shade)
+    def edges(wide):
+        """The pale edge of the many pages, all around, from the open page down to the cover."""
+        around = [(i, 0) for i in range(cols)] + [(cols - 1, k) for k in range(1, rows)] + [(i, rows - 1) for i in range(cols - 2, -1, -1)] + [(0, k) for k in range(rows - 2, -1, -1)]
+        i, k = np.array(around).T
+        top = np.stack([x[i] * wide, lift(x, 1.)[i] + .010, z[k]], 1)
+        low = np.stack([x[i] * wide, lift(x, 0.)[i] + .0035, z[k]], 1)
+        p = np.concatenate([top, low])
+        f = grid_faces(2, len(around))
+        uv, uf = grid_uv(2, len(around))
+        n = normals(p, triangles(f))
+        if (n * (p - p.mean(0)))[:, [0, 2]].sum() < 0: f, uf = f[:, ::-1], uf[:, ::-1]
+        return garment(p, f, uv * [.014, 1.1], uf, leaves)
+    leaves = lambda q: (color((196, 178, 142)) * (.86 + .18 * np.sin(q.uv[:, 0] * 9000) + .10 * q.noise(.01, 5))[:, None], np.tile(np.float32([0, 0, 1]), (len(q.uv), 1)), np.full(len(q.uv), .9, np.float32))
     cover = lambda q: (color((86, 32, 30)) * (1 + .16 * q.noise(.02, 3))[:, None], np.tile(np.float32([0, 0, 1]), (len(q.uv), 1)), np.full(len(q.uv), .7, np.float32))
-    return [sheet(1., .150, .010, paper, False), sheet(.0, .156, .0, cover, True), sheet(.0, .156, .003, cover, False)], []
+    return [sheet(1., .150, .010, paper, False), edges(.150), sheet(.0, .156, .0, cover, True), sheet(.0, .156, .003, cover, False)], []
 
 
 def make(path_images, path_models):

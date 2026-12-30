@@ -809,7 +809,12 @@ def elder(p):
     coat.w = coat.w * (1 - s) + wear.carry(coat.p, Surface(whole.p, triangles(whole.faces)), of_shirt) * s
     q = low[0]
     turn_ = np.abs(np.arctan2(q.p[:, 2] - p.skeleton.head["hips"][2], np.abs(q.p[:, 0])))  # 0 at both sides
-    q.keep(~((q.p[:, 1] > p.floor + .64 * k) & (turn_ > .34))[q.faces].all(1))
+    q.keep(~((q.p[:, 1] > p.floor + .58 * k) & (turn_ > .20))[q.faces].all(1))
+    # Where both lie on each other they move as one, the lower one a finger further in.
+    near = skin.soft(q.p[:, 1], p.floor + .42 * k, p.floor + .50 * k)[:, None]
+    q.w = q.w * (1 - near) + wear.carry(q.p, Surface(coat.p, triangles(coat.faces)), coat.w) * near
+    middle = np.array([0., 0., p.skeleton.head["hips"][2]])
+    q.p = q.p + unit(((middle - q.p) * [1, 0, 1])) * .020 * near
     shirt.keep(keep)
     p.garments += [shirt, *low, coat]
 
@@ -833,6 +838,7 @@ outfits = dict(fighter=fighter, comrade=comrade, soldier=soldier, farmer=farmer,
 def main(names):
     """`people.py` makes everything; `people.py rafiq amina` only these people again."""
     import people_arms
+    import people_far
     import people_moves
     if not names or not (IMAGES / "people_hair.png").exists():  # what all share
         hair.paint(IMAGES)
@@ -848,6 +854,7 @@ def main(names):
         p.skin(hidden)
         p.face()
         p.write()
+        people_far.make(MODELS, name)
         print(round(time.time() - t), "seconds", flush=True)
     if not names: people_moves.libraries(MODELS)
 

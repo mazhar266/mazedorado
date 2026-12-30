@@ -67,9 +67,10 @@ float3 reflect_hair(Rich r, float3 normal, float3 to_camera, float3 to_light, fl
     float width = r.strand_alpha;
 
     // Light from behind has passed the hair and the head before it gets here, except at the outline, where it only grazes
-    // them. From the side of the camera nothing changes.
-    float outline = square(square(1.0 - saturate(dot(normal, to_camera))));
-    float passes = lerp(1.0, max(r.behind, outline), saturate(-dot(to_camera, to_light)));
+    // them. Weak and narrow, because whole strips of hair lie flat to the line of sight. From the side of the camera
+    // nothing changes.
+    float outline = 0.2 * pow(1.0 - saturate(dot(normal, to_camera)), 8.0);
+    float passes = lerp(1.0, max(r.behind, outline), saturate(-1.6 * dot(to_camera, to_light)));
 
     float3 light = 0.0;
     light += gaussian(width * 1.4142 * max(cos_half, 0.2), sum + 2.0 * kTilt) * 0.25 * cos_half *

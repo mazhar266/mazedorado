@@ -145,10 +145,10 @@ TEST_CASE("waiting for a limited time") {
         std::this_thread::yield();
     CHECK_FALSE(jobs.wait_for(slow, 0));
     CHECK_FALSE(jobs.wait_for(slow, 0.001));
-    // It helps meanwhile, as wait() does: the only worker is busy.
+    // Unlike wait() it does not run the others, although the only worker is busy.
     const JobHandle other = jobs.submit([] {});
-    CHECK_FALSE(jobs.wait_for(slow, 0.2));
-    CHECK(other.done());
+    CHECK_FALSE(jobs.wait_for(slow, 0.05));
+    CHECK_FALSE(other.done());
     go_on = true;
     CHECK(jobs.wait_for(slow, 60));
     CHECK(jobs.wait_for(slow, 0));

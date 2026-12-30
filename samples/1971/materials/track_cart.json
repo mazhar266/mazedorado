@@ -9,7 +9,7 @@
   "metallic": 0.0,
   "base_color_image": "images/track_cart",
   "normal_image": "images/track_cart_normal",
-  "normal_scale": 1.1,
+  "normal_scale": 0.8,
   "metallic_roughness_image": "images/track_cart_packed",
   "occlusion_image": "images/track_cart_packed",
   "alpha_mode": "blend"

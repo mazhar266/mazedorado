@@ -229,7 +229,7 @@ def bake(m, cell=.11, rays=56, reach=5.5, floor=True, strength=1., bounce=.3, ke
                 k = np.where(inside[..., None], k, 0).astype(int)
                 free &= ~(room[k[..., 0], k[..., 1], k[..., 2]] & inside)
             light[a:a + 12000] = (weight * sky * free).sum(1) / np.maximum((weight * sky).sum(1), 1e-6)
-        light = .33 + .67 * light ** .8                              # walls give light to each other
+        light = .22 + .78 * light ** .85                             # walls give light to each other
         c[:, :3] = np.clip(c[:, :3] * ((1 - strength + strength * light[back.reshape(-1)]) ** (1 / 2.2))[:, None], 0, 255)    # light, not sRGB
         part[3][:] = [c]
     return m

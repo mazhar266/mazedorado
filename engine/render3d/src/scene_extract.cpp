@@ -851,6 +851,38 @@ void make_batches(std::vector<Entry>& entries, const std::vector<Item>& items, D
     }
 }
 
+bool has_holes(const Item& item) { return item.material->mask || (item.flags & kPartly) != 0; }
+
+// For lists that only write depth, where the order does not change the result: what has no holes comes first, because
+// it hides leaves and grass, whose pixels are expensive to test.
+void solid_first(DrawList& list) {
+    std::ranges::stable_partition(list.batches, [](const Batch& b) { return !has_holes(*b.first); });
+}
+// The same, and near things before those that they hide.
+void near_first(DrawList& list) {
+    std::ranges::stable_sort(list.batches, [](const Batch& a, const Batch& b) {
+        const bool ha = has_holes(*a.first), hb = has_holes(*b.first);
+        return ha != hb ? hb : a.distance < b.distance;
+    });
+}
+
+// Does this keep the rain away from something? Leaves do not, and neither do people or what they carry.
+bool keeps_dry(const Item& item) {
+    constexpr float kSmallest = 0.35f;  // metres, half its size from above: some pixels of the map
+    if (item.material->mask || item.material->wind || item.skin != kNoSkin) return false;
+    const Vec3 half = item.bounds.half_size();
+    return std::max(half.x, half.z) >= kSmallest;
+}
+// Changes when the thing has moved so far that the map from above must be drawn again: a boat on small waves does not
+// do that in every picture.
+std::uint64_t rough_place(const Item& item) {
+    std::uint64_t hash = std::uint64_t{item.part->id} << 32 | item.material->id;
+    for (const float corner : {item.bounds.min.x, item.bounds.min.y, item.bounds.min.z, item.bounds.max.x,
+                               item.bounds.max.y, item.bounds.max.z})
+        hash = mix(hash, static_cast<std::uint64_t>(std::llround(corner / 0.25f)));
+    return hash;
+}
+
 }  // namespace
 
 void Extractor::make_lists(Vec3 camera) {
@@ -881,10 +913,7 @@ void Extractor::make_lists(Vec3 camera) {
                     const ShadowMap& map = *maps[n - FirstMap];
                     if (!item.casts || !map.frustum.intersects(item.bounds)) continue;
                     if (map.range > 0.0f && distance_to(item.bounds, map.center) > map.range) continue;
-                    // Leaves do not keep the rain away, and people carry no dry spot around with them.
-                    if (n - FirstMap == cover && (item.material->mask || item.material->wind || item.skin != kNoSkin))
-                        continue;
-                    if (n - FirstMap != cover && item.cover_only) continue;
+                    if (n - FirstMap == cover ? !keeps_dry(item) : item.cover_only) continue;
                     list.push_back({sort_key(item, false), i});
                 } else if (item.in_picture && item.material->blend == (n == Transparent)) {
                     list.push_back({sort_key(item, n != Depth), i});
@@ -900,6 +929,12 @@ void Extractor::make_lists(Vec3 camera) {
                     const float da = items[a.item].distance, db = items[b.item].distance;
                     return da != db ? da > db : a.item < b.item;
                 });
+            } else if (n == Depth) {
+                std::ranges::sort(list, [&](const Entry& a, const Entry& b) {
+                    if (a.key != b.key) return a.key < b.key;
+                    const float da = items[a.item].distance, db = items[b.item].distance;
+                    return da != db ? da < db : a.item < b.item;
+                });
             } else {
                 std::ranges::sort(list, [](const Entry& a, const Entry& b) {
                     return a.key != b.key ? a.key < b.key : a.item < b.item;
@@ -907,6 +942,12 @@ void Extractor::make_lists(Vec3 camera) {
             }
             if (n < FirstMap) continue;
             ShadowMap& map = *maps[n - FirstMap];
+            if (n - FirstMap == cover) {
+                map.contents = mix(field_.size() > 0 ? field_.version() : 0, map.view_projection.m);
+                for (const Entry& entry : list)
+                    map.contents = mix(map.contents, rough_place(items[entry.item]));
+                continue;
+            }
             map.contents = mix(field_.size() > 0 ? field_.version() : 0, map.view_projection.m);
             if (field_.size() > 0 && field_.depends_on_camera()) map.contents = mix(map.contents, camera_place);
             // Shadows far away do not move with the wind: the maps would never stay as they are.
@@ -932,6 +973,7 @@ void Extractor::make_lists(Vec3 camera) {
         list->batches.clear();
     make_batches(entries[Solid], items, scene_.solid, scene_.instances);
     make_batches(entries[Depth], items, scene_.solid_depth, scene_.instances);
+    near_first(scene_.solid_depth);
     make_batches(entries[Transparent], items, scene_.transparent, scene_.instances);
     make_batches(entries[Decals], items, scene_.decals, scene_.instances);
     // A map that would look the same again stays as it is.
@@ -944,6 +986,7 @@ void Extractor::make_lists(Vec3 camera) {
         map.unchanged = std::ranges::find(drawn_maps_, now.back()) != drawn_maps_.end();
         if (map.unchanged) continue;
         make_batches(entries[FirstMap + i], items, map.list, scene_.instances);
+        solid_first(map.list);
         if (i < cover) ++scene_.stats.shadow_maps_drawn;
     }
     drawn_maps_ = std::move(now);

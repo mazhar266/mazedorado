@@ -112,6 +112,8 @@ def tracks():
     """Ruts, hoof prints and bare feet in the mud: decals, not where water stands."""
     def decal(material, x, z, yaw, size, far, order=0):
         k = f(.8, 1.06)
+        if math.hypot(x - .7, z - 10) < size[2] / 2 + 2.6:           # where people stand and talk many feet have trodden it smooth
+            return
         add("track", (x, float(height(x, z)), z), yaw, Decal=dict(material="materials/" + material, size=size, order=order, draw_distance=far, color=[round(255 * min(1, k)), round(250 * min(1, k)), round(242 * min(1, k)), 255]))
     for kind, points, width in ROADS:
         if kind == "rail":
@@ -331,6 +333,19 @@ def rooms():
             prop("egret_" + part, 0, 30, -60, distance=0, shadow=False, name=f"egret_{part}{i}")
     for x, z, a in ((27, -20, 40), (29.5, -23, 110), (33, 30, -60), (48, -12, 10), (62, 24, 150), (-60.5, -73, -120), (-28, -92, 80), (103, -40, 30), (24, -44, 200), (-9.5, 48.6, 70), (57, -78, 0)):
         prop("egret", x, z, yaw=a, distance=60, scale=f(.92, 1.1))
+    # Belongings of the people who wait: before the school, at the landing, in the station, before three houses
+    for x, z, a, y in ((3.9, 3.95, 8, FLOOR), (-2.9, 4.1, -20, FLOOR), (-5.2, 7.4, 60, None), (-1.15, 50.5, 84, .12), (80.2, -152.6, 95, FLOOR), (87.6, -147.3, 172, FLOOR), (81.6, -147.2, 10, FLOOR), (-86.6, -148.4, 30, FLOOR)):
+        prop("luggage", x, z, y, yaw=a, distance=60, scale=f(.92, 1.04), tint=[(255, 255, 255), (255, 214, 190), (214, 226, 255)][round(abs(x)) % 3])
+    n = 0                                                           # hens in the yards, ducks on the pond, moved by scripts/life.lua
+    brown, white, dark = (214, 138, 84), (255, 250, 240), (112, 92, 84)
+    for x, z in ((-13.2, 3.9), (15.2, 12.9), (13.3, 4.6), (-54.8, 4.4), (72.4, 4.8), (-86.4, -146.2), (-97.5, -146.4), (-98.4, -90.8), (81.5, -146), (-32.6, 16.4)):
+        for k in range(2 if z > -140 else 1):
+            n += 1
+            shade = (brown, white, dark, brown)[n % 4]
+            prop("hen", x + k * 1.3, z + k * .7, float(height(x + k * 1.3, z + k * .7)) + .15, yaw=f(-180, 180), distance=42, name=f"hen{n}", tint=shade, tags=["hen"])
+            prop("hen_legs", x + k * 1.3, z + k * .7, distance=42, name=f"hen_legs{n}")
+    for i in range(6):
+        prop("duck", POND[0] + 6 + i % 2 * .7, POND[1] + 5 - i * .8, WATER, distance=60, name=f"duck{i + 1}", tint=((255, 255, 255), (196, 170, 140), (255, 246, 230))[i % 3])
 
 
 def tint(low=.86, warm=.06):

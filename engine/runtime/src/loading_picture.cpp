@@ -9,7 +9,7 @@
 namespace maze {
 namespace {
 
-constexpr double kBetween = 0.04;  // seconds: the main thread also helps with loading
+constexpr double kBetween = 0.04;  // seconds between two pictures: the main thread also uploads
 constexpr Color kBackground{16, 18, 22}, kText{214, 216, 220}, kRest{44, 48, 56}, kDone{196, 200, 208};
 
 }  // namespace

@@ -38,11 +38,13 @@ def build():
         layer("ground051", 2.8, (255, 240, 216), 1., .8), layer("clay_floor_001", 2.4, (246, 230, 206), 1., 1.),
         layer("grass004", 1.3, (138, 150, 104), 1., 1.2), layer("brown_mud_leaves_01", 2.2, (255, 250, 226), 1., 1.)])
     for name in ("track_cart", "track_feet"):                        # decals
-        material(name, name, normal=1.1, alpha_mode="blend")
+        material(name, name, normal=.8, alpha_mode="blend")
     material("far_bank", "grass004", 5, (176, 178, 146))
     # Walls and roofs
     material("plaster", "worn_mossy_plasterwall", 2.6, (246, 232, 200))
     material("limewash", "limewash", 2.6, (250, 250, 246), normal_image="images/worn_mossy_plasterwall_normal", normal_scale=.7)
+    material("old_lime", "limewash_old", 2.4, (244, 246, 238), normal_image="images/worn_mossy_plasterwall_normal", normal_scale=.9)
+    material("cement", "clay_plaster", 2.3, (196, 192, 184), normal=.45, wind="none")
     material("station_wall", "rough_plaster_broken", 2.7, (236, 214, 178))
     material("mud_wall", "clay_plaster", 2.2, (226, 208, 184), normal=1.3)
     material("plinth", "clay_plaster", 1.7, (188, 180, 170), normal=1.4)
@@ -92,6 +94,8 @@ def build():
     material("ledger", "ledger", roughness=.86)
     for name in ("school", "clinic", "market", "station"):
         material(name, "sign_" + name, roughness=.72)
+    for name in ("notice_clinic", "notice_station", "drawings"):
+        material(name, name, roughness=.92)
     # Plants
     leaves("twig_mango", "twig_mango", .5, "tree", 8.5, roughness=.5)
     leaves("twig_jack", "twig_jack", .45, "tree", 9, roughness=.42)

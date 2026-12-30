@@ -82,7 +82,13 @@ struct Fixture : Game {
                       R"(", "window": {"width": 200, "height": 100}, "input": {"actions": {"fire": ["key:space"]},
                       "axes": {"move_x": {"positive": ["key:right"]}}}})");
     }
-    Engine& start(EngineConfig config) {
+    Engine& start(const EngineConfig& config) {
+        Result<std::unique_ptr<Engine>> r = create(config);
+        REQUIRE_MESSAGE(r.ok(), (r.ok() ? "" : r.error()));
+        engine = std::move(r).value();
+        return *engine;
+    }
+    Result<std::unique_ptr<Engine>> create(EngineConfig config) {
         engine.reset();
         loads = 0;
         config.project_dir = dir.path();
@@ -94,7 +100,7 @@ struct Fixture : Game {
             graphics->renderer = std::move(renderer).value();
             return std::unique_ptr<Graphics3D>(std::move(graphics));
         };
-        Result<std::unique_ptr<Engine>> r = Engine::create(config, [this](Engine& e) {
+        return Engine::create(config, [this](Engine& e) {
             e.assets().register_type<Slow>("slow", [this](const AssetSource&) -> Result<AssetFinish<Slow>> {
                 const int number = ++loads;
                 if (while_loading) while_loading(number);
@@ -103,9 +109,6 @@ struct Fixture : Game {
                     []() -> Result<std::shared_ptr<const Slow>> { return std::make_shared<const Slow>(); });
             });
         });
-        REQUIRE_MESSAGE(r.ok(), (r.ok() ? "" : r.error()));
-        engine = std::move(r).value();
-        return *engine;
     }
     // What the window showed before the first frame.
     struct Seen {
@@ -198,4 +201,27 @@ TEST_CASE_FIXTURE(Fixture, "loading: closing the window ends the program without
     // The next one in the same program is not closed by that.
     while_loading = {};
     CHECK(start({.loading_picture = 0.0}).frame());
+}
+
+TEST_CASE_FIXTURE(Fixture, "loading: a mistake in the scene is reported as without the picture") {
+    std::string scene = dir.read("main.json");
+    const auto error = [&](std::string_view from, std::string_view to, bool picture) {
+        std::string text = scene;
+        text.replace(text.find(from), from.size(), to);
+        dir.write("main.json", text);
+        EngineConfig config;
+        if (picture) config.loading_picture = 0.0;
+        const auto r = create(config);
+        return r.ok() ? std::string("none") : r.error();
+    };
+    for (const auto& [from, to] :
+         {std::pair<std::string_view, std::string_view>{"RigidBody", "RigidBodie"},  // before loading
+          {"\"gravity_scale\": 0", "\"gravity_scale\": \"x\""}}) {
+        const std::string without = error(from, to, false), with = error(from, to, true);
+        CHECK(without == with);
+        CHECK(with.find("scenes/main") != std::string::npos);
+    }
+    // An asset that fails is not the end of the game; all others are finished.
+    scene.replace(scene.find("\"slow/3\""), 8, "\"slow/none\"");
+    CHECK(error("RigidBody", "RigidBody", true) == error("RigidBody", "RigidBody", false));
 }

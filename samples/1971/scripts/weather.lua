@@ -13,8 +13,8 @@ local function sky(rain,sun,color,more)
     for k,v in pairs(more) do s[k]=v end
     return s
 end
-local open=sky(.3,3.2,{255,234,204},{exposure=.18,ambient=1.18,fog=.0074,light=.9,warm=.04,rich=1.03,tall=-41,turn=-132,top={118,140,160},edge={204,210,208},cover=.84,thick=.54,cloud={222,223,220}})
-local grey=sky(.62,1.8,{218,224,230},{exposure=.5,ambient=1.42,fog=.0092,warm=-.07,rich=.98,lamps=1.4,cover=.96,thick=.7})
+local open=sky(.3,3.2,{255,234,204},{lamps=.62,exposure=.18,ambient=1.18,fog=.0074,light=.9,warm=.04,rich=1.03,tall=-41,turn=-132,top={118,140,160},edge={204,210,208},cover=.84,thick=.54,cloud={222,223,220}})
+local grey=sky(.62,1.8,{218,224,230},{exposure=.5,ambient=1.42,fog=.0092,warm=-.07,rich=.98,lamps=1.1,cover=.96,thick=.7})
 local dark=sky(1,.95,{204,214,226},{exposure=.68,ambient=1.55,fog=.0112,light=1.2,warm=-.15,rich=.93,lamps=1.9,tall=-52,turn=-120,cover=1,thick=.86,cloud={186,197,207},top={100,116,132},edge={174,185,190}})
 local gold=sky(.08,5,{255,212,160},{exposure=-.26,ambient=1.28,light=.78,forward=.5,warm=.19,rich=1.08,contrast=1.04,gamma=evening,gain={1,.985,.95},lamps=1.9,tall=-15,turn=-112,
     cover=.66,thick=.5,cloud={228,210,192},top={118,140,166},edge={234,210,178},haze={190,190,182}})
@@ -42,7 +42,7 @@ function W.sky(g)
 end
 
 -- Under a roof the eye opens: how much brighter the picture and the light from all sides become there.
-local room={exposure=1.05,ambient=1.3}
+local room={exposure=.62,ambient=1.15}
 
 local function tone(c)
     return {math.floor(c[1]+.5),math.floor(c[2]+.5),math.floor(c[3]+.5)}
@@ -167,6 +167,20 @@ function W.update(g,dt)
         around(g.glows,x,z,34,s.lamps>1.8 and 5 or 0)
     end
     show(g)
+end
+
+-- A soft light from beside the camera, as every film set has: faces stay clear before a bright yard or an evening sky.
+-- c: where the camera is, t: whom it looks at, k: how strong it is there. Without c it goes out.
+function W.soft(g,cx,cy,cz,tx,ty,tz,k)
+    if not cx then
+        if g.soft then g.soft:destroy() g.soft=nil end
+        return
+    end
+    if not g.soft then g.soft=maze.create({components={Transform={},PointLight={range=4,intensity=0,color={255,238,218}}}}) end
+    local x,y,z=tx+(cx-tx)*.62,ty+(cy-ty)*.62+.45,tz+(cz-tz)*.62
+    local far=(x-tx)^2+(y-ty)^2+(z-tz)^2
+    g.soft:set_position(x,y,z)
+    g.soft:set("PointLight",{intensity=k*far,range=2.4*math.sqrt(far)+1.5})
 end
 
 return W

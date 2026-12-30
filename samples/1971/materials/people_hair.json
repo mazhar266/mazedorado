@@ -16,6 +16,7 @@
     66,
     46
   ],
+  "translucency": 0.02,
   "alpha_mode": "hashed",
   "double_sided": true
 }

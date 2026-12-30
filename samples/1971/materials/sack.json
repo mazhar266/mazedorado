@@ -1,9 +1,9 @@
 {
   "version": 1,
   "base_color": [
-    240,
-    228,
-    200
+    212,
+    200,
+    176
   ],
   "roughness": 1.0,
   "metallic": 0.0,

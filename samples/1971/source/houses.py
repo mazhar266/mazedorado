@@ -127,7 +127,7 @@ class Build(Mesh):
                 self.parts[name][1][:] = [smooth_faces(p, face)]
         return self
 
-    def plinth(self, x0, x1, z0, z1, y=FLOOR, slope=.12, mat="plinth", steps=()):
+    def plinth(self, x0, x1, z0, z1, y=FLOOR, slope=.12, mat="plinth", steps=(), floor="floor"):
         """Rammed earth, wider below, with a worn edge."""
         m = Mesh()
         rim = .05
@@ -145,7 +145,7 @@ class Build(Mesh):
                 m.grid(mat, np.stack([a, b]), np.stack([np.stack([along, np.full(n + 1, -h0)], 1), np.stack([along, np.full(n + 1, -h1)], 1)]), (235, 230, 224), flip=True)
         nx, nz = max(2, round((x1 - x0) / .6)), max(2, round((z1 - z0) / .6))
         gx, gz = np.meshgrid(np.linspace(x0 + rim, x1 - rim, nx), np.linspace(z0 + rim, z1 - rim, nz))
-        m.grid("floor", np.stack([gx, np.full(gx.shape, y), gz], -1), np.stack([gx, gz], -1), (245, 240, 234), flip=True)
+        m.grid(floor, np.stack([gx, np.full(gx.shape, y), gz], -1), np.stack([gx, gz], -1), (245, 240, 234), flip=True)
         self.merge(m)
         for x, z, w, d, h in steps:
             self.merge(ball(1, 0), scale=0) if False else None
@@ -360,10 +360,31 @@ def door(m, x, z, y0, w, h, side=1, open_=(96, 104), mat="door", tint=(255, 255,
             m.bar((half - .04, .09, .028), (x + s * (w / 2 - .02) - s * o * math.cos(a) + s * .03 * math.sin(a), y0 + h * v, z - side * (o * math.sin(a) + .09) + side * .0), (0, s * turn * side, 0), mat, np.asarray(tint) * .84)
 
 
-def finish(name, m, rough=(("mud_wall", .022), ("plinth", .03), ("plaster", .006), ("limewash", .007), ("station_wall", .006)), cell=.11, **more):
+def paper(m, mat, at, w, h, turn=0, part=(0, 1)):
+    """A sheet pinned to a wall that looks along +z. `part`: which piece of the picture, from the left."""
+    x, y, z = at
+    c, s = math.cos(math.radians(turn)), math.sin(math.radians(turn))
+    p = np.array([(x + (a * c - b * s), y + (a * s + b * c), z + e) for a, b, e in ((-w / 2, -h / 2, .012), (w / 2, -h / 2, .02), (w / 2, h / 2, .004), (-w / 2, h / 2, .004))])
+    u, v = part
+    m.add(mat, p[[0, 1, 2, 0, 2, 3]], None, [(u, 1), (v, 1), (v, 0), (u, 1), (v, 0), (u, 0)], (255, 255, 255))
+
+
+def damp(m, mats=("old_lime", "station_wall", "plaster"), low=FLOOR, high=.55):
+    """Walls of clay and plaster draw water from the ground: darker and browner at the foot, with an uneven edge."""
+    for mat in mats:
+        if mat in m.parts:
+            p, _, _, c = (np.concatenate(v) for v in m.parts[mat])
+            edge = high * (.62 + .38 * np.sin(p[:, 0] * 2.3 + p[:, 2] * 1.7) * np.sin(p[:, 0] * .9 - p[:, 2] * 3.1 + 1))
+            k = np.clip(1 - (p[:, 1] - low) / edge, 0, 1)[:, None] ** .7
+            c[:, :3] = np.clip(c[:, :3] * (1 - k * np.array([.34, .4, .48])), 0, 255)
+            m.parts[mat][3][:] = [c]
+
+
+def finish(name, m, rough=(("mud_wall", .022), ("plinth", .03), ("plaster", .006), ("limewash", .007), ("old_lime", .007), ("station_wall", .006)), cell=.11, **more):
     for mat, amount in rough:
         m.rough((mat,), amount, .42)
     split(m, .85, ("tin", "rust_tin", "iron", "pole"))
+    damp(m)
     bake(m, cell, **more)
     save(name, m)
     print(name, m.triangles(), flush=True)
@@ -483,6 +504,8 @@ def school():
     m.bar((2.5, .03, .07), (0, y + .95, -3.32), shade=(196, 176, 150))
     for i in range(4):
         m.round((-.5 + i * .23, y + .975, -3.31), (-.44 + i * .23, y + .975, -3.3), .007, "enamel", sides=5, pieces=2, bend=0)
+    for k, (x, h, t) in enumerate(((2.05, 1.78, 2), (2.72, 1.62, -3), (3.36, 1.8, 1.5))):            # what the children drew
+        paper(m, "drawings", (x, y + h, -3.345), .46, .46, t, (k / 3, (k + 1) / 3))
     cx, cz = -5.55, -2.95                                           # the cupboard, its doors ajar
     m.bar((1.15, 1.75, .03), (cx, y + .9, cz - .24), shade=(150, 128, 106))
     for s in (-1, 1):
@@ -631,11 +654,11 @@ def clinic():
     """The dispensary: boards below, limewashed mats above, a counter, shelves with bottles, two beds."""
     m = Build(31)
     y, top = FLOOR, 2.9
-    m.plinth(-4.72, 4.72, -3.25, 4.45, y, steps=((0, 4.7, 2.2, .55, .15),))
-    m.wall("limewash", (-4.5, 3), (4.5, 3), y, top, .12, [(3.55, 5.45, y, y + 2.12), (.8, 2.3, y + .9, y + 2.0), (6.7, 8.2, y + .9, y + 2.0)], (232, 246, 238))
-    m.wall("limewash", (4.5, 3), (4.5, -3), y, top, .12, [(2.2, 3.7, y + .95, y + 1.95)], (232, 246, 238))
-    m.wall("limewash", (4.5, -3), (-4.5, -3), y, top, .12, [(1.0, 2.2, y + 1.1, y + 1.95)], (232, 246, 238))
-    m.wall("limewash", (-4.5, -3), (-4.5, 3), y, top, .12, [(2.2, 3.7, y + .95, y + 1.95)], (232, 246, 238))
+    m.plinth(-4.72, 4.72, -3.25, 4.45, y, steps=((0, 4.7, 2.2, .55, .15),), floor="cement")
+    m.wall("old_lime", (-4.5, 3), (4.5, 3), y, top, .12, [(3.55, 5.45, y, y + 2.12), (.8, 2.3, y + .9, y + 2.0), (6.7, 8.2, y + .9, y + 2.0)], (226, 236, 226))
+    m.wall("old_lime", (4.5, 3), (4.5, -3), y, top, .12, [(2.2, 3.7, y + .95, y + 1.95)], (226, 236, 226))
+    m.wall("old_lime", (4.5, -3), (-4.5, -3), y, top, .12, [(1.0, 2.2, y + 1.1, y + 1.95)], (226, 236, 226))
+    m.wall("old_lime", (-4.5, -3), (-4.5, 3), y, top, .12, [(2.2, 3.7, y + .95, y + 1.95)], (226, 236, 226))
     for a, b in (((-4.57, 3.07), (-1.0, 3.07)), ((1.0, 3.07), (4.57, 3.07)), ((4.57, 3.07), (4.57, -3.07)), ((4.57, -3.07), (-4.57, -3.07)), ((-4.57, -3.07), (-4.57, 3.07))):
         a, b = np.array(a), np.array(b)                             # boards up to the windows
         n = round(np.linalg.norm(b - a) / .19)
@@ -687,6 +710,32 @@ def clinic():
     bench(m, -3.3, 3.62, 1.8)
     bench(m, 3.3, 3.62, 1.8)
     pot(m, 1.65, y, 3.5, .2)
+    # A folding screen of cloth before the bed, a stand to wash hands, a scale and folded bandages on the counter
+    for i, (a, b) in enumerate((((-2.3, -.75), (-2.12, -1.38)), ((-2.12, -1.38), (-2.34, -2.0)), ((-2.34, -2.0), (-2.16, -2.62)))):
+        a, b = np.array(a), np.array(b)
+        turn, c = math.degrees(math.atan2(-(b - a)[1], (b - a)[0])), (a + b) / 2
+        for q in (a, b):
+            m.round((q[0], y, q[1]), (q[0], y + 1.62, q[1]), .016, "pole", sides=6, bend=0, pieces=2)
+        for h in (.3, 1.56):
+            m.round((a[0], y + h, a[1]), (b[0], y + h, b[1]), .011, "pole", sides=5, bend=0, pieces=2)
+        for half in range(4):                                       # cloth in soft folds
+            q = a + (b - a) * (half + .5) / 4
+            m.bar((.165, 1.24, .012), (q[0], y + .93, q[1]), (0, turn + (14 if half % 2 else -14), 0), "linen", (222, 226, 214), .003)
+    for k in range(3):
+        a = k * TAU / 3
+        m.round((2.1 + .17 * math.cos(a), y, -2.55 + .17 * math.sin(a)), (2.1 + .13 * math.cos(a), y + .78, -2.55 + .13 * math.sin(a)), .01, "iron", sides=5, bend=0, pieces=2)
+    lathe([(.08, 0), (.17, .06), (.205, .1), (.21, .105)], 18, (2.1, y + .77, -2.55), material="enamel", color=(240, 242, 236), mesh=m)
+    lathe([(.07, 0), (.09, .05), (.085, .15), (.06, .22), (.075, .27)], 14, (2.1, y + .2, -2.55), material="enamel", color=(236, 238, 232), mesh=m, caps=False)
+    m.bar((.34, .5, .012), (2.36, y + .86, -2.5), (0, 80, 0), "linen", (196, 208, 204), .006)
+    for i in range(4):
+        m.bar((.2, .035, .13), (.5 + .012 * i, y + .885 + i * .036, -.42), (0, 5 * i - 8, 0), "linen", (240, 236, 224), .004)
+    paper(m, "notice_clinic", (1.72, y + 1.62, -2.925), .46, .61)
+    m.bar((.24, .03, .9), (4.3, y + 1.5, -2.05), shade=(196, 180, 158))                         # a small shelf with jars
+    for i in range(5):
+        lathe([(.045, 0), (.05, .02), (.05, .11), (.035, .13), (.04, .14), (.04, .155), (.0, .16)], 10, (4.31, y + 1.516, -2.4 + i * .17), material="enamel", color=[(214, 206, 184), (150, 104, 60), (206, 212, 200)][i % 3], mesh=m)
+    m.round((4.42, y + 1.72, -.95), (4.33, y + 1.74, -.95), .008, "iron", sides=5, bend=0, pieces=2)       # a cloth on a nail
+    for i in range(5):
+        m.bar((.012, .78 - .05 * abs(i - 2), .07), (4.385 - .012 * (i % 2), y + 1.34, -1.07 + i * .06), (0, 12 if i % 2 else -12, 0), "linen", (198, 120, 104) if i % 2 else (208, 132, 114), .006)
     finish("clinic", m, cell=.12)
 
 
@@ -772,6 +821,34 @@ def station():
     bench(m, -3.7, 3.7, 2.0, h=.46, d=.4)
     bench(m, 3.7, 3.7, 2.0, h=.46, d=.4)
     m.bar((1.0, .8, .03), (-2.35, y + 1.6, 3.18), mat="board", shade=(255, 255, 255), vary=0)
+    # The ticket window in the corner: a counter with iron bars, pigeonholes behind it, a clock that stopped
+    for a, b, size in (((-4.5, -1.2), 0, 1.66), ((-3.67, -2.02), 90, 1.64)):
+        m.bar((size, .98, .05), (a[0], y + .49, a[1]), (0, b, 0), "painted", (160, 190, 178))
+        m.bar((size + .1, .045, .34 if not b else .1), (a[0], y + 1.0, a[1]), (0, b, 0), shade=(214, 194, 166))
+        for h in (1.95, 1.48):
+            m.bar((size, .04 if h < 1.9 else .08, .05), (a[0], y + h, a[1]), (0, b, 0), shade=(190, 170, 146))
+        for i in range(13):
+            t = (i / 12 - .5) * (size - .06)
+            if b or abs(t) > .2:                                    # an opening for hands and money
+                x, z = (a[0], a[1] + t) if b else (a[0] + t, a[1])
+                m.round((x, y + 1.0, z), (x, y + 1.93, z), .008, "iron", sides=5, bend=0, pieces=2)
+    m.bar((1.3, .95, .16), (-4.55, y + 1.62, -2.76), shade=(150, 130, 110))
+    for i in range(7):
+        for j in range(5):
+            m.bar((.14, .13, .05), (-5.09 + i * .18, y + 1.28 + j * .17, -2.68), mat="ink", shade=(120, 110, 96), jitter=.001, vary=0)
+            if m.rng.random() < .55:
+                m.bar((.09, .07, .05), (-5.09 + i * .18, y + 1.25 + j * .17, -2.665), mat="paper", shade=[(226, 206, 160), (196, 150, 130), (170, 190, 170)][(i + j) % 3], jitter=.002)
+    paper(m, "notice_station", (1.9, y + 1.62, -2.845), .5, .66, -1.5)
+    dial = Mesh()
+    lathe([(.235, 0), (.24, .05), (.21, .065), (.2, .045)], 28, material="wood", color=(150, 116, 84), mesh=dial, caps=False)
+    lathe([(.205, .03), (.2, .042), (.0, .043)], 28, material="paint", color=(238, 232, 212), mesh=dial, caps=False)
+    m.merge(dial, (0, y + 2.32, -2.85), (90, 0, 0))
+    for i in range(12):
+        a = i * TAU / 12
+        m.bar((.012, .034 if i % 3 else .05, .004), (.165 * math.sin(a), y + 2.32 + .165 * math.cos(a), -2.803), (0, 0, -math.degrees(a)), "ink", (40, 36, 32), 0, 0)
+    for a, long in ((131, .1), (258, .15)):
+        t = math.radians(a)
+        m.bar((.012, long, .004), (long / 2 * math.sin(t), y + 2.32 + long / 2 * math.cos(t), -2.8), (0, 0, -a), "ink", (30, 26, 24), 0, 0)
     lathe([(.0, 0), (.14, 0), (.15, .03), (.12, .16), (.05, .24), (.0, .25)], 14, (1.5, y + 2.0, 4.3), material="brass", mesh=m)   # the bell of the station
     m.round((1.5, y + 2.42, 4.3), (1.5, y + 2.24, 4.3), .006, "iron", sides=4, pieces=2, bend=0)
     finish("station", m, cell=.13)

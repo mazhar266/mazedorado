@@ -378,6 +378,11 @@
       "path": "models/drying.glb"
     },
     {
+      "id": "models/duck",
+      "type": "model",
+      "path": "models/duck.glb"
+    },
+    {
       "id": "models/egret",
       "type": "model",
       "path": "models/egret.glb"
@@ -416,6 +421,16 @@
       "id": "models/haystack",
       "type": "model",
       "path": "models/haystack.glb"
+    },
+    {
+      "id": "models/hen",
+      "type": "model",
+      "path": "models/hen.glb"
+    },
+    {
+      "id": "models/hen_legs",
+      "type": "model",
+      "path": "models/hen_legs.glb"
     },
     {
       "id": "models/home",
@@ -497,6 +512,11 @@
       "path": "models/line.glb"
     },
     {
+      "id": "models/luggage",
+      "type": "model",
+      "path": "models/luggage.glb"
+    },
+    {
       "id": "models/mango",
       "type": "model",
       "path": "models/mango.glb",
@@ -570,9 +590,29 @@
       "path": "models/people_amina.glb"
     },
     {
+      "id": "models/people_amina_far",
+      "type": "model",
+      "path": "models/people_amina_far.glb"
+    },
+    {
+      "id": "models/people_amina_mid",
+      "type": "model",
+      "path": "models/people_amina_mid.glb"
+    },
+    {
       "id": "models/people_boy",
       "type": "model",
       "path": "models/people_boy.glb"
+    },
+    {
+      "id": "models/people_boy_far",
+      "type": "model",
+      "path": "models/people_boy_far.glb"
+    },
+    {
+      "id": "models/people_boy_mid",
+      "type": "model",
+      "path": "models/people_boy_mid.glb"
     },
     {
       "id": "models/people_carbine",
@@ -585,9 +625,29 @@
       "path": "models/people_elder.glb"
     },
     {
+      "id": "models/people_elder_far",
+      "type": "model",
+      "path": "models/people_elder_far.glb"
+    },
+    {
+      "id": "models/people_elder_mid",
+      "type": "model",
+      "path": "models/people_elder_mid.glb"
+    },
+    {
       "id": "models/people_farmer",
       "type": "model",
       "path": "models/people_farmer.glb"
+    },
+    {
+      "id": "models/people_farmer_far",
+      "type": "model",
+      "path": "models/people_farmer_far.glb"
+    },
+    {
+      "id": "models/people_farmer_mid",
+      "type": "model",
+      "path": "models/people_farmer_mid.glb"
     },
     {
       "id": "models/people_hasan",
@@ -595,14 +655,44 @@
       "path": "models/people_hasan.glb"
     },
     {
+      "id": "models/people_hasan_far",
+      "type": "model",
+      "path": "models/people_hasan_far.glb"
+    },
+    {
+      "id": "models/people_hasan_mid",
+      "type": "model",
+      "path": "models/people_hasan_mid.glb"
+    },
+    {
       "id": "models/people_medic",
       "type": "model",
       "path": "models/people_medic.glb"
     },
     {
+      "id": "models/people_medic_far",
+      "type": "model",
+      "path": "models/people_medic_far.glb"
+    },
+    {
+      "id": "models/people_medic_mid",
+      "type": "model",
+      "path": "models/people_medic_mid.glb"
+    },
+    {
       "id": "models/people_mother",
       "type": "model",
       "path": "models/people_mother.glb"
+    },
+    {
+      "id": "models/people_mother_far",
+      "type": "model",
+      "path": "models/people_mother_far.glb"
+    },
+    {
+      "id": "models/people_mother_mid",
+      "type": "model",
+      "path": "models/people_mother_mid.glb"
     },
     {
       "id": "models/people_motion",
@@ -630,9 +720,39 @@
       "path": "models/people_patrol2.glb"
     },
     {
+      "id": "models/people_patrol2_far",
+      "type": "model",
+      "path": "models/people_patrol2_far.glb"
+    },
+    {
+      "id": "models/people_patrol2_mid",
+      "type": "model",
+      "path": "models/people_patrol2_mid.glb"
+    },
+    {
       "id": "models/people_patrol3",
       "type": "model",
       "path": "models/people_patrol3.glb"
+    },
+    {
+      "id": "models/people_patrol3_far",
+      "type": "model",
+      "path": "models/people_patrol3_far.glb"
+    },
+    {
+      "id": "models/people_patrol3_mid",
+      "type": "model",
+      "path": "models/people_patrol3_mid.glb"
+    },
+    {
+      "id": "models/people_patrol_far",
+      "type": "model",
+      "path": "models/people_patrol_far.glb"
+    },
+    {
+      "id": "models/people_patrol_mid",
+      "type": "model",
+      "path": "models/people_patrol_mid.glb"
     },
     {
       "id": "models/people_porter",
@@ -640,9 +760,29 @@
       "path": "models/people_porter.glb"
     },
     {
+      "id": "models/people_porter_far",
+      "type": "model",
+      "path": "models/people_porter_far.glb"
+    },
+    {
+      "id": "models/people_porter_mid",
+      "type": "model",
+      "path": "models/people_porter_mid.glb"
+    },
+    {
       "id": "models/people_rafiq",
       "type": "model",
       "path": "models/people_rafiq.glb"
+    },
+    {
+      "id": "models/people_rafiq_far",
+      "type": "model",
+      "path": "models/people_rafiq_far.glb"
+    },
+    {
+      "id": "models/people_rafiq_mid",
+      "type": "model",
+      "path": "models/people_rafiq_mid.glb"
     },
     {
       "id": "models/people_register",
@@ -663,6 +803,16 @@
       "id": "models/people_weaver",
       "type": "model",
       "path": "models/people_weaver.glb"
+    },
+    {
+      "id": "models/people_weaver_far",
+      "type": "model",
+      "path": "models/people_weaver_far.glb"
+    },
+    {
+      "id": "models/people_weaver_mid",
+      "type": "model",
+      "path": "models/people_weaver_mid.glb"
     },
     {
       "id": "models/pumpkins",
@@ -1356,6 +1506,11 @@
       "path": "materials/brass.json"
     },
     {
+      "id": "materials/cement",
+      "type": "material",
+      "path": "materials/cement.json"
+    },
+    {
       "id": "materials/clay",
       "type": "material",
       "path": "materials/clay.json"
@@ -1384,6 +1539,11 @@
       "id": "materials/door",
       "type": "material",
       "path": "materials/door.json"
+    },
+    {
+      "id": "materials/drawings",
+      "type": "material",
+      "path": "materials/drawings.json"
     },
     {
       "id": "materials/enamel",
@@ -1474,6 +1634,21 @@
       "id": "materials/net",
       "type": "material",
       "path": "materials/net.json"
+    },
+    {
+      "id": "materials/notice_clinic",
+      "type": "material",
+      "path": "materials/notice_clinic.json"
+    },
+    {
+      "id": "materials/notice_station",
+      "type": "material",
+      "path": "materials/notice_station.json"
+    },
+    {
+      "id": "materials/old_lime",
+      "type": "material",
+      "path": "materials/old_lime.json"
     },
     {
       "id": "materials/pads",
@@ -2192,6 +2367,11 @@
       }
     },
     {
+      "id": "images/drawings",
+      "type": "image",
+      "path": "images/drawings.jpg"
+    },
+    {
       "id": "images/fronds",
       "type": "image",
       "path": "images/fronds.png"
@@ -2291,9 +2471,24 @@
       "path": "images/limewash.jpg"
     },
     {
+      "id": "images/limewash_old",
+      "type": "image",
+      "path": "images/limewash_old.jpg"
+    },
+    {
       "id": "images/net",
       "type": "image",
       "path": "images/net.png"
+    },
+    {
+      "id": "images/notice_clinic",
+      "type": "image",
+      "path": "images/notice_clinic.jpg"
+    },
+    {
+      "id": "images/notice_station",
+      "type": "image",
+      "path": "images/notice_station.jpg"
     },
     {
       "id": "images/pads",

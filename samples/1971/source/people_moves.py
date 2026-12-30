@@ -212,7 +212,7 @@ class Moves:
         out["idle_sling"] = m
         out["walk"] = low(upright(pace(T("walk").close(), 1.22, knee=6, time=1.08), 2, 1), .7)
         # The speed between walking and running: long quick steps, no jogging with high knees.
-        out["run"] = hold(upright(pace(T("walk-formal").close(), 2.06, knee=9, time=.90), -2, 0, 1), [(0, *PORT)], .7)
+        out["run"] = hold(upright(pace(T("walk-formal").close(), 2.06, knee=9, time=.75), 3, 6, -3), [(0, *PORT)], .7)
         out["jog"] = hold(pace(T("run-female").close(), 3.2, knee=20, time=.74), [(0, *PORT)], .7)
         out["sprint"] = hold(upright(pace(T("sprint").close(), 4.38, knee=22, time=.69), 7, 4, -8), [(0, *PORT)], .7)
 
@@ -383,9 +383,9 @@ class Moves:
         out["idle2"] = R(sway(upright(pm.narrow(T("idle-a").close()), 1, 2), "neck", [("y", 16, 1, 0), ("x", 3, 2, .4)]))
         out["idle3"] = sway(pm.narrow(T("idle-foldarms").close()), "head", [("y", 9, 1, 1), ("x", 2, 1, 0)])
         out["listen"] = joined(self.listen()) if woman else self.listen()
-        out["walk"] = R(upright(pace(T("walk-female" if woman else "walk-formal").close(), 1.2 if woman else 1.35, knee=5, time=1.04 * short), 2, 1))
-        out["walk_fast"] = R(upright(pace(T("walk-formal").close(), 2.15, knee=6, time=.90 * short), 1, 0))
-        out["walk_slow"] = R(upright(pace(T("walk").close(), .9, knee=4, time=1.30 * short), 4, 3))
+        out["walk"] = R(upright(pace(T("walk-female" if woman else "walk-formal").close(), 1.2 if woman else 1.35, knee=5, time=.98 * short), 3, 3, -1))
+        out["walk_fast"] = R(upright(pace(T("walk-formal").close(), 2.15, knee=6, time=.77 * short), 4, 4, -2))
+        out["walk_slow"] = R(upright(pace(T("walk-female" if woman else "walk-formal").close(), .9, knee=4, time=1.28 * short), 1, 1))
         out["run"] = R(upright(pace(T("run-female").close(), 3.22, knee=20, time=.74 * short), 6, 4, -7))
         out["crouch"] = over_head(T("crouch-idle").close(), self.hands)
         m = T("tired-hunched").close()
@@ -399,6 +399,7 @@ class Moves:
         out["wave"] = T("help-one-arm").close()
         out["greet"] = T("greeting")
         out["interact"] = self.reach_out(R(T("idle-subtle").still(0, 34, 1.1)))
+        out["receive"] = self.receive(out["interact"].copy())
         out["pick_up"] = T("pick-up")
         out["kneel"] = T("kneel")
         out["carry_walk"] = pace(T("walk-carry").close(), 1.35, knee=6, time=1.02 * short)
@@ -430,24 +431,43 @@ class Moves:
     def reach_out(self, m):
         """Gives or takes a thing: the right hand goes forward at the height of the belt, palm up, and comes back."""
         m.loop = False
-        share = keys(m.count, m.length, [(0, 0), (.12, .06), (.38, 1), (.74, 1), (1., .06), (1.1, 0)])[:, 0]
+        share = keys(m.count, m.length, [(0, 0), (.12, .06), (.38, 1), (.56, 1), (.70, .62), (.94, .05), (1.1, 0)])[:, 0]
+        hold = keys(m.count, m.length, [(0, 0), (.12, .06), (.38, 1), (.52, 1), (.68, 0), (1.1, 0)])[:, 0]  # the fingers let go first
         for joint, angle in (("spine", -3), ("chest", -4)): m.bend(joint, euler(angle), amount=share)
-        goal = m.figure.solve(m)["chest"] + [.075, -.170, -.415]
-        hand = axes((-.16, .10, -1), (-.90, -.40, .10)) @ axes(self.hands.way["r"], self.hands.hinge["r"]).T
+        goal = m.figure.solve(m)["chest"] + [.075, -.170, -.400]
+        hand = axes((-.14, .02, -1), (-.98, -.16, .12)) @ axes(self.hands.way["r"], self.hands.hinge["r"]).T
         old = m.turns["hand_r"].copy()
         m.reach("r", goal, "arm", amount=share, pole=(.45, -.88, .15))
-        m.bend("hand_r", slerp(old, np.broadcast_to(hand, old.shape), share) @ np.swapaxes(old, -1, -2))
-        return self.hands.curl(m, "r", (20, 26, 16), thumb=(10, 14, 12), amount=share)
+        m.bend("hand_r", slerp(old, np.broadcast_to(hand, old.shape), np.minimum(share, .35 + .65 * hold)) @ np.swapaxes(old, -1, -2))
+        return self.hands.curl(m, "r", (-3, 2, 2), thumb=(48, 34, 22), amount=hold)
+
+    def receive(self, m):
+        """Takes the register with both hands; it lies on the left one from then on."""
+        share = keys(m.count, m.length, [(0, 0), (.38, 1), (1.1, 1)])[:, 0]
+        goal = m.figure.solve(m)["chest"] + [-.030, -.175, -.360]
+        hand = axes((.46, .02, -.88), (.87, .10, .46)) @ axes(self.hands.way["l"], self.hands.hinge["l"]).T
+        old = m.turns["hand_l"].copy()
+        m.reach("l", goal, "arm", amount=share, pole=(-.30, -.94, .25))
+        m.bend("hand_l", slerp(old, np.broadcast_to(hand, old.shape), share) @ np.swapaxes(old, -1, -2))
+        self.hands.curl(m, "l", (-2, 3, 2), thumb=(-4, 4, 6), amount=share)
+        low = m.figure.solve(m)["hand_r"] + share[:, None] * [.025, -.082, .015]
+        m.reach("r", low, "arm", pole=(.45, -.88, .15))
+        if "book" in self.f.names:  # it lies on both palms
+            m.turns["book"] = np.broadcast_to(euler(8, 4, 0), (m.count, 3, 3)).copy()
+            at = m.figure.solve(m)
+            over = at["middle1_l"] - at["hand_l"] + [.050, .034, -.035]
+            m.places["book"] = np.einsum("tji,tj->ti", m.turns["hand_l"], over)
+        return m
 
     def read(self):
         """Amina with the register: the open book on the left hand, the right one goes down the page."""
         m = sway(upright(pm.narrow(self.take("idle-subtle").close(), .5).sample(121, 4.), 0, 1), "head", [("y", 2.5, 2, 0)])
         m.bend("neck", euler(-13, 5)).bend("head", euler(-13, 6))
         at = m.figure.solve(m)["chest"]
-        self.grasp(m, "l", at + [-.045, -.235, -.225], (.80, .22, -.56), (.52, .10, .85), "book", euler(38, 10, 0), (22, 26, 16), (-10, 4, 8), (-.6, -.85, .2))
+        self.grasp(m, "l", at + [-.035, -.115, -.265], (.80, .22, -.56), (.52, .10, .85), "book", euler(31, 6, 0), (22, 26, 16), (-10, 4, 8), (-.30, -.94, .25))
         t = np.linspace(0, 2 * np.pi, m.count)
         down = np.interp(t / (2 * np.pi), [0, .12, .75, .85, 1], [0, 0, 1, 0, 0])
-        self.grasp(m, "r", at + np.stack([.085 + .012 * np.sin(t * 5), -.085 - .06 * down, -.265 - .02 * down], 1), (-.62, -.35, -.70), (.05, -.88, .45), "none", np.eye(3), (44, 50, 30), (20, 22, 16), (.8, -.6, .3))
+        self.grasp(m, "r", at + np.stack([.098 + .012 * np.sin(t * 5), .030 - .045 * down, -.330 + .055 * down], 1), (-.62, -.35, -.70), (.05, -.88, .45), "none", np.eye(3), (44, 50, 30), (20, 22, 16), (.35, -.90, .30))
         self.hands.curl(m, "r", (52, 56, 34), index=(16, 18, 10), thumb=(18, 20, 14))
         return m
 
