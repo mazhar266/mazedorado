@@ -65,10 +65,10 @@ def person(path, name, parts):
     """The materials of one person."""
     s = {q.material.split("_")[-1]: scale_of(q) for q in parts}
     pores = lambda k, size: dict(detail_normal_image="images/people_pores_normal", detail_uv_scale=[round(s[k] / size * (1 if k != "head" else .74), 1), round(s[k] / size * (1 if k != "head" else 1.36), 1)])
-    write(path, f"people_{name}_head", kind="skin", **maps(f"people_{name}_head"), roughness=1, normal_scale=.8, translucency=.6, translucency_image=f"images/people_{name}_glow_data", **pores("head", .036), detail_normal_scale=.45)
+    write(path, f"people_{name}_head", kind="skin", **maps(f"people_{name}_head"), roughness=1, normal_scale=.8, translucency=.6, translucency_image="images/people_glow_data", **pores("head", .036), detail_normal_scale=.45)
     if f"people_{name}_skin" not in [q.material for q in parts]: return
     write(path, f"people_{name}_skin", kind="skin", scatter=.6, **maps(f"people_{name}_skin"), roughness=1, **pores("skin", .045), detail_normal_scale=.4)
-    write(path, f"people_{name}_clothes", kind="cloth", **maps(f"people_{name}_clothes"), roughness=1, double_sided=True, sheen_color=[62, 62, 62], sheen_roughness=.6,
+    write(path, f"people_{name}_clothes", kind="cloth", **maps(f"people_{name}_clothes"), roughness=1, double_sided=True, sheen_color=[44, 44, 44], sheen_roughness=.6,
           detail_normal_image="images/people_threads_normal", detail_image="images/people_threads", detail_uv_scale=[round(s["clothes"] / .020, 1)] * 2, detail_normal_scale=.45)
 
 
@@ -80,6 +80,6 @@ def shared(path, brows):
     write(path, "people_teeth", base_color_image="images/people_teeth", roughness=.28)
     write(path, "people_lashes", kind="hair", base_color_image="images/people_lashes", roughness=.6, alpha_mode="hashed", double_sided=True)
     for b in brows: write(path, f"people_brows_{b}", kind="hair", base_color_image=f"images/people_brows_{b}", roughness=.6, alpha_mode="hashed", double_sided=True)
-    write(path, "people_hair", kind="hair", base_color_image="images/people_hair", **HAIR, scatter_color=[168, 108, 66], alpha_mode="hashed", double_sided=True)
-    write(path, "people_hair_grey", kind="hair", base_color_image="images/people_hair_grey", **HAIR, alpha_mode="hashed", double_sided=True)
+    write(path, "people_hair", kind="hair", base_color=[46, 38, 33], base_color_image="images/people_hair", **HAIR, scatter_color=[168, 108, 66], alpha_mode="hashed", double_sided=True)
+    write(path, "people_hair_grey", kind="hair", base_color_image="images/people_hair", **HAIR, alpha_mode="hashed", double_sided=True)
     write(path, "people_arms_wood", **maps("people_arms_wood"), roughness=1, metallic=0)

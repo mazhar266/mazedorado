@@ -32,6 +32,7 @@ public:
     };
     void add_passes(RenderGraph& graph, const Inputs& inputs);
     void finished(bool used);
+    void forget() { valid_ = false; }  // the camera is somewhere else now
     std::uint64_t memory() const;  // bytes that are kept from picture to picture
     void release();
 
@@ -46,6 +47,7 @@ private:
     std::array<gpu::Texture, 2> history_;
     int width_ = 0, height_ = 0;
     std::uint32_t number_ = 0;
+    int unused_ = 0;  // pictures in a row
     bool valid_ = false;
 };
 

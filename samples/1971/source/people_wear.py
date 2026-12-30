@@ -136,6 +136,26 @@ def carry(points, body, weights, tris=None, soften=4):
     return w / np.maximum(w.sum(1, keepdims=True), 1e-9)
 
 
+def weights_of(items):
+    n = max(g.w.shape[1] for g in items)
+    return np.concatenate([np.pad(g.w, ((0, 0), (0, n - g.w.shape[1]))) for g in items])
+
+
+def armpits(person, shirt, reach=.085):
+    """Cloth does not go into the armpit: it hangs in a soft bow from the sleeve to the side."""
+    s, t = person.skeleton, triangles(shirt.faces)
+    near = np.zeros(len(shirt.p))
+    for side, sgn in (("l", -1), ("r", 1)):
+        a = s.head[f"upperarm_{side}"]
+        b = s.head[f"forearm_{side}"]
+        at = a + (b - a) * .22 + np.array([-sgn * .012, -.055, 0])
+        near = np.maximum(near, np.exp(-(np.linalg.norm(shirt.p - at, axis=1) / reach) ** 4))
+    shirt.p = smooth(shirt.p, t, 14, .5, 1 - near)
+    shirt.w = smooth(shirt.w, t, 26, .5, 1 - near)
+    shirt.w /= shirt.w.sum(1, keepdims=True)
+    return shirt
+
+
 def chain(person, name, parent, places):
     """Joints one after the other, for ends that swing."""
     s = person.skeleton
@@ -144,18 +164,20 @@ def chain(person, name, parent, places):
 
 
 def hang(w, joints, at, places, count):
-    """Gives points to the joints of a chain by their way `at` along it; `places` are the ways of the joints."""
+    """Gives points to the joints of a chain by their way `at` along it; `places` are the ways of the joints. The change from
+    one joint to the next takes the length of a bone, so that the cloth bends softly."""
+    n = len(places)
+    step = (places[-1] - places[0]) / (n - 1)
+    x = np.interp(at, [places[0] - step, *places, places[-1] + step], np.arange(-1, n + 1, dtype=float), left=-9) - .5
+    x = np.where(x < 0, x / .7, x)  # what lies on the shoulder stays there
+    lo = np.floor(np.clip(x, -1, n - 1)).astype(int)
+    f = soft(np.clip(x - lo, 0, 1), 0., 1.)
     out = np.zeros((len(w), count), np.float32)
     out[:, :w.shape[1]] = w
-    x = np.interp(at, places, np.arange(len(places), dtype=float), left=-1)
-    first = np.clip((at - (places[0] - (places[1] - places[0]) * .6)) / ((places[1] - places[0]) * .6), 0, 1)
-    out *= (1 - first)[:, None]
-    lo = np.clip(np.floor(x), 0, len(places) - 1).astype(int)
-    hi = np.minimum(lo + 1, len(places) - 1)
-    f = soft(np.clip(x - lo, 0, 1), .35, 1.) * (hi > lo)
-    r = np.arange(len(w))
-    np.add.at(out, (r, np.array(joints)[lo]), first * (1 - f))
-    np.add.at(out, (r, np.array(joints)[hi]), first * f)
+    share = np.stack([np.where(lo == k, 1 - f, 0) + np.where(lo == k - 1, f, 0) for k in range(n)], 1)
+    share[lo == n - 1] = np.eye(n)[-1]
+    out *= (1 - share.sum(1))[:, None]
+    for k, j in enumerate(joints): out[:, j] += share[:, k]
     return out
 
 
@@ -173,10 +195,11 @@ def soft_line(points, count):
     return np.stack([np.interp(even, l, c[:, k]) for k in range(3)], 1), even
 
 
-def gamcha(person, under, shade, style="wrapped", width=.68, rows=84, cols=44, seed=7, longer=0.):
+def gamcha(person, below, shade, style="wrapped", width=.68, rows=84, cols=50, seed=7, longer=0.):
     """A thin checked cotton cloth in many fine folds. wrapped: once around the neck, one end in front, one on the back;
-    neck: both ends in front; shoulder: only over the left shoulder. Small fringes at both ends."""
+    neck: both ends in front; shoulder: only over the left shoulder. Small fringes at both ends. below: what is worn under it."""
     s = person.skeleton
+    under = Surface(*merge(below))
     n0, ch = s.head["neck"], s.head["chest"]
     k = (n0[1] - person.floor) / 1.42
     at = lambda x, y, z: n0 + np.array([x, y, z]) * k
@@ -193,6 +216,8 @@ def gamcha(person, under, shade, style="wrapped", width=.68, rows=84, cols=44, s
     out = centre - axis
     out[:, 1] = 0
     up = np.clip((centre[:, 1] - n0[1] + .01) / .06, 0, 1)[:, None]
+    if style == "wrapped":  # across the breast it lies on the slope below the throat, not upright like a wall
+        up = np.maximum(up, (.95 * np.exp(-((along / length - .56) / .11) ** 4))[:, None])
     out = unit(unit(out) * (1 - .55 * up) + np.array([0, 1., 0]) * .75 * up)
     out = unit(out - way * (out * way).sum(1, keepdims=True))
     across = np.cross(way, out)
@@ -218,7 +243,7 @@ def gamcha(person, under, shade, style="wrapped", width=.68, rows=84, cols=44, s
     # Many folds along the cloth: ridges that wander, open towards the ends and lie close at the neck.
     rng = np.random.default_rng(seed)
     u = np.linspace(0, 1, cols)
-    ridges = 7
+    ridges = 6
     wander = lambda size, count: np.stack([np.interp(along, np.linspace(0, length, count), rng.normal(0, size, count)) for _ in range(ridges + 1)], 1)
     phase = wander(.16, 9)
     high = np.clip(.75 + wander(.35, 12), .15, 1.6)
@@ -230,11 +255,11 @@ def gamcha(person, under, shade, style="wrapped", width=.68, rows=84, cols=44, s
     size = high[r, i0] * (1 - f) + high[r, i0 + 1] * f
     y = x + shift
     fold = np.abs((y % 1) - .5) * 2  # 1 at the valleys
-    ridge = 1 - fold ** 1.5
+    ridge = .5 + .5 * np.cos(np.pi * fold ** 1.15)  # round above and below
     lean = .13 * np.sin(2 * np.pi * y) / ridges
     A = np.clip(u[None] + lean, 0, 1)
     A = A + .015 * np.sin(along[:, None] * 23 + u * 5)
-    tall = np.interp(along / length, [0, .12, .3, .7, .88, 1], [.55, .8, 1.05, 1.05, .8, .55]) * .0125 * k
+    tall = np.interp(along / length, [0, .12, .3, .7, .88, 1], [.55, .70, .46, .46, .70, .55]) * .0125 * k
     H = ridge * size * tall[:, None] + .0012 * np.sin(u[None] * 90 + along[:, None] * 40)
     H = H + np.sin(np.pi * np.clip(A, 0, 1)) * .010 * np.interp(along / length, [0, .3, .7, 1], [.2, 1, 1, .2])[:, None]
     # Loosely hanging ends are never level.
@@ -242,12 +267,26 @@ def gamcha(person, under, shade, style="wrapped", width=.68, rows=84, cols=44, s
     i0 = np.clip(f.astype(int), 0, thin - 2)
     f = (f - i0)[..., None]
     p = q[r, i0] * (1 - f) + q[r, i0 + 1] * f + unit(n[r, i0] * (1 - f) + n[r, i0 + 1] * f) * H[..., None]
+    # Folds stay in front of the shirt, and what lies on top in front of what is below.
+    g_ = grid_faces(rows, cols)
+    q_ = push_out(p.reshape(-1, 3), under, .0045, .04, 3).reshape(p.shape)
+    if style == "wrapped":
+        first = int(np.searchsorted(along, length * .50))
+        lower = Surface(q_[:first].reshape(-1, 3), triangles(grid_faces(first, cols)))
+        if (normals(lower.p, lower.tris).reshape(first, cols, 3) * out[:first, None]).sum() < 0: lower = Surface(lower.p, lower.tris[:, ::-1])
+        last = slice(first + 6, rows)
+        q_[last] = push_out(q_[last].reshape(-1, 3), lower, .004, .05, 3).reshape(-1, cols, 3)
+    move = smooth((q_ - p).reshape(-1, 3), triangles(g_), 2, .5).reshape(p.shape)
+    p = p + move
+    p = smooth(p.reshape(-1, 3), triangles(g_), 2, .4, np.repeat((np.arange(rows) < 3) | (np.arange(rows) > rows - 4), cols) * 1.)
+    p = push_out(p, under, .0035, .04, 2).reshape(rows, cols, 3)
     p[:, :, 1] += (.022 * np.sin(u * 5 + 1) * np.interp(along, [0, .10, length - .10, length], [1, 0, 0, -1])[:, None]) * k
     p = p.reshape(-1, 3)
     faces = grid_faces(rows, cols)
     uv, uvfaces = grid_uv(rows, cols)
     uv = uv * [width, length * 1.12]
     long_ = length * 1.12
+    if (normals(p, triangles(faces)).reshape(rows, cols, 3) * out[:, None]).sum() < 0: faces, uvfaces = faces[:, ::-1], uvfaces[:, ::-1]
     # Fringes: small bundles of threads.
     P, F, U, UF, a = [p], [faces], [uv], [uvfaces], len(p)
     b = len(uv)
@@ -269,7 +308,8 @@ def gamcha(person, under, shade, style="wrapped", width=.68, rows=84, cols=44, s
                 a, b = a + 4, b + 4
     p, faces, uv, uvfaces = np.concatenate(P), np.concatenate(F), np.concatenate(U), np.concatenate(UF)
     line = cloth.p.reshape(rows, thin, 3).mean(1)
-    w = carry(p, person.body, person.w, triangles(faces[:(rows - 1) * (cols - 1)]), 8)
+    w = carry(p, under, weights_of(below), triangles(faces[:(rows - 1) * (cols - 1)]), 10)  # it moves with the shirt below
+    w = np.pad(w, ((0, 0), (0, len(s.names) - w.shape[1])))
     on = np.concatenate([np.repeat(along, cols), np.repeat([0., length], (cols - 1) * 8)])
     hang_at = ch[1] + .035 * k
     ends = [("scarf_l", along, on, 0)] if style != "neck" else [("scarf_l", along, on, 0)]
@@ -279,12 +319,12 @@ def gamcha(person, under, shade, style="wrapped", width=.68, rows=84, cols=44, s
         k0 = int(np.argmax(line[mine, 1] > hang_at))
         start = along[mine[k0]] if last == 0 else length - along[mine[k0]]
         if start < .06: continue
-        places = np.linspace(start, 0, 4)  # way from the end
+        places = np.linspace(start, 0, 5)  # way from the end
         rows_ = [int(mine[np.argmin(np.abs((along[mine] if last == 0 else length - along[mine]) - v))]) for v in places]
-        j = chain(person, name, "chest", line[rows_[:3]])
-        s.tail[f"{name}3"] = line[rows_[3]]
+        j = chain(person, name, "chest", line[rows_[:4]])
+        s.tail[f"{name}4"] = line[rows_[4]]
         free = np.where(way_ <= start * 1.35, start - way_, -9.)  # grows towards the end
-        w = hang(w, j, free, start - places[:3], len(s.names))
+        w = hang(w, j, free, start - places[:4], len(s.names))
     g = Garment(p, faces, uv, uvfaces, w, shade, 1.)
     g.size = (width, long_)
     return g
@@ -460,7 +500,7 @@ def dress(person, garments, path, name, size, shadow):
     if getattr(person, "like", person.name) != person.name: return join(parts)
     save_image(path / material, srgb(spread(colour.reshape(size, size, 3), f, grow)), 90)
     save_normals(path / (material + "_normal"), unit(spread(bump.reshape(size, size, 3), f, grow)), 90)
-    save_image(path / (material + "_packed"), spread(np.stack([occ, rough, 0 * rough], -1).reshape(size, size, 3), f, grow), 86)
+    save_image(path / (material + "_packed"), spread(np.stack([occ, rough, 0 * rough], -1).reshape(size, size, 3), f, grow), 86, True)
     return join(parts)
 
 
@@ -686,17 +726,21 @@ def fitted(person, choose, shade, offset=.004, steps=10, scale=1., loosen=0.):
     if loosen: q = q + normals(q, t) * loosen * (1 - rim)[:, None]
     g.p = push_out(q, person.body, offset, .06, 3)
     g.w = smooth(g.w, t, 2, .4)
+    inner = rim.copy()
+    for _ in range(3): np.maximum.at(inner, t.ravel(), np.repeat(inner[t].max(1), 3))
+    g.under = used[inner == 0]  # points of the body that nobody sees
     return g
 
 
-def sari_end(person, under, shade, length_back=.62, rows=80, cols=38, wide=(.34, .56), size=None):
+def sari_end(person, below, shade, length_back=.62, rows=80, cols=38, wide=(.34, .56), size=None):
     """The end of a sari: from the right hip over the breast and the left shoulder, hanging down at the back."""
     f, s = person.floor, person.skeleton
+    under = Surface(*merge(below))
     k = size or (s.head["neck"][1] - f) / 1.33
     c = np.array([0., s.head["hips"][2] + .005])
     cloud = under.p[np.abs(under.p[:, 0]) < .185 * k]
     # Way of the upper and of the lower edge: angle (0 back, 1 front, going over the left side) and height for a woman of 1.6 m.
-    table = [(2.24, .985, 2.24, .86), (2.0, .99, 2.0, .80), (1.74, 1.03, 1.74, .765), (1.50, 1.20, 1.44, .81), (1.26, 1.315, 1.12, .885), (1.05, 1.375, .86, .99), (.89, 1.395, .68, 1.12)]
+    table = [(2.24, .985, 2.24, .86), (2.0, .99, 2.0, .80), (1.74, 1.00, 1.74, .765), (1.50, 1.075, 1.44, .81), (1.26, 1.185, 1.12, .885), (1.04, 1.262, .86, .99), (.79, 1.318, .66, 1.12)]
     up, low, off = [], [], []
     for a1, y1, a2, y2 in table:
         for out, a, y in ((up, a1, y1), (low, a2, y2)):
@@ -755,20 +799,22 @@ def sari_end(person, under, shade, length_back=.62, rows=80, cols=38, wide=(.34,
     row = np.repeat(np.arange(rows), cols)
     shoulder = d[len(table) + 1] / d[-1]
     on = np.abs(at[row] - shoulder) < .035
-    cloth.hold(on | (row < 3))
+    # The upper edge is fastened to the blouse, so that the cloth covers the whole front.
+    edge = (np.tile(np.arange(cols), rows) < 2) & (at[row] < shoulder)
+    cloth.hold(on | (row < 3) | edge)
     cloth.run(70, under, .008, damping=.08, inner=6, friction=.5)
     cloth.run(20, under, .008, damping=.4, inner=6, friction=.9)
     cloth.smooth(1, .3)
-    cloth.p = push_out(cloth.p, under, .011)
-    p = cloth.p
+    p = cloth.p = push_out(cloth.p, under, .013, .05, 3)
     if ((p - [c[0], 0, c[1]]) * normals(p, cloth.tris) * [1, 0, 1]).sum() < 0: faces = faces[:, ::-1]
-    w = carry(p, person.body, person.w, cloth.tris, 8)
+    w = carry(p, under, weights_of(below), cloth.tris, 10)
+    w = np.pad(w, ((0, 0), (0, len(s.names) - w.shape[1])))
     line = p.reshape(rows, cols, 3).mean(1)
     down = np.nonzero((at > shoulder) & (line[:, 1] < s.head["chest"][1] + .08))[0]
-    ways = np.linspace(at[down[0]], 1, 4)
-    j = chain(person, "sari_end", "chest", [line[int(np.argmin(np.abs(at - v)))] for v in ways[:3]])
-    s.tail["sari_end3"] = line[-1]
-    w = hang(w, j, at[row], ways[:3], len(s.names))
+    ways = np.linspace(at[down[0]], 1, 5)
+    j = chain(person, "sari_end", "chest", [line[int(np.argmin(np.abs(at - v)))] for v in ways[:4]])
+    s.tail["sari_end4"] = line[-1]
+    w = hang(w, j, at[row], ways[:4], len(s.names))
     uv, uvfaces = grid_uv(rows, cols)
     uv = uv * [wide[1], way[-1] * 1.02]
     if faces[0, 0] != 0: uvfaces = uvfaces[:, ::-1]

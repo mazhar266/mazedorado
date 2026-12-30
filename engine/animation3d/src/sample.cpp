@@ -1,6 +1,7 @@
 #include <algorithm>
 
 #include "maze/animation3d/animation_system.hpp"
+#include "rig.hpp"
 
 namespace maze {
 namespace {
@@ -15,7 +16,9 @@ void write(Pose& pose, ChannelPath path, Vec4 value) {
     }
 }
 
-void sample_channel(const AnimationChannel& c, float time, Pose& pose) {
+}  // namespace
+
+void motion::sample_channel(const AnimationChannel& c, float time, Pose& pose) {
     const bool cubic = c.interpolation == Interpolation::Cubic;
     const std::size_t stride = cubic ? 3 : 1, middle = cubic ? 1 : 0;
     const std::size_t keys = std::min(c.times.size(), c.values.size() / stride);
@@ -42,12 +45,10 @@ void sample_channel(const AnimationChannel& c, float time, Pose& pose) {
           a * (2 * t3 - 3 * t2 + 1) + leave * (t3 - 2 * t2 + t) + b * (3 * t2 - 2 * t3) + arrive * (t3 - t2));
 }
 
-}  // namespace
-
 void sample_animation(const ModelAnimation& animation, float time, std::span<Pose> pose) {
     for (const AnimationChannel& channel : animation.channels) {
         const auto node = static_cast<std::size_t>(channel.node);
-        if (node < pose.size()) sample_channel(channel, time, pose[node]);
+        if (node < pose.size()) motion::sample_channel(channel, time, pose[node]);
     }
 }
 

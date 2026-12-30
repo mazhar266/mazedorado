@@ -8,11 +8,11 @@
   "roughness": 1,
   "normal_scale": 0.8,
   "translucency": 0.6,
-  "translucency_image": "images/people_patrol2_glow_data",
+  "translucency_image": "images/people_glow_data",
   "detail_normal_image": "images/people_pores_normal",
   "detail_uv_scale": [
-    9.0,
-    16.5
+    8.7,
+    16.1
   ],
   "detail_normal_scale": 0.45
 }

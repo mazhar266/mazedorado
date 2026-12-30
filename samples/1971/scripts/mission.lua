@@ -6,6 +6,7 @@ local Film=require("scripts/film")
 local Sound=require("scripts/sound")
 local Profile=require("scripts/profile")
 local Weather=require("scripts/weather")
+local Moment=require("scripts/moment")
 local Mission={}
 
 function Mission.stage(g,index)
@@ -28,7 +29,7 @@ end
 
 function Mission.load(g,chapter,opening)
     g:open(nil)
-    g.view,g.told=nil,nil
+    g.view,g.told,g.moment,g.back=nil,nil,nil,nil
     Sound.stop(g)
     g.letter=not opening and g.progress.letter or false
     local cp=story.checkpoints[chapter]
@@ -87,7 +88,10 @@ function Mission.update(g,dt)
         Sound.effect(g,"cloth",.7)
         Sound.say(g,g.beat.lines)
         if g.index==#story.beats then Film.start(g,"departure")
-        else Mission.stage(g,g.index+1) end
+        else
+            Mission.stage(g,g.index+1)
+            Moment.start(g)
+        end
     end
 end
 

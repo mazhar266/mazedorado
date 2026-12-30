@@ -36,7 +36,7 @@ def leaves(name, picture, translucency, wind, height=1., strength=1., cutoff=.4,
 def build():
     material("land", None, None, (255, 255, 255), .95, kind="ground", mask_image="images/land_mask", puddles=1, height_scale=.03, layer_sharpness=.75, layer_variation=.6, layers=[
         layer("ground051", 2.8, (236, 222, 200), 1., .8), layer("clay_floor_001", 2.4, (222, 208, 186), 1., 1.),
-        layer("grass004", 1.7, (210, 226, 176), 1., 1.), layer("brown_mud_leaves_01", 2.2, (206, 202, 176), 1., 1.)])
+        layer("grass004", 1.3, (138, 150, 104), 1., 1.2), layer("brown_mud_leaves_01", 2.2, (206, 202, 176), 1., 1.)])
     for name in ("track_cart", "track_feet"):                        # decals
         material(name, name, normal=1.1, alpha_mode="blend")
     material("far_bank", "grass004", 5, (176, 178, 146))
@@ -58,7 +58,7 @@ def build():
     material("deck", "weathered_planks", 1.4, (206, 198, 186), normal=1.2)
     material("painted", "distressed_painted_planks", 1.3, (164, 196, 184))
     material("door", "wood_peeling_paint_weathered", 1.1, (206, 214, 204), uv_rotation=90)
-    material("pole", "bamboo_dry", (.32, 1.7), (255, 255, 255), .7)
+    material("pole", "bamboo_dry", (.32, 2.6), (255, 255, 255), .7, normal_image="images/bamboo_culm_normal")
     # Steel of the railway
     material("steel", "rusty_metal_04", 1.6, (196, 180, 168), metallic=1.)
     material("rail", "rust_coarse_01", .9, (176, 150, 134))
@@ -68,13 +68,14 @@ def build():
     material("bark_brown_02", "bark_brown_02")
     material("bark_willow", "bark_willow")
     material("palm_bark", "palm_bark")
-    material("bamboo", "bamboo_culm", None, roughness=.55)
+    material("bamboo", "bamboo_culm", None, roughness=.62)
     material("net", "net", .5, roughness=.9, alpha_mode="mask", alpha_cutoff=.4, double_sided=True)
     material("grain", "grain", .5, roughness=.9)
     material("sack", "hessian_230", .5, (226, 206, 170))
     material("clay", "clay_plaster", .7, (206, 128, 88), .9, normal=.5)
     material("dark_clay", "clay_plaster", .7, (96, 82, 74), .85, normal=.5)
     material("cloth_line", "weave", .5, roughness=.9, kind="cloth", double_sided=True, translucency=.45, sheen_color=[70, 70, 70], wind="cloth", wind_data="alpha", wind_strength=1.)
+    material("linen", "weave", .4, roughness=.95, kind="cloth", sheen_color=[70, 70, 70])
     material("enamel", None, None, (230, 230, 222), .25, clear_coat=.6)
     material("brass", None, None, (186, 142, 70), .36, 1.)
     material("iron", None, None, (74, 66, 60), .62, .8)

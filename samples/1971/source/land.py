@@ -12,7 +12,7 @@ import numpy as np
 from PIL import Image
 
 from geometry import ROOT, Mesh, Node, write_glb
-from layout import BOUNDS, BUILDINGS, CANAL, FIELDS, LILY, POND, ROADS, WALK, WATER, YARDS
+from layout import BOUNDS, BUILDINGS, CANAL, FIELDS, LAMPS, LILY, POND, ROADS, SANDBAGS, WALK, WATER, YARDS
 
 N = 2048
 X0, X1, Z0, Z1 = BOUNDS
@@ -150,6 +150,10 @@ def survey():
     side = np.exp(-((carts - 1.55) / .62) ** 2) * step(.38, .62, noise(x, z, 27, 9)) * step(1.5, 4, np.minimum(houses - 1.5, yards)) \
         * step(.6, 2, np.minimum(feet, rail - 1.5))
     h = np.minimum(h, mix(h, WATER - .16, np.clip(side * 1.5, 0, 1)))
+
+    # Firm ground below lamps and sandbags that stand beside the way.
+    for u, v, *_ in LAMPS + SANDBAGS:
+        h = mix(h, np.maximum(h, -.04), step(1.9, .9, np.hypot(x - u, z - v)))
 
     # The paths: slightly raised, hollow in the middle, two ruts, and places where water stands.
     centre = carts + 2.2
@@ -292,7 +296,8 @@ def meshes():
 def mask():
     g = ground()
     a = np.stack([g["clay"], g["grass"], g["leaves"], g["puddle"]], -1)
-    Image.fromarray(np.uint8(np.clip(a, 0, 1) * 255 + .5), "RGBA").save(ROOT / "images" / "land_mask.png", optimize=True)
+    a = np.uint8(np.round(np.clip(a, 0, 1) * 15) * 17)               # 16 steps are enough, the layers mix by their height
+    Image.fromarray(a, "RGBA").save(ROOT / "images" / "land_mask.png", optimize=True)
 
 
 def preview(path):

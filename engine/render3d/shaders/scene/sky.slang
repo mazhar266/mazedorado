@@ -16,9 +16,10 @@ struct Sky {
 // Clouds without their form, for the light that the sky gives: so that it stays the same while they move.
 float3 mean_clouds(Sky sky, float3 color, float3 direction) {
     if (sky.cloud_light.a <= 0.0) return color;
-    float cover = smoothstep(0.1, 0.8, sky.cloud_light.a);
-    float3 shown = sky.cloud_light.rgb * lerp(1.0, 0.9 - 0.55 * cover, sky.cloud_shade.x);
-    return lerp(color, shown, cover * smoothstep(0.005, 0.16, direction.y));
+    float cover = sky.cloud_light.a;
+    float3 shown = sky.cloud_light.rgb * lerp(1.0, 0.95 - 0.5 * cover, sky.cloud_shade.x);
+    float haze = smoothstep(0.35, 1.0, cover) * 0.9;  // at the horizon
+    return lerp(color, shown, lerp(haze, cover, smoothstep(0.0, 0.2, direction.y)) * saturate(direction.y * 20.0 + 1.0));
 }
 
 float3 sky_radiance(Sky sky, Texture2D<float4> picture, SamplerState wrap, float3 direction, float radians) {

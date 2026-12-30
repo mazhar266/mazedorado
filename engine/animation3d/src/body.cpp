@@ -85,7 +85,7 @@ void Body::step_pose() {
 
 void Body::solve_parts() {
     const Rig rig(*model, current);
-    if (feet) feet->solve(rig, place, on_ground && detail.feet);
+    if (feet) feet->solve(rig, place, on_ground && detail.feet, walker ? stride.value : 1.0f);
     if (aim) aim->solve(rig, Rig(*model, steady.empty() ? animated : steady), place);
     if (look) look->solve(rig, place, face ? face->eye_motion() : Angles{});
     if (hands) hands->solve(rig, place, offset);

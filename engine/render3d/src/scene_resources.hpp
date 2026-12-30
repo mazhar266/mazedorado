@@ -10,6 +10,7 @@
 #include "maze/assets/asset_manager.hpp"
 #include "maze/gpu/device.hpp"
 #include "maze/model/model.hpp"
+#include "scene_pictures.hpp"
 #include "scene_shared.hpp"
 
 namespace maze::scene {
@@ -33,6 +34,7 @@ struct GpuModel {
     std::weak_ptr<const ModelData> source;  // empty for the simple shapes
     std::string error;                      // nothing could be uploaded
     gpu::Buffer positions, rest, joints, indices;
+    std::uint64_t bytes = 0;  // of the buffers
     std::vector<GpuPart> parts;
     std::vector<Draw> draws;
     std::vector<Mat4> rest_pose;  // of all nodes
@@ -66,7 +68,8 @@ struct GpuMaterial {
 
 class Resources {
 public:
-    Resources(gpu::Device& device, AssetManager& assets) : device_(device), assets_(assets) {}
+    Resources(gpu::Device& device, AssetManager& assets)
+        : device_(device), assets_(assets), pictures_(Pictures::of(device)) {}
     ~Resources();
     Resources(const Resources&) = delete;
     Resources& operator=(const Resources&) = delete;
@@ -90,14 +93,15 @@ public:
     enum class Upload { Done, Failed, Later };
     Upload image(const std::shared_ptr<const ImageData>& data, gpu::Texture& texture);
 
+    void set_texture_detail(float detail);  // loads the pictures again if it changes how they look
+
+    std::uint64_t texture_memory() const { return pictures_->bytes(); }  // of everything that uses the device
+    std::uint64_t mesh_memory() const { return mesh_bytes_; }
+
     gpu::Texture white() const { return white_; }
     gpu::Texture missing_picture() const { return magenta_; }
 
 private:
-    struct GpuImage {
-        std::weak_ptr<const ImageData> source;
-        gpu::Texture texture;
-    };
     Result<void> upload(GpuModel& model, std::span<const Mesh* const> meshes);
     void destroy(const GpuModel& model);
     void destroy(const GpuMaterial& material);
@@ -112,7 +116,8 @@ private:
     std::unordered_map<int, GpuModel> shapes_;
     std::unordered_map<const ModelData*, GpuModel> models_;
     std::unordered_map<const MaterialData*, std::array<GpuMaterial, 2>> materials_;
-    std::unordered_map<const ImageData*, GpuImage> images_;
+    std::shared_ptr<Pictures> pictures_;
+    std::uint64_t mesh_bytes_ = 0;
     std::uint32_t next_part_ = 1;
     std::uint32_t next_material_ = 1;
     std::uint64_t frame_ = 0;

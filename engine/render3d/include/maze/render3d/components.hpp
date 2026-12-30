@@ -113,7 +113,8 @@ struct Environment {
     // With the graphics setting volumetric_fog, things cast their shadows into it.
     float fog_light = 0.0f;
     float fog_forward = 0.6f;  // 0: fog throws light to all sides, near 1: straight on, so it shines before the sun
-    float fog_noise = 0.0f;  // 0: even, 1: clouds with holes between them, which move with the wind. volumetric_fog only
+    float fog_noise =
+        0.0f;  // 0: even, 1: clouds with holes between them, which move with the wind. volumetric_fog only
     float fog_noise_size = 12.0f;  // metres
 
     // Light between surfaces, found in the picture itself: what is not in the picture has no effect. Each of them also

@@ -10,6 +10,7 @@ namespace maze::motion {
 namespace {
 
 constexpr int kSamples = 64;  // of a cycle
+constexpr float kShortest = 0.35f, kLongest = 1.1f;  // steps, compared with the animation
 constexpr float kStart = 0.18f, kStop = 0.1f;  // metres per second
 
 float whole(float v) {  // the place in a cycle, from 0 to less than 1
@@ -32,7 +33,7 @@ float yaw_of(Quat q) {  // of a rotation, about the vertical axis; degrees
 
 const Measured& Measurements::of(const Clips& clips, int clip, const std::array<int, 2>& feet) {
     const ModelAnimation& animation = clips.at(clip);
-    Entry& entry = all_[Key{&animation, feet}];
+    Entry& entry = all_[Key{&clips, clip, feet}];
     if (!entry.clips.expired()) return entry.measured;
     entry.clips = clips.weak_from_this();
     Measured& m = entry.measured;
@@ -58,7 +59,7 @@ const Measured& Measurements::of(const Clips& clips, int clip, const std::array<
     const Quat hips_rest = hips >= 0 ? rig.place(hips).rotation : Quat{};
     for (int k = 0; k <= kSamples; ++k) {
         pose = rest;
-        sample_animation(animation, step * static_cast<float>(k), pose);
+        clips.sample(clip, step * static_cast<float>(k), pose);
         for (std::size_t f = 0; f < 2; ++f) {
             ankle[f].push_back(feet[f] >= 0 ? rig.place(feet[f]).position : Vec3{});
             toe[f].push_back(toes[f] >= 0 ? rig.place(toes[f]).position : ankle[f].back());
@@ -332,7 +333,13 @@ void Walker::advance(const Input& in) {
         for (std::size_t i = 0; i < std::min(weights_.size(), last_weights_.size()); ++i)
             changed += std::abs(weights_[i] - last_weights_[i]);
         if (changed > 0.6f && !cut_) cut_ = find_phase_ = true;
-        rate_ = std::clamp(speed / std::max(usual, 0.01f), settings_.min_rate, std::max(settings_.max_rate, settings_.min_rate)) / seconds;
+        const float fast = speed / std::max(usual, 0.01f);
+        // Who walks slowly makes shorter steps, not only slower ones. So does everybody uphill, downhill and on stairs.
+        float stride = 1.0f;
+        if (in.any_stride) stride = std::clamp(std::sqrt(std::min(fast, 1.0f)) / (1.0f + 3.5f * in.gradient * in.gradient), kShortest, 1.0f);
+        const float rate = std::clamp(fast / stride, settings_.min_rate, std::max(settings_.max_rate, settings_.min_rate));
+        stride_ = in.any_stride ? std::clamp(fast / rate, kShortest, kLongest) : 1.0f;
+        rate_ = rate / seconds;
         if (!find_phase_ || !started_) {
             const float last = phase_;
             phase_ = whole(phase_ + rate_ * in.dt);
@@ -361,7 +368,7 @@ void Walker::sample_now(const Poses& rest, Poses& out, float ahead) const {
             if (weight < 0.001f) continue;
             const Move& move = set.moves[i];
             one = rest;
-            sample_animation(clips_->at(move.clip), time_at(move, phase), one);
+            clips_->sample(move.clip, time_at(move, phase), one);
             sum += weight;
             if (sum == weight) {
                 out.swap(one);
@@ -375,7 +382,7 @@ void Walker::sample_now(const Poses& rest, Poses& out, float ahead) const {
     if (kind_ == Kind::Turn) {
         const Turn& turn = set.turns[turn_];
         const float time = std::min(turn_seconds_ + (still_ > 0.05f ? ahead : 0.0f), turn.seconds);
-        sample_animation(clips_->at(turn.clip), time, out);
+        clips_->sample(turn.clip, time, out);
         // The entity turns itself: what the animation has turned is taken away.
         const float at = time / turn.seconds * static_cast<float>(turn.turned.size() - 1);
         const auto i = std::min(static_cast<std::size_t>(at), turn.turned.size() - 2);
@@ -390,7 +397,7 @@ void Walker::sample_now(const Poses& rest, Poses& out, float ahead) const {
     }
     if (set.idle < 0) return;
     const float time = idle_time_ + ahead;
-    sample_animation(clips_->at(set.idle), set.idle_seconds > 0.0f ? std::fmod(time, set.idle_seconds) : 0.0f, out);
+    clips_->sample(set.idle, set.idle_seconds > 0.0f ? std::fmod(time, set.idle_seconds) : 0.0f, out);
 }
 
 // Begins to walk with the foot that fits: the moment of the cycle whose feet are closest to where they are now.

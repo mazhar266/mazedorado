@@ -76,6 +76,27 @@ TEST_CASE("effects that no scene asks for cost nothing and change nothing") {
     }
 }
 
+TEST_CASE("an effect gives its memory back when it is switched off") {
+    gpu::Device* d = device();
+    if (!d) return;
+    World world(*d, 160, 90, RenderSettings3D{});
+    Environment& e = world.dark();
+    world.shape(MeshShape::Plane, {}, {20, 1, 20}, "");
+    world.look({0, 1.5f, 3}, {}, 60);
+    world.draw(12);
+    const std::uint64_t before = world.renderer->stats().picture_memory;
+    e.fog_density = 0.05f;
+    e.fog_light = e.reflections = e.bounce_light = 1;
+    world.view.motion_blur = 0.5f;
+    world.view.focus_distance = 2;
+    world.draw(3);
+    CHECK(world.renderer->stats().picture_memory > before);
+    e.fog_light = e.reflections = e.bounce_light = 0;
+    world.view.motion_blur = world.view.focus_distance = 0;
+    world.draw(40);
+    CHECK(world.renderer->stats().picture_memory == before);
+}
+
 TEST_CASE("the lowest quality stays cheap when a scene asks for everything") {
     gpu::Device* d = device();
     if (!d) return;
@@ -124,10 +145,14 @@ TEST_CASE("volumetric fog") {
         CHECK(has(world, "fog"));
         const Picture p = world.lit();
         for (const auto& [x, y] : {std::pair{kX, kY}, {3, 3}, {156, 60}, {40, 110}})
-            CHECK(p.gray(x, y) == doctest::Approx(1 - std::exp(-0.05f * length(Vec3{
-                                      (static_cast<float>(x) + 0.5f - 80) / 60 * std::tan(to_radians(30.0f)) * 10,
-                                      (static_cast<float>(y) + 0.5f - 60) / 60 * std::tan(to_radians(30.0f)) * 10, 10})))
-                                      .epsilon(0.02));
+            CHECK(p.gray(x, y) ==
+                  doctest::Approx(
+                      1 -
+                      std::exp(-0.05f *
+                               length(Vec3{(static_cast<float>(x) + 0.5f - 80) / 60 * std::tan(to_radians(30.0f)) * 10,
+                                           (static_cast<float>(y) + 0.5f - 60) / 60 * std::tan(to_radians(30.0f)) * 10,
+                                           10})))
+                      .epsilon(0.02));
     }
     SUBCASE("light of the sun, but not through a wall") {
         // Light from the right. A wall there keeps the left half dark.
@@ -181,11 +206,10 @@ TEST_CASE("volumetric fog") {
     SUBCASE("a box of fog is only where it lies") {
         e.fog_density = 0;
         const Entity mist = world.add({-3, 0, -10});
-        world.registry.add(mist, FogVolume{.active = true,
-                                           .size = {4, 4, 4},
-                                           .density = 0.5f,
-                                           .color = {255, 255, 255, 255},
-                                           .softness = 0.01f});
+        world.registry.add(
+            mist,
+            FogVolume{
+                .active = true, .size = {4, 4, 4}, .density = 0.5f, .color = {255, 255, 255, 255}, .softness = 0.01f});
         world.look({0, 0, 0}, {0, 0, -1});
         world.draw(8);
         const Picture p = world.lit();
@@ -398,6 +422,54 @@ TEST_CASE("blur of motion") {
     CHECK(static_cast<bool>(still));
 }
 
+TEST_CASE("things that move leave no trail") {
+    gpu::Device* d = device();
+    if (!d) return;
+    for (const auto& [upscaling, scale] :
+         {std::pair{Upscaling3D::Simple, 1.0f}, {Upscaling3D::Temporal, 1.0f}, {Upscaling3D::Temporal, 0.67f}}) {
+        CAPTURE(static_cast<int>(upscaling));
+        CAPTURE(scale);
+        RenderSettings3D settings;
+        settings.upscaling = upscaling;
+        settings.render_scale = scale;
+        settings.bloom = 0;
+        settings.sharpness = 0;
+        World world(*d, 160, 120, settings);
+        const auto shines = [&](const char* id, Vec3 light) {
+            world.material(id, [light] {
+                MaterialData m = make_material({0, 0, 0}, 0, 1);
+                m.emissive = light;
+                return Result<MaterialData>(m);
+            });
+        };
+        shines("wall", {0.5f, 0.5f, 0.5f});
+        shines("dark", {0.02f, 0.02f, 0.02f});
+        world.open_assets();
+        world.dark();
+        world.shape(MeshShape::Box, {0, 0, -8}, {30, 30, 0.1f}, "wall");
+        world.look({}, {0, 0, -1});
+        world.assets.wait_all();
+        world.draw(12);
+        const float wall = world.finished().gray(20, kY);
+        const Entity bar = world.shape(MeshShape::Box, {-1.5f, 0, -5}, {0.4f, 3, 0.1f}, "dark");
+        float x = -1.5f;
+        for (int i = 0; i < 30; ++i) {
+            x += 0.08f;
+            world.registry.get<Transform>(bar).position.x = x;
+            world.registry.get<PreviousTransform>(bar).value.position.x = x;
+            world.draw();
+        }
+        const Picture p = world.finished();
+        const auto x_of = [&](float at) { return static_cast<int>(world.view.world_to_screen({at, 0, -4.95f})->x); };
+        CHECK(p.gray(x_of(x), kY) < 0.5f * wall);
+        // Two pictures behind the bar and further there is only the wall.
+        for (int column = x_of(-1.5f); column < x_of(x - 0.2f - 2 * 0.08f) - 1; ++column) {
+            CAPTURE(column);
+            CHECK(p.gray(column, kY) == doctest::Approx(wall).epsilon(0.03));
+        }
+    }
+}
+
 TEST_CASE("automatic exposure") {
     gpu::Device* d = device();
     if (!d) return;
@@ -516,5 +588,6 @@ TEST_CASE("a small picture gets its details back from several frames") {
     const float temporal = difference(picture(0.5f, Upscaling3D::Temporal), best);
     MESSAGE("half size, difference to the best picture: simple ", simple, ", temporal ", temporal);
     CHECK(temporal < 0.75f * simple);
-    CHECK(difference(picture(1, Upscaling3D::Temporal), best) <= difference(picture(1, Upscaling3D::Simple), best) * 1.1f);
+    CHECK(difference(picture(1, Upscaling3D::Temporal), best) <=
+          difference(picture(1, Upscaling3D::Simple), best) * 1.1f);
 }

@@ -39,8 +39,8 @@ Matrix inverted(const Matrix& m) {
 }
 
 // Linear sRGB to CIE XYZ, and XYZ to the cones of the eye (CAT02): there, light of another colour is a factor.
-constexpr Matrix kToXyz{{{0.4124564, 0.3575761, 0.1804375}, {0.2126729, 0.7151522, 0.0721750},
-                         {0.0193339, 0.1191920, 0.9503041}}};
+constexpr Matrix kToXyz{
+    {{0.4124564, 0.3575761, 0.1804375}, {0.2126729, 0.7151522, 0.0721750}, {0.0193339, 0.1191920, 0.9503041}}};
 constexpr Matrix kToCones{{{0.7328, 0.4296, -0.1624}, {-0.7036, 1.6975, 0.0061}, {0.0030, 0.0136, 0.9834}}};
 
 Row light(double x, double y) { return {x / y, 1.0, (1.0 - x - y) / y}; }

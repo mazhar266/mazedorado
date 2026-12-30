@@ -1,7 +1,7 @@
 {
   "version": 1,
   "kind": "hair",
-  "base_color_image": "images/people_hair_grey",
+  "base_color_image": "images/people_hair",
   "roughness": 1,
   "normal_image": "images/people_hair_normal",
   "metallic_roughness_image": "images/people_hair_packed",

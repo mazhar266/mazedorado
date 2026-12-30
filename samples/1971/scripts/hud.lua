@@ -30,9 +30,10 @@ local function film(g,d,t)
     if g.film=="arrival" then
         d.fade=M.clamp(math.min(g.elapsed-1.2,7-g.elapsed),0,1)
         if d.fade>0 then
-            d:label(d.w/2,d.h*.4,t("শালুকদিয়া","Shalukdia"),46,d.ivory,"center",g.opt.lang==1 and "heavy" or "serif")
-            d:picture(d.w/2,d.h*.4+46,340,42,"ui_ornament",d.gold,5)
-            d:label(d.w/2,d.h*.4+82,t("আগস্ট ১৯৭১","August 1971"),21,d.faint,"center","bold")
+            local x,y=d.w*.27,bar+(d.h-2*bar)*.3
+            d:label(x,y,t("শালুকদিয়া","Shalukdia"),46,d.ivory,"center",g.opt.lang==1 and "heavy" or "serif")
+            d:picture(x,y+46,340,42,"ui_ornament",d.gold,5)
+            d:label(x,y+82,t("আগস্ট ১৯৭১","August 1971"),21,d.faint,"center","bold")
         end
         d.fade=1
     end

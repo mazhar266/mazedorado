@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <array>
 #include <format>
+#include <set>
 
 #include "prepare.hpp"
 
@@ -19,6 +20,7 @@ struct ImageOptions {
     ImageUsage usage = ImageUsage::Color;
     ImageFilter filter = ImageFilter::Linear;
     ImageWrap wrap = ImageWrap::Repeat;
+    bool compress = true;
 };
 
 template <class E> bool read_name(const Json& value, std::initializer_list<std::pair<const char*, E>> names, E& out) {
@@ -48,6 +50,9 @@ Result<ImageOptions> read_image_options(const Json& json) {
         } else if (key == "wrap") {
             if (!read_name(value, {{"repeat", ImageWrap::Repeat}, {"clamp", ImageWrap::Clamp}}, out.wrap))
                 return Error{"image option \"wrap\" must be \"repeat\" or \"clamp\""};
+        } else if (key == "compress") {
+            if (!value.is_boolean()) return Error{"image option \"compress\" must be true or false"};
+            out.compress = value.get<bool>();
         } else {
             return Error{"unknown image option '" + key + "'"};
         }
@@ -111,8 +116,9 @@ Pose pose_from_matrix(const Mat4& matrix) {
     return pose;
 }
 
-void register_model_assets(AssetManager& assets, ImagePrepare prepare) {
-    assets.register_type<ImageData>("image", [prepare](const AssetSource& source) -> Result<AssetFinish<ImageData>> {
+void register_model_assets(AssetManager& assets, ImagePrepare prepare, ImageFinish finish) {
+    assets.register_type<ImageData>("image", [prepare,
+                                              finish](const AssetSource& source) -> Result<AssetFinish<ImageData>> {
         const Result<ImageOptions> options = read_image_options(source.info.options);
         if (!options) return Error{options.error()};
         Result<ImageData> image = decode_image_data(source.data, options.value().usage);
@@ -120,8 +126,10 @@ void register_model_assets(AssetManager& assets, ImagePrepare prepare) {
         auto shared = std::make_shared<ImageData>(std::move(image).value());
         shared->filter = options.value().filter;
         shared->wrap = options.value().wrap;
+        shared->compress = options.value().compress;
         if (Result<void> prepared = prepare_image(*shared, prepare); !prepared) return Error{prepared.error()};
-        return AssetFinish<ImageData>([shared]() -> Result<std::shared_ptr<const ImageData>> {
+        return AssetFinish<ImageData>([shared, finish]() -> Result<std::shared_ptr<const ImageData>> {
+            if (finish) finish(shared);
             return std::shared_ptr<const ImageData>(shared);
         });
     });
@@ -147,11 +155,24 @@ void register_model_assets(AssetManager& assets, ImagePrepare prepare) {
         });
 
     assets.register_type<ModelData>(
-        "model", [prepare = std::move(prepare)](const AssetSource& source) -> Result<AssetFinish<ModelData>> {
+        "model",
+        [prepare = std::move(prepare),
+         finish = std::move(finish)](const AssetSource& source) -> Result<AssetFinish<ModelData>> {
             Result<ModelData> model = parse_model(source, prepare);
             if (!model) return Error{model.error()};
             auto shared = std::make_shared<const ModelData>(std::move(model).value());
-            return AssetFinish<ModelData>([shared]() -> Result<std::shared_ptr<const ModelData>> { return shared; });
+            return AssetFinish<ModelData>([shared, finish]() -> Result<std::shared_ptr<const ModelData>> {
+                std::set<const ImageData*> done;  // several materials can use one picture
+                for (const MaterialData& material : shared->materials) {
+                    for (const MaterialImage& slot : material_images(material)) {
+                        const std::shared_ptr<const ImageData>& image = slot.image->embedded;
+                        // Nobody else has the model yet.
+                        if (finish && image && done.insert(image.get()).second)
+                            finish(std::const_pointer_cast<ImageData>(image));
+                    }
+                }
+                return shared;
+            });
         });
 }
 

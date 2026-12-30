@@ -401,7 +401,51 @@ def standing(motion, height=.035):
     return out
 
 
-def pace(motion, speed, slack=1.12, lift=True):
+def knees(motion):
+    """How far each knee is bent, in degrees."""
+    at = motion.figure.solve(motion)
+    out = {}
+    for s in "lr":
+        a, b = unit(at[f"shin_{s}"] - at[f"thigh_{s}"]), unit(at[f"foot_{s}"] - at[f"shin_{s}"])
+        out[s] = np.degrees(np.arccos(np.clip((a * b).sum(1), -1, 1)))
+    return out
+
+
+def tall(motion, knee=6., sway=.65):
+    """Raises the hips until the straightest standing knee is bent by `knee` degrees; the feet stay where they are.
+    `sway`: how much the hips also rise over each standing leg, as they do in walking."""
+    f = motion.figure
+    at, st = f.solve(motion), standing(motion, .02)
+    free = np.full(motion.count, 9.)
+    for s in "lr":
+        l1, l2 = (np.linalg.norm(f.head[f"{b}_{s}"] - f.head[f"{a}_{s}"]) for a, b in (("thigh", "shin"), ("shin", "foot")))
+        d = at[f"thigh_{s}"] - at[f"foot_{s}"]
+        bent = np.where(st[s][0], knee, min(knee, 3.))
+        long_ = l1 * l1 + l2 * l2 + 2 * l1 * l2 * np.cos(np.radians(bent))
+        free = np.minimum(free, np.sqrt(np.maximum(long_ - d[:, 0] ** 2 - d[:, 2] ** 2, 0)) - d[:, 1])
+    n = motion.count - 1 if motion.loop else motion.count
+    q = free[:n]
+    get = (lambda k: np.roll(q, k)) if motion.loop else (lambda k: q[np.clip(np.arange(n) - k, 0, n - 1)])
+    q = np.min([get(k) for k in range(-3, 4)], 0)
+    q = sum(get(k) * w for k, w in zip(range(-3, 4), np.array([1, 3, 6, 7, 6, 3, 1]) / 27))
+    q = q.min() + (q - q.min()) * sway
+    if motion.loop: q = np.append(q, q[0])
+    motion.hips = motion.hips + np.clip(q, -.05, .30)[:, None] * [0, 1, 0]
+    for s in "lr": motion.reach(s, at[f"foot_{s}"])
+    return motion
+
+
+def narrow(motion, share=.35):
+    """Brings the feet of somebody who stands closer together, from front to back."""
+    at = motion.figure.solve(motion)
+    a, b = at["foot_l"], at["foot_r"]
+    mid = (a + b) / 2
+    for s, p in (("l", a), ("r", b)):
+        motion.reach(s, np.stack([p[:, 0], p[:, 1], mid[:, 2] + (p[:, 2] - mid[:, 2]) * share], 1))
+    return tall(motion, 5)
+
+
+def pace(motion, speed, slack=1.12, lift=True, knee=None):
     """Lets the standing feet slide back at exactly `speed`: first by the time that the clip takes, then by longer steps."""
     st = standing(motion)
     v = np.median(np.concatenate([v[on & (v > .3 * np.percentile(v, 90))] for on, v, _ in st.values()]))
@@ -455,6 +499,7 @@ def pace(motion, speed, slack=1.12, lift=True):
             ankle[:, 1] -= under
         goal[s] = ankle
     for s in "lr": motion.reach(s, goal[s])
+    if knee is not None: tall(motion, knee)
     return motion
 
 
@@ -513,7 +558,14 @@ def leg_point(places, side, u):
     """A place on the leg: u = 0 the hip, 1 the knee, 2 the ankle. Also the direction of that bone."""
     a, b, c = places[f"thigh_{side}"], places[f"shin_{side}"], places[f"foot_{side}"]
     if u <= 1: return a + (b - a) * u, unit(b - a)
-    return b + (c - b) * (u - 1), unit(c - b)
+    # A foot that is lifted far back comes out of the cloth, which hangs down from the calf.
+    d, down = unit(c - b), np.array([0, -1., 0])
+    steep = np.degrees(np.arccos(np.clip(d @ down, -1, 1)))
+    if np.ndim(steep) and steep.max() > 48:
+        side = unit(d - (d @ down)[:, None] * down)
+        t = np.radians(np.minimum(steep, 48 + (steep - 48) * .25))
+        d = np.where((steep > 48)[:, None], down * np.cos(t)[:, None] + side * np.sin(t)[:, None], d)
+    return b + d * np.linalg.norm(c - b, axis=1, keepdims=True) * (u - 1), d
 
 
 def skirts(motion, radius=(.088, .066, .058)):

@@ -9,6 +9,7 @@ import numpy as np
 from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageFont
 
 from geometry import ROOT
+from pictures import save_png
 from layout import BUILDINGS, CANAL, FIELDS, LILY, POND, ROADS
 
 MAP = dict(size=(1000, 640), scale=2.2, x=661, z=411.6)              # units of the screen; x, z: place of 0, 0 on the paper
@@ -277,8 +278,7 @@ def paper_map():
     out = im.convert("RGB").resize((1500, 960), Image.LANCZOS)
     cover = cover.resize((1500, 960), Image.LANCZOS)
     a = np.dstack([np.asarray(out), np.asarray(cover)])
-    a[..., :3] = np.round(a[..., :3] / 6.) * 6                       # fewer colours make the file much smaller
-    Image.fromarray(a, "RGBA").save(ROOT / "images" / "chart.png", optimize=True)
+    save_png(Image.fromarray(a, "RGBA"), "chart")
 
 
 if __name__ == "__main__":

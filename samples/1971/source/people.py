@@ -11,7 +11,7 @@ import people_surface as surface
 import people_wear as wear
 from people_cloth import Cloth
 from people_mesh import (Glb, Part, Surface, islands, load_image, noise, normals, pack, sample, save_image, save_normals,
-                         triangles, unit)
+                         smooth, triangles, unit)
 from people_motion import axes, between, euler
 from people_wear import Garment, color, merge
 
@@ -21,7 +21,7 @@ IMAGES, MODELS, MATERIALS = ROOT / "images", ROOT / "models", ROOT / "materials"
 MAN, OLDER, OLD = ("young_man", "young_man_dark"), ("man", "man_dark"), ("old_man", "old_man_dark")
 GIRL, WOMAN = ("young_woman", "young_woman_dark"), ("woman", "woman_dark")
 guard = dict(sex=1, age=29, muscle=.60, weight=.52, height=.52, proportions=.55)
-khaki = dict(shirt=(122, 112, 74), trousers=(92, 86, 60), size=1024, wear="soldier", armed=True)
+khaki = dict(shirt=(122, 112, 74), trousers=(92, 86, 60), wear="soldier", armed=True)
 
 
 def tint(kind, share, tone, **more): return dict({"from": (*kind, share)}, tone=tone, **more)
@@ -31,17 +31,17 @@ people = {
     "rafiq": dict(
         body=dict(sex=1, age=24, muscle=.56, weight=.42, height=.52, proportions=.62, race=(.13, .20, .67), detail={
             "nose/nose-hump-incr": .12, "nose/nose-width3-incr": .30, "nose/nose-point-width-incr": .2, "head/head-oval": .7, "chin/chin-width-decr": .25,
-            "mouth/mouth-upperlip-volume-decr": .45, "mouth/mouth-lowerlip-volume-decr": .4, "mouth/mouth-scale-horiz-incr": .25, "mouth/mouth-angles-up": .08, "eyes/*-eye-scale-incr": .12, "eyes/*-eye-eyefold-down": .3, "eyes/*-eye-bag-incr": .25,
-            "cheek/*-cheek-bones-incr": .35, "cheek/*-cheek-volume-decr": .6, "eyebrows/eyebrows-angle-down": .25, "eyebrows/eyebrows-trans-down": .2, "head/head-scale-horiz-decr": .25, "ears/*-ear-wing-incr": .25}),
+            "mouth/mouth-upperlip-volume-decr": .45, "mouth/mouth-lowerlip-volume-decr": .4, "mouth/mouth-scale-horiz-incr": .25, "mouth/mouth-angles-up": .28, "eyes/*-eye-scale-incr": .12, "eyes/*-eye-eyefold-down": .3, "eyes/*-eye-bag-incr": .25,
+            "cheek/*-cheek-bones-incr": .35, "cheek/*-cheek-volume-decr": .6, "eyebrows/eyebrows-angle-up": .42, "eyebrows/eyebrows-trans-up": .22, "head/head-scale-horiz-decr": .25, "ears/*-ear-wing-incr": .25}),
         skin=tint(MAN, .46, (140, 92, 63), lips=(108, 66, 52), beard=.5, wrinkles=.35, tired=.32, seed=3, cap=(26, 21, 19)),
-        brows="eyebrow004", size=2048, wear="fighter", armed=True, hair=("short", dict())),
+        brows="eyebrow004", size=2048, face=1536, wear="fighter", armed=True, hair=("short", dict()), calm=5),
     "hasan": dict(
         body=dict(sex=1, age=31, muscle=.50, weight=.33, height=.49, proportions=.55, race=(.10, .06, .84), detail={
             "nose/nose-hump-incr": .55, "nose/nose-scale-vert-incr": .3, "nose/nose-point-down": .25, "head/head-rectangular": .55, "chin/chin-height-incr": .3,
             "cheek/*-cheek-bones-incr": .55, "cheek/*-cheek-volume-decr": .5, "eyes/*-eye-push1-in": .3, "forehead/forehead-scale-vert-incr": .25, "mouth/mouth-scale-vert-decr": .15,
             "eyebrows/eyebrows-trans-down": .25, "ears/*-ear-wing-incr": .4}),
         skin=tint(("young_man_b", "man_dark"), .56, (124, 80, 53), beard=.62, wrinkles=.6, tired=.34, seed=8, cap=(28, 24, 22)),
-        brows="eyebrow009", size=2048, wear="comrade", armed=True, shirt=(130, 114, 82), trousers=(48, 64, 58),
+        brows="eyebrow009", size=1024, face=1024, wear="comrade", armed=True, shirt=(130, 114, 82), trousers=(48, 64, 58),
         hair=("short", dict(seed=14, part_at=-.36, top=.075, sides=.040, back=.15)), whiskers=dict(lip=.014)),
     "patrol": dict(khaki, body=dict(guard, race=(.05, .05, .9), detail={
             "nose/nose-scale-depth-incr": .3, "head/head-square": .5, "chin/chin-width-incr": .3, "head/head-fat-incr": .1, "eyes/*-eye-push2-in": .2}),
@@ -57,45 +57,45 @@ people = {
             "head/head-oval": .5, "nose/nose-hump-incr": .15, "nose/nose-point-width-decr": .2, "eyes/*-eye-scale-incr": .45, "cheek/*-cheek-bones-incr": .25, "mouth/mouth-lowerlip-volume-incr": .25,
             "chin/chin-width-decr": .2, "eyes/*-eye-corner1-up": .15}),
         skin=tint(GIRL, .46, (152, 103, 73), wrinkles=.35, tired=.18, red=.7, seed=21, lips=(128, 66, 54), cap=(28, 24, 22), hairline="woman"),
-        brows="eyebrow001", size=2048, wear="sari", shirt=(92, 36, 36), cloth=(34, 96, 92), edge=(198, 158, 82), stripe=(24, 74, 72),
+        brows="eyebrow001", size=1024, face=2048, wear="sari", shirt=(92, 36, 36), cloth=(48, 94, 90), edge=(186, 150, 84), stripe=(34, 74, 72),
         hair=("long", dict(seed=4)), holds="book"),
     "medic": dict(
         body=dict(sex=0, age=27, muscle=.42, weight=.42, height=.46, proportions=.55, race=(.16, .10, .74), cup=.4, detail={
             "head/head-round": .35, "nose/nose-scale-vert-decr": .3, "nose/nose-width3-incr": .3, "mouth/mouth-scale-horiz-incr": .25, "eyes/*-eye-scale-incr": .3, "cheek/*-cheek-volume-incr": .25}),
         skin=tint(GIRL, .56, (124, 78, 52), wrinkles=.15, tired=.2, red=.7, seed=33, lips=(112, 60, 50), cap=(26, 22, 20), hairline="woman"),
-        brows="eyebrow010", size=1024, wear="sari", shirt=(206, 200, 184), cloth=(212, 206, 188), edge=(62, 96, 124), stripe=(188, 186, 172), hair=("long", dict(seed=6))),
+        brows="eyebrow010", wear="sari", shirt=(206, 200, 184), cloth=(212, 206, 188), edge=(62, 96, 124), stripe=(188, 186, 172), hair=("long", dict(seed=6))),
     "weaver": dict(
         body=dict(sex=0, age=46, muscle=.42, weight=.56, height=.40, proportions=.45, race=(.12, .20, .68), cup=.55, firm=.3, detail={
             "head/head-square": .3, "nose/nose-scale-horiz-incr": .35, "cheek/*-cheek-volume-decr": .2, "chin/chin-jaw-drop-incr": .25, "mouth/mouth-angles-down": .2, "eyes/*-eye-bag-incr": .35}),
         skin=tint(WOMAN, .50, (140, 91, 62), wrinkles=.9, tired=.32, red=.6, seed=35, lips=(108, 60, 50), cap=(40, 35, 32), hairline="woman"),
-        brows="eyebrow011", size=1024, wear="sari", shirt=(118, 48, 34), cloth=(166, 92, 44), edge=(118, 40, 30), stripe=(142, 66, 36), veil=True, hair=("long", dict(seed=8, knot=(0., 6.88, -1.0), size=.036))),
+        brows="eyebrow011", wear="sari", shirt=(118, 48, 34), cloth=(166, 92, 44), edge=(118, 40, 30), stripe=(142, 66, 36), veil=True, hair=("long", dict(seed=8, knot=(0., 6.88, -1.0), size=.036))),
     "mother": dict(
         body=dict(sex=0, age=26, muscle=.40, weight=.40, height=.42, proportions=.5, race=(.10, .22, .68), cup=.5, detail={
             "head/head-oval": .7, "nose/nose-point-up": .25, "eyes/*-eye-scale-incr": .4, "mouth/mouth-lowerlip-volume-incr": .3, "chin/chin-triangle": .3}),
         skin=tint(GIRL, .50, (164, 114, 82), wrinkles=.15, tired=.26, red=.7, seed=37, lips=(118, 60, 52), cap=(26, 22, 20), hairline="woman"),
-        brows="eyebrow011", size=1024, wear="sari", shirt=(62, 38, 58), cloth=(112, 42, 54), edge=(196, 170, 120), stripe=(70, 28, 42), hair=("long", dict(seed=10))),
+        brows="eyebrow011", wear="sari", shirt=(62, 38, 58), cloth=(112, 42, 54), edge=(196, 170, 120), stripe=(70, 28, 42), veil=True, hair=("long", dict(seed=10, knot=(0., 6.88, -1.0), size=.036))),
     "farmer": dict(
         body=dict(sex=1, age=52, muscle=.58, weight=.36, height=.44, proportions=.45, race=(.16, .12, .72), detail={
             "nose/nose-width3-incr": .4, "nose/nose-hump-incr": .3, "cheek/*-cheek-volume-decr": .5, "cheek/*-cheek-bones-incr": .4, "head/head-rectangular": .3, "chin/chin-prominent-incr": .2, "eyes/*-eye-bag-incr": .4}),
         skin=tint(OLDER, .62, (110, 69, 46), beard=.6, wrinkles=1.1, tired=.32, seed=41, cap=(44, 39, 36)),
-        brows="eyebrow009", size=1024, wear="farmer", shirt=(196, 184, 156), trousers=(48, 74, 86), scarf=True, hair=("short", dict(seed=21, sides=.026, top=.045)), whiskers=dict(lip=.015)),
+        brows="eyebrow009", wear="farmer", shirt=(196, 184, 156), trousers=(48, 74, 86), scarf=True, hair=("short", dict(seed=21, sides=.026, top=.045)), whiskers=dict(lip=.015)),
     "porter": dict(
         body=dict(sex=1, age=33, muscle=.62, weight=.30, height=.47, proportions=.5, race=(.24, .10, .66), detail={
             "nose/nose-flaring-incr": .4, "nose/nose-scale-horiz-incr": .3, "mouth/mouth-upperlip-volume-incr": .3, "head/head-diamond": .4, "cheek/*-cheek-bones-incr": .4, "chin/chin-width-incr": .15}),
         skin=tint(MAN, .72, (98, 60, 40), beard=.5, wrinkles=.5, tired=.25, seed=43, cap=(26, 22, 20)),
-        brows="eyebrow008", size=1024, wear="porter", shirt=(78, 100, 76), trousers=(112, 74, 50), hair=("short", dict(seed=23, part_at=-.3, top=.055))),
+        brows="eyebrow008", wear="porter", shirt=(78, 100, 76), trousers=(112, 74, 50), hair=("short", dict(seed=23, part_at=-.3, top=.055))),
     "elder": dict(
         body=dict(sex=1, age=74, muscle=.38, weight=.36, height=.42, proportions=.4, race=(.08, .10, .82), detail={
             "nose/nose-hump-incr": .4, "nose/nose-scale-vert-incr": .3, "cheek/*-cheek-volume-decr": .4, "ears/*-ear-scale-incr": .4, "eyes/*-eye-bag-incr": .5}),
         skin=tint(OLD, .46, (150, 103, 74), beard=.2, beard_color=(150, 146, 140), wrinkles=1.3, tired=.3, seed=47, cap=(120, 112, 104), hairline="old"),
-        brows="eyebrow009", size=1024, wear="elder", shirt=(216, 212, 200), trousers=(92, 104, 122), holds="stick", hair=("short", dict(material="people_hair_grey", kind="old", seed=31, sides=.022, top=.030, count=520)),
+        brows="eyebrow009", wear="elder", shirt=(216, 212, 200), trousers=(92, 104, 122), holds="stick", hair=("short", dict(material="people_hair_grey", kind="old", seed=31, sides=.022, top=.030, count=520)),
         whiskers=dict(material="people_hair_grey", lip=.016, chin=.055)),
     "boy": dict(
         body=dict(sex=1, age=9, muscle=.48, weight=.40, height=.5, proportions=.5, race=(.14, .16, .70), detail={"eyes/*-eye-scale-incr": .3, "ears/*-ear-wing-incr": .4}),
         skin=tint(MAN, .52, (134, 88, 60), wrinkles=.0, tired=.12, seed=51, lips=(122, 70, 58), cap=(28, 24, 22)),
-        brows="eyebrow001", size=1024, wear="child", shirt=(176, 150, 96), trousers=(70, 66, 58), hair=("short", dict(seed=33, top=.05, back=.0, part_at=.3))),
+        brows="eyebrow001", wear="child", shirt=(176, 150, 96), trousers=(70, 66, 58), hair=("short", dict(seed=33, top=.05, back=.0, part_at=.3))),
 }
-for _p in people.values(): _p.setdefault("size", 1024)
+for _p in people.values(): _p.update(dict(size=768, face=1024) | _p)
 
 
 class Person:
@@ -109,6 +109,7 @@ class Person:
         self.skeleton = human.Skeleton(self.dm)
         self.p = self.dm * human.SCALE
         self.w = self.skeleton.weights()
+        if who["body"]["sex"] < .5: self.p = self.plain(self.p, b)
         self.parts = []
         self.faces, self.uvfaces = b.groups["body"]
         self.uv = np.stack([b.vt[:, 0], 1 - b.vt[:, 1]], 1)
@@ -134,6 +135,19 @@ class Person:
         e = human.base().rig["joints"]["eye.L____head"]
         self.head_shift = self.p[e].mean(0) * [0, 1, 1] - (b.v[e].mean(0) * human.SCALE) * [0, 1, 1]
 
+    def plain(self, p, b):
+        """Smooths the breast, as cloth does that lies on it."""
+        f = triangles(b.groups["body"][0])
+        n = normals(p, f)
+        h = self.skeleton.head
+        front = (np.abs(p[:, 0]) > .03) & (np.abs(p[:, 0]) < .16) & (p[:, 1] > h["torso"][1]) & (p[:, 1] < h["upperarm_l"][1] - .04) & (n[:, 2] < -.3)
+        hold = np.ones(len(p))
+        for side in (p[:, 0] < 0, p[:, 0] > 0):
+            i = np.nonzero(front & side)[0]
+            top = p[i[np.argmin(p[i, 2])]]
+            hold = np.minimum(hold, 1 - np.exp(-(np.linalg.norm(p - top, axis=1) / .050) ** 2))
+        return smooth(p, f, 90, .5, hold)
+
     def small(self, folder, material, name=None, fix=None):
         """Eyes, lashes, brows and teeth of the pack."""
         f = human.Fitted(folder, name)
@@ -145,6 +159,11 @@ class Person:
         faces, uvfaces = f.faces
         if fix: p, uv, w, faces, uvfaces = fix(p, uv, w, faces, uvfaces)
         if "brow" in material:  # they follow every change of the forehead
+            a = np.radians(self.who.get("calm", 6))
+            for side in (p[:, 0] < 0, p[:, 0] > 0):  # nearly level: a frown would look hostile
+                m, x = p[side].mean(0), (p[side] - p[side].mean(0)) * [1, 1, 1]
+                k = a * np.sign(-m[0])
+                p[side, 0], p[side, 1] = m[0] + x[:, 0] * np.cos(k) - x[:, 1] * np.sin(k), m[1] + x[:, 0] * np.sin(k) + x[:, 1] * np.cos(k)
             _, _, place_, n, d = self.body.find(p)
             p = place_ + n * np.clip(d, .0009, .0022)[:, None]
         self.parts.append(Part(material, p, faces, uv, uvfaces, w))
@@ -210,7 +229,7 @@ class Person:
         f, u = self.faces[head], self.uvfaces[head]
         q = Part(f"people_{self.name}_head", self.p, f, uv, u, self.w, self.normal)
         self.parts.append(q)
-        self.look = skin.head(who, IMAGES, q.uv, q.tris, q.at, who["size"], self.shade[q.at])
+        self.look = skin.head(who, IMAGES, q.uv, q.tris, q.at, who["face"], self.shade[q.at])
         rest = ~self.is_head & keep
         f, u = self.faces[rest], self.uvfaces[rest]
         used, t, new = skin.body_uv(self.uv, u, f, self.p)
@@ -218,7 +237,7 @@ class Person:
         place[used] = np.arange(len(used))
         q = Part(f"people_{self.like}_skin", self.p, f, new, place[u], self.w, self.normal)
         self.parts.append(q)
-        if self.like == self.name: skin.body(who, IMAGES, new, self.uv[used], t, who["size"] // 2, q, self.shade[q.at], self.worn()[q.at])
+        if self.like == self.name: skin.body(who, IMAGES, new, self.uv[used], t, 512, q, self.shade[q.at], self.worn()[q.at])
 
     def worn(self):
         """Darker skin on knuckles, elbows and knees, for each point of the body."""
@@ -249,6 +268,10 @@ class Person:
                 a, b = (wear.covered(self.p[used], self.normal[used], g, rim=r) for r in (getattr(g, "rim", .045), .008))
                 hidden[used] |= a | b & (seen[used] == 0)
         hidden |= self.under(seen)
+        for g in self.garments: hidden[getattr(g, "under", [])] = True
+        if self.who["wear"] != "soldier":  # bare feet stay whole below the hem
+            of_foot = self.w[:, [i for n, i in self.skeleton.index.items() if n.startswith(("foot_", "toes_"))]].sum(1) > .5
+            hidden &= ~(of_foot & (self.p[:, 1] < self.floor + .07))
         light = wear.light_of(np.concatenate([self.p, p]), np.concatenate([self.normal, normals(p, t)]),
                               np.concatenate([triangles(self.faces[self.keep & ~hidden[self.faces].all(1)]), t + k]))
         self.shade = light[:k]
@@ -359,8 +382,14 @@ def rolled(p, shirt, side, at, shade, width=.045):
     arm = (shirt.p[:, 0] * sgn > .17) & (np.linalg.norm(shirt.p - a - np.clip(h, -3, 1)[:, None] * way, axis=1) < .16)
     cut = arm & (h > at)
     sleeve = shirt.p[arm & (np.abs(h - at) < .12)]
-    keep = ~cut[shirt.faces].any(1)
     ring = wear.band(p, sleeve, a + way * (at - .02), way, [0, 1, 0], width, .0075, p.body, 28, shade, rolls=1, offset=.001)
+    # The end of the sleeve lies level in the roll, and both are stiff together, however far the elbow bends.
+    stiff = ring.w.mean(0)
+    ring.w = np.tile(stiff, (len(ring.p), 1))
+    share = (skin.soft(h, at - .34, at - .06) * arm)[:, None]
+    shirt.w = shirt.w * (1 - share) + stiff[:shirt.w.shape[1]] * share
+    keep = ~cut[shirt.faces].all(1)
+    shirt.p = shirt.p - (np.maximum(h - at, 0) * cut)[:, None] * way
     shirt.keep(keep)
     return ring
 
@@ -392,9 +421,10 @@ def canvas(tint, seam=0.):
 def place(points, at, turn_=np.eye(3)): return points @ turn_.T + np.asarray(at)
 
 
-def satchel(p, under, tint=(122, 98, 62), side=-1, over_strap=None):
+def satchel(p, below, tint=(122, 98, 62), side=-1):
     """A cloth bag at the hip; its strap goes over the other shoulder. side: -1 left hip."""
     f = p.floor
+    under = Surface(*merge(below))
     waist = p.skeleton.head["hips"][1]
     top = waist + .075
     ring, _ = wear.outline(under.p[np.abs(under.p[:, 0]) < .30], [0, top - .09, p.skeleton.head["hips"][2]], [0, 1, 0], [1, 0, 0], .08, 48, .006)
@@ -423,12 +453,26 @@ def satchel(p, under, tint=(122, 98, 62), side=-1, over_strap=None):
     s = p.skeleton
     shoulder = s.head["upperarm_r" if side < 0 else "upperarm_l"]
     neck = s.head["neck"]
-    peak = np.array([(shoulder[0] * .46), shoulder[1] + .085, shoulder[2] + .01])
+    peak = np.array([(shoulder[0] * .60), shoulder[1] + .085, shoulder[2] + .01])
     a, b = place(np.array([[-.135, .10, 0.], [.135, .10, 0.]]), middle, turned)
     front, rear = (a, b) if a[2] < b[2] else (b, a)
     chest = [(0.02 * -side, s.head["chest"][1] - .10, neck[2] - .19), (peak[0] * .72, peak[1] - .07, neck[2] - .13)]
     spine = [(peak[0] * .8, peak[1] - .06, neck[2] + .12), (0.02 * -side, s.head["chest"][1] - .10, neck[2] + .17)]
-    band = wear.strap(p, under, front, rear, [*chest, peak, *spine], .034, canvas(np.array(tint) * .9))
+    band = wear.strap(p, under, front, rear, [*chest, peak, *spine], .042, canvas(np.array(tint) * 1.05))
+    worn = below[:-1]  # without the skin: the strap moves like the shirt
+    band.w = wear.carry(band.p, Surface(*merge(worn)), wear.weights_of(worn), None)
+    band.w = np.pad(band.w, ((0, 0), (0, len(s.names) - band.w.shape[1])))
+    n = normals(band.p, triangles(band.faces))
+    if (n * (band.p - band.p.mean(0)) * [1, 0, 1]).sum() < 0: band.faces, band.uvfaces, n = band.faces[:, ::-1], band.uvfaces[:, ::-1], -n
+    band.p = band.p + n * .0045
+    # On the shoulder it lies above every fold of shirt and collar.
+    cloud = np.concatenate([g.p for g in worn])
+    for i in np.nonzero(n[:, 1] > .35)[0]:
+        near = np.linalg.norm((cloud - band.p[i])[:, [0, 2]], axis=1) < .016
+        near &= np.abs(cloud[:, 1] - band.p[i, 1]) < .05
+        if near.any(): band.p[i, 1] = max(band.p[i, 1], cloud[near, 1].max() + .005)
+    rows = band.p.reshape(-1, 4, 3)
+    for _ in range(3): rows[1:-1] = rows[1:-1] * .5 + (rows[2:] + rows[:-2]) * .25
     near = np.minimum(np.linalg.norm(band.p - front, axis=1), np.linalg.norm(band.p - rear, axis=1))
     share = np.clip(1 - near / .16, 0, 1)[:, None]
     w = np.zeros((len(band.p), len(s.names)), np.float32)
@@ -444,22 +488,20 @@ def fighter(p):
     p.cover = dict(legs=.20, arms=.16, torso=True)
     tone = who.get("shirt", (38, 58, 86))
     lower = who.get("trousers", (74, 64, 50))
-    shirt = wear.from_pack(p, "male_casualsuit01", wear.is_top(p), cotton(tone, fade=.34))
+    shirt = wear.armpits(p, wear.from_pack(p, "male_casualsuit01", wear.is_top(p), cotton(tone, fade=.34)))
     legs = wear.from_pack(p, "male_casualsuit01", wear.is_legs(p), cotton(lower, hem=.44, folds=.12, bump=.55))
     shirt.hides = legs.hides = True
     loose(p, legs)
     ends = cut_legs(p, legs, .84, flat(np.array(lower) * .92, dirt=.3))
-    cuffs = [rolled(p, shirt, s, .16, flat(np.array(tone) * .96)) for s in "lr"]
+    cuffs = [rolled(p, shirt, s, .20, flat(np.array(tone) * .96)) for s in "lr"]
     p.garments += [shirt, legs, *cuffs, *ends, *buttons(p, shirt)]
-    under = Surface(*merge([shirt, legs, body_garment(p)]))
-    bag = satchel(p, under)
+    bag = satchel(p, [shirt, legs, body_garment(p)])
     p.garments += bag
-    under = Surface(*merge([shirt, legs, body_garment(p), bag[-1]]))
-    wrap(p, under, "wrapped", (238, 226, 208), (184, 20, 24))
+    wrap(p, [shirt, legs, body_garment(p), bag[-1]], "wrapped", (222, 208, 188), (172, 22, 26))
 
 
-def wrap(p, under, style, ground, line, longer=0.):
-    g = wear.gamcha(p, under, None, style, longer=longer)
+def wrap(p, below, style, ground, line, longer=0.):
+    g = wear.gamcha(p, below, None, style, longer=longer)
     g.shade = checks(ground, line, *g.size)
     p.garments.append(g)
 
@@ -558,7 +600,7 @@ def comrade(p):
     who = p.who
     p.cover = dict(legs=.32, arms=.10, torso=True)
     tone, lower = who["shirt"], who["trousers"]
-    shirt = wear.from_pack(p, "male_casualsuit03", wear.is_top(p), cotton(tone, fade=.2, folds=.25))
+    shirt = wear.armpits(p, wear.from_pack(p, "male_casualsuit03", wear.is_top(p), cotton(tone, fade=.2, folds=.25)))
     legs = wear.from_pack(p, "male_casualsuit03", wear.is_legs(p), cotton(lower, folds=.12, hem=.55, bump=.6))
     shirt.hides = legs.hides = True
     loose(p, legs)
@@ -567,14 +609,13 @@ def comrade(p):
     p.garments += [shirt, legs, *cuffs, *ends, *buttons(p, shirt)]
     cloud = np.concatenate([shirt.p, legs.p])
     p.garments += gun_belt(p, cloud, (104, 74, 46), 4)
-    under = Surface(*merge([shirt, legs, body_garment(p)]))
-    wrap(p, under, "neck", (226, 212, 186), (150, 34, 30), .02)
+    wrap(p, [shirt, legs, body_garment(p)], "neck", (226, 212, 186), (150, 34, 30), .02)
 
 
 def soldier(p):
     who = p.who
     p.cover = dict(legs=.10, arms=.95, torso=True)
-    shirt = wear.from_pack(p, "male_casualsuit01", wear.is_top(p), cotton(who["shirt"], fade=.16))
+    shirt = wear.armpits(p, wear.from_pack(p, "male_casualsuit01", wear.is_top(p), cotton(who["shirt"], fade=.16)))
     legs = wear.from_pack(p, "male_casualsuit01", wear.is_legs(p), cotton(who["trousers"], folds=.12, hem=.3, bump=.6))
     def polish(q, line):
         c = color((40, 30, 24)) * (1 + .5 * np.clip(line, -.8, .8))[:, None]
@@ -637,14 +678,13 @@ def farmer(p):
     under = Surface(*merge([vest, body_garment(p)]))
     p.garments += lungi(p, under, plaid(who["trousers"], [((186, 190, 178), 0, .0020), ((24, 34, 44), .5, .011), ((186, 190, 178), .5, .0012)]), .17, 3)
     if who.get("scarf"):
-        under = Surface(*merge([vest, body_garment(p)]))
-        wrap(p, under, "shoulder", (206, 192, 164), (52, 92, 68))
+        wrap(p, [vest, body_garment(p)], "shoulder", (206, 192, 164), (52, 92, 68))
 
 
 def porter(p):
     who = p.who
     p.cover = dict(legs=.38, arms=-.02, torso=True)
-    shirt = wear.from_pack(p, "male_casualsuit03", wear.is_top(p), cotton(who["shirt"], fade=.24, folds=.3))
+    shirt = wear.armpits(p, wear.from_pack(p, "male_casualsuit03", wear.is_top(p), cotton(who["shirt"], fade=.24, folds=.3)))
     shirt.hides = True
     cuffs = [rolled(p, shirt, s, -.02, flat(np.array(who["shirt"]) * .95)) for s in "lr"]
     under = Surface(*merge([body_garment(p)]))
@@ -693,6 +733,18 @@ def sari_shade(tint, edge, stripe, width=None, length=None, band_=.046, end=.17)
     return shade
 
 
+def blouse_shade(tint):
+    """Thin cotton with small folds that run round the body."""
+    def shade(q):
+        c = color(tint) * (1 + .10 * q.noise(.09, 1) + .05 * q.noise(.010, 2, 2))[:, None]
+        long = q.noise(np.array([.075, .016, .075]), 5, 2)
+        n = np.zeros((len(c), 3), np.float32) + np.float32([0, 0, 1])
+        n[:, 0], n[:, 1] = q.noise(.02, 3) * .10, long * .34
+        c = c * (1 + .10 * long)[:, None]
+        return c, unit(n), np.full(len(c), .86, np.float32)
+    return shade
+
+
 def sari(p):
     who = p.who
     p.cover = dict(legs=.13, torso=True)
@@ -706,7 +758,7 @@ def sari(p):
         low = q[:, 1] > blouse_low
         neck = np.hypot(q[:, 0], q[:, 2] - s.head["neck"][2]) > .066 + .05 * np.clip((s.head["neck"][1] + .03 - q[:, 1]) / .1, 0, 1) * (q[:, 2] < s.head["neck"][2] - .02)
         return body & low & (arm > .10 * k) & (neck | (q[:, 1] < s.head["neck"][1] - .055))
-    blouse = wear.fitted(p, choose, flat(who["shirt"], .84, .1, .10, .02), .0035, 36, loosen=.002)
+    blouse = wear.fitted(p, choose, blouse_shade(who["shirt"]), .0045, 60, loosen=.004)
     blouse.hides = True
     body = body_garment(p)
     under = Surface(*merge([blouse, body]))
@@ -715,8 +767,7 @@ def sari(p):
     low = wear.skirt(p, under, 1.00 * k, .048 * k, wide, None, wear.pleats(who["skin"].get("seed", 1), 6, np.pi - .10, .27), 38, 128, gap=.010, dense=(np.pi - .10, .36, 3.6), steps=100)
     low.shade = sari_shade(*colours, length=low.length)
     low.hides, low.rim = True, .09
-    around = Surface(*merge([blouse, body, low]))
-    end = wear.sari_end(p, around, None)
+    end = wear.sari_end(p, [blouse, body, low], None)
     end.shade = sari_shade(*colours, width=end.size[0], length=end.size[1])
     at = np.array([0, p.floor + .985 * k, s.head["hips"][2]])
     top = low.p.reshape(low.rows, low.cols, 3)[:4].reshape(-1, 3)
@@ -735,9 +786,9 @@ def elder(p):
     p.cover = dict(legs=.20, arms=.95, torso=True)
     k = (p.skeleton.head["hips"][1] - p.floor) / .93
     white = cotton(who["shirt"], fade=.1, folds=.25)
-    shirt = wear.from_pack(p, "male_casualsuit03", wear.is_top(p), white)
+    shirt = wear.armpits(p, wear.from_pack(p, "male_casualsuit03", wear.is_top(p), white))
     shirt.hides = True
-    line = p.floor + 1.12 * k
+    line = p.floor + 1.10 * k
     side = np.abs(shirt.p[:, 0]) < .23
     keep = ~((shirt.p[:, 1] < line - .02) & side)[shirt.faces].any(1)
     whole = Garment(shirt.p.copy(), shirt.faces, shirt.uv, shirt.uvfaces, shirt.w, None)
@@ -749,9 +800,16 @@ def elder(p):
         n = np.tile(np.float32([0, 0, 1]), (len(q.uv), 1))
         n[:, 0], n[:, 1] = q.noise(.05, 3) * .16, q.noise(.05, 4) * .10
         return white(q, unit(n), np.ones(len(n), np.float32), .05 * q.noise(.02, 9))
-    coat = wear.skirt(p, below, 1.12 * k, .50 * k, 1.42 * k, fall, wear.gathers(21), 30, 110, joints=low[0].joints, gap=.012, steps=90,
-                      slit=lambda t, d: (np.minimum(np.abs(t - np.pi / 2), np.abs(t - np.pi * 1.5)) < .05) & (d > .42))
+    coat = wear.skirt(p, below, 1.21 * k, .50 * k, 1.42 * k, fall, wear.gathers(21), 34, 110, joints=low[0].joints, gap=.012, steps=90,
+                      slit=lambda t, d: (np.minimum(np.abs(t - np.pi / 2), np.abs(t - np.pi * 1.5)) < .05) & (d > .47))
     coat.hides = True
+    # Above the hips it is one piece with the shirt; the lungi goes on only a little way below it, so that nothing comes through.
+    s = skin.soft(coat.p[:, 1], p.floor + 1.0 * k, p.floor + 1.10 * k)[:, None]
+    of_shirt = np.pad(whole.w, ((0, 0), (0, coat.w.shape[1] - whole.w.shape[1])))
+    coat.w = coat.w * (1 - s) + wear.carry(coat.p, Surface(whole.p, triangles(whole.faces)), of_shirt) * s
+    q = low[0]
+    turn_ = np.abs(np.arctan2(q.p[:, 2] - p.skeleton.head["hips"][2], np.abs(q.p[:, 0])))  # 0 at both sides
+    q.keep(~((q.p[:, 1] > p.floor + .64 * k) & (turn_ > .34))[q.faces].all(1))
     shirt.keep(keep)
     p.garments += [shirt, *low, coat]
 
@@ -759,7 +817,7 @@ def elder(p):
 def child(p):
     who = p.who
     p.cover = dict(legs=.42 * p.height / 1.2, torso=True)
-    shirt = wear.from_pack(p, "male_casualsuit06", wear.is_top(p), cotton(who["shirt"], fade=.2, folds=.3))
+    shirt = wear.armpits(p, wear.from_pack(p, "male_casualsuit06", wear.is_top(p), cotton(who["shirt"], fade=.2, folds=.3)))
     legs = wear.from_pack(p, "male_casualsuit06", wear.is_legs(p), cotton(who["trousers"], folds=.3))
     shirt.hides = legs.hides = True
     ends = cut_legs(p, legs, -.12, flat(np.array(who["trousers"]) * .95))
@@ -772,12 +830,17 @@ def body_garment(p):
 
 outfits = dict(fighter=fighter, comrade=comrade, soldier=soldier, farmer=farmer, porter=porter, sari=sari, elder=elder, child=child)
 
-if __name__ == "__main__":
-    hair.paint(IMAGES)
-    surface.tiles(IMAGES)
-    surface.shared(MATERIALS, sorted({p["brows"][-3:] for p in people.values()}))
-    skin.shared(IMAGES, sorted({p["brows"] for p in people.values()}))
-    for name in sys.argv[1:] or people:
+def main(names):
+    """`people.py` makes everything; `people.py rafiq amina` only these people again."""
+    import people_arms
+    import people_moves
+    if not names or not (IMAGES / "people_hair.png").exists():  # what all share
+        hair.paint(IMAGES)
+        surface.tiles(IMAGES)
+        surface.shared(MATERIALS, sorted({p["brows"][-3:] for p in people.values()}))
+        skin.shared(IMAGES, sorted({p["brows"] for p in people.values()}))
+        people_arms.make(IMAGES, MODELS)
+    for name in names or people:
         t = time.time()
         p = Person(name)
         wear.Pixels.floor = p.floor
@@ -785,4 +848,9 @@ if __name__ == "__main__":
         p.skin(hidden)
         p.face()
         p.write()
-        print(round(time.time() - t), "seconds")
+        print(round(time.time() - t), "seconds", flush=True)
+    if not names: people_moves.libraries(MODELS)
+
+
+if __name__ == "__main__":
+    main(sys.argv[1:])

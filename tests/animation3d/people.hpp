@@ -62,6 +62,7 @@ struct People {
         dir.write("assets.json", R"({"version": 1, "assets": [
             {"id": "models/person", "type": "model", "path": "person.glb"},
             {"id": "models/other", "type": "model", "path": "other.glb"},
+            {"id": "models/tall", "type": "model", "path": "tall.glb"},
             {"id": "models/motions", "type": "model", "path": "motions.glb"}]})");
         REQUIRE(assets.open_manifest(dir.path(), "assets.json").ok());
         load("models/person");

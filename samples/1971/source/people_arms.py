@@ -126,8 +126,8 @@ def rifle(length=1.12, short=False):
     items.append(tube([(0, bore, z) for z in np.linspace(-.19, muzzle, 7)], [.0105, .0098, .0092, .0088, .0084, .0080, .0080], steel, 12))
     items.append(tube([(0, bore, muzzle + .002), (0, bore, muzzle + .010), (0, bore, muzzle + .012)], [.0040, .0040, .004], steel, 8))
     bolt = [tube([(0, bore, .062), (0, bore, .050), (0, bore, -.02), (0, bore, -.13)], [.007, .0095, .0092, .0092], steel, 12),
-            tube([(.010, bore, -.008), (.028, bore - .010, -.004), (.040, bore - .030, -.001), (.044, bore - .040, .000)], [.0052, .0048, .0044, .0044], steel, 8),
-            loft([oval(0, 0, 0, 1, 1, 10, 2)[:, [0, 2, 1]] * [r, 1, r] + [.0455, bore - .046 + h, .0] for h, r in ((.0095, .003), (.007, .0072), (0, .0098), (-.007, .0072), (-.0095, .003))], steel)]
+            tube([(.006, bore, -.040), (.026, bore - .008, -.038), (.040, bore - .028, -.035), (.044, bore - .040, -.034)], [.0052, .0048, .0044, .0044], steel, 8),
+            loft([oval(0, 0, 0, 1, 1, 10, 2)[:, [0, 2, 1]] * [r, 1, r] + [.0455, bore - .046 + h, -.034] for h, r in ((.0095, .003), (.007, .0072), (0, .0098), (-.007, .0072), (-.0095, .003))], steel)]
     # Sights.
     items.append(loft([[(x, y, z) for x, y in ((-.0085, .035), (.0085, .035), (.0085, h), (-.0085, h))] for z, h in ((-.225, .038), (-.24, .047), (-.285, .041), (-.30, .037))], steel))
     items.append(loft([[(x * w, y, z) for x, y in ((-1, .030), (1, .030), (.35, h), (-.35, h))] for z, h, w in ((muzzle + .018, .036, .004), (muzzle + .024, .049, .004), (muzzle + .034, .046, .004), (muzzle + .042, .032, .004))], steel))
@@ -140,15 +140,17 @@ def rifle(length=1.12, short=False):
     items.append(tube([(0, -.030, -.016), (0, -.040, -.013), (0, -.050, -.018)], [.0032, .003, .002], steel, 6))
     # Sling: hangs below in a shallow bow.
     t = np.linspace(0, 1, 30)
-    a, b = np.array([.0, -.142, .235]), np.array([.0, -.024, -.36 if not short else -.33])
+    a, b = np.array([.0, -.127, .235]), np.array([.0, -.024, -.36 if not short else -.33])
     mid = a * (1 - t)[:, None] + b * t[:, None]
     mid[:, 1] -= .055 * np.sin(np.pi * t) ** .8
     mid[:, 0] = -.012 * np.sin(np.pi * t) + .008 * np.sin(2 * np.pi * t)
     w = np.linspace(-.5, .5, 4) * .028
     top = np.concatenate([mid[:, None] + np.stack([w, .003 * np.sin(w * 120 + t[:, None] * 5).mean(0) * 0 + 0 * w, 0 * w], 1)[None]]).reshape(-1, 3)
     uv, uvf = grid_uv(30, 4)
-    strip = garment(top, grid_faces(30, 4), uv * [.028, .62], uvf, canvas)
-    items.append(strip)
+    strip = grid_faces(30, 4)
+    n = normals(top, triangles(strip))
+    items.append(garment(np.concatenate([top + n * .0008, top - n * .0008]), np.concatenate([strip, strip[:, ::-1] + len(top)]), np.tile(uv * [.028, .62], (2, 1)),
+                         np.concatenate([uvf, uvf[:, ::-1] + len(uv)]), canvas))
     for p in (a + [0, .008, 0], b + [0, .004, 0]):
         items.append(tube([p + [-.017, 0, 0], p + [0, .004, 0], p + [.017, 0, 0]], .0024, steel, 6))
     return items, bolt

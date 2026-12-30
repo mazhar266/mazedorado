@@ -8,7 +8,7 @@
   "roughness": 1,
   "normal_scale": 0.8,
   "translucency": 0.6,
-  "translucency_image": "images/people_medic_glow_data",
+  "translucency_image": "images/people_glow_data",
   "detail_normal_image": "images/people_pores_normal",
   "detail_uv_scale": [
     8.5,

@@ -28,8 +28,10 @@ class Feet {
 public:
     // Looks the nodes up again when the component or the model has changed.
     void plan(const FootIK& settings, const ModelData& model, const std::string& name, bool new_model);
-    void solve(const Rig& rig, const Place& place, bool on_ground);
-    void remember() { before_ = now_; }  // before solve
+    // `stride`: how long the steps are, compared with the animation.
+    void solve(const Rig& rig, const Place& place, bool on_ground, float stride);
+    float gradient() const { return now_.gradient.value; }  // of the way, metres up for each metre
+    void remember() { before_ = now_; }                     // before solve
     void go_back() { now_ = before_; }   // to solve the same step once more
 
 private:
@@ -39,13 +41,15 @@ private:
         int toe = -1;
         float ankle_height = 0.0f, toe_height = 0.0f;  // in the rest pose
         float length = 1.0f;
+        Vec3 hip;    // place of the thigh in the rest pose
         Vec3 knee;   // where the knee points in the rest pose, along the axes of the thigh
         Vec3 front;  // where the foot points, along its own axes
+        Vec3 heel;   // the sole below it, from the ankle, along the axes of the foot
     };
     struct Foot {
         bool known = false;
         // Of the animation, in the last step: in the world and in the model.
-        Vec3 ankle, toe, ankle_in_model, toe_in_model;
+        Vec3 ankle, heel_at, toe, heel_in_model, toe_in_model;
         Vec3 heading;       // of the foot, in the world
         Vec3 ground_moved;  // by a platform, in the last step
         float touch = 0.0f;   // 1: it stands
@@ -54,6 +58,7 @@ private:
         float turned = 0.0f;  // degrees from the animation
         Follow<float> ground;  // height in the world
         Follow<Vec3> normal;
+        Follow<float> heel;  // lifted by so many metres to make the leg longer
         float step = -1.0f;  // seconds since it began to step to a better place; -1: it does not
         Vec3 step_shift;
         float step_turned = 0.0f;
@@ -63,8 +68,10 @@ private:
         std::vector<Foot> feet;
         Follow<float> body;      // height of the entity as the pelvis sees it, in the world
         Follow<float> presence;  // 1 on the ground, 0 in the air
+        Follow<Vec3> way;         // where the entity goes, in the world; length 1
+        Follow<float> gradient;
         Vec3 last_position;
-        float last_limit = 0.0f;
+        float last_limit = 0.0f, limit_speed = 0.0f, last_body = 0.0f;
         bool started = false, was_active = false;
     };
     FootIK settings_;

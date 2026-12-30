@@ -452,7 +452,9 @@ def bamboo(name, seed, culms, high):
             p = np.stack([x + math.cos(heading) * bow, -.1 + h * (t - .1 * t ** 5), z + math.sin(heading) * bow], -1)
             r = .046 * rng.uniform(.75, 1.15) * (1 - .82 * t ** 1.5)
             old = rng.random()
-            tint = np.array([176, 190, 112.]) * (1 - old * .3) + np.array([190, 160, 90.]) * old * .3
+            # A clump has fresh, ripe and old brown stems.
+            tint = np.array([204, 226, 160.]) if old < .3 else np.array([222, 220, 140.]) if old < .72 else np.array([232, 178, 104.])
+            tint = tint * rng.uniform(.82, 1.04)
             tube(m, "bamboo", p, r, 7 if not level else 3, np.clip(tint * (.55 + .45 * np.clip(t * 3, 0, 1)[:, None]), 0, 255), (1, 2.6), t ** 2 * 95)
             spots.append((p, h))
         crown = np.array([0, high * .74, 0])
@@ -735,7 +737,7 @@ def build(only=()):
         "bush": lambda: shrubs("bush", 61, "twig_bush", .74, 74, (244, 250, 226), 1.25),
         "scrub": lambda: shrubs("scrub", 62, "twig_mango", .62, 66, (250, 252, 222), 1.0),
         "grass": lambda: sward("grass", 71, 1.75, 30, 11, .4, .0092, 3, (.05, .32), (.15, .85), YOUNG, 0),
-        "turf": lambda: sward("turf", 72, 1.25, 74, 5, .13, .0078, 2, (.1, .6), (.2, .9), YOUNG, 0, 7, dry=.09),
+        "turf": lambda: sward("turf", 72, 1.25, 84, 5, .17, .0105, 2, (.1, .55), (.2, .9), YOUNG, 0, 7, dry=.1),
         "tall": lambda: sward("tall", 73, 1.5, 22, 12, 1.05, .0125, 4, (.03, .3), (.2, 1.0), YOUNG, 3, 6, spreading=.09, dry=.12),
         "reeds": lambda: patch("reeds", 74, 1.4, 24, 8, 1.7, .02, (2, 5, 6), ((140, 138, 98), (222, 232, 180)), .13, .2, far_tile=2, far_cards=6, segments=4),
         "rice": lambda: sward("rice", 75, 2.0, 64, 12, .56, .0085, 3, (.03, .24), (.12, .7), PADDY, 1, 9, True, .035, .02),

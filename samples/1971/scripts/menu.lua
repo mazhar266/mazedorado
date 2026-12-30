@@ -65,10 +65,11 @@ local function pages(g,d,t)
     elseif g.menu=="credits" then
         return t("নির্মাণ","Credits"),{
             "MAZEDORADO     /     1971",t("গল্প ও চরিত্র কাল্পনিক","An original story set in a fictional village"),
-            "Poly Haven     /     CC0", "Rob Tuytel, Jarod Guest, Sergej Majboroda and contributors",
+            "Poly Haven     /     ambientCG     /     CC0", "Rob Tuytel, Rico Cilliers, Dimitrios Savva, Lennart Demes and contributors",
+            "MakeHuman     /     Mesh2Motion     /     CC0",
             "TinyWorlds     /     OpenGameArt     /     CC0","Noto fonts     /     SIL Open Font License",
             t("কণ্ঠ ও সংগীত","Voices and music").."     /     OpenAI Sound",
-            t("প্রচ্ছদ","Key art").."     /     OpenAI ImageGen","ASSET_LICENSES.md"}
+            "ASSET_LICENSES.md"}
     elseif g.menu=="letter" then
         return t("ভেজা চিঠি","A damp letter"),{
             t("আপা,","Apa,"),"",

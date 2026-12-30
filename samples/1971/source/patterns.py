@@ -5,6 +5,7 @@ import random
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
 from geometry import ROOT
+from pictures import save_jpg, save_png
 
 cache = ROOT.parents[1] / "build" / "1971-originals"
 
@@ -12,7 +13,7 @@ rng = random.Random(71)
 
 
 def write(im, name):
-    im.save(ROOT / "images" / (name + ".png"))
+    (save_png if im.mode == "RGBA" else save_jpg)(im, name)
 
 
 def textiles():
@@ -25,10 +26,6 @@ def textiles():
     pattern = a[...,None]*np.array([153,35,27])+grain[...,None]
     pattern[(x%32==25)|(y%32==25)] += 69
     write(Image.fromarray(np.uint8(np.clip(pattern,0,255))), "gamcha")
-    height = sum(np.sin(math.tau*(x*rng.integers(-10,10)+y*rng.integers(-42,42))/256+rng.random()) for _ in range(18))
-    u,v = np.gradient(height)
-    n = np.stack([v,u,np.full_like(v,6)],2)
-    write(Image.fromarray(np.uint8(127.5+127*n/np.linalg.norm(n,axis=2,keepdims=True))), "ripple")
 
 
 def culm():
@@ -42,10 +39,27 @@ def culm():
     strip = lambda im: im.crop((widest[0] + 2, 0, widest[1] - 2, 1024)).resize((128, 1024), Image.LANCZOS)
     green = np.asarray(strip(Image.fromarray(np.uint8(colour))), float)
     half = np.concatenate([green, green[:, ::-1]], 1)               # goes around the stem without a seam
-    write(Image.fromarray(np.uint8(half)), "bamboo_culm")
+    # Seven joints in 2.6 metres: a dark scar, a swollen ring above it, white bloom below it that rain washes off.
+    roll = np.random.default_rng(7)
+    y, height = np.arange(1024.)[:, None], np.zeros((1024, 1))
+    shade, bloom, wash = np.ones((1024, 1)), np.zeros((1024, 1)), roll.random((1, 256))
+    wash = (np.roll(wash, 3, 1) + wash + np.roll(wash, -3, 1) + np.roll(wash, 9, 1)) / 4
+    for i in range(7):
+        d = (y - (i + .5) * 1024 / 7 - roll.uniform(-16, 16) + 512) % 1024 - 512          # positive: below the joint
+        height += 5.5 * np.exp(-((d + 7) / 6.5) ** 2) - 3.5 * np.exp(-(d / 2.2) ** 2) + 2.4 * np.exp(-((d - 6) / 7.) ** 2)
+        shade *= 1 - .62 * np.exp(-(d / 2.6) ** 2)
+        bloom += np.where(d > 2, np.exp(-np.maximum(d - 2, 0) / 26), 0) * .75 + .3 * np.exp(-((d + 8) / 5) ** 2)
+    fibres = 1 + .1 * (roll.random((1, 256)) - .5) + .05 * (roll.random((1024, 256)) - .5)
+    bloom = np.clip(bloom * (.45 + .75 * wash), 0, .72)[..., None]
     grey = half.mean(2, keepdims=True)
-    dry = np.clip(grey * np.array([1.32, 1.08, .74]) * .92 + 14, 0, 255)
-    write(Image.fromarray(np.uint8(dry)), "bamboo_dry")
+    for name, colour in (("bamboo_culm", half * np.array([1.04, .98, .9])), ("bamboo_dry", np.clip(grey * np.array([1.32, 1.08, .74]) * .92 + 14, 0, 255))):
+        colour = colour * (shade * fibres)[..., None]
+        k = bloom * (1 if name == "bamboo_culm" else .3)
+        colour = colour * (1 - k) + np.array([206, 212, 196.]) * k
+        save_jpg(Image.fromarray(np.uint8(np.clip(colour, 0, 255))), name)
+    slope = np.gradient(np.repeat(height, 256, 1) + 1.2 * fibres, axis=0)
+    n = np.stack([np.zeros_like(slope), slope, np.full_like(slope, 1.6)], -1)
+    save_jpg(Image.fromarray(np.uint8(127.5 + 127 * n / np.linalg.norm(n, axis=-1, keepdims=True))).resize((64, 1024)), "bamboo_culm_normal")
 
 
 def school():
@@ -152,7 +166,7 @@ def limewash():
     tone = (grey / np.median(grey)) ** .3 * .55 + (soft / np.median(soft)) ** .8 * .45
     green = np.clip((a[..., 1] - a[..., 0]) / 40, 0, 1) * .05
     out = np.clip(tone, .72, 1.05)[..., None] * np.array([228, 231, 229.]) * (1 - green[..., None] * np.array([1.2, .4, 1.4]))
-    Image.fromarray(np.uint8(np.clip(out, 0, 255))).save(ROOT / "images/limewash.jpg", quality=90)
+    save_jpg(Image.fromarray(np.uint8(np.clip(out, 0, 255))), "limewash")
 
 
 def pressed(name, height, wet, alpha, colours, metre):
@@ -164,10 +178,10 @@ def pressed(name, height, wet, alpha, colours, metre):
     colour = dry + (damp - dry) * np.clip(wet, 0, 1)[..., None]
     fade = np.clip(np.minimum(np.arange(len(height)), np.arange(len(height))[::-1]) / (len(height) * .14), 0, 1)
     alpha = np.clip(alpha, 0, 1) * (fade * fade * (3 - 2 * fade))[:, None]
-    Image.fromarray(np.uint8(np.clip(np.dstack([colour, alpha * 255]), 0, 255)), "RGBA").save(ROOT / f"images/{name}.png", optimize=True)
-    Image.fromarray(np.uint8(127.5 + 127 * n)).save(ROOT / f"images/{name}_normal.jpg", quality=90, subsampling=0)
+    save_png(Image.fromarray(np.uint8(np.clip(np.dstack([colour, alpha * 255]), 0, 255)), "RGBA"), name)
+    save_jpg(Image.fromarray(np.uint8(127.5 + 127 * n)), name + "_normal")
     rough = np.clip(.86 - .5 * np.clip(wet, 0, 1), 0, 1) * 255
-    Image.fromarray(np.uint8(np.dstack([np.full_like(rough, 255), rough, np.zeros_like(rough)]))).save(ROOT / f"images/{name}_packed.jpg", quality=88)
+    save_jpg(Image.fromarray(np.uint8(np.dstack([np.full_like(rough, 255), rough, np.zeros_like(rough)]))), name + "_packed")
 
 
 def tracks():

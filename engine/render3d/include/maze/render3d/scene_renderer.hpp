@@ -51,26 +51,28 @@ struct RenderSettings3D {
     float render_scale = 1.0f;        // size of the 3D picture relative to the target, 0.25 to 2
     AntiAliasing3D anti_aliasing = AntiAliasing3D::Temporal;
     Upscaling3D upscaling = Upscaling3D::Simple;
-    float sharpness = 1.0f;           // 0 to 2; 1: gives back what anti-aliasing and scaling take, 0: nothing is sharpened
-    int shadow_size = 2048;           // of the sun, pixels per cascade; 0: no shadows of the sun
-    int shadow_cascades = 4;          // 1 to 4
-    float shadow_distance = 100.0f;   // metres; nothing further away gets a shadow of the sun
-    int local_shadow_size = 4096;     // of all point and spot lights together; 0: they have no shadows
-    int shadow_filter = 2;            // 0: hard edges, 1: 3 x 3 pixels, 2: 5 x 5
+    float sharpness = 1.0f;  // 0 to 2; 1: gives back what anti-aliasing and scaling take, 0: nothing is sharpened
+    int shadow_size = 2048;  // of the sun, pixels per cascade; 0: no shadows of the sun
+    int shadow_cascades = 4;  // 1 to 4
+    float shadow_distance = 100.0f;  // metres; nothing further away gets a shadow of the sun
+    int local_shadow_size = 4096;  // of all point and spot lights together; 0: they have no shadows
+    int shadow_filter = 2;  // 0: hard edges, 1: 3 x 3 pixels, 2: 5 x 5
     bool ambient_occlusion = true;
     float ambient_occlusion_radius = 0.8f;  // metres
-    float bloom = 0.04f;              // part of the light that spreads around bright places; 0: none
-    int volumetric_fog = 2;           // 0 to 3: how fine; 0: the fog is a formula without shadows. Environment.fog_light
+    float bloom = 0.04f;  // part of the light that spreads around bright places; 0: none
+    int volumetric_fog = 2;  // 0 to 3: how fine; 0: the fog is a formula without shadows. Environment.fog_light
     float volumetric_fog_distance = 100.0f;  // metres; the formula goes on behind that
     // 0 to 2. 0: a ground has two layers at a place, and nothing has a parallax. 1: a rougher parallax.
     int material_detail = 2;
+    // 0.1 to 1: how much of the size of large pictures is used, in steps of a half. 0.5 needs a quarter of the memory.
+    float texture_detail = 1.0f;
     // Shadows of plants near the camera move in the wind, so their maps are drawn in every picture.
     bool wind_shadows = true;
-    int reflections = 2;              // 0 to 3: how fine; 0: only the sky is mirrored. Environment.reflections
-    bool contact_shadows = true;      // Environment.contact_shadows
-    bool bounce_light = true;         // Environment.bounce_light
-    int depth_of_field = 2;           // 0 to 3: how round; 0: everything is sharp. Camera3D.focus_distance
-    bool motion_blur = true;          // Camera3D.motion_blur
+    int reflections = 2;  // 0 to 3: how fine; 0: only the sky is mirrored. Environment.reflections
+    bool contact_shadows = true;  // Environment.contact_shadows
+    bool bounce_light = true;  // Environment.bounce_light
+    int depth_of_field = 2;  // 0 to 3: how round; 0: everything is sharp. Camera3D.focus_distance
+    bool motion_blur = true;  // Camera3D.motion_blur
     // Objects that stand still are kept on the graphics card, which decides by itself what is seen. For scenes with many
     // thousands of objects. The picture is the same.
     bool gpu_culling = false;
@@ -98,6 +100,8 @@ struct RenderStats3D {
     int particles = 0;
     int passes = 0;  // of the graphics card, see SceneRenderer3D::passes
     std::uint64_t picture_memory = 0;  // bytes of all pictures between the passes and of those kept for the next frame
+    std::uint64_t texture_memory = 0;  // bytes of the pictures of materials, skies and particles, for the whole device
+    std::uint64_t mesh_memory = 0;  // bytes of the models
     int gpu_objects = 0;  // of gpu_culling; not in `objects`, `culled` and `triangles`, which only the card knows
     std::uint64_t triangles = 0;  // of all passes
     double gpu_ms = 0.0;  // some frames old; 0 unless gpu::Device::set_timing is on
@@ -147,6 +151,9 @@ public:
     void reset_history();
     // For a new scene: the same, and all particles are gone.
     void reset();
+    // Takes the models of all visible things to the graphics card now. For the start of a scene, outside of a frame:
+    // the data goes in small pieces then. Without it, all of it waits in memory during the first picture.
+    void upload_models(const Registry& registry);
 
     const RenderStats3D& stats() const;
     // Names of the passes of the last picture, in their order. The benchmark measures them under these names.

@@ -6,7 +6,7 @@ from people_mesh import Part, Surface, blur, height_to_normal, normals, save_ima
 COLUMNS = 8
 # Lowest hair by direction, on the plain mesh in decimetres: 0 degrees is the forehead, 180 the neck.
 MAN = [(0, 7.97), (14, 7.98), (27, 8.0), (38, 7.86), (50, 7.55), (60, 7.2), (70, 7.05), (77, 7.12), (83, 7.48), (88, 7.48), (91, 7.2), (95, 6.96), (103, 6.80), (110, 6.72), (120, 6.68), (145, 6.58), (180, 6.52)]
-WOMAN = [(0, 7.93), (15, 7.95), (30, 7.9), (42, 7.72), (55, 7.42), (66, 7.2), (76, 7.3), (83, 7.48), (88, 7.46), (91, 7.2), (95, 6.96), (103, 6.80), (110, 6.72), (120, 6.70), (150, 6.6), (180, 6.55)]
+WOMAN = [(0, 7.93), (15, 7.95), (30, 7.9), (42, 7.76), (55, 7.56), (66, 7.44), (76, 7.44), (83, 7.50), (88, 7.46), (91, 7.2), (95, 6.96), (103, 6.80), (110, 6.72), (120, 6.70), (150, 6.6), (180, 6.55)]
 OLD = [(0, 8.32), (14, 8.3), (28, 8.22), (38, 7.95), (50, 7.6), (60, 7.25), (70, 7.05), (77, 7.12), (83, 7.48), (88, 7.48), (91, 7.2), (95, 6.96), (103, 6.80), (110, 6.72), (120, 6.68), (145, 6.58), (180, 6.52)]
 LINES = dict(man=MAN, woman=WOMAN, old=OLD)
 
@@ -34,7 +34,7 @@ def paint(path):
             end0 = rng.uniform(.70, 1.) * (1 - .22 * abs(u0 / spread_) ** 2)
             lean, swing, turn = rng.normal(0, .035), rng.uniform(2, 6), rng.uniform(0, 6)
             wide = spread_ / bundles * rng.uniform(1.1, 1.7) * (1.15 if k < 4 else .8)
-            level, tone = rng.uniform(.35, 1.), rng.uniform(.65, 1.25)
+            level, tone = rng.uniform(.35, 1.), rng.uniform(.78, 1.18)
             hairs = int([58, 58, 56, 54, 40, 28, 15, 10][k] * rng.uniform(.8, 1.2))
             for j in range(hairs):
                 u = float(np.clip(rng.normal(0, .42), -1, 1)) if j else 0.
@@ -61,12 +61,10 @@ def paint(path):
     rgb = spread(np.repeat(np.where(full, light, 0)[..., None], 3, 2), full, 10)
     rgb[rgb.sum(-1) == 0] = .8
     deep = np.clip(1 - 2.2 * np.maximum(blur(high, 7) - high, 0), .15, 1) * np.clip(.35 + .9 * v / .5, .35, 1)[:, None]
-    save_normals(path / "people_hair_normal", height_to_normal(blur(high, 1), 6.5), 88)
+    save_normals(path / "people_hair_normal", height_to_normal(blur(high, 1), 4.), 88)
     save_image(path / "people_hair_packed", np.stack([deep, .34 + .22 * (1 - high), 0 * deep], -1), 86)
-    tint = np.array([1.12, 1., .90])
-    for name, col in (("people_hair", (.0125, .0085, .0062)), ("people_hair_grey", (.46, .44, .41))):
-        out = np.clip(rgb * tint * np.array(col), 0, 1)
-        save_image(path / name, np.concatenate([out ** (1 / 2.2), cover[..., None]], -1))
+    out = np.clip(rgb * np.array([.51, .44, .37]), 0, 1)  # grey hair; the material makes it black
+    save_image(path / "people_hair", np.concatenate([out ** (1 / 2.2), cover[..., None]], -1))
 
 
 def roots(person, kind, count, rng, low=.0, high=9., where=None):
@@ -99,7 +97,7 @@ def roots(person, kind, count, rng, low=.0, high=9., where=None):
     return p[chosen], plain[chosen]
 
 
-def cards(person, surface, start, flow, length, width, columns, rng, lift=.5, lie=.004, steps=4, droop=0., bend=None, roll=14, dark=.55, tone=.12):
+def cards(person, surface, start, flow, length, width, columns, rng, lift=.5, lie=.004, steps=4, droop=0., bend=None, roll=14, dark=.55, tone=.12, clear=1., root=1.):
     """Grows strips. flow(place, way, step) gives the direction; `lie` is the least distance from the head."""
     n = len(start)
     lie = np.broadcast_to(lie, n)
@@ -132,13 +130,15 @@ def cards(person, surface, start, flow, length, width, columns, rng, lift=.5, li
     out, uv, nn, col, faces = [], [], [], [], []
     v = np.linspace(0, 1, steps + 1)
     bright = rng.uniform(1 - tone, 1 + tone, n)
+    root = np.broadcast_to(root, n)  # 0: the strip begins out of nothing
+    clear = np.broadcast_to(clear, n)  # thin hair at the hair line, thinnest at its roots
     for i in range(steps + 1):
         for s in (-1, 1):
             out.append(P[i] + side[i] * w[i] * s)
             nn.append(unit(N[i] * .8 + front[i] * .3 * np.sign((front[i] * N[i]).sum(1, keepdims=True)) + side[i] * s * .42))
             uv.append(np.stack([(columns + .5 + s * .47) / COLUMNS, np.full(n, v[i])], 1))
             c = (dark + (1 - dark) * min(1, v[i] * 1.7)) * bright
-            col.append(np.stack([c, c, c, np.ones(n)], 1))
+            col.append(np.stack([c, c, c, clear * (1 - (1 - clear) * .7 * (1 - v[i])) * (root if i == 0 else .45 + .55 * root if i == 1 else 1)], 1))
     q = lambda x: np.array(x).transpose(1, 0, 2).reshape(n * 2 * (steps + 1), -1)
     out, uv, nn, col = q(out), q(uv), q(nn), q(col)
     for i in range(steps):
@@ -163,7 +163,7 @@ def shell(person, kind, thick=.0025, top=.0045):
     p = person.p[used] + person.normal[used] * (thick + (top - thick) * high)[:, None]
     uv = np.stack([(.5 + .12 * np.clip(b[used, 0], -1, 1)) / COLUMNS, .15 + .4 * np.clip((8.4 - b[used, 1]) / 2, 0, 1)], 1)
     c = np.full((len(used), 4), .62)
-    c[:, 3] = 1
+    c[:, 3] = np.clip((above[used] - .05) / (.16 if kind == "woman" else .28), .0, 1)
     return p, at.reshape(f.shape), uv, person.normal[used], c
 
 
@@ -174,7 +174,7 @@ def part(person, material, pieces, joint="head"):
     P, U, N, C, F = (np.concatenate(a) for a in (P, U, N, C, F))
     w = np.zeros((len(P), len(person.skeleton.names)), np.float32)
     w[:, person.skeleton.index[joint]] = 1
-    q = Part(material, P, F, U, F, w, N, np.clip(C / 1.3, 0, 1))
+    q = Part(material, P, F, U, F, w, N, np.clip(C / [1.3, 1.3, 1.3, 1], 0, 1))
     return q
 
 
@@ -211,7 +211,7 @@ def short(person, material="people_hair", kind="man", seed=4, top=.066, sides=.0
             down = np.stack([0 * away, -np.ones(len(p)), .40 * np.ones(len(p))], 1)
             return comb * high[:, None] + down * (1 - high)[:, None] + whorl * (.3 - .3 * front)[:, None] + jitter
         pieces.append(cards(person, surface, p, flow, length, (.005 + .145 * length) * rng.uniform(.8, 1.15, len(p)) * wide, columns(len(p)), rng,
-                            lift=(lift + .30 * front * high) * volume, lie=lie(high), droop=.0, roll=9))
+                            lift=(lift + .30 * front * high) * volume, lie=lie(high), droop=.0, roll=9, clear=np.clip(.38 + .62 * (above + .10) / .34, .38, 1)))
     if below:  # only what a cap leaves free
         p, plain = roots(person, kind, count // 2, rng, .0, where=lambda q: q[:, 1] < below + .28 * (q[:, 2] > 0) * 0)
         grow(p, plain, .9, 1.1, lambda n: rng.integers(0, 5, n), lambda h: .0012 + 0 * h, .10)
@@ -221,9 +221,9 @@ def short(person, material="people_hair", kind="man", seed=4, top=.066, sides=.0
     p, plain = roots(person, kind, int(count * .6), rng, .02, where=lambda q: q[:, 1] > 7.35)
     grow(p, plain, 1.05, .95, lambda n: rng.integers(1, 6, n), lambda h: (.0025 + .0062 * h) * volume, .26)
     p, plain = roots(person, kind, count // 3, rng, -.07, .10)
-    grow(p, plain, .7, .7, lambda n: rng.integers(4, 7, n), lambda h: .0012 + .003 * h, .12)
-    p, plain = roots(person, kind, count // 3, rng, -.13, .10, where=lambda q: q[:, 2] > .1)  # short fine hairs along the hair line
-    grow(p, plain, .30, .9, lambda n: rng.integers(5, 8, n), lambda h: .0008 + .0015 * h, .20)
+    grow(p, plain, .75, .55, lambda n: rng.integers(4, 7, n), lambda h: .0012 + .003 * h, .12)
+    p, plain = roots(person, kind, count // 3, rng, -.12, .06, where=lambda q: q[:, 2] > .1)  # short fine hairs along the hair line
+    grow(p, plain, .45, .40, lambda n: rng.integers(5, 8, n), lambda h: .0008 + .0015 * h, .12)
     if strands:  # a few wet ones fall over the forehead
         p, plain = roots(person, kind, strands, rng, .0, .30, where=lambda q: (q[:, 2] > .75) & (np.abs(q[:, 0]) < .55))
         jitter = rng.normal(0, .25, (len(p), 3))
@@ -270,10 +270,12 @@ def long(person, material="people_hair", kind="woman", seed=4, knot=KNOT["knot"]
 
         def flow(q, d, i):
             f = unit(e - q)
-            f[:, 0] += -side * (.9 if i < 1 else .3 if i < 3 else 0)  # from the parting to the side first
+            f[:, 0] += -side * (.55 if i < 1 else .3 if i < 3 else 0)  # from the parting to the side first
             f[:, 1] += -.25 * (np.abs(plain[:, 0]) > .3) * (i < 4)  # low over the ears
             return f + wave
-        pieces.append(cards(person, surface, p, flow, length, wide * rng.uniform(.8, 1.2, len(p)), columns(len(p)), rng, lift=lift, lie=lie, steps=8, roll=5, dark=.6, tone=.14))
+        above = line(plain[:, 0], plain[:, 1], plain[:, 2], kind)
+        pieces.append(cards(person, surface, p, flow, length, wide * rng.uniform(.8, 1.2, len(p)), columns(len(p)), rng, lift=lift, lie=lie, steps=8, roll=5, dark=.6, tone=.14,
+                            clear=np.clip(.5 + .5 * (above + .10) / .30, .5, 1), root=np.clip(above / .22, 0, 1)))
     p, plain = roots(person, kind, count, rng, .0)
     grow(p, plain, lambda n: rng.integers(0, 4, n), .0028, .020, 1)
     p, plain = roots(person, kind, count // 2, rng, .0, where=lambda q: q[:, 2] > -.5)
@@ -282,6 +284,9 @@ def long(person, material="people_hair", kind="woman", seed=4, knot=KNOT["knot"]
     grow(p, plain, lambda n: rng.integers(4, 8, n), .0022, .011, 1, .08)
     p, plain = roots(person, kind, count // 6, rng, .0, where=lambda q: (np.abs(q[:, 0]) < .16) & (q[:, 2] > -.4))
     grow(p, plain, lambda n: rng.integers(1, 6, n), .002, .012, 1, .05)
+    # Fine hair along the hair line, in front above all.
+    p, plain = roots(person, kind, count // 2, rng, -.03, .16, where=lambda q: q[:, 2] > .1)
+    grow(p, plain, lambda n: rng.integers(3, 8, n), .0024, .010, 1, .04)
     # The knot: a ball, with strips wound around it.
     a, b = np.meshgrid(np.linspace(0, 2 * np.pi, 21), np.linspace(.12, np.pi - .12, 11))
     out = unit(n[0] * [1, .6, 1])
@@ -337,7 +342,7 @@ def whiskers(person, material="people_hair", seed=9, lip=.011, chin=0., count=15
         p, plain = (q[k] * s[:, :, None]).sum(1), (b[f[k]] * s[:, :, None]).sum(1)
         jitter = rng.normal(0, .16, (n, 3))
         pieces.append(cards(person, surface, p, lambda x, d, i: flow(plain, x) + jitter, length(plain) * rng.uniform(.75, 1.15, n), wide * rng.uniform(.8, 1.2, n),
-                            columns(n), rng, lift=lift, lie=lie, steps=steps, roll=14, dark=.6))
+                            columns(n), rng, lift=lift, lie=lie, steps=steps, roll=14, dark=.6, clear=rng.uniform(.45, .9, n)))
     grow(lambda m: (np.abs(m[:, 0]) < .30) & (m[:, 1] > 6.725 + .12 * np.abs(m[:, 0]) * 0) & (m[:, 1] < 6.835 - .16 * np.abs(m[:, 0])) & (m[:, 2] > 1.25), count,
          lambda q, x: np.stack([-np.sign(q[:, 0]) * (.25 + .8 * np.abs(q[:, 0]) / .3), -np.ones(len(q)), 0 * q[:, 0] - .1], 1), lambda q: np.full(len(q), lip), .0062, lambda n: rng.integers(4, 7, n), .22, .0010, 3)
     if chin:

@@ -137,14 +137,9 @@ float3 reflect_rich(Rich r, Surface s, float3 to_light, float cosine, float flat
     // Light from behind: scattered on its way, and more of it when one looks towards the light.
     if (any(r.through > 0.0)) {
         float behind = saturate(-flat_cosine * 0.8 + 0.2);
-        float reaches = visible;
-        if (r.kind == kFoliage) {
-            // A card stands for many leaves that lie in all directions, and light also gets through those before it.
-            behind = 0.35 + 0.65 * behind;
-            reaches = visible * 0.88 + 0.12;
-        }
+        if (r.kind == kFoliage) behind = 0.35 + 0.65 * behind;  // a card stands for leaves that lie in all directions
         float towards = square(square(saturate(dot(-to_light, s.to_camera))));
-        result += r.through * (behind * (0.8 + 1.2 * towards) * reaches / PI);
+        result += r.through * (behind * (0.8 + 1.2 * towards) * visible / PI);
     }
 
     if (r.coat > 0.0) {

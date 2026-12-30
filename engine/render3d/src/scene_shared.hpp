@@ -206,6 +206,9 @@ inline void to_rows(const Mat4& m, Vec4 (&rows)[3]) {
 float srgb_to_linear(std::uint8_t value);
 inline Vec3 linear(Color c) { return {srgb_to_linear(c.r), srgb_to_linear(c.g), srgb_to_linear(c.b)}; }
 
+// What an effect keeps from picture to picture is freed after this many pictures without the effect.
+constexpr int kKeepUnused = 30;
+
 // Problems while recording must not stop the frame; each message is written to the log once.
 void report(const char* what, const std::string& error);
 template <class T> bool check(const Result<T>& result, const char* what) {

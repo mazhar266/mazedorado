@@ -23,7 +23,7 @@ def renderer(model, **more):
 
 
 def moves(*names):
-    """Clips with their speed and direction; a speed of 0 is measured from the feet."""
+    """Clips with their speed and direction; without a speed it is measured from the feet."""
     out = []
     for n in names:
         n = n if isinstance(n, tuple) else (n,)
@@ -36,16 +36,15 @@ def moves(*names):
 def stances(kind):
     if kind == "rifle":
         return [
-            dict(name="stand", idle="idle", moves=moves(("walk", 1.22), ("run", 2.06), ("jog", 3.2), ("sprint", 4.38)), turn_left="turn_left", turn_right="turn_right"),
-            dict(name="aim", idle="aim", moves=moves(("aim_walk", 1.4), ("aim_back", 1.4, 180), ("aim_left", 1.4, 90), ("aim_right", 1.4, -90))),
-            dict(name="low", idle="crouch", moves=moves(("sneak", 1.17))),
-            dict(name="low_aim", idle="crouch_aim", moves=moves(("aim_walk", 1.4), ("aim_back", 1.4, 180), ("aim_left", 1.4, 90), ("aim_right", 1.4, -90))),
-            dict(name="cover", idle="cover", moves=moves(("sneak", 1.17))),
-            dict(name="prone", idle="prone", moves=moves(("crawl", .75)))]
+            dict(name="stand", idle="idle", moves=moves("walk", "run", "jog", "sprint"), turn_left="turn_left", turn_right="turn_right"),
+            dict(name="aim", idle="aim", moves=moves("aim_walk", "aim_back", "aim_left", "aim_right")),
+            dict(name="low", idle="crouch", moves=moves("sneak")),
+            dict(name="low_aim", idle="crouch_aim", moves=moves("aim_walk", "aim_back", "aim_left", "aim_right")),
+            dict(name="cover", idle="cover", moves=moves("sneak")),
+            dict(name="prone", idle="prone", moves=moves(("crawl", 1.1)))]
     if kind == "elder":
-        return [dict(name="stand", idle="old_idle", moves=moves(("old_walk", 1.0), ("old_walk_fast", 1.9)))]
-    walk = 1.2 if kind == "sari" else 1.35
-    return [dict(name="stand", idle="idle", moves=moves(("walk", walk), ("walk_fast", 2.15), ("run", 3.22)), turn_left="turn_left", turn_right="turn_right")]
+        return [dict(name="stand", idle="old_idle", moves=moves("old_walk", "old_walk_fast"))]
+    return [dict(name="stand", idle="idle", moves=moves("walk_slow", "walk", "walk_fast", "run"), turn_left="turn_left", turn_right="turn_right")]
 
 
 def chains(names):
@@ -98,7 +97,7 @@ def entities(add, key, x, z, yaw):
     name = WHO[key]
     add(key, (x, .01, z), yaw, **person(name))["id"] = key
     if name in ARMED:
-        add(key + "_rifle", (0, 0, 0), MeshRenderer=renderer(ARMED[name], draw_distance=60), NodeAttachment=dict(node="weapon"))["parent"] = key
+        add(key + "_rifle", (0, 0, 0), MeshRenderer=renderer(ARMED[name], draw_distance=60), Animator=dict(animation=""), NodeAttachment=dict(node="weapon"))["parent"] = key
     held = {"elder": ("people_umbrella", "stick"), "amina": ("people_register", "book")}.get(name)
     if held:
         add(key + "_holds", (0, 0, 0), MeshRenderer=renderer(held[0], draw_distance=40), NodeAttachment=dict(node=held[1]))["parent"] = key

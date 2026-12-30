@@ -60,6 +60,34 @@ TEST_CASE_FIXTURE(Fixture, "load, save, load gives the same file") {
     CHECK(saved["entities"][1] == Json::object());
 }
 
+TEST_CASE_FIXTURE(Fixture, "lists of objects") {
+    const Json scene = Json::parse(R"({"version": 1, "entities": [
+        {"components": {"Chain": {"links": [{"node": "a", "weight": 0.25}, {"node": "", "names": ["x", "y"]}], "stiffness": 1.0}}},
+        {"components": {"Chain": {"stiffness": 0.5}}}]})");
+    REQUIRE(serializer.load(scene, registry).ok());
+    const Entity e = registry.view<Chain>().first();
+    REQUIRE(registry.get<Chain>(e).links.size() == 2);
+    CHECK(registry.get<Chain>(e).links[0] == Chain::Link{"a", 0.25f, {}});
+    CHECK(registry.get<Chain>(e).links[1] == Chain::Link{"", 1.0f, {"x", "y"}});
+    // Only what is not the default, and no empty list.
+    const Json saved = serializer.save(registry, scene);
+    CHECK(saved["entities"] == scene["entities"]);
+
+    // A list of an instance takes the place of the prefab's list, and is saved only when it differs.
+    const Json instances = Json::parse(R"({"version": 1, "entities": [{"prefab": "prefabs/chain"},
+        {"prefab": "prefabs/chain", "components": {"Chain": {"links": [{"node": "c", "weight": 0.5}]}}}]})");
+    registry.clear();
+    REQUIRE(serializer.load(instances, registry).ok());
+    CHECK(serializer.save(registry, instances)["entities"] == instances["entities"]);
+
+    CHECK(error_of(R"({"components": {"Chain": {"links": [{"node": "a"}, {"node": "b", "weigth": 1}]}}})") ==
+          "entity 1: Chain.links[1]: unknown field \"weigth\" (fields: node, weight, names)");
+    CHECK(error_of(R"({"components": {"Chain": {"links": [{"weight": 2}]}}})").find("Chain.links[0].weight") !=
+          std::string::npos);
+    CHECK(error_of(R"({"components": {"Chain": {"links": {"node": "a"}}}})").find("Chain.links: expected a list") !=
+          std::string::npos);
+}
+
 TEST_CASE_FIXTURE(Fixture, "loading makes entities in file order") {
     REQUIRE(serializer.load(Json::parse(kFullScene), registry).ok());
     const std::vector<Entity> e = registry.entities();

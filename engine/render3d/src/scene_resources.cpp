@@ -5,7 +5,6 @@
 #include <cstring>
 
 #include "maze/core/log.hpp"
-#include "texture_levels.hpp"
 
 namespace maze::scene {
 
@@ -92,9 +91,7 @@ Resources::~Resources() {
         for (const GpuMaterial& m : pair)
             destroy(m);
     }
-    for (const auto& [key, image] : images_) {
-        if (image.texture) device_.destroy(image.texture);
-    }
+    pictures_->forget(this);
     device_.destroy(white_);
     device_.destroy(magenta_);
 }
@@ -142,11 +139,7 @@ void Resources::begin_frame(std::uint64_t frame, bool everything) {
         ++epoch_;
         return true;
     });
-    std::erase_if(images_, [&](const auto& entry) {
-        if (!entry.second.source.expired()) return false;
-        if (entry.second.texture) device_.destroy(entry.second.texture);
-        return true;
-    });
+    pictures_->clean_up();
 }
 
 // --- models ------------------------------------------------------------------------
@@ -155,6 +148,7 @@ void Resources::destroy(const GpuModel& model) {
     for (const gpu::Buffer b : {model.positions, model.rest, model.joints, model.indices}) {
         if (b) device_.destroy(b);
     }
+    mesh_bytes_ -= model.bytes;
 }
 
 // Fills buffers and parts; the parts of the meshes follow each other.
@@ -210,6 +204,8 @@ Result<void> Resources::upload(GpuModel& model, std::span<const Mesh* const> mes
             device_.create_buffer({.size = data.size(), .usage = usage, .name = name}, data);
         if (!buffer) return Error{buffer.error()};
         target = buffer.value();
+        model.bytes += data.size();
+        mesh_bytes_ += data.size();
         return {};
     };
     if (Result<void> r = make(model.positions, gpu::BufferUsage::Vertex, bytes_of(positions), "positions"); !r)
@@ -292,34 +288,20 @@ const GpuModel* Resources::model(const std::shared_ptr<const ModelData>& data) {
 
 Resources::Upload Resources::image(const std::shared_ptr<const ImageData>& data, gpu::Texture& texture) {
     if (!data) return Upload::Failed;
-    if (const auto known = images_.find(data.get()); known != images_.end()) {
-        texture = known->second.texture;
+    if (const Pictures::Entry* known = pictures_->find(data.get())) {
+        texture = known->texture;
         return texture ? Upload::Done : Upload::Failed;
     }
-    // Without an ImagePrepare the levels are made here.
-    const PreparedImage* image = data->prepared.get();
-    if (!may_upload(image ? image->levels[0].size() : data->pixels.size())) return Upload::Later;
-    std::optional<PreparedImage> made;
-    if (!image) image = &made.emplace(make_levels(*data));
-    const std::vector<std::span<const std::byte>> levels(image->levels.begin(), image->levels.end());
-    const bool srgb = data->usage == ImageUsage::Color;
-    gpu::TextureDesc desc{
-        .width = image->width, .height = image->height, .mips = static_cast<int>(levels.size()), .name = "picture"};
-    switch (image->encoding) {
-    case ImageEncoding::Rgba8: desc.format = srgb ? gpu::Format::RGBA8Srgb : gpu::Format::RGBA8Unorm; break;
-    case ImageEncoding::RgbaHalf: desc.format = gpu::Format::RGBA16Float; break;
-    case ImageEncoding::Bc7: desc.format = srgb ? gpu::Format::BC7Srgb : gpu::Format::BC7Unorm; break;
-    case ImageEncoding::Bc5: desc.format = gpu::Format::BC5Unorm; break;
-    }
-    GpuImage& entry = images_[data.get()];
-    entry.source = data;
-    const Result<gpu::Texture> created = device_.create_texture(desc, levels);
-    if (!created) {
-        log::error("cannot use a picture: {}", created.error());
-        return Upload::Failed;
-    }
-    texture = entry.texture = created.value();
-    return Upload::Done;
+    // Those with an ImageFinish are there since they were loaded.
+    if (!may_upload(data->prepared ? data->prepared->levels[0].size() : data->pixels.size())) return Upload::Later;
+    texture = pictures_->upload(data);
+    return texture ? Upload::Done : Upload::Failed;
+}
+
+void Resources::set_texture_detail(float detail) {
+    if (!pictures_->set_detail(this, detail)) return;
+    for (const AssetInfo& info : assets_.entries("image"))
+        assets_.reload(info.id);
 }
 
 // --- materials ---------------------------------------------------------------------

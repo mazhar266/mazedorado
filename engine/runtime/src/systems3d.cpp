@@ -3,9 +3,14 @@
 #include <SDL3/SDL.h>
 
 #ifdef MAZE_ENABLE_3D
+#include <cstdlib>
 #include <filesystem>
 #include <format>
 #include <string_view>
+
+#ifdef __GLIBC__
+#include <malloc.h>
+#endif
 
 #include "maze/animation3d/animation_system.hpp"
 #include "maze/animation3d/components.hpp"
@@ -13,6 +18,7 @@
 #include "maze/audio/audio.hpp"
 #include "maze/core/event_bus.hpp"
 #include "maze/core/log.hpp"
+#include "maze/core/path.hpp"
 #include "maze/ecs/hierarchy.hpp"
 #include "maze/model/model.hpp"
 #include "maze/physics3d/components.hpp"
@@ -62,7 +68,10 @@ class World final : public World3D {
 public:
     // `screen` is null when nothing is shown. `vsync`: false when the program wants none, whatever the settings say.
     World(const World3DServices& services, Renderer2D& target, gpu::SwapChain* screen, bool vsync)
-        : on_loaded_(services.events.subscribe<SceneLoaded>([this](const SceneLoaded&) { scene_->reset(); })),
+        : on_loaded_(services.events.subscribe<SceneLoaded>([this](const SceneLoaded&) {
+              scene_->reset();
+              if (graphics_working(target_)) scene_->upload_models(registry_);
+          })),
           registry_(services.registry), project_(services.project), fixed_settings_(services.graphics), target_(target),
           screen_(screen), vsync_(vsync),
           physics_(services.registry, services.assets, services.jobs, services.project.gravity_3d),
@@ -220,6 +229,11 @@ public:
     Result<void> init(const Graphics3DConfig& config) {
         vsync_ = config.renderer.vsync;
         window_ = &config.window;
+#ifdef __GLIBC__
+        // Pictures are decoded in blocks of some megabytes that live for a moment. Otherwise the C library learns from
+        // them to keep such blocks, about 100 MB in a large game. Other systems give them back by themselves.
+        mallopt(M_MMAP_THRESHOLD, 512 * 1024);
+#endif
         gpu::DeviceConfig device_config;
         const std::string validation = environment("MAZE_GPU_VALIDATION");
         device_config.validation = !validation.empty() && validation != "0";
@@ -262,8 +276,11 @@ public:
     }
     void register_assets(AssetManager& assets) override {
         // Without a window, as in tests, nothing is compressed and nothing is written to the disk.
-        register_model_assets(
-            assets, make_texture_preparer(*device_, screen_ ? default_texture_cache() : std::filesystem::path{}));
+        std::filesystem::path cache = screen_ ? default_texture_cache() : std::filesystem::path{};
+        if (const std::string folder = environment("MAZE_TEXTURE_CACHE"); !folder.empty())
+            cache = path_from_utf8(folder);
+        register_model_assets(assets, make_texture_preparer(*device_, std::move(cache)),
+                              make_texture_uploader(*device_));
     }
 
     Result<std::unique_ptr<World3D>> create_world(const World3DServices& services) override {

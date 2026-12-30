@@ -10,6 +10,7 @@
   "base_color_image": "images/bamboo_dry",
   "uv_scale": [
     3.125,
-    0.58824
-  ]
+    0.38462
+  ],
+  "normal_image": "images/bamboo_culm_normal"
 }

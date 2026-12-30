@@ -306,7 +306,11 @@ TEST_CASE("cloth in the wind keeps all of its triangles, also far away") {
             world.shape(MeshShape::Sphere, {static_cast<float>(i - 10) * 2, 0, 0}, {1, 1, 1}, "cloth");
         world.look({0, 0, 40}, {});
         world.draw(3);
-        CHECK(world.lit().gray(76, 60) > 0.5f);
+        const Picture picture = world.lit();
+        float brightest = 0;  // the spheres are three pixels wide and move a little
+        for (int x = 60; x < 100; ++x)
+            brightest = std::max(brightest, picture.gray(x, 60));
+        CHECK(brightest > 0.5f);
         if (on_card) {
             CHECK(world.renderer->stats().gpu_objects == 20);
             continue;  // only the card knows the triangles

@@ -14,11 +14,11 @@
   "alpha_mode": "mask",
   "alpha_cutoff": 0.4,
   "double_sided": true,
-  "translucency": 0.8,
+  "translucency": 0.6,
   "scatter_color": [
-    214,
-    240,
-    96
+    190,
+    222,
+    104
   ],
   "porosity": 0,
   "wind": "grass",

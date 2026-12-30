@@ -83,8 +83,8 @@ void scene::report(const char* what, const std::string& error) {
 struct SceneRenderer3D::Impl {
     Impl(gpu::Device& d, AssetManager& assets, JobSystem& j, NodeMatrices node_matrices, const RenderSettings3D& s)
         : device(d), resources(d, assets), assets(assets), jobs(j),
-          extractor(d, resources, assets, j, std::move(node_matrices)), fog(d), levels(d),
-          near_light(d, levels), reflections(d, levels), camera(d), clouds(d, levels), water(d), settings(s) {}
+          extractor(d, resources, assets, j, std::move(node_matrices)), fog(d), levels(d), near_light(d, levels),
+          reflections(d, levels), camera(d), clouds(d, levels), water(d), settings(s) {}
     ~Impl();
     Result<void> init();
     Result<void> draw(const Registry& registry, const View3D& view, float alpha, const SceneTarget3D& target);
@@ -112,8 +112,8 @@ struct SceneRenderer3D::Impl {
     std::map<std::uint32_t, gpu::Pipeline> geometry;  // by pass and variant
     std::map<std::pair<int, Format>, gpu::Pipeline> post;
     std::map<Format, gpu::Pipeline> lines_pipeline;
-    gpu::Pipeline particle_pipeline, sky_pipeline, sky_surface_pipeline, grid_pipeline, specular_pipeline, diffuse_pipeline,
-        table_pipeline, occlusion_pipeline, smooth_pipeline;
+    gpu::Pipeline particle_pipeline, sky_pipeline, sky_surface_pipeline, grid_pipeline, specular_pipeline,
+        diffuse_pipeline, table_pipeline, occlusion_pipeline, smooth_pipeline;
     std::array<gpu::Sampler, 4> material_samplers;
     int samplers_anisotropy = 0;
     gpu::Sampler shadow_sampler, smooth_sampler, sky_sampler, cloud_sampler;
@@ -165,8 +165,7 @@ struct SceneRenderer3D::Impl {
     FrameConstants frame;
     std::uint32_t near_flags = 0;  // NearFlags of this frame
     gpu::BufferBinding frame_binding, objects_binding, skins_binding, lights_binding, views_binding, sky_binding,
-        weather_binding,
-        finish_binding, exposure_binding;
+        weather_binding, finish_binding, exposure_binding;
     gpu::TransientData instances;
     std::vector<BindGroupEntry> geometry_entries;  // of geometry_group, for decals, which add the depth
     gpu::BindGroup geometry_group, field_group;  // the second with the objects of the field
@@ -229,8 +228,9 @@ SceneRenderer3D::Impl::~Impl() {
         device.destroy(p);
     for (const auto& [key, p] : lines_pipeline)
         device.destroy(p);
-    for (const gpu::Pipeline p : {clear_pipeline, particle_pipeline, sky_pipeline, sky_surface_pipeline, grid_pipeline, specular_pipeline,
-                                  diffuse_pipeline, table_pipeline, occlusion_pipeline, smooth_pipeline}) {
+    for (const gpu::Pipeline p :
+         {clear_pipeline, particle_pipeline, sky_pipeline, sky_surface_pipeline, grid_pipeline, specular_pipeline,
+          diffuse_pipeline, table_pipeline, occlusion_pipeline, smooth_pipeline}) {
         if (p) device.destroy(p);
     }
     for (const gpu::Sampler s : material_samplers)
@@ -255,12 +255,11 @@ void SceneRenderer3D::Impl::release_pictures() {
 
 Result<gpu::Texture> SceneRenderer3D::Impl::make_target(Format format, int width, int height, const char* name,
                                                         TextureUsage more) {
-    return device.create_texture(
-        {.format = format,
-         .width = width,
-         .height = height,
-         .usage = TextureUsage::ColorTarget | TextureUsage::ShaderRead | more,
-         .name = name});
+    return device.create_texture({.format = format,
+                                  .width = width,
+                                  .height = height,
+                                  .usage = TextureUsage::ColorTarget | TextureUsage::ShaderRead | more,
+                                  .name = name});
 }
 
 Result<void> SceneRenderer3D::Impl::init() {
@@ -275,13 +274,12 @@ Result<void> SceneRenderer3D::Impl::init() {
         {binding(B::ConstantBuffer, 0), binding(B::ConstantBuffer, 1), binding(B::StructuredBuffer, 0),
          binding(B::StructuredBuffer, 1), binding(B::Texture, 2), binding(B::Texture, 3), binding(B::Sampler, 0, 4)}};
     const gpu::BindGroupLayout material = material_layout();
-    const gpu::BindGroupLayout light{{binding(B::StructuredBuffer, 0), binding(B::StructuredBuffer, 1),
-                                      binding(B::StructuredBuffer, 2), binding(B::Texture, 3), binding(B::Texture, 4),
-                                      binding(B::Texture, 5), binding(B::Texture, 6), binding(B::Texture, 7),
-                                      binding(B::Texture, 8), binding(B::Texture, 9), binding(B::Texture, 10),
-                                      binding(B::Texture, 11), binding(B::Texture, 12), binding(B::ConstantBuffer, 0),
-                                      binding(B::Sampler, 0), binding(B::Sampler, 1), binding(B::Sampler, 2),
-                                      binding(B::Sampler, 3)}};
+    const gpu::BindGroupLayout light{
+        {binding(B::StructuredBuffer, 0), binding(B::StructuredBuffer, 1), binding(B::StructuredBuffer, 2),
+         binding(B::Texture, 3), binding(B::Texture, 4), binding(B::Texture, 5), binding(B::Texture, 6),
+         binding(B::Texture, 7), binding(B::Texture, 8), binding(B::Texture, 9), binding(B::Texture, 10),
+         binding(B::Texture, 11), binding(B::Texture, 12), binding(B::ConstantBuffer, 0), binding(B::Sampler, 0),
+         binding(B::Sampler, 1), binding(B::Sampler, 2), binding(B::Sampler, 3)}};
     if (Result<void> r = layout(
             scene_layout,
             {.push_constants = sizeof(Mat4), .groups = {geometry_group_layout, material, light}, .name = "scene"});
@@ -311,12 +309,12 @@ Result<void> SceneRenderer3D::Impl::init() {
         !r)
         return r;
     if (Result<void> r =
-            layout(post_layout, {.push_constants = sizeof(PostPush),
-                                 .groups = {{{binding(B::ConstantBuffer, 0), binding(B::ConstantBuffer, 1)}},
-                                            {{binding(B::Texture, 0), binding(B::Texture, 1), binding(B::Texture, 2),
-                                              binding(B::Texture, 3), binding(B::StructuredBuffer, 4),
-                                              binding(B::Sampler, 0)}}},
-                                 .name = "post"});
+            layout(post_layout,
+                   {.push_constants = sizeof(PostPush),
+                    .groups = {{{binding(B::ConstantBuffer, 0), binding(B::ConstantBuffer, 1)}},
+                               {{binding(B::Texture, 0), binding(B::Texture, 1), binding(B::Texture, 2),
+                                 binding(B::Texture, 3), binding(B::StructuredBuffer, 4), binding(B::Sampler, 0)}}},
+                    .name = "post"});
         !r)
         return r;
     if (Result<void> r = layout(line_layout, {.push_constants = sizeof(Mat4), .groups = {}, .name = "lines"}); !r)
@@ -359,14 +357,14 @@ Result<void> SceneRenderer3D::Impl::init() {
         if (Result<void> r = compute(*target, l, *code); !r) return r;
     }
     for (const bool surface : {false, true}) {
-        gpu::GraphicsPipelineDesc desc{
-            .layout = scene_layout,
-            .shaders = {shaders::scene::skyVertex,
-                        surface ? shaders::scene::skySurfaceFragment : shaders::scene::skyFragment},
-            .cull = gpu::Cull::None,
-            .colors = {{.format = kPicture}},
-            .depth = {.format = kDepth, .write = false},
-            .name = "sky"};
+        gpu::GraphicsPipelineDesc desc{.layout = scene_layout,
+                                       .shaders = {shaders::scene::skyVertex, surface
+                                                                                  ? shaders::scene::skySurfaceFragment
+                                                                                  : shaders::scene::skyFragment},
+                                       .cull = gpu::Cull::None,
+                                       .colors = {{.format = kPicture}},
+                                       .depth = {.format = kDepth, .write = false},
+                                       .name = "sky"};
         if (surface) desc.colors.push_back({.format = kSurface});
         Result<gpu::Pipeline> sky = device.create_graphics_pipeline(desc);
         if (!sky) return Error{sky.error()};
@@ -572,9 +570,9 @@ SceneRenderer3D::Impl::Variant SceneRenderer3D::Impl::variant_of(const GpuMateri
             .mask = material.mask || partly,
             .blend = material.blend,
             .wind = material.wind && !skinned,
-            .family = material.ground                          ? Family::Ground
-                      : material.rich || wet || scene->wet     ? Family::Rich
-                                                               : Family::Plain};
+            .family = material.ground                      ? Family::Ground
+                      : material.rich || wet || scene->wet ? Family::Rich
+                                                           : Family::Plain};
 }
 
 void SceneRenderer3D::Impl::make_common_pipelines() {
@@ -619,7 +617,9 @@ Result<gpu::Pipeline> SceneRenderer3D::Impl::geometry_pipeline(GeometryPass pass
     desc.cull = cull;
     desc.depth.format = kDepth;
     const auto vertex = [&](const gpu::ShaderCode& plain, const gpu::ShaderCode& with_skin,
-                            const gpu::ShaderCode& in_wind) { return skinned ? with_skin : wind ? in_wind : plain; };
+                            const gpu::ShaderCode& in_wind) {
+        return skinned ? with_skin : wind ? in_wind : plain;
+    };
     const auto depth_vertex = [&] {
         return mask ? vertex(code::depthMaskVertex, code::depthMaskSkinnedVertex, code::depthMaskWindVertex)
                     : vertex(code::depthVertex, code::depthSkinnedVertex, code::depthWindVertex);
@@ -647,12 +647,12 @@ Result<gpu::Pipeline> SceneRenderer3D::Impl::geometry_pipeline(GeometryPass pass
         desc.shaders = {vertex(code::litVertex, code::litSkinnedVertex, code::litWindVertex)};
         switch (family) {
         case Family::Plain:
-            desc.shaders.push_back(both ? mask ? code::litMaskSurfaceFragment : code::litSurfaceFragment
+            desc.shaders.push_back(both   ? mask ? code::litMaskSurfaceFragment : code::litSurfaceFragment
                                    : mask ? code::litMaskFragment
                                           : code::litFragment);
             break;
         case Family::Rich:
-            desc.shaders.push_back(both ? mask ? code::richMaskSurfaceFragment : code::richSurfaceFragment
+            desc.shaders.push_back(both   ? mask ? code::richMaskSurfaceFragment : code::richSurfaceFragment
                                    : mask ? code::richMaskFragment
                                           : code::richFragment);
             break;
@@ -808,8 +808,7 @@ void SceneRenderer3D::Impl::draw_decals(PassContext& pass, GeometryPass kind, gp
     for (BindGroupEntry& e : entries)
         if (e.type == BindingType::Texture && e.slot == 3) e = BindGroupEntry::sampled(3, {.texture = depth});
     const Result<gpu::BindGroup> group = device.transient_bind_group(scene_layout, 1, entries);
-    const Result<gpu::Pipeline> pipeline =
-        geometry_pipeline(kind, {.cull = gpu::Cull::Front, .family = Family::Decal});
+    const Result<gpu::Pipeline> pipeline = geometry_pipeline(kind, {.cull = gpu::Cull::Front, .family = Family::Decal});
     if (!check(group, "decals") || !check(pipeline, "decals")) return;
     gpu::CommandList& commands = pass.commands;
     commands.set_pipeline(pipeline.value());
@@ -1065,8 +1064,10 @@ Result<void> SceneRenderer3D::Impl::prepare_frame(const Registry& registry, cons
 
     if (Result<void> r = put(weather_binding, device.transient_constants(scene->weather)); !r) return r;
     std::vector<BindGroupEntry> entries{
-        BindGroupEntry::constants(0, frame_binding), BindGroupEntry::structured(0, objects_binding),
-        BindGroupEntry::structured(1, skins_binding), BindGroupEntry::constants(1, weather_binding),
+        BindGroupEntry::constants(0, frame_binding),
+        BindGroupEntry::structured(0, objects_binding),
+        BindGroupEntry::structured(1, skins_binding),
+        BindGroupEntry::constants(1, weather_binding),
         BindGroupEntry::sampled(2, {.texture = scene->cover.empty() ? no_local_shadow : cover_map}),
         BindGroupEntry::sampled(3, {.texture = resources.white()})};
     for (std::uint32_t i = 0; i < 4; ++i) {
@@ -1127,11 +1128,12 @@ Result<void> SceneRenderer3D::Impl::draw(const Registry& registry, const View3D&
     water.collect(registry, extract_view, alpha, extractor.seconds(alpha), settings.reflections);
     if (!cover_map && !scene->cover.empty()) {
         const int size = scene->cover[0].size;
-        Result<gpu::Texture> made = device.create_texture({.format = kDepth,
-                                                           .width = size,
-                                                           .height = size,
-                                                           .usage = TextureUsage::ShaderRead | TextureUsage::DepthTarget,
-                                                           .name = "cover from above"});
+        Result<gpu::Texture> made =
+            device.create_texture({.format = kDepth,
+                                   .width = size,
+                                   .height = size,
+                                   .usage = TextureUsage::ShaderRead | TextureUsage::DepthTarget,
+                                   .name = "cover from above"});
         if (!made) return Error{made.error()};
         cover_map = made.value();
         cover_map_new = true;
@@ -1425,19 +1427,19 @@ Result<void> SceneRenderer3D::Impl::draw(const Registry& registry, const View3D&
     GraphTexture last_id, glow_id;  // the last picture, before anything is done to its colours
     if (history_valid) last_id = graph.import("last picture", history[1 - (frame_number & 1)]);
     if (opening || contact) {
-        const NearLight::Outputs out = near_light.add_passes(
-            graph, {.frame = frame_binding,
-                    .depth = depth_id,
-                    .motion = motion_id,
-                    .occlusion = raw_occlusion_id,
-                    .last = bouncing ? last_id : GraphTexture{},
-                    .white = resources.white(),
-                    .width = width,
-                    .height = height,
-                    .open = opening,
-                    .bounce = bouncing ? environment.bounce_light : 0.0f,
-                    .contact = contact ? environment.contact_shadows : 0.0f,
-                    .exposure = extract_view.exposure / std::max(history_exposure, 1e-30f)});
+        const NearLight::Outputs out =
+            near_light.add_passes(graph, {.frame = frame_binding,
+                                          .depth = depth_id,
+                                          .motion = motion_id,
+                                          .occlusion = raw_occlusion_id,
+                                          .last = bouncing ? last_id : GraphTexture{},
+                                          .white = resources.white(),
+                                          .width = width,
+                                          .height = height,
+                                          .open = opening,
+                                          .bounce = bouncing ? environment.bounce_light : 0.0f,
+                                          .contact = contact ? environment.contact_shadows : 0.0f,
+                                          .exposure = extract_view.exposure / std::max(history_exposure, 1e-30f)});
         occlusion_id = out.shade;
         glow_id = out.glow;
     }
@@ -1471,8 +1473,11 @@ Result<void> SceneRenderer3D::Impl::draw(const Registry& registry, const View3D&
 
     GraphTexture fog_id;
     if (fog.active()) {
-        VolumetricFog::Inputs inputs{
-            .frame = frame_binding, .textures = {sun_id, local_id}, .buffers = {}, .nothing = no_fog, .light_group = {}};
+        VolumetricFog::Inputs inputs{.frame = frame_binding,
+                                     .textures = {sun_id, local_id},
+                                     .buffers = {},
+                                     .nothing = no_fog,
+                                     .light_group = {}};
         if (!scene->lights.empty()) inputs.buffers.push_back(clusters_id);
         const LightInputs in{sun_id, local_id, {}, {}, {}, {}};
         inputs.light_group = [&, in](PassContext& p, gpu::PipelineLayout layout) { return light_group(p, layout, in); };
@@ -1484,8 +1489,8 @@ Result<void> SceneRenderer3D::Impl::draw(const Registry& registry, const View3D&
     if (environment.clouds > 0.0f) clouds_id = clouds.add_pass(graph);
     const LightInputs light_inputs{sun_id, local_id, occlusion_id, glow_id, fog_id, clouds_id};
     const auto read_light = [&](RenderGraph::PassBuilder& pass) {
-        for (const GraphTexture t : {sun_id, local_id, cover_id, table_id, specular_id, diffuse_id, occlusion_id,
-                                     glow_id, fog_id, clouds_id})
+        for (const GraphTexture t :
+             {sun_id, local_id, cover_id, table_id, specular_id, diffuse_id, occlusion_id, glow_id, fog_id, clouds_id})
             if (t) pass.read(t, State::ShaderReadGraphics);
         if (!scene->lights.empty()) pass.read(clusters_id, State::ShaderReadGraphics);
     };
@@ -1737,6 +1742,8 @@ Result<void> SceneRenderer3D::Impl::draw(const Registry& registry, const View3D&
         stats.picture_memory = pool.memory() + fog.memory() + near_light.memory() + reflections.memory();
         for (const gpu::Texture t : history)
             stats.picture_memory += texture_bytes(device, t);
+        stats.texture_memory = resources.texture_memory();
+        stats.mesh_memory = resources.mesh_memory();
     }
     commands.end_label();
     lines.clear();
@@ -1800,10 +1807,12 @@ void SceneRenderer3D::set_settings(const RenderSettings3D& wanted) {
     s.volumetric_fog_distance = std::max(s.volumetric_fog_distance, 1.0f);
     s.reflections = std::clamp(s.reflections, 0, 3);
     s.material_detail = std::clamp(s.material_detail, 0, 2);
+    s.texture_detail = std::clamp(s.texture_detail, 0.1f, 1.0f);
     s.detail_distance = std::clamp(s.detail_distance, 0.1f, 4.0f);
     s.depth_of_field = std::clamp(s.depth_of_field, 0, 3);
     s.sharpness = std::clamp(s.sharpness, 0.0f, 2.0f);
     impl_->settings = s;
+    impl_->resources.set_texture_detail(s.texture_detail);
     impl_->make_common_pipelines();
 }
 const RenderSettings3D& SceneRenderer3D::settings() const { return impl_->settings; }
@@ -1844,10 +1853,27 @@ void SceneRenderer3D::reset() {
     impl_->extractor.clear();
     impl_->water.clear();
 }
+
+void SceneRenderer3D::upload_models(const Registry& registry) {
+    impl_->resources.begin_frame(impl_->frame_number, true);
+    const auto upload = [&](AssetId id) {
+        if (id.empty()) return;
+        if (const std::shared_ptr<const ModelData> model = impl_->assets.load<ModelData>(id).share())
+            static_cast<void>(impl_->resources.model(model));  // an error is in the log
+    };
+    registry.view<MeshRenderer>().each([&](const MeshRenderer& mesh) {
+        if (!mesh.visible || mesh.shape != MeshShape::Model) return;
+        upload(mesh.model);
+        for (const AssetId id : mesh.lod_models)
+            upload(id);
+    });
+}
 void SceneRenderer3D::reset_history() {
     impl_->history_valid = false;
     impl_->last_view_valid = false;
     impl_->fog.forget();
+    impl_->near_light.forget();
+    impl_->reflections.forget();
     impl_->camera.forget();
     impl_->scene_start = true;
     impl_->extractor.forget();

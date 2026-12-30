@@ -774,26 +774,6 @@
       "scan_nettle_packed.jpg"
     ]
   },
-  "overcast_soil_puresky": {
-    "provider": "Poly Haven",
-    "page": "https://polyhaven.com/a/overcast_soil_puresky",
-    "license": "CC0",
-    "asset": "Overcast Soil (Pure Sky)",
-    "authors": {
-      "Jarod Guest": "Sky Edits",
-      "Sergej Majboroda": "Original"
-    },
-    "originals": [
-      {
-        "size": 1195816,
-        "url": "https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/1k/overcast_soil_puresky_1k.hdr",
-        "md5": "7fbca6264f4618a787092b9e1679a578"
-      }
-    ],
-    "files": [
-      "overcast_soil_puresky.hdr"
-    ]
-  },
   "palm_bark": {
     "provider": "Poly Haven",
     "page": "https://polyhaven.com/a/palm_bark",

@@ -107,7 +107,7 @@ def head(who, path, uv, tris, at, size, light):
     red = (.8 * nose + .55 * cheek + .9 * ears) * s.get("red", 1) + .16 * spots
     col = col * (1 + red[..., None] * np.array([.15, -.05, -.07], np.float32))
     eye = np.exp(-(((np.abs(X) - .32) / .2) ** 2 + ((Y - 7.27) / .16) ** 2)) * front
-    col = col * (1 - eye[..., None] * s.get("tired", .22) * np.array([.75, 1, .95], np.float32))
+    col = col * (1 - eye[..., None] * s.get("tired", .22) * np.array([.88, 1, .95], np.float32))
     col = col * (1 + .1 * noise((h, w), 34 * k, rng, 4)[..., None] * hairy[..., None] * np.array([.7, 1, 1.1], np.float32))
     # Sun on the nose and forehead, a darker neck.
     sun = np.clip(nose * .6 + np.exp(-((X / .6) ** 2 + ((Y - 7.75) / .3) ** 2)) * front * .4, 0, 1)
@@ -156,9 +156,9 @@ def head(who, path, uv, tris, at, size, light):
     occ = np.clip(1 + 1.6 * np.clip(wide, -.5, 0), .4, 1) * m.paint.picture(m.paint.value(light.astype(np.float32)), 1, 8)[..., 0]
     save_image(path / f"people_{who['name']}_head", srgb(col), 91)
     save_normals(path / f"people_{who['name']}_head_normal", n)
-    save_image(path / f"people_{who['name']}_head_packed", np.stack([occ, np.clip(rough, .2, .9), 0 * rough], -1), 86)
+    save_image(path / f"people_{who['name']}_head_packed", np.stack([occ, np.clip(rough, .2, .9), 0 * rough], -1), 86, True)
     glow = np.clip(ears * 1.0 + .5 * np.exp(-((X / .16) ** 2 + ((Y - 6.87) / .09) ** 2)) * front + .1, 0, 1)
-    save_image(path / f"people_{who['name']}_glow_data", blur(glow, 3 * k)[::4, ::4, None].repeat(3, 2), 85)
+    if who["name"] == "rafiq": save_image(path / "people_glow_data", blur(glow, 3 * k)[::4, ::4, None].repeat(3, 2), 85)
     return dict(glow=glow, mean=srgb(col[int(h * .44):int(h * .56), int(w * .42):int(w * .5)].mean((0, 1))))
 
 
@@ -216,14 +216,15 @@ def brows_of(shape, seed, big=3):
     rng = np.random.default_rng(seed)
     n = len(shape)
     out = np.zeros((n, n), np.float32)
-    for half in (slice(0, n // 2), slice(n // 2, n)):
+    full = np.r_[0, (blur(shape, 1.5) > .16).sum(1) > 6, 0].astype(int)
+    for row, half in enumerate([slice(a, b) for a, b in zip(np.nonzero(np.diff(full) > 0)[0], np.nonzero(np.diff(full) < 0)[0]) if b - a > 14]):
         a = np.zeros_like(shape)
         a[half] = shape[half]
         a = blur(a, 1.5) > .16
         cols = np.nonzero(a.sum(0) > 3)[0]
         lo, hi = cols[0], cols[-1]
         high = a.sum(0).astype(float)
-        first = high[lo:lo + 60].mean() > high[hi - 60:hi].mean()  # the thick end lies at the nose
+        first = row == 0  # the upper one has its end at the nose on the left
         y = np.array([np.nonzero(a[:, c])[0].mean() if high[c] else 0 for c in range(n)])
         smooth_ = lambda v: np.interp(np.arange(n), cols, np.convolve(np.pad(v[cols], 12, mode="edge"), np.ones(25) / 25, "valid"))
         y, high = smooth_(y), smooth_(high)
@@ -238,7 +239,7 @@ def brows_of(shape, seed, big=3):
             slope = (y[min(i + 6, n - 1)] - y[max(i - 6, 0)]) / 12 * out_
             angle = np.interp(s, [0, .10, .3, .6, .85, 1], [78, 58, 34, 18, 0, -8]) * np.interp(across, [-.5, .5], [.2, 1.25]) + rng.normal(0, 7)
             angle = np.radians(angle) - np.arctan(slope)
-            long_ = high[i] * np.interp(s, [0, .3, 1], [.62, .95, 1.5]) * rng.uniform(.7, 1.15)
+            long_ = min(high[i], 42) * np.interp(s, [0, .3, 1], [.62, .95, 1.5]) * rng.uniform(.7, 1.15)
             p = np.array([c + rng.uniform(-3, 3), y[i] + across * high[i] * .92 + rng.uniform(-1, 1)])
             curl = rng.normal(-.25, .15)
             steps, w0 = 9, rng.uniform(.75, 1.35)

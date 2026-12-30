@@ -21,7 +21,8 @@ struct Push {
     Float2 unused;
 };
 struct Textures {  // what a pass does not use is white
-    gpu::Texture depth = {}, motion = {}, colors = {}, glow = {}, open = {}, last_glow = {}, last_open = {}, depths = {};
+    gpu::Texture depth = {}, motion = {}, colors = {}, glow = {}, open = {}, last_glow = {}, last_open = {},
+                 depths = {};
     gpu::Texture output = {}, second_output = {};
 };
 constexpr float kRadius = 4.0f;  // metres in which light goes from one surface to another
@@ -68,8 +69,9 @@ Result<void> NearLight::init(gpu::Sampler smooth) {
     if (!layout) return Error{layout.error()};
     layout_ = layout.value();
     namespace code = shaders::near_light;
-    for (const auto& [target, shader] : {std::pair{&depths_, &code::depthsMain}, std::pair{&last_, &code::lastMain}, std::pair{&glow_, &code::glowMain},
-                                         std::pair{&calm_, &code::calmMain}, std::pair{&shade_, &code::shadeMain}}) {
+    for (const auto& [target, shader] : {std::pair{&depths_, &code::depthsMain}, std::pair{&last_, &code::lastMain},
+                                         std::pair{&glow_, &code::glowMain}, std::pair{&calm_, &code::calmMain},
+                                         std::pair{&shade_, &code::shadeMain}}) {
         Result<gpu::Pipeline> made =
             device_.create_compute_pipeline({.layout = layout_, .shader = *shader, .name = shader->entry});
         if (!made) return Error{made.error()};
@@ -251,6 +253,8 @@ NearLight::Outputs NearLight::add_passes(RenderGraph& graph, const Inputs& in) {
 void NearLight::finished(bool used) {
     ++number_;
     valid_ = used && glow_history_[0];
+    unused_ = used ? 0 : unused_ + 1;
+    if (unused_ == kKeepUnused) release();
 }
 
 }  // namespace maze::scene

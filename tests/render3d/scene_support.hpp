@@ -87,6 +87,7 @@ public:
     std::map<std::string, std::function<Result<MaterialData>()>> materials;
     std::map<std::string, std::function<Result<ModelData>()>> models;
     ImagePrepare prepare;  // for assets of type image; set it before they load
+    ImageFinish finish;  // the same
     std::function<std::span<const Mat4>(Entity)> node_matrices;
     std::unique_ptr<SceneRenderer3D> renderer;
     gpu::Texture target;

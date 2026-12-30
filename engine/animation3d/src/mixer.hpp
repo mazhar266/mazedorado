@@ -10,20 +10,41 @@
 namespace maze::motion {
 
 // The animations that one model can play: its own ones, then those of other models that have joints with the same names.
+//
+// The animations of other models are not copied, however many people use them: each joint has a rule that turns its pose
+// into one of this model.
 struct Clips : std::enable_shared_from_this<Clips> {
-    std::vector<const ModelAnimation*> list;
+    std::vector<const ModelAnimation*> list;  // their nodes are those of the model that has them
     int find(std::string_view name) const;  // -1: none
     const ModelAnimation& at(int i) const { return *list[static_cast<std::size_t>(i)]; }
 
-    // Turns those of `from` into animations of `model`: rotations count relative to the rest pose of each model, and
-    // positions, too, with the size of the model.
+    // Writes the nodes of this model that the animation moves.
+    void sample(int i, float time, std::span<Pose> pose) const;
+
+    // Those of `from` count relative to the rest pose of each model, rotations and positions, the latter with the size
+    // of the model.
     static std::shared_ptr<const Clips> make(std::shared_ptr<const ModelData> model,
                                              std::vector<std::shared_ptr<const ModelData>> from);
     std::shared_ptr<const ModelData> model;
     std::vector<std::shared_ptr<const ModelData>> from;
 
 private:
-    std::vector<std::unique_ptr<ModelAnimation>> made_;
+    struct Joint {  // of another model
+        int node = -1;  // of this one
+        bool turns = false;
+        Quat turn;
+        Vec3 from, to;  // places at rest
+    };
+    struct Library {
+        std::vector<Joint> joints;
+        float size = 1.0f;
+    };
+    struct Borrowed {
+        int library = -1;  // -1: the animation belongs to this model
+        std::vector<std::uint16_t> channels;  // that move something
+    };
+    std::vector<Library> libraries_;
+    std::vector<Borrowed> borrowed_;  // for each of `list`
 };
 
 // One animation, or several that run in step, or nothing. "Nothing" shows what lies below: the rest pose, or for an

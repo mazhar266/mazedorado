@@ -362,6 +362,7 @@ Stands, walks and runs in every direction, while `animation` of the `Animator` i
 - Between the speeds and directions of `moves`, the nearest ones are mixed. The animations do not have to begin with the same foot: the moments in which each foot carries the body are found from the feet and brought together.
 - Changes keep the movement of the body, as with `inertial`, and a walk begins with the foot that fits.
 - The speed is that of the `CharacterController3D` on the entity or above it, relative to the ground, or else the way that the entity made. `entity:set_movement` says it instead.
+- With `FootIK`, the steps get shorter when the entity is slower than the animation, uphill, downhill and on stairs. Without it, only the animation gets slower, down to `min_rate`.
 - Each foot that comes down gives the event `"step_left"` or `"step_right"` with the name of the animation, for sounds.
 
 ### AnimationLayers
@@ -412,6 +413,8 @@ Puts the feet on the ground: on slopes, steps and moving platforms. The ground i
 | `plant_distance` | float | `0.22` | metres; if the animation wants the foot further away, it makes a small step, or slides while the entity walks |
 | `plant_angle` | float | `45` | the same for turning on the spot |
 | `layers` | list of strings | `[]` | layers of colliders to stand on; empty: all |
+
+The pelvis goes as low as the lower leg needs it. While it walks, the heel of the leg behind goes up first.
 
 Lengths are for an entity with scale 1. Make the entity with the model a child of the one with the `CharacterController3D`: then both move together. A model that a script moves in `on_late_update` is right too, but takes twice as long.
 

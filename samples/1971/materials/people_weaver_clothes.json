@@ -16,8 +16,8 @@
   "detail_normal_image": "images/people_threads_normal",
   "detail_image": "images/people_threads",
   "detail_uv_scale": [
-    127.5,
-    127.5
+    127.3,
+    127.3
   ],
   "detail_normal_scale": 0.45
 }

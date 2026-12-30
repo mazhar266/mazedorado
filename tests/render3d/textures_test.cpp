@@ -9,6 +9,7 @@
 #include <cstring>
 #include <fstream>
 
+#include "scene_pictures.hpp"
 #include "scene_support.hpp"
 #include "texture_levels.hpp"
 
@@ -76,7 +77,7 @@ TEST_CASE("smaller levels are the mean of the light") {
 }
 
 TEST_CASE("what is compressed looks like the picture") {
-    for (const ImageUsage usage : {ImageUsage::Color, ImageUsage::Normal}) {
+    for (const ImageUsage usage : {ImageUsage::Color, ImageUsage::Normal, ImageUsage::Data}) {
         const ImageData image = photo(256, usage);
         REQUIRE(can_compress(image));
         const PreparedImage p = compress(make_levels(image), usage);
@@ -105,7 +106,10 @@ TEST_CASE("what is compressed looks like the picture") {
     ImageData no = photo(256, ImageUsage::Color);
     no.filter = ImageFilter::Nearest;
     CHECK_FALSE(can_compress(no));
-    CHECK_FALSE(can_compress(photo(256, ImageUsage::Data)));
+    no = photo(256, ImageUsage::Data);
+    no.compress = false;
+    CHECK_FALSE(can_compress(no));
+    CHECK_FALSE(can_compress(photo(256, ImageUsage::Hdr)));
     CHECK_FALSE(can_compress(photo(258, ImageUsage::Color)));
     CHECK_FALSE(can_compress(photo(128, ImageUsage::Color)));
 }
@@ -201,7 +205,7 @@ TEST_CASE("compressed pictures look the same on the graphics card, also from the
         world.draw();
         pictures.push_back(world.lit());
         const auto image = world.assets.load<ImageData>(AssetId("color"));
-        CHECK(image->pixels.size() == 256 * 256 * 4);
+        CHECK(image->pixels.size() == (run == 0 ? 256u * 256u * 4u : 0u));  // they are in `prepared`
         if (run >= 2) CHECK(image->prepared->encoding == ImageEncoding::Bc7);
         if (run >= 2) CHECK(files_in(cache.path()).size() == 2);
     }
@@ -209,6 +213,170 @@ TEST_CASE("compressed pictures look the same on the graphics card, also from the
     CHECK(difference(pictures[0], pictures[2]) > 0);
     CHECK(difference(pictures[0], pictures[2]) < 0.01f);
     CHECK(difference(pictures[2], pictures[3]) == 0);
+}
+
+// Occlusion, roughness and height have nothing to do with each other. None of them may lose more than the others.
+TEST_CASE("every channel of a data picture keeps its own shape") {
+    std::uint32_t seed = 1;
+    const auto noise = [&] {
+        seed = seed * 1664525u + 1013904223u;
+        return static_cast<int>(seed >> 24) / 8;
+    };
+    const ImageData image = make_image(256, 256, ImageUsage::Data, [&](int x, int y) {
+        const auto wave = [](int v, float f) { return std::sin(static_cast<float>(v) * f) * 100.0f + 112.0f; };
+        return Color{static_cast<std::uint8_t>(wave(x, 0.11f) + static_cast<float>(noise())),
+                     static_cast<std::uint8_t>(wave(y, 0.17f)), static_cast<std::uint8_t>(wave(x - y, 0.09f)),
+                     static_cast<std::uint8_t>(wave(x + 2 * y, 0.05f))};
+    });
+    const std::vector<std::byte> out = decode_level(compress(make_levels(image), image.usage), 0);
+    REQUIRE(out.size() == image.pixels.size());
+    std::array<double, 4> sum{};
+    for (std::size_t i = 0; i < out.size(); ++i)
+        sum[i % 4] += std::abs(std::to_integer<int>(out[i]) - std::to_integer<int>(image.pixels[i]));
+    for (const double s : sum)
+        CHECK(s / (256 * 256) < 6.0);
+}
+
+TEST_CASE("a small copy of a picture") {
+    const auto close = [](const ImageData& a, const ImageData& b, double limit) {
+        REQUIRE(a.pixels.size() == b.pixels.size());
+        double sum = 0;
+        for (std::size_t i = 0; i < a.pixels.size(); ++i)
+            sum += std::abs(std::to_integer<int>(a.pixels[i]) - std::to_integer<int>(b.pixels[i]));
+        CHECK(sum / static_cast<double>(a.pixels.size()) < limit);
+    };
+    for (const ImageUsage usage : {ImageUsage::Color, ImageUsage::Normal, ImageUsage::Data}) {
+        CAPTURE(static_cast<int>(usage));
+        ImageData image = photo(512, usage);
+        const ImageData plain = small_picture(image, 128);
+        CHECK(plain.width == 128);
+        CHECK(plain.usage == usage);
+        image.prepared = std::make_shared<const PreparedImage>(make_levels(image));
+        const ImageData mean = small_picture(image, 128);
+        close(plain, mean, 8);
+        image.prepared = std::make_shared<const PreparedImage>(compress(make_levels(image), usage));
+        close(mean, small_picture(image, 128), 8);
+        // What stays after the upload is enough.
+        const auto rest = scene::small_levels(*image.prepared);
+        CHECK(rest->levels[0].empty());
+        CHECK(rest->levels[1].empty());
+        CHECK(rest->levels.size() == image.prepared->levels.size());
+        image.prepared = rest;
+        image.pixels = {};
+        close(mean, small_picture(image, 128), 8);
+        CHECK(small_picture(image, 100).width == 64);
+    }
+    ImageData light;
+    light.width = 2;
+    light.height = 1;
+    light.is_float = true;
+    light.usage = ImageUsage::Hdr;
+    light.pixels.resize(32);
+    const std::array<float, 8> values{0.5f, 2, 30, 1, 1.5f, 4, 10, 1};
+    std::memcpy(light.pixels.data(), values.data(), 32);
+    light.prepared = std::make_shared<const PreparedImage>(make_levels(light));
+    CHECK(small_picture(light, 128).pixels == light.pixels);
+}
+
+TEST_CASE("a loaded picture is on the card, once for all renderers, and not in main memory") {
+    gpu::Device* d = device();
+    if (!d) return;
+    constexpr std::uint64_t kLevels = (4 * 1024 * 1024 - 1) / 3 * 4;  // 1024 x 1024 and all smaller ones
+    constexpr std::uint64_t kHalf = kLevels - std::uint64_t{4} * 1024 * 1024;
+    World world(*d);
+    world.prepare = make_texture_preparer(*d);
+    world.finish = make_texture_uploader(*d);
+    world.dark();
+    int red = 255;
+    const auto make = [&] {
+        return Result<ImageData>(make_image(1024, 1024, ImageUsage::Color, [&](int x, int) {
+            return Color{static_cast<std::uint8_t>(red), static_cast<std::uint8_t>(x / 512 * 255), 0};
+        }));
+    };
+    world.image("a", make);
+    world.image("never", make);
+    world.material("m", [&] {
+        MaterialData m = make_material({0, 0, 0}, 0, 1);
+        m.emissive = {1, 1, 1};
+        m.emissive_image.asset = AssetId("a");
+        m.emissive_image.handle = world.assets.load<ImageData>(AssetId("a"));
+        return Result<MaterialData>(m);
+    });
+    world.open_assets();
+    world.shape(MeshShape::Box, {}, {2, 2, 2}, "m");
+    world.look({0, 0, 3}, {});
+    world.assets.load_now<ImageData>(AssetId("a"));
+    world.assets.load_now<MaterialData>(AssetId("m"));
+    const auto held = [&](const char* id) {
+        const auto image = world.assets.load<ImageData>(AssetId(id));
+        std::size_t bytes = image->pixels.capacity();
+        for (const std::vector<std::byte>& level : image->prepared->levels)
+            bytes += level.capacity();
+        return bytes;
+    };
+    CHECK(held("a") < 90000);  // of 5.6 million: 128 x 128 and smaller
+    world.draw();
+    const Picture first = world.lit();
+    CHECK(first.at(60, 60).x > 0.9f);
+    CHECK(first.at(60, 60).y < 0.1f);
+    CHECK(first.at(100, 60).y > 0.9f);
+    CHECK(world.renderer->stats().texture_memory == kLevels);
+    CHECK(world.renderer->stats().mesh_memory > 0);
+
+    // Another renderer, as in the editor, finds it although main memory does not have it any more.
+    {
+        const auto other = SceneRenderer3D::create(*d, world.assets, world.jobs, {}, plain_settings());
+        REQUIRE(other.ok());
+        std::swap(world.renderer, const_cast<std::unique_ptr<SceneRenderer3D>&>(other.value()));
+        world.renderer->keep_lit_picture(true);
+        world.draw();
+        CHECK(difference(first, world.lit()) == 0);
+        CHECK(world.renderer->stats().texture_memory == kLevels);
+        std::swap(world.renderer, const_cast<std::unique_ptr<SceneRenderer3D>&>(other.value()));
+    }
+
+    // A picture that is loaded but not drawn takes no main memory either.
+    {
+        const auto never = world.assets.load_now<ImageData>(AssetId("never"));
+        CHECK(held("never") < 90000);
+        world.draw();
+        CHECK(world.renderer->stats().texture_memory == 2 * kLevels);
+    }
+    world.assets.unload_unused();
+    world.draw();
+    CHECK(world.renderer->stats().texture_memory == kLevels);
+
+    // Hot reload brings a new one, and the old one goes.
+    red = 0;
+    world.assets.reload(AssetId("a"));
+    world.assets.wait_all();
+    world.draw(2);
+    CHECK(world.lit().at(60, 60).x < 0.1f);
+    CHECK(world.lit().at(100, 60).y > 0.9f);
+    CHECK(world.renderer->stats().texture_memory == kLevels);
+    CHECK(held("a") < 90000);
+
+    // Fewer levels need a quarter of the memory. The change loads the pictures again.
+    const Picture fine = world.lit();
+    RenderSettings3D settings = plain_settings();
+    settings.texture_detail = 0.5f;
+    world.renderer->set_settings(settings);
+    world.draw();  // the old ones stay until the new ones are there
+    world.assets.wait_all();
+    world.draw(2);
+    CHECK(world.renderer->stats().texture_memory == kHalf);
+    CHECK(difference(fine, world.lit()) < 0.01f);
+    settings.texture_detail = 0.25f;  // not below 512
+    world.renderer->set_settings(settings);
+    world.assets.wait_all();
+    world.draw(2);
+    CHECK(world.renderer->stats().texture_memory == kHalf);
+    settings.texture_detail = 1.0f;
+    world.renderer->set_settings(settings);
+    world.assets.wait_all();
+    world.draw(2);
+    CHECK(world.renderer->stats().texture_memory == kLevels);
+    CHECK(difference(fine, world.lit()) == 0);
 }
 
 TEST_CASE("after the start of a scene, uploads are spread over the frames") {

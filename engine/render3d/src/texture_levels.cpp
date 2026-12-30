@@ -6,6 +6,7 @@
 #include <cmath>
 #include <cstring>
 
+#include <bc7decomp.h>
 #include <bc7enc.h>
 #include <rgbcx.h>
 
@@ -149,7 +150,9 @@ template <class Kind> void add_levels(PreparedImage& image, const Kind& kind) {
 
 }  // namespace
 
-PreparedImage make_levels(const ImageData& image) {
+PreparedImage make_levels(const ImageData& image) { return make_levels(ImageData(image)); }
+
+PreparedImage make_levels(ImageData&& image) {
     PreparedImage result;
     result.width = image.width;
     result.height = image.height;
@@ -165,7 +168,7 @@ PreparedImage make_levels(const ImageData& image) {
         result.levels.push_back(std::move(converted));
         add_levels(result, Half{});
     } else {
-        result.levels.push_back(image.pixels);
+        result.levels.push_back(std::move(image.pixels));
         add_levels(result,
                    Rgba8{.srgb = image.usage == ImageUsage::Color, .normal = image.usage == ImageUsage::Normal});
     }
@@ -173,9 +176,9 @@ PreparedImage make_levels(const ImageData& image) {
 }
 
 bool can_compress(const ImageData& image) {
-    return !image.is_float && image.filter == ImageFilter::Linear &&
-           (image.usage == ImageUsage::Color || image.usage == ImageUsage::Normal) && image.width % 4 == 0 &&
-           image.height % 4 == 0 && image.width * image.height >= 256 * 256;  // smaller ones save little
+    return !image.is_float && image.usage != ImageUsage::Hdr && image.compress && image.filter == ImageFilter::Linear &&
+           image.width % 4 == 0 && image.height % 4 == 0 &&
+           image.width * image.height >= 256 * 256;  // smaller ones save little
 }
 
 PreparedImage compress(const PreparedImage& levels, ImageUsage usage) {
@@ -190,6 +193,13 @@ PreparedImage compress(const PreparedImage& levels, ImageUsage usage) {
     // small and only at hard edges between strong colours. Players wait for this at the first start.
     params.m_max_partitions = 0;
     params.m_try_least_squares = false;
+    if (usage == ImageUsage::Data) {
+        // Each channel means something else, such as occlusion, roughness and height, and all count the same. They do
+        // not follow each other as those of a colour do, so one line for a block is not enough.
+        bc7enc_compress_block_params_init_linear_weights(&params);
+        params.m_max_partitions = 16;
+        params.m_try_least_squares = true;
+    }
 
     PreparedImage result;
     result.width = levels.width;
@@ -221,6 +231,43 @@ PreparedImage compress(const PreparedImage& levels, ImageUsage usage) {
         }
         width = std::max(1, width / 2);
         height = std::max(1, height / 2);
+    }
+    return result;
+}
+
+std::vector<std::byte> decode_level(const PreparedImage& image, std::size_t level) {
+    const std::vector<std::byte>& from = image.levels[level];
+    if (image.encoding == ImageEncoding::Rgba8) return from;
+    if (image.encoding == ImageEncoding::RgbaHalf) {
+        std::vector<std::byte> result(from.size() * 2);
+        for (std::size_t i = 0; i < from.size() / 8; ++i) {
+            const Pixel p = Half::read(from.data() + i * 8);
+            std::memcpy(result.data() + i * 16, p.data(), 16);
+        }
+        return result;
+    }
+    const auto width = static_cast<std::size_t>(std::max(1, image.width >> level)),
+               height = static_cast<std::size_t>(std::max(1, image.height >> level));
+    std::vector<std::byte> result(width * height * 4);
+    const std::byte* source = from.data();
+    for (std::size_t by = 0; by < height; by += 4) {
+        for (std::size_t bx = 0; bx < width; bx += 4, source += 16) {
+            std::array<bc7decomp::color_rgba, 16> block{};
+            if (image.encoding == ImageEncoding::Bc7) {
+                bc7decomp::unpack_bc7(source, block.data());
+            } else {
+                rgbcx::unpack_bc5(source, block.data());
+                for (bc7decomp::color_rgba& c : block) {
+                    const float x = static_cast<float>(c.r) / 127.5f - 1.0f, y = static_cast<float>(c.g) / 127.5f - 1.0f;
+                    const float z = std::sqrt(std::max(0.0f, 1.0f - x * x - y * y));
+                    c.b = static_cast<std::uint8_t>(z * 127.5f + 128.0f);
+                    c.a = 255;
+                }
+            }
+            for (std::size_t y = by; y < std::min(by + 4, height); ++y)
+                for (std::size_t x = bx; x < std::min(bx + 4, width); ++x)
+                    std::memcpy(result.data() + (y * width + x) * 4, &block[(y - by) * 4 + x - bx], 4);
+        }
     }
     return result;
 }

@@ -2,17 +2,18 @@ local P = {}
 local defaults={lang=1,music=6,effects=7,voice=10,level=2,shake=4,sensitivity=5,size=2,quality=2}
 local keys={"interact","focus","cover","prone","reload","swap","shoulder"}
 -- Every step sets all that it needs, so that no value of another step stays.
--- distance: how far plants and small things are drawn; it also moves the levels of detail.
+-- detail_distance: how far plants and small things are drawn; it also moves the levels of detail.
+-- A smaller picture with "temporal" gets most of its details back from the pictures before; at full size it calms thin leaves.
 local settings={
-    {quality="low",render_scale=.63,shadow_size=1024,shadow_cascades=2,shadow_distance=26,local_shadow_size=0,bloom=0,
+    {quality="low",render_scale=.63,anti_aliasing="fast",upscaling="simple",texture_detail=.5,shadow_size=1024,shadow_cascades=2,shadow_distance=26,local_shadow_size=0,bloom=0,
         detail_distance=.5,volumetric_fog=0,reflections=0,contact_shadows=false,depth_of_field=0,motion_blur=false,ambient_occlusion=false},
-    {quality="medium",render_scale=.8,shadow_size=1024,shadow_cascades=2,shadow_distance=38,local_shadow_size=0,bloom=.038,
+    {quality="medium",render_scale=.67,anti_aliasing="temporal",upscaling="temporal",texture_detail=.5,shadow_size=1024,shadow_cascades=2,shadow_distance=38,local_shadow_size=0,bloom=.038,
         detail_distance=.72,volumetric_fog=1,reflections=1,contact_shadows=false,depth_of_field=1,motion_blur=false,ambient_occlusion=true},
-    {quality="high",render_scale=1,shadow_size=1536,shadow_cascades=3,shadow_distance=56,local_shadow_size=1024,bloom=.05,
+    {quality="high",render_scale=.8,anti_aliasing="temporal",upscaling="temporal",texture_detail=1,shadow_size=1536,shadow_cascades=3,shadow_distance=56,local_shadow_size=1024,bloom=.05,
         detail_distance=1,volumetric_fog=2,reflections=2,contact_shadows=true,depth_of_field=2,motion_blur=true,ambient_occlusion=true},
-    {quality="ultra",render_scale=1,shadow_size=2048,shadow_cascades=4,shadow_distance=80,local_shadow_size=2048,bloom=.06,
+    {quality="ultra",render_scale=1,anti_aliasing="temporal",upscaling="temporal",texture_detail=1,shadow_size=2048,shadow_cascades=4,shadow_distance=80,local_shadow_size=2048,bloom=.06,
         detail_distance=1.3,volumetric_fog=3,reflections=3,contact_shadows=true,depth_of_field=3,motion_blur=true,ambient_occlusion=true},
-    {quality="ultra",render_scale=1.25,shadow_size=3072,shadow_cascades=4,shadow_distance=100,local_shadow_size=4096,bloom=.066,
+    {quality="ultra",render_scale=1.25,anti_aliasing="temporal",upscaling="temporal",texture_detail=1,shadow_size=3072,shadow_cascades=4,shadow_distance=100,local_shadow_size=4096,bloom=.066,
         detail_distance=1.7,volumetric_fog=3,reflections=3,contact_shadows=true,depth_of_field=3,motion_blur=true,ambient_occlusion=true}
 }
 P.keys=keys

@@ -73,6 +73,7 @@ private:
     int x_ = 0, y_ = 0, z_ = 0;
     bool active_ = false, valid_ = false;
     std::uint32_t number_ = 0;
+    int unused_ = 0;  // pictures in a row
     Vec3 drift_;
     std::vector<Box> boxes_;
     Constants constants_;

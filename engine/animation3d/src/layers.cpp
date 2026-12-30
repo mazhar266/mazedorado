@@ -77,7 +77,7 @@ void LayerStack::advance(AnimationLayers& settings, const Clips& clips, const st
             play.reference = a.reference;
             play.ground = rest;
             const int clip = clips.find(a.reference.empty() ? a.animation : a.reference);
-            if (clip >= 0) sample_animation(clips.at(clip), 0.0f, play.ground);
+            if (clip >= 0) clips.sample(clip, 0.0f, play.ground);
         }
         const bool ended = play.layer.advance(clips, wanted, true, dt, changed, events);
         play.time = a.time;

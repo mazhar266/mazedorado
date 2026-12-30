@@ -23,26 +23,26 @@ ImageFile.MAXBLOCK = 1 << 25                                          # large pi
 
 # Poly Haven: (resolution of the original, side of colour, normal and packed picture, blue channel of the packed one)
 surfaces = {
-    "clay_floor_001": ("2k", 1024, 1024, 1024, "height"),
-    "brown_mud_leaves_01": ("2k", 1024, 1024, 1024, "height"),
-    "clay_plaster": ("1k", 1024, 1024, 512, "metal"),
-    "worn_mossy_plasterwall": ("2k", 1024, 1024, 512, "metal"),
-    "rough_plaster_broken": ("2k", 1024, 1024, 512, "metal"),
-    "bamboo_wall_02": ("2k", 1024, 1024, 512, "metal"),
+    "clay_floor_001": ("2k", 1024, 1024, 512, "height"),
+    "brown_mud_leaves_01": ("2k", 1024, 1024, 512, "height"),
+    "clay_plaster": ("1k", 1024, 512, 256, "metal"),
+    "worn_mossy_plasterwall": ("2k", 1024, 512, 256, "metal"),
+    "rough_plaster_broken": ("2k", 512, 512, 256, "metal"),
+    "bamboo_wall_02": ("2k", 1024, 512, 256, "metal"),
     "bamboo_wall_03": ("1k", 512, 512, 256, "metal"),
-    "bamboo_wall": ("1k", 1024, 1024, 512, "metal"),
-    "thatch_roof_angled": ("2k", 1024, 1024, 512, "metal"),
-    "worn_corrugated_iron": ("1k", 1024, 1024, 512, "metal"),
-    "rusty_corrugated_iron": ("1k", 1024, 1024, 512, "metal"),
-    "weathered_planks": ("2k", 1024, 1024, 512, "metal"),
-    "distressed_painted_planks": ("1k", 1024, 1024, 512, "metal"),
-    "wood_peeling_paint_weathered": ("1k", 512, 512, 512, "metal"),
-    "rusty_metal_04": ("1k", 1024, 1024, 512, "metal"),
+    "bamboo_wall": ("1k", 1024, 512, 256, "metal"),
+    "thatch_roof_angled": ("2k", 1024, 512, 256, "metal"),
+    "worn_corrugated_iron": ("1k", 1024, 512, 256, "metal"),
+    "rusty_corrugated_iron": ("1k", 512, 512, 256, "metal"),
+    "weathered_planks": ("2k", 1024, 512, 256, "metal"),
+    "distressed_painted_planks": ("1k", 512, 512, 256, "metal"),
+    "wood_peeling_paint_weathered": ("1k", 512, 512, 256, "metal"),
+    "rusty_metal_04": ("1k", 512, 512, 256, "metal"),
     "rust_coarse_01": ("1k", 512, 512, 256, "metal"),
-    "rocky_gravel": ("1k", 1024, 1024, 512, "metal"),
+    "rocky_gravel": ("1k", 512, 512, 256, "metal"),
     "palm_bark": ("1k", 512, 512, 256, "metal"),
-    "bark_brown_02": ("1k", 1024, 1024, 512, "metal"),
-    "bark_willow": ("1k", 1024, 1024, 512, "metal"),
+    "bark_brown_02": ("1k", 1024, 512, 256, "metal"),
+    "bark_willow": ("1k", 512, 512, 256, "metal"),
     "hessian_230": ("1k", 512, 512, 256, "metal"),
 }
 # Scans of dark old surfaces, made lighter and less brown: (light, colourfulness, and how much of the stains stays)
@@ -51,12 +51,11 @@ tones = {"worn_mossy_plasterwall": (1.7, .75, .5), "weathered_planks": (2.5, .7)
          "bark_brown_02": (1.4, 1), "bark_willow": (1.3, .9), "palm_bark": (1.5, .8), "rusty_metal_04": (1.35, .9),
          "Ground051": (1.35, .72), "Grass004": (1.3, .92), "brown_mud_leaves_01": (1.25, .9), "hessian_230": (1.2, 1), "rocky_gravel": (1.15, 1)}
 # ambientCG, used as a surface: resolution, side of colour, normal and packed picture
-grounds = {"Ground051": ("2K", 2048, 2048, 1024), "Grass004": ("2K", 1024, 1024, 1024)}
-skies = {"overcast_soil_puresky": "1k"}
+grounds = {"Ground051": ("2K", 2048, 1024, 1024), "Grass004": ("2K", 1024, 1024, 512)}
 # Models: side of their pictures in the game. source/scans.py makes the meshes.
 models = {
-    "Lantern_01": 512, "wicker_basket_01": 512, "wicker_basket_02": 512, "wooden_stool_01": 512, "wooden_bowl_01": 256, "brass_pot_02": 256,
-    "fern_02": 1024, "weed_plant_02": 1024, "nettle_plant": 1024, "anthurium_botany_01": 1024,
+    "Lantern_01": 512, "wicker_basket_01": 256, "wicker_basket_02": 256, "wooden_stool_01": 256, "wooden_bowl_01": 256, "brass_pot_02": 256,
+    "fern_02": 512, "weed_plant_02": 512, "nettle_plant": 512, "anthurium_botany_01": 512,
 }
 # ambientCG: raw material for the drawings of source/leaves.py and source/patterns.py, not used directly
 leaves = {"LeafSet022": "2K", "LeafSet013": "2K", "LeafSet018": "1K", "LeafSet023": "1K", "LeafSet024": "1K", "LeafSet009": "1K",
@@ -92,8 +91,8 @@ def picture(data, side, grey=False):
     return im if im.width == side else im.resize((side, side), Image.LANCZOS)
 
 
-def save(im, name, quality=90):
-    im.save(root / "images" / name, quality=quality, subsampling=0 if "_normal" in name or "_packed" in name else 2, optimize=True)
+def save(im, name, quality=86):
+    im.save(root / "images" / name, quality=80 if "_normal" in name or "_packed" in name else quality, subsampling=0 if "_normal" in name or "_packed" in name else 2, optimize=True)
     return name
 
 
@@ -137,16 +136,9 @@ def surface(slug, cache):
     data = {channel: original(cache, Path(e["url"]).name, e) for channel, e in entries.items()}
     files = [save(toned(picture(data["Diffuse"], color), slug), slug + ".jpg"),
              save(picture(data["nor_gl"], normal), slug + "_normal.jpg"),
-             save(packed(data["arm"], data.get("Displacement"), small), slug + "_packed.jpg", 92)]
+             save(packed(data["arm"], data.get("Displacement"), small), slug + "_packed.jpg")]
     print(slug, flush=True)
     return about(slug, info, list(entries.values()), files)
-
-
-def sky(slug, cache):
-    info, maps = haven(slug)
-    entry = maps["hdri"][skies[slug]]["hdr"]
-    (root / "images" / (slug + ".hdr")).write_bytes(original(cache, slug + ".hdr", entry))
-    return about(slug, info, [entry], [slug + ".hdr"])
 
 
 def model(slug, cache):
@@ -187,7 +179,7 @@ def atlas(name, cache, known):
         low, high = np.percentile(grey[2], (1, 99))
         grey[2] = np.uint8(np.clip((grey[2].astype(float) - low) / max(high - low, 1) * 255, 0, 255))
         files = [save(toned(picture(part("Color"), color), name), name.lower() + ".jpg"), save(picture(part("NormalGL"), normal), name.lower() + "_normal.jpg"),
-                 save(Image.fromarray(np.dstack(grey)), name.lower() + "_packed.jpg", 92)]
+                 save(Image.fromarray(np.dstack(grey)), name.lower() + "_packed.jpg")]
     print(name, flush=True)
     return name, {"provider": "ambientCG", "page": "https://ambientcg.com/a/" + name, "license": "CC0", "asset": name,
                   "authors": {"Lennart Demes": "All"}, "originals": [entry], "files": files}
@@ -200,8 +192,8 @@ if __name__ == "__main__":
     args = parser.parse_args()
     args.cache.mkdir(parents=True, exist_ok=True)
     known = json.loads(record.read_text()) if record.exists() else {}
-    known = {k: v for k, v in known.items() if "originals" in v and k in {*surfaces, *skies, *models, *leaves, *grounds}}
-    jobs = [(surface, n) for n in surfaces] + [(sky, n) for n in skies] + [(model, n) for n in models] + \
+    known = {k: v for k, v in known.items() if "originals" in v and k in {*surfaces, *models, *leaves, *grounds}}
+    jobs = [(surface, n) for n in surfaces] + [(model, n) for n in models] + \
            [((lambda n, c: atlas(n, c, known)), n) for n in [*leaves, *grounds]]
     jobs = [j for j in jobs if not args.only or j[1] in args.only]
     with ThreadPoolExecutor(3) as executor:

@@ -6,6 +6,7 @@ local Cast=require("scripts/cast")
 local Mission=require("scripts/mission")
 local Controller=require("scripts/controller")
 local Film=require("scripts/film")
+local Moment=require("scripts/moment")
 local Display=require("scripts/display")
 local Hud=require("scripts/hud")
 local Stage={runs_when_paused=true,open=Menu.open,flash=Weather.flash}
@@ -41,6 +42,7 @@ function Stage:on_update(dt)
     elseif self.film then
         self.clock=self.clock+dt
         Film.update(self,dt)
+        require("scripts/body").update(self,dt)
         Weather.update(self,dt)
         if self.film then Hud.frame(self,d) end
     elseif maze.input.pressed("pause") then
@@ -53,6 +55,7 @@ function Stage:on_update(dt)
         if maze.input.pressed("debug") then self.debug=not self.debug end
         Cast.update(self,dt)
         Mission.update(self,dt)
+        Moment.update(self,dt)
         if not self.menu and not self.film then
             Controller.move(self,dt)
             Weather.update(self,dt)
@@ -63,7 +66,10 @@ function Stage:on_update(dt)
 end
 
 function Stage:on_late_update(dt)
-    if not self.menu and not self.film then Controller.camera(self,dt) end
+    if not self.menu and not self.film then
+        Controller.camera(self,dt)
+        Moment.camera(self,dt)
+    end
 end
 
 return Stage

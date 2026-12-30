@@ -185,7 +185,7 @@ def hull(m, length, width, depth, seed, shade=(150, 130, 112), sheer=.72, inside
                 pts.append(np.stack([t * length / 2, y + skin * .7 * (v < .9), s * np.maximum(beam * w * width / 2 - skin, 0)], -1))
                 uv.append(np.stack([np.full(41, (v + 1) * .42), t * length / 2], -1))
             tone = np.asarray(shade, float) * (.72 if skin else 1)
-            m.grid("wood", np.array(pts), np.array(uv), tone, flip=(s > 0) != bool(skin))
+            m.grid("wood", np.array(pts), np.array(uv), tone, flip=(s < 0) != bool(skin))
         rim = np.stack([t * length / 2, depth * .5 + rise + .012, s * beam * 1.075 * width / 2], -1)
         tube(m, "wood", rim, np.full(41, .03), 6, np.asarray(shade, float) * .86, (.2, 1))
     for e in (-1, 1):
@@ -201,7 +201,7 @@ def canopy(m, x0, x1, width, high, y, seed):
         k = .0 if not flip else .02
         p = np.array([[(u, y + math.sin(b) * (high - k) + .012 * math.sin(u * 7 + b * 3), -math.cos(b) * (width / 2 - k)) for b in a] for u in x])
         q = np.array([[(b * high, u) for b in a] for u in x])
-        m.grid("bera" if not flip else "mat", p, q, (222, 204, 170) if not flip else (176, 156, 124), flip=not flip)
+        m.grid("bera" if not flip else "mat", p, q, (222, 204, 170) if not flip else (176, 156, 124), flip=flip)
     for u in np.linspace(x0, x1, 7):                                 # hoops outside, battens along
         tube(m, "pole", [(u, y + math.sin(b) * (high + .012), -math.cos(b) * (width / 2 + .012)) for b in a], np.full(15, .014), 5, (240, 226, 200))
     for b in (.35, .9, math.pi / 2, math.pi - .9, math.pi - .35):
@@ -304,7 +304,7 @@ def rail_profile(m, x0, x1, z, y, bend=0):
     k.smooth(35)
     m.merge(k)
     top = np.array([[(x, y + .1306, z + a) for a in (-.024, .02)] for x in (x0, x1)])
-    m.grid("rail_top", top, None, (255, 255, 255), flip=True)
+    m.grid("rail_top", top, None, (255, 255, 255), flip=False)
 
 
 def track():
@@ -640,9 +640,36 @@ def small():
     finish("drying", m, cell=.05)
 
 
+def egrets():
+    """The white egrets of the wet fields: one that stands and looks for food, and body and wings of one that flies."""
+    white, bill, leg = (244, 246, 240), (222, 176, 62), (44, 46, 42)
+    m = Build(151)
+    k = ball(1, 2, material="paint", color=white, smooth_angle=100, scale=(.085, .1, .2))
+    m.merge(k, (0, .44, 0), (-24, 0, 0))
+    tube(m, "paint", [(0, .5, -.15), (0, .62, -.2), (0, .7, -.15), (0, .8, -.13), (0, .88, -.18)], [.045, .026, .02, .018, .022], 7, white, (.1, 1))
+    tube(m, "paint", [(0, .885, -.19), (0, .87, -.33)], [.012, .002], 5, bill, (.1, 1))
+    for s in (-1, 1):
+        tube(m, "paint", [(s * .035, .36, .02), (s * .035, .2, .05), (s * .035, -.12, 0)], np.full(3, .0065), 5, leg, (.1, 1))
+    finish("egret", m, cell=.05, floor=False)
+    m = Build(152)
+    m.merge(ball(1, 2, material="paint", color=white, smooth_angle=100, scale=(.075, .075, .22)), (0, 0, .02))
+    tube(m, "paint", [(0, 0, -.14), (0, -.05, -.24), (0, .02, -.3)], [.05, .034, .026], 7, white, (.1, 1))
+    tube(m, "paint", [(0, .02, -.3), (0, 0, -.45)], [.012, .002], 5, bill, (.1, 1))
+    tube(m, "paint", [(0, -.03, .2), (0, -.03, .52)], np.full(2, .01), 5, leg, (.1, 1))
+    finish("egret_body", m, cell=.05, floor=False)
+    for side, name in ((1, "egret_right"), (-1, "egret_left")):
+        m = Build(153)
+        u, v = np.meshgrid(np.linspace(0, 1, 8), np.linspace(0, 1, 4))
+        chord = np.interp(u, [0, .35, .7, 1], [.26, .25, .19, .05])
+        p = np.stack([side * (u * .66), .05 * np.sin(u * math.pi) + .02 * np.sin(v * math.pi), -.08 + .08 * u ** 2 + v * chord], -1)
+        for flip in (False, True):
+            m.grid("paint", p, np.stack([u, v], -1), white, flip=flip)
+        finish(name, m, cell=.06, floor=False)
+
+
 def build(only=()):
     jobs = dict(stall=stall, bags=bags, fence=fence, crate=crate, papers=papers, boats=boats, jetty=jetty, nets=nets, track=track, truss=truss, signal=signal,
-                cart=cart, line=washing, wreck=wreck, tubewell=tubewell, haystack=haystack, bicycle=bicycle, trellis=trellis, ghat=ghat, small=small)
+                cart=cart, line=washing, wreck=wreck, tubewell=tubewell, haystack=haystack, bicycle=bicycle, trellis=trellis, ghat=ghat, small=small, egrets=egrets)
     for name, job in jobs.items():
         if not only or name in only:
             job()

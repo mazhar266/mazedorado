@@ -54,6 +54,7 @@ RenderSettings3D RenderSettings3D::preset(Quality3D quality) {
         s.volumetric_fog = 0;
         s.volumetric_fog_distance = 50.0f;
         s.material_detail = 0;
+        s.texture_detail = 0.5f;
         s.wind_shadows = false;
         s.reflections = 0;
         s.contact_shadows = false;
@@ -99,10 +100,8 @@ Result<void> read(const Json& value, E& target, const std::array<std::pair<const
     return Error{"must be one of " + known};
 }
 
-constexpr std::array<std::pair<const char*, Quality3D>, 4> kQualities{{{"low", Quality3D::Low},
-                                                                       {"medium", Quality3D::Medium},
-                                                                       {"high", Quality3D::High},
-                                                                       {"ultra", Quality3D::Ultra}}};
+constexpr std::array<std::pair<const char*, Quality3D>, 4> kQualities{
+    {{"low", Quality3D::Low}, {"medium", Quality3D::Medium}, {"high", Quality3D::High}, {"ultra", Quality3D::Ultra}}};
 constexpr std::array<std::pair<const char*, Upscaling3D>, 2> kUpscaling{
     {{"simple", Upscaling3D::Simple}, {"temporal", Upscaling3D::Temporal}}};
 constexpr std::array<std::pair<const char*, AntiAliasing3D>, 3> kAntiAliasing{
@@ -135,6 +134,7 @@ Result<void> read_field(const std::string& key, const Json& value, RenderSetting
     if (key == "volumetric_fog_distance") return read(value, s.volumetric_fog_distance, 1, 10000);
     if (key == "detail_distance") return read(value, s.detail_distance, 0.1, 4);
     if (key == "material_detail") return read(value, s.material_detail, 0, 2);
+    if (key == "texture_detail") return read(value, s.texture_detail, 0.1, 1);
     if (key == "wind_shadows") return read(value, s.wind_shadows);
     if (key == "reflections") return read(value, s.reflections, 0, 3);
     if (key == "contact_shadows") return read(value, s.contact_shadows);

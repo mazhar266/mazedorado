@@ -195,7 +195,7 @@ float4 upscaleFragment(Fullscreen v) : SV_Target {
     // Old light that does not fit to anything here is pulled towards what is here now. Where nothing moves and much has
     // been collected, more is allowed: thin leaves are in one picture and not in the next.
     float calm = saturate(collected / 12.0) * saturate(1.0 - speed * 2.0);
-    float3 room = deviation * lerp(1.1, 2.5, calm) + 1e-4;
+    float3 room = deviation * lerp(1.0, 2.5, calm) + 1e-4;
     float3 away = history - mean;
     float3 units = abs(away) / room;
     float most = max(units.x, max(units.y, units.z));
@@ -203,7 +203,7 @@ float4 upscaleFragment(Fullscreen v) : SV_Target {
         history = mean + away / most;
         collected *= lerp(1.0, 0.4, saturate((most - 1.0) * 0.5));
     }
-    collected = min(collected, lerp(16.0, 6.0, saturate(speed * 0.1)));
+    collected = min(collected, lerp(16.0, 5.0, saturate(speed * 0.3)));
     float3 result = lerp(history, now, share / (collected + share));
     return float4(max(unsqueeze(from_ycocg(result)), 0.0), collected + share);
 }

@@ -7,6 +7,7 @@ from PIL import Image
 
 from fetch import models as sizes, record, save as save_picture, toned
 from geometry import ROOT, Mesh, lathe, meshoptimizer, write_glb
+from pictures import save_png
 
 cache = ROOT.parents[1] / "build" / "1971-originals"
 KIND = {5121: np.uint8, 5123: np.uint16, 5125: np.uint32, 5126: np.float32}
@@ -68,7 +69,7 @@ def pictures(slug, doc, name, index, light=1.):
         from leaves import spread
         alpha = np.asarray(Image.open(folder / "alpha.png").convert("L").resize((side, side), Image.LANCZOS), float) / 255
         c = spread(np.asarray(colour, float) / 255, alpha)
-        Image.fromarray(np.uint8(np.clip(np.concatenate([c, alpha[..., None]], 2), 0, 1) * 255), "RGBA").save(ROOT / "images" / (name + ".png"), optimize=True)
+        save_png(Image.fromarray(np.uint8(np.clip(np.concatenate([c, alpha[..., None]], 2), 0, 1) * 255), "RGBA"), name)
         files.append(name + ".png")
     else:
         files.append(save_picture(colour, name + ".jpg"))

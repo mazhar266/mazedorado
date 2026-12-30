@@ -41,9 +41,7 @@ void PictureLevels::fill(PassContext& pass, gpu::Texture from, gpu::Texture targ
                                  BindGroupEntry::sampling(0, smooth_)};
         const Result<gpu::BindGroup> group = device_.transient_bind_group(layout_, 1, entries);
         if (!check(group, "levels")) return;
-        const auto groups = [mip](int size) {
-            return static_cast<std::uint32_t>((std::max(size >> mip, 1) + 7) / 8);
-        };
+        const auto groups = [mip](int size) { return static_cast<std::uint32_t>((std::max(size >> mip, 1) + 7) / 8); };
         pass.commands.set_pipeline(pipeline_);
         pass.commands.bind_group(1, group.value());
         pass.commands.dispatch({groups(width), groups(height), 1});

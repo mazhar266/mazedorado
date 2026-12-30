@@ -1,0 +1,19 @@
+{
+  "version": 1,
+  "base_color": [
+    176,
+    178,
+    146
+  ],
+  "roughness": 1.0,
+  "metallic": 0.0,
+  "base_color_image": "images/grass004",
+  "normal_image": "images/grass004_normal",
+  "normal_scale": 1.0,
+  "metallic_roughness_image": "images/grass004_packed",
+  "occlusion_image": "images/grass004_packed",
+  "uv_scale": [
+    0.2,
+    0.2
+  ]
+}

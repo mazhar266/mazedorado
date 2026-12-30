@@ -82,7 +82,7 @@ class Build(Mesh):
         a, b = np.asarray(a, float), np.asarray(b, float)
         length = np.linalg.norm(b - a)
         along = (b - a) / length
-        out = np.array([along[1], -along[0]])                       # to the right hand, outside for walls built clockwise
+        out = np.array([-along[1], along[0]])                       # to the right hand, outside for walls built from left to right
         xs = sorted({0, length, *(v for h in holes for v in h[:2])})
         ys = sorted({y0, y1, *(v for h in holes for v in h[2:])})
         off = self.rng.uniform(0, 3, 2)
@@ -664,12 +664,12 @@ def clinic():
     m.add("clinic", np.array(p)[[0, 1, 2, 0, 2, 3]], None, [(0, 1), (1, 1), (1, 0), (0, 1), (1, 0), (0, 0)], (255, 255, 255))
     # Room
     for x in (-3.2, 3.3):
-        m.bar((.95, .06, 1.95), (x, y + .5, -1.7), mat="cloth_line", shade=(214, 210, 196))
+        m.bar((.95, .06, 1.95), (x, y + .5, -1.7), mat="linen", shade=(214, 210, 196))
         for a in (-1, 1):
             m.round((x + a * .46, y + .48, -2.7), (x + a * .46, y + .48, -.7), .02, "iron", sides=6, bend=0)
             for b in (-1, 1):
                 m.round((x + a * .46, y, -1.7 + b * .98), (x + a * .46, y + (.95 if b < 0 else .75), -1.7 + b * .98), .018, "iron", sides=6, bend=0)
-        m.bar((.6, .1, .32), (x, y + .58, -2.42), mat="cloth_line", shade=(236, 232, 220), taper=.8, jitter=.02)
+        m.bar((.6, .1, .32), (x, y + .58, -2.42), mat="linen", shade=(236, 232, 220), taper=.8, jitter=.02)
     m.bar((2.3, .05, .55), (0, y + .84, -.35), shade=(206, 190, 170))
     m.bar((2.2, .8, .04), (0, y + .42, -.12), mat="painted", shade=(190, 212, 204))
     for s in (-1, 1):
@@ -778,50 +778,53 @@ def station():
 
 
 def mosque():
-    """A small village mosque: limewash with the marks of many rains, three doors with arches, a dome, four short towers."""
+    """A small village mosque of one storey: white lime, three doors with pointed arches, one dome, four short towers."""
     m = Build(61)
-    top = 4.0
-    tint = (250, 252, 246)
-    m.bar((11.4, .5, 9.4), (0, -.05, 0), mat="limewash", shade=(214, 210, 200), jitter=.01, taper=.97)
-    m.bar((4.2, .22, 1.0), (0, -.02, 5.0), mat="limewash", shade=(206, 202, 192), jitter=.01)
-    m.bar((9.1, top - .6, 7.1), (0, top / 2 - .1, 0), mat="ink", jitter=0, vary=0)      # dark behind the doors
-    front = [(5 + x - .55, 5 + x + .55, .2, 2.3) for x in (-3, 0, 3)]
-    m.wall("limewash", (-5, 4), (5, 4), .2, top, .5, front, tint)
-    m.wall("limewash", (5, 4), (5, -4), .2, top, .5, [(1.6, 2.5, 1.3, 2.5), (5.5, 6.4, 1.3, 2.5)], tint)
-    m.wall("limewash", (5, -4), (-5, -4), .2, top, .5, (), tint)
-    m.wall("limewash", (-5, -4), (-5, 4), .2, top, .5, [(1.6, 2.5, 1.3, 2.5), (5.5, 6.4, 1.3, 2.5)], tint)
-    m.bar((9.8, .1, 7.8), (0, top - .12, 0), mat="limewash", shade=(230, 230, 222), vary=0)
-    for x in (-3, 0, 3):                                            # pointed arches and panels
+    w, d, top = 4.1, 3.2, 3.05
+    tint = (255, 255, 252)
+    m.bar((9.4, .5, 7.6), (0, -.05, 0), mat="limewash", shade=(206, 200, 188), jitter=.01, taper=.97)
+    m.bar((3.4, .22, .9), (0, -.02, d + .95), mat="limewash", shade=(196, 190, 178), jitter=.01)
+    m.bar((2 * w - .9, top - .6, 2 * d - .9), (0, top / 2 - .1, 0), mat="ink", jitter=0, vary=0)                # dark behind the doors
+    m.wall("limewash", (-w, d), (w, d), .2, top, .42, [(w + x - .5, w + x + .5, .2, 1.95) for x in (-2.45, 0, 2.45)], tint)
+    m.wall("limewash", (w, d), (w, -d), .2, top, .42, [(1.3, 2.1, 1.1, 2.0), (4.3, 5.1, 1.1, 2.0)], tint)
+    m.wall("limewash", (w, -d), (-w, -d), .2, top, .42, (), tint)
+    m.wall("limewash", (-w, -d), (-w, d), .2, top, .42, [(1.3, 2.1, 1.1, 2.0), (4.3, 5.1, 1.1, 2.0)], tint)
+    m.bar((2 * w - .2, .1, 2 * d - .2), (0, top - .12, 0), mat="limewash", shade=(236, 236, 228), vary=0)
+    f = d + .24
+    for x in (-2.45, 0, 2.45):                                      # pointed arches and panels
         for s in (-1, 1):
-            q = [(x + s * .62 * math.cos(t) ** .8, 2.3 + .62 * math.sin(t) * 1.15, 4.29) for t in np.linspace(0, math.pi / 2, 9)]
-            tube(m, "limewash", q, np.full(9, .06), 6, tint, (.4, 1))
-            m.bar((.13, 2.1, .1), (x + s * .62, 1.25, 4.27), mat="limewash", shade=tint, jitter=.002, vary=.02)
-            m.bar((.05, 3.0, .08), (x + s * 1.02, 1.8, 4.27), mat="limewash", shade=tint, jitter=.002, vary=.02)
-        m.bar((2.09, .05, .08), (x, 3.3, 4.27), mat="limewash", shade=tint, jitter=.002, vary=.02)
-        for i in range(4):
-            m.bar((.26, 2.1, .04), (x - .41 + i * .273, 1.25, 3.86), mat="painted", shade=(130, 172, 160))
-        n = 10
-        u, v = np.meshgrid(np.linspace(-1, 1, n), np.linspace(0, 1, 5))
-        up = np.sqrt(np.clip(1 - np.abs(u) ** 1.6, 0, 1)) * .68
-        m.grid("limewash", np.stack([x + u * .58, 2.3 + v * up, np.full(u.shape, 4.12)], -1), np.stack([u * .6, v * up], -1), (206, 214, 206), flip=False)
-    for z in (-4.2, 4.2):                                           # a plain parapet with a rounded coping, small panels in it
-        m.bar((10.5, .42, .12), (0, top + .2, z), mat="limewash", shade=tint, jitter=.003, vary=.02)
-        m.round((-5.25, top + .42, z), (5.25, top + .42, z), .09, "limewash", tint, 1, 8, 0, 2, .02)
-    for x in (-5.2, 5.2):
-        m.bar((.12, .42, 8.5), (x, top + .2, 0), mat="limewash", shade=tint, jitter=.003, vary=.02)
-        m.round((x, top + .42, -4.2), (x, top + .42, 4.2), .09, "limewash", tint, 1, 8, 0, 2, .02)
-    for h, k in ((top - .02, .12), (3.45, .08)):
-        m.bar((10.6, k, 8.6), (0, h, 0), mat="limewash", shade=(244, 244, 236), jitter=.002, vary=0)
-    lathe([(2.55, 0), (2.62, .12), (2.5, .22), (2.5, .5)], 28, (0, top, 0), material="limewash", color=tint, mesh=m, uv=(15, 1), caps=False)
+            q = [(x + s * .56 * math.cos(t) ** .8, 1.95 + .56 * math.sin(t) * 1.15, f) for t in np.linspace(0, math.pi / 2, 9)]
+            tube(m, "limewash", q, np.full(9, .055), 6, tint, (.4, 1))
+            m.bar((.12, 1.78, .1), (x + s * .56, 1.06, f - .02), mat="limewash", shade=tint, jitter=.002, vary=.02)
+            m.bar((.05, 2.5, .07), (x + s * .93, 1.5, f - .02), mat="limewash", shade=tint, jitter=.002, vary=.02)
+        m.bar((1.91, .05, .07), (x, 2.75, f - .02), mat="limewash", shade=tint, jitter=.002, vary=.02)
+        for i in range(4):                                          # shutters in the green of the village
+            m.bar((.235, 1.75, .04), (x - .37 + i * .247, 1.06, d + .02), mat="painted", shade=(222, 240, 230))
+        for h in (.42, 1.06, 1.7):                                  # rails, and the bar where the leaves meet
+            for s in (-1, 1):
+                m.bar((.44, .09, .03), (x + s * .245, h, d + .05), mat="painted", shade=(206, 226, 214))
+        m.bar((.05, 1.72, .035), (x, 1.06, d + .055), mat="painted", shade=(200, 220, 208))
+        u, v = np.meshgrid(np.linspace(-1, 1, 10), np.linspace(0, 1, 5))
+        up = np.sqrt(np.clip(1 - np.abs(u) ** 1.6, 0, 1)) * .62
+        m.grid("limewash", np.stack([x + u * .52, 1.95 + v * up, np.full(u.shape, d + .1)], -1), np.stack([u * .6, v * up], -1), (214, 222, 216), flip=False)
+    for z in (-d - .16, d + .16):                                   # a low parapet with a rounded coping
+        m.bar((2 * w + .5, .3, .12), (0, top + .14, z), mat="limewash", shade=tint, jitter=.003, vary=.02)
+        m.round((-w - .25, top + .3, z), (w + .25, top + .3, z), .07, "limewash", tint, 1, 8, 0, 2, .02)
+    for x in (-w - .16, w + .16):
+        m.bar((.12, .3, 2 * d + .5), (x, top + .14, 0), mat="limewash", shade=tint, jitter=.003, vary=.02)
+        m.round((x, top + .3, -d - .16), (x, top + .3, d + .16), .07, "limewash", tint, 1, 8, 0, 2, .02)
+    m.bar((2 * w + .6, .1, 2 * d + .6), (0, top - .03, 0), mat="limewash", shade=(248, 248, 242), jitter=.002, vary=0)
+    r = 1.95
+    lathe([(r + .06, 0), (r + .1, .1), (r, .18), (r, .55)], 28, (0, top, 0), material="limewash", color=tint, mesh=m, uv=(12, 1), caps=False)
     t = np.linspace(0, 1, 15)
-    lathe([(2.5 * math.sin(math.pi * (.5 + .5 * k)) ** .72 * (1 + .1 * math.sin(k * 3.1)), .5 + 2.5 * k ** .92) for k in t[:-1]] + [(.05, 3.0)], 32, (0, top, 0), material="limewash", color=(236, 242, 234), mesh=m, uv=(15, 1), angle=70)
-    lathe([(.3, 0), (.34, .08), (.12, .2), (.2, .34), (.06, .5), (.09, .62), (.0, .95)], 12, (0, top + 2.92, 0), material="brass", mesh=m, angle=60)
-    for x in (-5.05, 5.05):
-        for z in (-4.05, 4.05):
-            lathe([(.5, 0), (.5, .4), (.42, .5), (.4, top - .3), (.5, top - .2), (.5, top), (.36, top + .06), (.35, top + 1.0), (.46, top + 1.08), (.46, top + 1.2)], 12, (x, 0, z),
+    lathe([(r * math.sin(math.pi * (.5 + .5 * k)) ** .72 * (1 + .1 * math.sin(k * 3.1)), .55 + 2.05 * k ** .92) for k in t[:-1]] + [(.05, 2.62)], 32, (0, top, 0), material="limewash", color=tint, mesh=m, uv=(12, 1), angle=70)
+    lathe([(.24, 0), (.27, .06), (.1, .16), (.16, .27), (.05, .4), (.07, .5), (.0, .76)], 12, (0, top + 2.55, 0), material="brass", mesh=m, angle=60)
+    for x in (-w - .05, w + .05):
+        for z in (-d - .05, d + .05):
+            lathe([(.4, 0), (.4, .35), (.34, .43), (.32, top - .25), (.4, top - .15), (.4, top), (.29, top + .05), (.28, top + .75), (.37, top + .82), (.37, top + .92)], 12, (x, 0, z),
                   material="limewash", color=tint, mesh=m, uv=(3, 1), angle=30, caps=False)
-            lathe([(.4 * math.sin(math.pi * (.5 + .5 * k)) ** .7, .75 * k) for k in np.linspace(0, .97, 9)], 12, (x, top + 1.2, z), material="limewash", color=tint, mesh=m, uv=(3, 1), angle=70)
-            m.round((x, top + 1.9, z), (x, top + 2.25, z), .02, "brass", sides=5, pieces=2, bend=0)
+            lathe([(.32 * math.sin(math.pi * (.5 + .5 * k)) ** .7, .6 * k) for k in np.linspace(0, .97, 9)], 12, (x, top + .92, z), material="limewash", color=tint, mesh=m, uv=(3, 1), angle=70)
+            m.round((x, top + 1.48, z), (x, top + 1.76, z), .018, "brass", sides=5, pieces=2, bend=0)
     finish("mosque", m, cell=.16)
 
 

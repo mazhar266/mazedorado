@@ -15,6 +15,7 @@
 #include "maze/render3d/components.hpp"
 #include "maze/render3d/gpu_renderer_2d.hpp"
 #include "maze/render3d/scene_renderer.hpp"
+#include "maze/render3d/textures.hpp"
 #include "maze/runtime/engine.hpp"
 
 namespace maze::editor {
@@ -36,30 +37,24 @@ float encode(float linear) {
     return linear <= 0.0031308f ? linear * 12.92f : 1.055f * std::pow(linear, 1.0f / 2.4f) - 0.055f;
 }
 
-// At most kThumbnail pixels wide and high. Enough for a list: each pixel is one of the picture.
-Image small_picture(const ImageData& data) {
-    const int larger = std::max({data.width, data.height, 1});
-    const float step = std::max(1.0f, static_cast<float>(larger) / kThumbnail);
+// At most kThumbnail pixels wide and high.
+Image thumbnail_of(const ImageData& picture) {
+    const ImageData data = small_picture(picture, kThumbnail);
     Image image;
-    image.width = std::max(1, static_cast<int>(static_cast<float>(data.width) / step));
-    image.height = std::max(1, static_cast<int>(static_cast<float>(data.height) / step));
-    for (int y = 0; y < image.height; ++y)
-        for (int x = 0; x < image.width; ++x) {
-            const auto from =
-                static_cast<std::size_t>(static_cast<float>(y) * step) * static_cast<std::size_t>(data.width) +
-                static_cast<std::size_t>(static_cast<float>(x) * step);
-            for (std::size_t c = 0; c < 4; ++c) {
-                std::uint8_t value = 255;
-                if (data.is_float) {
-                    float number = 1.0f;
-                    std::memcpy(&number, data.pixels.data() + (from * 4 + c) * sizeof number, sizeof number);
-                    if (c < 3) value = static_cast<std::uint8_t>(encode(number / (1.0f + number)) * 255.0f + 0.5f);
-                } else if (c < 3 || data.usage == ImageUsage::Color) {
-                    value = static_cast<std::uint8_t>(data.pixels[from * 4 + c]);
-                }
-                image.rgba.push_back(value);
-            }
+    image.width = data.width;
+    image.height = data.height;
+    for (std::size_t i = 0; i < static_cast<std::size_t>(data.width) * static_cast<std::size_t>(data.height) * 4; ++i) {
+        std::uint8_t value = 255;
+        const bool opacity = i % 4 == 3;
+        if (data.is_float) {
+            float number = 1.0f;
+            std::memcpy(&number, data.pixels.data() + i * sizeof number, sizeof number);
+            if (!opacity) value = static_cast<std::uint8_t>(encode(number / (1.0f + number)) * 255.0f + 0.5f);
+        } else if (!opacity || data.usage == ImageUsage::Color) {
+            value = static_cast<std::uint8_t>(data.pixels[i]);
         }
+        image.rgba.push_back(value);
+    }
     return image;
 }
 
@@ -98,7 +93,7 @@ public:
                 // Kept until the next frame: the panels may show the old one already.
                 old_.push_back(std::move(picture.texture));
                 Result<std::unique_ptr<Texture>> made =
-                    renderer_.create_texture(small_picture(*picture.image), TextureFilter::Linear);
+                    renderer_.create_texture(thumbnail_of(*picture.image), TextureFilter::Linear);
                 if (made) picture.texture = std::move(made).value();
             }
             return picture.texture.get();

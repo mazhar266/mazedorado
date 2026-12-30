@@ -167,7 +167,7 @@ void sample(const Clips& clips, const Source& source, const Poses& below, Poses&
         if (index < 0) return;
         const ModelAnimation& animation = clips.at(index);
         const bool same = animation.duration == length || !(length > 0.0f);
-        sample_animation(animation, same ? time : time / length * animation.duration, pose);
+        clips.sample(index, same ? time : time / length * animation.duration, pose);
     };
     const Place place = place_of(source);
     one(place.first, out);
@@ -312,6 +312,7 @@ std::shared_ptr<const Clips> Clips::make(std::shared_ptr<const ModelData> model,
     clips->from = std::move(from);
     for (const ModelAnimation& animation : model->animations)
         clips->list.push_back(&animation);
+    clips->borrowed_.resize(clips->list.size());
 
     const Poses own_rest = rest_pose(*model);
     Poses own_places, places;
@@ -321,54 +322,66 @@ std::shared_ptr<const Clips> Clips::make(std::shared_ptr<const ModelData> model,
         const Poses rest = rest_pose(*other);
         places_of(*other, rest, places);
         // The first joint above the ground, usually the hips, tells how much larger or smaller the model is.
-        std::vector<int> node(rest.size());
+        Library library;
+        library.joints.resize(rest.size());
         float size = 0.0f;
         for (std::size_t i = 0; i < rest.size(); ++i) {
-            node[i] = other->nodes[i].name.empty() ? -1 : model->find_node(other->nodes[i].name);
-            if (node[i] < 0 || size > 0.0f || !(places[i].position.y > 0.01f)) continue;
-            size = own_places[static_cast<std::size_t>(node[i])].position.y / places[i].position.y;
+            Joint& joint = library.joints[i];
+            joint.node = other->nodes[i].name.empty() ? -1 : model->find_node(other->nodes[i].name);
+            if (joint.node < 0) continue;
+            const Pose& own = own_rest[static_cast<std::size_t>(joint.node)];
+            joint.turns = std::abs(dot(own.rotation, rest[i].rotation)) < 0.999999f;
+            joint.turn = own.rotation * conjugate(rest[i].rotation);
+            joint.from = rest[i].position;
+            joint.to = own.position;
+            if (size > 0.0f || !(places[i].position.y > 0.01f)) continue;
+            size = own_places[static_cast<std::size_t>(joint.node)].position.y / places[i].position.y;
         }
-        if (!(size > 0.0f)) size = 1.0f;
+        library.size = size > 0.0f ? size : 1.0f;
         for (const ModelAnimation& animation : other->animations) {
             if (clips->find(animation.name) >= 0) continue;  // an earlier one has this name
-            auto made = std::make_unique<ModelAnimation>();
-            made->name = animation.name;
-            made->duration = animation.duration;
-            made->events = animation.events;
-            for (const AnimationChannel& channel : animation.channels) {
+            Borrowed borrowed;
+            borrowed.library = static_cast<int>(clips->libraries_.size());
+            for (std::size_t c = 0; c < std::min<std::size_t>(animation.channels.size(), 65535); ++c) {
+                const AnimationChannel& channel = animation.channels[c];
                 const auto i = static_cast<std::size_t>(channel.node);
-                if (i >= node.size() || node[i] < 0) continue;
-                AnimationChannel c = channel;
-                c.node = node[i];
-                const Pose& from_rest = rest[i];
-                const Pose& to_rest = own_rest[static_cast<std::size_t>(c.node)];
-                const bool cubic = c.interpolation == Interpolation::Cubic;
-                bool moves = c.path == ChannelPath::Rotation;
-                const Quat turn = to_rest.rotation * conjugate(from_rest.rotation);
-                const bool turns = std::abs(dot(to_rest.rotation, from_rest.rotation)) < 0.999999f;
-                for (std::size_t k = 0; k < c.values.size(); ++k) {
-                    Vec4& v = c.values[k];
-                    const bool tangent = cubic && k % 3 != 1;
-                    if (c.path == ChannelPath::Rotation) {
-                        if (!turns) break;
-                        const Quat q = turn * Quat{v.x, v.y, v.z, v.w};
-                        v = {q.x, q.y, q.z, q.w};
-                    } else if (c.path == ChannelPath::Position) {
-                        const Vec3 p = (tangent ? v.xyz() : v.xyz() - from_rest.position) * size;
-                        moves = moves || !same(p, {});
-                        const Vec3 at = tangent ? p : p + to_rest.position;
-                        v = {at.x, at.y, at.z, 0.0f};
-                    } else {
-                        moves = moves || !same(v.xyz(), tangent ? Vec3{} : to_rest.scale);
-                    }
-                }
-                if (moves) made->channels.push_back(std::move(c));
+                if (i >= library.joints.size() || library.joints[i].node < 0) continue;
+                // Many files have a place and a size for each joint, although only the hips move.
+                bool moves = channel.path == ChannelPath::Rotation && !channel.values.empty();
+                const bool cubic = channel.interpolation == Interpolation::Cubic;
+                const Vec3 still = channel.path == ChannelPath::Position
+                                       ? rest[i].position
+                                       : own_rest[static_cast<std::size_t>(library.joints[i].node)].scale;
+                for (std::size_t k = 0; k < channel.values.size() && !moves; ++k)
+                    moves = !same(channel.values[k].xyz(), cubic && k % 3 != 1 ? Vec3{} : still);
+                if (moves) borrowed.channels.push_back(static_cast<std::uint16_t>(c));
             }
-            clips->list.push_back(made.get());
-            clips->made_.push_back(std::move(made));
+            clips->list.push_back(&animation);
+            clips->borrowed_.push_back(std::move(borrowed));
         }
+        clips->libraries_.push_back(std::move(library));
     }
     return clips;
+}
+
+void Clips::sample(int i, float time, std::span<Pose> pose) const {
+    const ModelAnimation& animation = at(i);
+    const Borrowed& borrowed = borrowed_[static_cast<std::size_t>(i)];
+    if (borrowed.library < 0) return sample_animation(animation, time, pose);
+    const Library& library = libraries_[static_cast<std::size_t>(borrowed.library)];
+    Pose one;
+    for (const std::uint16_t c : borrowed.channels) {
+        const AnimationChannel& channel = animation.channels[c];
+        const Joint& joint = library.joints[static_cast<std::size_t>(channel.node)];
+        if (static_cast<std::size_t>(joint.node) >= pose.size()) continue;
+        Pose& to = pose[static_cast<std::size_t>(joint.node)];
+        sample_channel(channel, time, one);
+        switch (channel.path) {
+        case ChannelPath::Rotation: to.rotation = joint.turns ? normalize(joint.turn * one.rotation) : one.rotation; break;
+        case ChannelPath::Position: to.position = (one.position - joint.from) * library.size + joint.to; break;
+        case ChannelPath::Scale: to.scale = one.scale; break;
+        }
+    }
 }
 
 // --- Inertia ---

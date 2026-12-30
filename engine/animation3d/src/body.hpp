@@ -60,6 +60,7 @@ struct Body {
     Place place;
     Vec3 offset;  // of the model from the entity
     bool on_ground = true;
+    Follow<float> stride{1.0f, 0.0f};  // of the walker
 
     template <class F> void each_part(F&& f) {
         if (feet) f(*feet);

@@ -203,6 +203,8 @@ void Reflections::add_passes(RenderGraph& graph, const Inputs& in) {
 void Reflections::finished(bool used) {
     ++number_;
     valid_ = used;
+    unused_ = used ? 0 : unused_ + 1;
+    if (unused_ == kKeepUnused) release();
 }
 
 }  // namespace maze::scene

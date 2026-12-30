@@ -14,6 +14,7 @@ import numpy as np
 from PIL import Image, ImageFilter
 
 from geometry import ROOT
+from pictures import save_jpg, save_png
 
 cache = ROOT.parents[1] / "build" / "1971-originals"
 files = {"LeafSet022": "2K", "LeafSet013": "2K", "Foliage001": "2K", "Foliage006": "2K"}
@@ -174,13 +175,13 @@ def write(name, tiles, columns=2, normal=512):
               for c, n, a in done[i:i + columns]] for i in range(0, len(done), columns))]
     whole = np.concatenate(rows, 0)
     colour = Image.fromarray(np.uint8(np.clip(whole[..., :4], 0, 1) * 255 + .5), "RGBA")
-    colour.save(ROOT / "images" / (name + ".png"), optimize=True)
+    save_png(colour, name)
     flat = whole[..., 4:7]
     bare = np.abs(flat).sum(-1, keepdims=True) < .05
     flat = np.where(bare, np.array([0, 0, 1.]), flat)
     im = Image.fromarray(np.uint8(np.clip(flat * .5 + .5, 0, 1) * 255 + .5))
     k = normal / max(im.size)
-    im.resize((round(im.width * k), round(im.height * k)), Image.LANCZOS).save(ROOT / "images" / (name + "_normal.jpg"), quality=90, subsampling=0)
+    save_jpg(im.resize((round(im.width * k), round(im.height * k)), Image.LANCZOS), name + "_normal")
 
 
 def twig(rng, leaves, count, size, length, spreading, whorl=0., hang=0., side=3, narrow=(.75, 1.05), stalk=(74, 66, 42), canvas=512):
@@ -282,8 +283,8 @@ def blades():
     chosen += [tinted([usable[3]], (104, 130, 62))[0], tinted([usable[1]], (128, 146, 80))[0], tinted([usable[0]], (176, 154, 98))[0]]
     parts = [straight(l, 64, 512) for l in chosen]
     c, n = np.concatenate([p[0] for p in parts], 1), np.concatenate([p[1] for p in parts], 1)
-    Image.fromarray(np.uint8(np.clip(c, 0, 1) * 255)).save(ROOT / "images" / "blades.jpg", quality=92, subsampling=0)
-    Image.fromarray(np.uint8(np.clip(n * .5 + .5, 0, 1) * 255)).save(ROOT / "images" / "blades_normal.jpg", quality=90, subsampling=0)
+    save_jpg(Image.fromarray(np.uint8(np.clip(c, 0, 1) * 255)), "blades")
+    save_jpg(Image.fromarray(np.uint8(np.clip(n * .5 + .5, 0, 1) * 255)), "blades_normal")
 
 
 def tufts(rng):
@@ -341,12 +342,12 @@ def banana():
     base = base * (1 - rim * .55) + np.array([132, 104, 52.]) * rim * .55
     rib = np.exp(-(v / .035) ** 2)[..., None]
     base = base * (1 - rib) + np.array([186, 196, 124.]) * rib
-    Image.fromarray(np.uint8(np.clip(base, 0, 255))).save(ROOT / "images" / "banana.jpg", quality=92, subsampling=0)
+    save_jpg(Image.fromarray(np.uint8(np.clip(base, 0, 255))), "banana")
     height = vein * .35 + 5 * np.exp(-(v / .05) ** 2)
     gy, gx = np.gradient(height)
     n = np.stack([-gx, gy, np.full_like(gx, 1.5)], -1)
     n /= np.linalg.norm(n, axis=-1, keepdims=True)
-    Image.fromarray(np.uint8(n * 127.5 + 127.5)).save(ROOT / "images" / "banana_normal.jpg", quality=90, subsampling=0)
+    save_jpg(Image.fromarray(np.uint8(n * 127.5 + 127.5)), "banana_normal")
 
 
 def pads():

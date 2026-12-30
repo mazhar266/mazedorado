@@ -1,6 +1,6 @@
-// Three small scenes that show what the effects are for, with the same camera without and with each of them. Only to look
-// at: maze_test_render3d -tc="pictures:*" --no-skip. The size comes from MAZE_DEMO_SIZE; the files are written to the
-// working directory.
+// Small scenes that show what the effects are for, with the same camera without and with each of them, and numbers that
+// the documentation uses. Only to look at: maze_test_render3d -tc="pictures:*,numbers:*" --no-skip. The size of the
+// pictures comes from MAZE_DEMO_SIZE; the files are written to the working directory.
 #include <cmath>
 #include <cstdlib>
 #include <format>
@@ -85,6 +85,7 @@ struct Show {
             m.double_sided = true;
             return Result<MaterialData>(m);
         });
+        world.material("leaves_plain", [] { return Result<MaterialData>(make_material({90, 130, 45}, 0, 0.7f)); });
         world.material("lamp", [] {
             MaterialData m = make_material({0, 0, 0}, 0, 1);
             m.emissive = {14, 8, 3};
@@ -139,11 +140,11 @@ TEST_CASE("pictures: morning between trees" * doctest::skip()) {
         const float height = 6 + random(i, 3) * 4, thick = 0.25f + random(i, 4) * 0.25f;
         world.shape(MeshShape::Cylinder, at + Vec3{0, height / 2, 0}, {thick, height, thick}, "bark");
         for (int k = 0; k < 9; ++k) {
-            const Entity leaf = world.shape(
-                MeshShape::Plane,
-                at + Vec3{(random(i, 10 + k) - 0.5f) * 3, height - 1 + random(i, 20 + k) * 2.4f,
-                          (random(i, 30 + k) - 0.5f) * 3},
-                {2.6f, 1, 2.6f}, "leaves");
+            const Entity leaf =
+                world.shape(MeshShape::Plane,
+                            at + Vec3{(random(i, 10 + k) - 0.5f) * 3, height - 1 + random(i, 20 + k) * 2.4f,
+                                      (random(i, 30 + k) - 0.5f) * 3},
+                            {2.6f, 1, 2.6f}, "leaves");
             world.registry.get<Transform>(leaf).rotation = {random(i, 40 + k) * 180, random(i, 50 + k) * 360, 0};
         }
     }
@@ -295,9 +296,150 @@ TEST_CASE("pictures: clouds" * doctest::skip()) {
     show.save("0_none", nothing, 6);
     show.save("1_fair", [](Environment& env, View3D&) { env.clouds = 0.35f; }, 6);
     show.save("2_broken", [](Environment& env, View3D&) { env.clouds = 0.65f; }, 6);
-    show.save("3_rain", [](Environment& env, View3D&) {
-        env.clouds = 1;
-        env.cloud_darkness = 0.85f;
-        env.cloud_color = {190, 200, 212};
-    }, 6);
+    show.save(
+        "3_rain",
+        [](Environment& env, View3D&) {
+            env.clouds = 1;
+            env.cloud_darkness = 0.85f;
+            env.cloud_color = {190, 200, 212};
+        },
+        6);
+}
+
+// What is left of thin things while the camera walks past them, next to the best picture from the same place.
+TEST_CASE("pictures: walking past" * doctest::skip()) {
+    gpu::Device* d = device();
+    if (!d) return;
+    const auto show = [&](const std::string& name, const RenderSettings3D& settings, float shutter, bool walk) {
+        Show s(*d, "walk", settings);
+        World& world = s.world;
+        world.shape(MeshShape::Plane, {}, {200, 1, 200}, "earth");
+        for (int i = 0; i < 26; ++i) {
+            const Vec3 at{random(i, 1) * 24 - 10, 0, -4 - random(i, 2) * 25};
+            world.shape(MeshShape::Cylinder, at + Vec3{0, 3, 0}, {0.3f, 6, 0.3f}, "bark");
+            for (int k = 0; k < 7; ++k) {
+                const Entity leaf =
+                    world.shape(MeshShape::Plane,
+                                at + Vec3{(random(i, 10 + k) - 0.5f) * 2.4f, 1.5f + random(i, 20 + k) * 3,
+                                          (random(i, 30 + k) - 0.5f) * 2.4f},
+                                {1.6f, 1, 1.6f}, "leaves");
+                world.registry.get<Transform>(leaf).rotation = {random(i, 40 + k) * 180, random(i, 50 + k) * 360, 0};
+            }
+        }
+        for (int i = 0; i < 160; ++i) {
+            const Vec3 at{random(i, 61) * 12 - 5, 0.3f, -2.5f - random(i, 62) * 7};
+            const Entity blade = world.shape(MeshShape::Box, at, {0.012f, 0.6f, 0.012f}, "leaves_plain");
+            world.registry.get<Transform>(blade).rotation = {random(i, 63) * 30 - 15, 0, random(i, 64) * 30 - 15};
+        }
+        for (int i = 0; i < 14; ++i)
+            world.shape(MeshShape::Box, {-6 + static_cast<float>(i) * 0.9f, 0.6f, -5}, {0.05f, 1.2f, 0.05f}, "wood");
+        world.shape(MeshShape::Box, {-0.5f, 0.95f, -5}, {12, 0.05f, 0.04f}, "wood");
+        s.person({1.2f, 0, -4.4f}, 0.4f);
+        const Entity sun = world.add({}, {-35, 150, 0});
+        world.registry.add(sun, DirectionalLight{.color = {255, 240, 220}, .intensity = 4, .cast_shadows = true});
+        s.environment.sky_color = {90, 130, 190};
+        s.environment.horizon_color = {200, 205, 210};
+        world.registry.add(s.entity, s.environment);
+        world.assets.wait_all();
+        for (int i = walk ? 0 : 40; i <= (walk ? 40 : 80); ++i) {
+            const float x = -1.2f + 0.03f * static_cast<float>(std::min(i, 40));
+            world.look({x, 1.5f, 1}, {x + 0.4f, 1.3f, -8}, 55);
+            world.view.motion_blur = shutter;
+            world.renderer->step(world.registry, 1.0f / 60);
+            world.draw();
+        }
+        Picture p = world.finished();
+        p.save("walk_" + name + ".png");
+        return p;
+    };
+    RenderSettings3D settings;
+    settings.shadow_filter = 0;
+    settings.render_scale = 2;
+    const Picture best = show("best", settings, 0, false);
+    settings.render_scale = 1;
+    const auto one = [&](const std::string& name, float scale, AntiAliasing3D smooth, Upscaling3D upscaling) {
+        settings.render_scale = scale;
+        settings.anti_aliasing = smooth;
+        settings.upscaling = upscaling;
+        MESSAGE(name, ": walking ", difference(show(name, settings, 0, true), best), ", standing ",
+                difference(show(name + "_still", settings, 0, false), best));
+    };
+    one("fast", 1, AntiAliasing3D::Fast, Upscaling3D::Simple);
+    one("simple", 1, AntiAliasing3D::Temporal, Upscaling3D::Simple);
+    one("temporal", 1, AntiAliasing3D::Temporal, Upscaling3D::Temporal);
+    one("simple_67", 0.67f, AntiAliasing3D::Temporal, Upscaling3D::Simple);
+    one("temporal_67", 0.67f, AntiAliasing3D::Temporal, Upscaling3D::Temporal);
+    show("blur", settings, 0.5f, true);
+}
+
+// Memory of the graphics card for the pictures between the passes, at 1920 x 1080. Shadow maps, models and images are
+// not in it. The numbers of docs/architecture.md come from here.
+TEST_CASE("numbers: memory of the effects" * doctest::skip()) {
+    gpu::Device* d = device();
+    if (!d) return;
+    const std::pair<const char*, std::function<void(Environment&, View3D&)>> effects[] = {
+        {"fog", [](Environment& e, View3D&) { e.fog_density = 0.02f, e.fog_light = 1; }},
+        {"reflections", [](Environment& e, View3D&) { e.reflections = 1; }},
+        {"contact shadows", [](Environment& e, View3D&) { e.contact_shadows = 0.2f; }},
+        {"bounce light", [](Environment& e, View3D&) { e.bounce_light = 1; }},
+        {"focus", [](Environment&, View3D& v) { v.focus_distance = 3, v.f_stop = 1.4f; }},
+        {"motion blur", [](Environment&, View3D& v) { v.motion_blur = 0.5f; }},
+        {"exposure", [](Environment& e, View3D&) { e.auto_exposure = true; }},
+    };
+    for (const Quality3D quality : {Quality3D::Low, Quality3D::Medium, Quality3D::High, Quality3D::Ultra}) {
+        const auto megabytes = [&](std::size_t from, std::size_t to) {
+            World world(*d, 1920, 1080, RenderSettings3D::preset(quality));
+            world.open_assets();
+            world.shape(MeshShape::Plane, {}, {20, 1, 20}, "");
+            const Entity sun = world.add({}, {-35, 150, 0});
+            world.registry.add(sun, DirectionalLight{.color = {255, 255, 255}, .intensity = 4, .cast_shadows = true});
+            world.look({0, 1.5f, 1}, {0, 1.3f, -8}, 55);
+            Environment e;
+            for (std::size_t i = from; i < to; ++i)
+                effects[i].second(e, world.view);
+            world.registry.add(world.registry.create(), e);
+            world.draw(3);
+            return static_cast<float>(world.renderer->stats().picture_memory) / (1024 * 1024);
+        };
+        const float none = megabytes(0, 0);
+        std::string line = std::format("quality {}: nothing {:.0f} MB", static_cast<int>(quality), none);
+        for (std::size_t i = 0; i < std::size(effects); ++i)
+            line += std::format(", {} +{:.0f}", effects[i].first, megabytes(i, i + 1) - none);
+        MESSAGE(line, ", all together ", megabytes(0, std::size(effects)));
+    }
+}
+
+// Which passes a scene that asks for everything adds in each quality.
+TEST_CASE("numbers: passes of the effects" * doctest::skip()) {
+    gpu::Device* d = device();
+    if (!d) return;
+    for (const Quality3D quality : {Quality3D::Low, Quality3D::Medium, Quality3D::High, Quality3D::Ultra}) {
+        World world(*d, 320, 180, RenderSettings3D::preset(quality));
+        world.open_assets();
+        world.shape(MeshShape::Plane, {}, {20, 1, 20}, "");
+        const Entity sun = world.add({}, {-35, 150, 0});
+        world.registry.add(sun, DirectionalLight{.color = {255, 255, 255}, .intensity = 4, .cast_shadows = true});
+        world.look({0, 1.5f, 1}, {0, 1.3f, -8}, 55);
+        const Entity air = world.registry.create();
+        world.registry.add(air, Environment{});
+        world.draw(12);
+        const auto passes = [&] {
+            std::string line;
+            for (const std::string& name : world.renderer->passes())
+                line += (line.empty() ? "" : ", ") + name;
+            return std::format("{} passes: {}", world.renderer->passes().size(), line);
+        };
+        MESSAGE("quality ", static_cast<int>(quality), " without effects, ", passes());
+        Environment& e = world.registry.get<Environment>(air);
+        e.fog_density = 0.02f;
+        e.fog_light = e.reflections = e.bounce_light = 1;
+        e.contact_shadows = 0.2f;
+        e.clouds = 0.5f;
+        e.auto_exposure = true;
+        e.vignette = e.grain = 0.2f;
+        world.view.focus_distance = 3;
+        world.view.motion_blur = 0.5f;
+        world.draw(12);
+        MESSAGE("quality ", static_cast<int>(quality), " with everything, ", passes());
+    }
 }

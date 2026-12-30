@@ -111,9 +111,9 @@ Result<void> VolumetricFog::prepare(const Registry& registry, const ExtractView&
                        environment.fog_forward, 0};
     const bool sun = environment.fog_light > 0.0f && environment.fog_density > 0.0f && frame.directional_count > 0;
     const Vec4 color = frame.directional[0].color;
-    frame.fog_sun = sun ? Vec4{color.x * environment.fog_light, color.y * environment.fog_light,
-                               color.z * environment.fog_light, 1}
-                        : Vec4{};
+    frame.fog_sun =
+        sun ? Vec4{color.x * environment.fog_light, color.y * environment.fog_light, color.z * environment.fog_light, 1}
+            : Vec4{};
     frame.fog_cells = {};
 
     boxes_.clear();
@@ -192,7 +192,8 @@ Result<void> VolumetricFog::prepare(const Registry& registry, const ExtractView&
     if (!constants) return Error{constants.error()};
     constants_binding_ = constants.value();
     const std::uint64_t size = std::max<std::size_t>(boxes_.size(), 1) * sizeof(Box);
-    Result<gpu::TransientData> memory = device_.transient(size, std::lcm(std::uint64_t{256}, std::uint64_t{sizeof(Box)}));
+    Result<gpu::TransientData> memory =
+        device_.transient(size, std::lcm(std::uint64_t{256}, std::uint64_t{sizeof(Box)}));
     if (!memory) return Error{memory.error()};
     std::ranges::fill(memory.value().bytes, std::byte{0});
     if (!boxes_.empty()) std::memcpy(memory.value().bytes.data(), boxes_.data(), boxes_.size() * sizeof(Box));
@@ -260,6 +261,8 @@ GraphTexture VolumetricFog::add_passes(RenderGraph& graph, const Inputs& inputs)
 void VolumetricFog::finished(const ExtractView& view) {
     ++number_;
     valid_ = active_;
+    unused_ = active_ ? 0 : unused_ + 1;
+    if (unused_ == kKeepUnused) release();
     last_view_projection_ = view.view.view_projection();
     const Vec3 p = view.view.position, f = view.forward;
     last_camera_ = {p.x, p.y, p.z, 0};

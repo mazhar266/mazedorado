@@ -102,11 +102,9 @@ void register_render3d_components(ComponentRegistry& components) {
                {.help = "Metres in which it thins out above; 0: the same at every height.", .min = 0, .since = 2})
         .field("fog_light", &Environment::fog_light,
                {.help = "Sun and lamps seen in the fog; 1 is natural.", .min = 0, .max = 20, .since = 2})
-        .field("fog_forward", &Environment::fog_forward,
-               {.help = "0: throws light to all sides; near 1: shines before the sun.",
-                .min = 0,
-                .max = 0.95,
-                .since = 2})
+        .field(
+            "fog_forward", &Environment::fog_forward,
+            {.help = "0: throws light to all sides; near 1: shines before the sun.", .min = 0, .max = 0.95, .since = 2})
         .field("fog_noise", &Environment::fog_noise,
                {.help = "Clouds in the fog. Needs volumetric_fog.", .min = 0, .max = 1, .since = 2})
         .field("fog_noise_size", &Environment::fog_noise_size, {.help = "Metres.", .min = 0.1, .since = 2})

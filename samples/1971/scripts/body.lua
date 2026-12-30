@@ -8,6 +8,12 @@ local steps = {idle="stand",walk="stand",run="stand",sprint="stand",aim="aim",co
 local fear = {"crouch","crouch2","crouch3"}
 local seats = {"sit_ground","crouch3","sit_ground"}
 
+-- The face that goes with a line; who listens shows half of it.
+local feel = {
+    rafiq2={"smile",.4},rafiq3={"worry",.35},rafiq4={"smile",.3},rafiq5={"smile",.4},rafiq6={"smile",.5},
+    amina1={"smile",.2},amina2={"worry",.5},amina3={"worry",.35},amina4={"worry",.5},amina5={"smile",.4},amina6={"smile",.5}
+}
+
 -- Own chance, so that the numbers of the game stay the same with and without it.
 local seed = 1971
 local function chance(a,b)
@@ -29,6 +35,13 @@ local function show(a,clip,options)
     options.fade = options.fade or .3
     a.body:play(clip,options)
     a.shown = clip
+end
+
+local function mood(a,shape,weight,seconds)
+    if a.mood==shape and a.much==weight then return end
+    if a.mood and a.mood~=shape then a.body:set_expression(a.mood,0,.5) end
+    a.mood,a.much = shape,weight
+    if shape then a.body:set_expression(shape,weight,seconds or .5) end
 end
 
 function B.start(g)
@@ -160,8 +173,14 @@ function B.update(g,dt)
         if g.line and g.voice then
             g.speaker = g.line:sub(1,5)=="amina" and g.teacher or g.hero_body
             g.speaker.body:speak(g.voice)
+            local face = feel[g.line]
+            if face then
+                local other = g.speaker==g.teacher and g.hero_body or g.teacher
+                mood(g.speaker,face[1],face[2],.4)
+                if near(g.teacher,g.x,g.z)<49 then mood(other,face[1],face[2]*.5,.8) end
+            end
             if g.speaker==g.teacher and g.teacher.clip=="idle" and (not g.teacher.shown or g.teacher.shown=="read") then show(g.teacher,"talk",{fade=.5}) end
-        end
+        elseif not g.line then mood(g.hero_body) end
     end
     if g.speaker==g.teacher and g.teacher.shown=="talk" and g.teacher.clip~="idle" then g.teacher.shown="talk" free(g.teacher) end
     -- Amina reads in the register once it is back.
@@ -173,14 +192,14 @@ function B.update(g,dt)
     for _,a in ipairs(g.everybody) do
         if a.startled then
             a.startled = a.startled-dt
-            if a.startled<=0 then a.startled=nil a.body:set_expression("fear",0,.4) end
+            if a.startled<=0 then a.startled,a.much=nil,nil a.body:set_expression("fear",0,.4) end
         end
         a.eyes = a.eyes-dt
         if a.eyes<=0 then
             a.eyes = chance(.35,.8)
             local target
             if a.hero then
-                if g.speaker==g.teacher and near(g.teacher,g.x,g.z)<49 then target=g.teacher end
+                if g.line and near(g.teacher,g.x,g.z)<49 then target=g.teacher end
                 if not target and not g.film then
                     local fx,fz = M.ground_move(0,1,g.yaw)
                     a.body:watch(g.x+fx*6,g.y+1.5+6*math.tan(math.rad(M.clamp(g.pitch+6,-35,35))),g.z+fz*6,{seconds=.3,weight=.8})
@@ -194,11 +213,7 @@ function B.update(g,dt)
                 a.looks = target
             elseif not a.hero and a.looks then a.body:stop_watching(.6) a.looks=nil
             elseif a.hero then a.looks=nil end
-            if not a.hero and not a.hp and a.mood~=(danger and "fear" or "worry") then
-                if a.mood then a.body:set_expression(a.mood,0,.5) end
-                a.mood = danger and "fear" or "worry"
-                a.body:set_expression(a.mood,danger and .8 or .35,.5)
-            end
+            if not a.hero and not a.hp and not (a==teacher and g.line) then mood(a,danger and "fear" or "worry",danger and .8 or .25) end
         end
         -- Somebody who stands for a while shifts the weight, looks around or folds the arms.
         if a.clip=="idle" and not a.shown and not a.hero and a.calm then
@@ -214,14 +229,15 @@ function B.update(g,dt)
     if g.child then
         local mother = g.people[5]
         local mx,my,mz = mother.body:position()
-        local rx,rz = M.ground_move(1,0,mother.yaw)
+        local _,yaw = mother.body:rotation()
+        local rx,rz = M.ground_move(1,0,yaw)
         local x,_,z = g.child:position()
         local u,v = mx+rx*.52,mz+rz*.52
         local far = math.sqrt((u-x)^2+(v-z)^2)
         local step = far>4 and far or math.min(far,dt*math.max(far*3,.4))
         if far>.02 then x,z = x+(u-x)/far*step,z+(v-z)/far*step end
         g.child:set_position(x,my,z)
-        g.child:set_rotation(0,mother.yaw,0)
+        g.child:set_rotation(0,yaw,0)
         local clip = (mother.shown and (mother.clip=="boat" or mother.clip=="crouch")) and mother.shown or nil
         if g.child_clip~=clip then
             g.child_clip = clip

@@ -263,7 +263,7 @@ An ID is a stable name with the characters `a-z 0-9 _ - . /`. Scenes, prefabs an
 | `prefab` | prefab JSON | |
 | `model` | glTF 2.0: `.glb`, `.gltf` | `scale`: number, default 1; `rotation`: three angles in degrees, default `[0, 0, 0]`; `simplify`: `false` makes no simpler meshes for the distance, default `true`; `events`: moments in animations, below |
 | `material` | material JSON, below | |
-| `image` | PNG, JPG; `.hdr` | `usage`: `"color"` (default, sRGB), `"data"` (linear), `"normal"`, `"hdr"`; `filter`: `"linear"` (default), `"nearest"`; `wrap`: `"repeat"` (default), `"clamp"` |
+| `image` | PNG, JPG; `.hdr` | `usage`: `"color"` (default, sRGB), `"data"` (linear), `"normal"`, `"hdr"`; `filter`: `"linear"` (default), `"nearest"`; `wrap`: `"repeat"` (default), `"clamp"`; `compress`: `false` keeps exactly these pixels on the graphics card, see [Pictures in memory](#pictures-in-memory) |
 
 `model`, `material` and `image` are only for 3D projects. `texture` is for 2D elements, `image` for materials and the sky.
 
@@ -491,6 +491,8 @@ With `--fixed`, each step first waits until everything that was requested is loa
 
 `--draw-every 0` runs a game without drawing, for long tests of 3D games on computers without a fast graphics card. Steps, input, scripts, physics, sound, loading and scene changes are the same as with drawing, with `--fixed` also bit for bit: a frame that is not drawn still asks for the assets it would show. `--screenshot` always draws the last frame. In 3D it can look a little rougher than in a run that draws every frame, because temporal anti-aliasing has no earlier frames to mix. `--draw-last 12` instead of it draws the last twelve frames, and the screenshot is as calm as in the game: use it to judge a picture. Not together with `--benchmark`. The replays of 3D projects in `tests/smoke` use `--draw-every 0`.
 
+**Pictures and memory with `--hidden`.** Without a window, pictures are not compressed and nothing is stored, so that no run depends on the one before it. All tests and replays work like that. They look a little better than for a player, and need about four times the memory. To see and measure what a player gets, set the environment variable `MAZE_TEXTURE_CACHE=<folder>`: pictures are then compressed, and stored in that folder. The first run with a new folder is slow; measure the second one. See [Pictures in memory](#pictures-in-memory).
+
 Without a display, set `SDL_VIDEODRIVER=dummy` and `SDL_AUDIODRIVER=dummy`. The log also goes to `log.txt` in the preference folder. Its first line names the version of the engine, the kind of build and the system.
 
 ### Window shapes
@@ -583,6 +585,7 @@ The only module that knows a graphics API, through the library NRI. Everything e
 | `MAZE_GPU_VALIDATION=1` | checks every call; mistakes are in the log, and the program ends with an error in the log if there was one. On Linux, install `vulkan-validationlayers`; on Windows, the optional feature "Graphics Tools" |
 | `MAZE_GPU_BACKEND=vulkan` or `d3d12` | instead of the usual one |
 | `MAZE_GPU_ADAPTER=<text>` | uses the card with this text in its name |
+| `MAZE_TEXTURE_CACHE=<folder>` | compressed pictures go there, see [Pictures in memory](#pictures-in-memory). Also without a window, where nothing is compressed otherwise: for pictures and measurements that are like those of a player |
 | `MAZE_GPU_TESTS=require` | tests fail without a device, instead of being skipped |
 
 Tests that need a card have the CTest label `gpu` and print `gpu tests: device <name>` or `gpu tests: skipped, <reason>`. On Linux they run without a card on Mesa's software driver.
@@ -758,8 +761,9 @@ Rules:
 **Parts on top of the animations** (steps 0 and 4 to 7):
 
 - What a component names is looked up when the component or the model changes. What depends on the registry, such as the place of a target, is read on the main thread before the poses are calculated; the rest runs on all threads. The state of springs and feet belongs to the step: `finish_step` begins again from the state before it.
-- **FootIK.** A foot stands when it is low in the animation and slow in the world compared with the body. Then the point that carries it, heel or toes, stays where it was in the world: its distance from the animation is changed by exactly the way that the animation makes. In the air this distance gets smaller. Two rays below heel and toes give height and slope, a third one looks ahead for steps. The pelvis is as low as the longest leg needs it. Legs are never stretched.
+- **FootIK.** A foot stands when it is low in the animation and slow in the world compared with the body. Then the point that carries it, heel or toes, stays where it was in the world: its distance from the animation is changed by exactly the way that the animation makes. In the air this distance gets smaller. Two rays below heel and toes give height and slope, a third one looks ahead for steps. The pelvis is as low as the longest leg needs it, after its heel has gone up; it never falls faster than 2.2 metres per second. A foot that has left the ground and is still behind the body does not hold it back: that foot goes up itself. Legs are never stretched. How steep the way is, measured over 0.8 metres, goes to `Locomotion`, which makes the steps shorter: in the pose they are scaled about the place below each hip.
 - **LookAt and Aim** work with yaw and pitch in the model. Every joint first turns about the vertical axis and then about the one across, so the angles of the chain add up, whatever axes the joints have.
+- **Animations of other models** (`animations_from`) are not copied. For each joint of the other model there is a rule that turns its pose into one of this model, so a library exists once in memory, however many models use it.
 - **Locomotion** measures each animation once: feet that are low and move backwards give speed and direction, and the middle of the time that a foot stands gives the phase. Weights between animations come from gradient bands in speed and direction.
 - **SpringBones** are points in the world that are moved by position (Verlet, at least 90 steps per second), so nothing explodes. An entity that jumps by more than 1.5 metres in one step takes them along.
 - **Face**: blinks and movements of the eyes come from random numbers that depend only on the index of the entity.
@@ -808,13 +812,28 @@ Result<RenderSettings3D> parse_render_settings_3d(const Json& json);
 - `Renderer2D::begin_frame` starts the GPU frame, `present` ends it. `World3D::draw` runs between them, after anything drawn before was flushed. The 3D picture is tone mapped into the target; 2D colours are not.
 - The 3D picture is drawn with the pixels of the real window, not of the virtual resolution. `View3D::viewport` stays in screen units.
 - `Renderer2D::read_pixels` includes the 3D picture, so `--screenshot` works.
-- `textures.hpp` has the `ImagePrepare` for `register_model_assets`: it makes the levels of detail on the worker threads and, with a cache folder, compresses colours to BC7 and normal maps to BC5. The first start of a game takes longer because of that, about a quarter of a second of one processor core for each million pixels. The results are kept in the user's cache folder (`mazedorado/textures`, at most 2 GB, the least used ones are deleted). The name of a file comes from the pixels, so nothing can be out of date. Damaged files are ignored. Not compressed: sides that are not multiples of 4, pictures with fewer than 256 x 256 pixels, the filter `nearest`, and pictures with the usage `data` or `hdr`. Without a window there is no cache and no compression.
+- `textures.hpp` prepares pictures while they load and takes them to the graphics card, see [Pictures in memory](#pictures-in-memory).
 - In the first frame of a scene the renderer uploads everything it needs. After that at most about 24 MB per frame; what does not fit is drawn one or more frames later.
 - An asset that is not loaded yet is not drawn. A missing material, picture of a base colour or sky shows as magenta, a missing model as a magenta box. The renderer uploads what it draws, and frees it when the `AssetManager` drops or replaces the object.
 - 2D and 3D go into one picture in memory, 8 bits per channel, with the size of the window. `present` copies it to the window. So `--screenshot`, `--hidden` and a minimised window need no special case. 2D colours are mixed as they are stored, in sRGB, as `SDL_Renderer` does it.
 - With `--hidden` or `SDL_VIDEODRIVER=dummy` there is no swap chain; everything else works, for tests.
 - When the window changes its size, the next frame has the new one. While it is minimised, the game goes on and draws in the last size, but nothing is shown.
 - When the graphics card is lost, `graphics_working` in `runtime/systems3d.hpp` is false. `maze_player` then ends with exit code 4, and the reason is in the log. A game that saves as it goes loses nothing.
+
+#### Pictures in memory
+
+What happens to a picture of the type `image`, or inside of a model, from the file to the card:
+
+1. A worker thread decodes it, makes the smaller levels, and compresses them to a quarter of the size: colours and `data` to BC7, normal maps to BC5. In `data` pictures all four channels count the same, because each means something else.
+2. On the main thread, when the asset is finished, `make_texture_uploader` puts it on the card and frees it in main memory. Only the levels up to 128 pixels stay, for the lists of the editor.
+3. The textures belong to the device. All `SceneRenderer3D` that use it share them, and each ends with its `ImageData`: after a reload, or when the `AssetManager` drops it.
+
+- **The cache.** Compressing takes about a quarter of a second of one processor core for each million pixels of a colour, and up to three times as long for `data`, so the first start of a game is slower. The results are kept in the user's cache folder (`mazedorado/textures`, at most 2 GB, the least used ones are deleted). The name of a file comes from the pixels, so nothing can be out of date. Damaged files are ignored.
+- **Not compressed** are pictures with sides that are not multiples of 4 or with fewer than 256 x 256 pixels, those with the filter `nearest` or `"compress": false`, and the usage `hdr`. Use `"compress": false` for `data` where single pixels matter. A mask with sharp corners in several channels can be wrong by a tenth at such a corner.
+- **Without a window** there is no cache and no compression, so that tests are independent of the computer. Pictures then need four times the memory. `MAZE_TEXTURE_CACHE=<folder>` switches both on.
+- **Without the `ImageFinish`**, as in programs that only read assets, pictures stay in main memory, and a renderer uploads what it draws.
+- `RenderStats3D::texture_memory` and `mesh_memory` say how much there is on the card.
+- Memory that carried the data to the card is given back 60 frames after the last use.
 
 #### How a 3D picture is made
 
@@ -846,6 +865,19 @@ Result<RenderSettings3D> parse_render_settings_3d(const Json& json);
 | `lines` | debug lines | |
 
 Passes with a star run only when the scene asks for them, in its `Environment`, `Camera3D` or with a `FogVolume`. Without that, they cost neither time nor memory in any quality: `SceneRenderer3D::passes` and `RenderStats3D::picture_memory` tell, and a test checks it.
+
+Memory of the graphics card for the pictures between the passes, in MB at 1920 x 1080. Shadow maps, models and images come on top. An effect that has been off for 30 pictures gives its part back.
+
+| | `low` | `medium` | `high` | `ultra` |
+|---|---|---|---|---|
+| without any effect | 12 | 57 | 57 | 57 |
+| volumetric fog | 0 | 6 | 21 | 71 |
+| reflections | 0 | 50 | 50 | 104 |
+| contact shadows | 0 | 6 | 6 | 6 |
+| bounce light | 0 | 29 | 50 | 50 |
+| depth of field | 16 | 28 | 28 | 28 |
+| motion blur | 0 | 16 | 16 | 16 |
+| all together | 28 | 172 | 187 | 286 |
 
 - **Render graph** (`src/render_graph.hpp`, private): a pass names the textures and buffers that it reads and writes, each with its state. The graph finds the order, the barriers, passes that nobody needs, and shares the memory of short-lived textures. Its mistakes name the pass and the resource.
 - **Colours** are linear, 16 bit float, and already multiplied with the exposure, so real light values fit.
@@ -897,7 +929,21 @@ Passes with a star run only when the scene asks for them, in its `Environment`, 
 | `min_pixels` | 3 | 1.5 | 1 | 0.5 | what looks smaller is not drawn; 0: everything is |
 | `max_particles` | 5000 | 20000 | 50000 | 50000 | in one picture; the closest emitters come first |
 | `material_detail` | 0 | 1 | 2 | 2 | 0: a [ground](#material-file) has its two strongest layers at a place and nothing has a parallax, 1: a rougher parallax |
+| `texture_detail` | 0.5 | 1 | 1 | 1 | 0.1 to 1: how much of the size of pictures is used, in steps of a half, but never less than 512 pixels; skies stay as they are. 0.5 needs a quarter of the memory. A change loads the pictures again; those inside of models follow when the model is loaded next time |
 | `wind_shadows` | false | false | true | true | shadows of plants near the camera move in the wind; their maps are then drawn in every picture |
 | `detail_distance` | 1 | 1 | 1 | 1 | 0.1 to 4: multiplies `draw_distance`, `fade_distance` and `lod_distances` of every `MeshRenderer`. With 0.6, a game shows less grass far away on slow computers |
 | `max_lights` | 128 | 512 | 1024 | 1024 | point and spot lights in one picture, the most important first |
 | `vsync` | true | true | true | true | |
+
+**What the effects cost on small graphics cards.** On `low`, a scene that asks for everything adds two tiny passes for the exposure, and five while the lens is blurred. On `medium` it adds 17. Looks into pictures per pixel of the screen on `medium`, where most of the time goes:
+
+| Effect on `medium` | Looks per pixel | Where |
+|---|---|---|
+| light in the fog | 249 thousand cells, an eighth of the pixels of 1920 x 1080, with up to 4 shadow looks each | everywhere |
+| ambient occlusion with `bounce_light` | 6 (24 at half size), and a mean of 9 | everywhere but the sky |
+| contact shadows | up to 12 | where the sun shines |
+| reflections | up to 6 (24 steps at half size) | only smooth and wet surfaces |
+| depth of field | 5 (21 at half size) | only while a camera has a `focus_distance` |
+| motion blur | 12 | only where something moves |
+
+To make a slow computer faster, change these first, in this order: `reflections` 0, `motion_blur` false, `contact_shadows` false, `volumetric_fog` 0. `render_scale` 0.67 with `upscaling` `"temporal"` draws less than half of the pixels and keeps most of the details. The benchmark of the player measures each pass.

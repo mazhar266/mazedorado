@@ -25,7 +25,8 @@ public:
 
 private:
     struct Key {
-        const ModelAnimation* animation;
+        const Clips* clips;
+        int clip;
         std::array<int, 2> feet;
         auto operator<=>(const Key&) const = default;
     };
@@ -48,6 +49,9 @@ public:
         float yaw = 0.0f;
         float dt = 0.0f;
         float first_moment = 0.0f;
+        // With FootIK, steps can be shorter or longer than in the animation. `gradient`: metres up or down for each metre.
+        bool any_stride = false;
+        float gradient = 0.0f;
     };
     void advance(const Input& input);  // main thread; finds the steps
     struct Step {
@@ -55,6 +59,7 @@ public:
         bool left;
     };
     const std::vector<Step>& steps() const { return steps_; }  // of feet, in the last step
+    float stride() const { return kind_ == Kind::Move ? stride_ : 1.0f; }  // length of the steps; 1: as in the animation
     void solve(const Poses& rest, Poses& out);                 // any thread
     void peek(const Poses& rest, Poses& out, float ahead) const;  // so many seconds later, without the inertia
 
@@ -94,6 +99,7 @@ private:
     Follow<Vec3> velocity_;  // in the world, so that turning costs no time
     float phase_ = 0.0f;     // 0: the left foot carries the body, 0.5: the right one
     float rate_ = 1.0f;      // of the phase, per second
+    float stride_ = 1.0f;
     float idle_time_ = 0.0f;
     int turn_ = 0;
     float turn_seconds_ = 0.0f, turn_degrees_ = 0.0f, still_ = 0.0f;

@@ -211,8 +211,9 @@ def add_normals(a, b):
     return unit(np.concatenate([a[..., :2] / np.maximum(a[..., 2:], .2) + b[..., :2] / np.maximum(b[..., 2:], .2), np.ones_like(a[..., 2:])], -1))
 
 
-def save_image(path, img, quality=90):
-    """Colours or data from 0 to 1. A fourth channel makes it a PNG."""
+def save_image(path, img, quality=90, half=False):
+    """Colours or data from 0 to 1. A fourth channel makes it a PNG. `half`: shadow and roughness need no fine picture."""
+    if half: img = (img[::2, ::2] + img[1::2, ::2] + img[::2, 1::2] + img[1::2, 1::2]) / 4
     a = (np.clip(img, 0, 1) * 255 + .5).astype(np.uint8)
     if a.ndim == 3 and a.shape[2] == 1: a = a[..., 0]
     path.parent.mkdir(exist_ok=True)
@@ -368,19 +369,191 @@ def strongest(w, count=4):
     return j, s
 
 
+# --- Compression: the published format of EXT_meshopt_compression, version 0 for values and 1 for triangles ------------
+
+def pack_rows(a):
+    """Differences from row to row, byte by byte, in groups of 16 with as few bits as possible."""
+    rows = np.ascontiguousarray(a).view("u1").reshape(len(a), -1)
+    count, stride = rows.shape
+    block = min(8192 // stride, 256) & ~15
+    before = np.concatenate([rows[:1], rows[:-1]])
+    d = (rows - before).astype("i1").astype(int)
+    z = ((d << 1) ^ (d >> 7)).astype("u1")
+    out = bytearray(b"\xa0")
+    for first in range(0, count, block):
+        part = z[first:first + block]
+        groups = (len(part) + 15) // 16
+        part = np.concatenate([part, np.zeros((groups * 16 - len(part), stride), "u1")]).reshape(groups, 16, stride)
+        size = np.stack([np.where((part == 0).all(1), 0, 99), 4 + (part >= 3).sum(1), 8 + (part >= 15).sum(1), np.full((groups, stride), 16)])
+        mode = size.argmin(0)
+        for k in range(stride):
+            m = np.append(mode[:, k], np.zeros(-groups % 4, int)).reshape(-1, 4)
+            out += (m[:, 0] | m[:, 1] << 2 | m[:, 2] << 4 | m[:, 3] << 6).astype("u1").tobytes()
+            for g in range(groups):
+                way, v = mode[g, k], part[g, :, k]
+                if way == 0: continue
+                if way == 3: out += v.tobytes()
+                elif way == 1:
+                    q = np.minimum(v, 3).reshape(4, 4)
+                    out += (q[:, 0] << 6 | q[:, 1] << 4 | q[:, 2] << 2 | q[:, 3]).astype("u1").tobytes() + v[v >= 3].tobytes()
+                else:
+                    q = np.minimum(v, 15).reshape(8, 2)
+                    out += (q[:, 0] << 4 | q[:, 1]).astype("u1").tobytes() + v[v >= 15].tobytes()
+    return bytes(out) + b"\0" * max(32 - stride, 0) + rows[0].tobytes()
+
+
+PAIRS = [0x00, 0x76, 0x87, 0x56, 0x67, 0x78, 0xa9, 0x86, 0x65, 0x89, 0x68, 0x98, 0x01, 0x69, 0, 0]
+
+
+def pack_triangles(tris):
+    """Triangles as a neighbour of one of the last edges and one of the last corners. Vertices are numbered by first use."""
+    codes, data = bytearray(), bytearray()
+    edges, points, last, next_ = [(-1, -1)] * 16, [-1] * 16, 0, 0  # newest first
+
+    def number(v):
+        nonlocal last
+        d = v - last
+        d = (d << 1) ^ (d >> 63)
+        while d > 127: data.append(d & 127 | 128); d >>= 7
+        data.append(d)
+        last = v
+    for a, b, c in tris.tolist():
+        found = None
+        for i in range(15):
+            e = edges[i]
+            if e == (a, b): found = i
+            elif e == (b, c): found, a, b, c = i, b, c, a
+            elif e == (c, a): found, a, b, c = i, c, a, b
+            if found is not None: break
+        if found is not None:
+            k = points.index(c) if c in points else -1
+            if 1 <= k < 13: third = k
+            elif c == next_: third, next_ = 0, next_ + 1
+            elif c == last - 1: third, last = 13, c
+            elif c == last + 1: third, last = 14, c
+            else: third = 15
+            codes.append(found << 4 | third)
+            if third == 15: number(c)
+            if third == 0 or third >= 13: points = [c] + points[:15]
+            edges = [(a, c), (c, b)] + edges[:14]
+            continue
+        if b == next_: a, b, c = b, c, a
+        elif c == next_: a, b, c = c, a, b
+        kb, kc = (points[:14].index(v) + 1 if v in points[:14] else -1 for v in (b, c))
+        fa = 0 if a == next_ else 15
+        next_ += fa == 0
+        if kb > 0: fb = kb
+        else:
+            fb = 0 if b == next_ else 15
+            next_ += fb == 0
+        if kc > 0: fc = kc
+        else:
+            fc = 0 if c == next_ else 15
+            next_ += fc == 0
+        both = fb << 4 | fc
+        if fa == 0 and both in PAIRS[:14]: codes.append(0xf0 | PAIRS.index(both))
+        else:
+            codes.append(0xfe if fa == 0 else 0xff)
+            data.append(both)
+        for f, v in ((fa, a), (fb, b), (fc, c)):
+            if f == 15: number(v)
+        for f, v in ((fa, a), (fb, b), (fc, c)):
+            if f in (0, 15): points = [v] + points[:15]
+        edges = [(a, c), (c, b), (b, a)] + edges[:13]
+    return b"\xe1" + bytes(codes) + bytes(data) + bytes(PAIRS)
+
+
+def unpack_triangles(raw, count, size):
+    n = count // 3
+    at, last, next_ = 1 + n, 0, 0
+    pairs = raw[-16:]
+    edges, points, out = [(-1, -1)] * 16, [-1] * 16, []
+
+    def number():
+        nonlocal at, last
+        d = shift = 0
+        while True:
+            v = raw[at]
+            at += 1
+            d |= (v & 127) << shift
+            shift += 7
+            if v < 128: break
+        last += (d >> 1) ^ -(d & 1)
+        return last
+    for code in raw[1:1 + n]:
+        if code < 0xf0:
+            (a, b), k = edges[code >> 4], code & 15
+            if k == 0: c, next_ = next_, next_ + 1
+            elif k < 13: c = points[k]
+            elif k < 15: c = last = last + (1 if k == 14 else -1)
+            else: c = number()
+            if k == 0 or k >= 13: points = [c] + points[:15]
+            edges = [(a, c), (c, b)] + edges[:14]
+        else:
+            if code < 0xfe: both = pairs[code & 15]
+            else: both, at = raw[at], at + 1
+            if code >= 0xfe and both == 0: next_ = 0
+            ways, tri = (15 if code == 0xff else 0, both >> 4, both & 15), []
+            for w in ways:
+                if w == 0: tri.append(next_); next_ += 1
+                else: tri.append(None if w == 15 else points[w - 1])
+            tri = [number() if v is None else v for v in tri]
+            for w, v in zip(ways, tri):
+                if w in (0, 15): points = [v] + points[:15]
+            a, b, c = tri
+            edges = [(a, c), (c, b), (b, a)] + edges[:13]
+        out += [a, b, c]
+    return np.array(out, "<u2" if size == 2 else "<u4").tobytes()
+
+
+def in_strips(tris, count):
+    """Puts triangles next to their neighbours, and numbers the vertices by first use. Gives the triangles and the vertices."""
+    side = {}
+    rows = tris.tolist()
+    for i, t in enumerate(rows):
+        for k in range(3): side.setdefault((t[k], t[(k + 1) % 3]), []).append(i)
+    done, order = np.zeros(len(rows), bool).tolist(), []
+    for start in range(len(rows)):
+        wait = [start]
+        while wait:
+            i = wait.pop()
+            if done[i]: continue
+            done[i] = True
+            order.append(i)
+            t = rows[i]
+            for k in range(3): wait += [j for j in side.get((t[(k + 1) % 3], t[k]), ()) if not done[j]]
+    tris = tris[order]
+    used, first = np.unique(tris, return_index=True)
+    used = used[np.argsort(first)]
+    new = np.zeros(count, int)
+    new[used] = np.arange(len(used))
+    return new[tris], used
+
+
 class Glb:
     def __init__(self):
-        self.doc = dict(asset=dict(version="2.0"), scene=0, scenes=[dict(nodes=[])], nodes=[], buffers=[{}], bufferViews=[], accessors=[])
+        self.doc = dict(asset=dict(version="2.0"), scene=0, scenes=[dict(nodes=[])], nodes=[], buffers=[{}, {}], bufferViews=[], accessors=[],
+                        extensionsUsed=["EXT_meshopt_compression", "KHR_mesh_quantization"], extensionsRequired=["EXT_meshopt_compression", "KHR_mesh_quantization"])
         self.data = bytearray()
+        self.long = 0  # length without compression
 
     def add(self, a, kind, normalized=False, target=None, bounds=False):
         a = np.ascontiguousarray(a)
         code = {"f4": 5126, "u2": 5123, "u4": 5125, "u1": 5121, "i2": 5122}[a.dtype.str[1:]]
         self.data += b"\0" * (-len(self.data) % 4)
-        view = dict(buffer=0, byteOffset=len(self.data), byteLength=a.nbytes)
+        small, stride = None, a.dtype.itemsize * (a.shape[1] if a.ndim > 1 else 1)
+        if target == 34963: small, mode = pack_triangles(a.reshape(-1, 3)), "TRIANGLES"
+        elif stride % 4 == 0 and len(a) > 15: small, mode = pack_rows(a), "ATTRIBUTES"
+        if small and len(small) < a.nbytes * .95:
+            self.long += -self.long % 4
+            view = dict(buffer=1, byteOffset=self.long, byteLength=a.nbytes)
+            self.long += a.nbytes
+            view["extensions"] = dict(EXT_meshopt_compression=dict(buffer=0, byteOffset=len(self.data), byteLength=len(small), byteStride=stride, count=len(a), mode=mode))
+        else:
+            view, small = dict(buffer=0, byteOffset=len(self.data), byteLength=a.nbytes), a.tobytes()
         if target: view["target"] = target
         self.doc["bufferViews"].append(view)
-        self.data += a.tobytes()
+        self.data += small
         info = dict(bufferView=len(self.doc["bufferViews"]) - 1, componentType=code, count=len(a), type=kind)
         if normalized: info["normalized"] = True
         if bounds:
@@ -412,23 +585,24 @@ class Glb:
         prims = []
         for q in parts:
             if q.t is None: q.tangents()
+            tris, used = in_strips(q.tris, len(q.p))
+            fine = lambda v: np.round(v * 16384) / 16384
             mats = self.doc.setdefault("materials", [])
             if q.material not in [m["name"] for m in mats]: mats.append(dict(name=q.material))
-            attributes = dict(POSITION=self.add(q.p.astype("<f4"), "VEC3", bounds=True, target=34962))
-            n8 = lambda v: np.concatenate([np.round(np.clip(v, -1, 1) * 32767).astype("<i2"), np.zeros((len(v), 4 - v.shape[1]), "<i2")], 1)
-            self.doc["extensionsUsed"] = self.doc["extensionsRequired"] = ["KHR_mesh_quantization"]
-            attributes["NORMAL"] = self.stride(n8(q.n), "VEC3")
-            attributes["TANGENT"] = self.add(np.round(np.clip(q.t, -1, 1) * 32767).astype("<i2"), "VEC4", True, 34962)
-            attributes["TEXCOORD_0"] = self.add(q.uv.astype("<f4"), "VEC2", target=34962)
+            attributes = dict(POSITION=self.add(fine(q.p[used]).astype("<f4"), "VEC3", bounds=True, target=34962))
+            n8 = lambda v: np.concatenate([(np.round(np.clip(v, -1, 1) * 1023) * 32).astype("<i2"), np.zeros((len(v), 4 - v.shape[1]), "<i2")], 1)
+            attributes["NORMAL"] = self.stride(n8(q.n[used]), "VEC3")
+            attributes["TANGENT"] = self.add((np.round(np.clip(q.t[used], -1, 1) * 1023) * 32).astype("<i2"), "VEC4", True, 34962)
+            attributes["TEXCOORD_0"] = self.add(fine(q.uv[used]).astype("<f4"), "VEC2", target=34962)
             if q.color is not None:
-                attributes["COLOR_0"] = self.add(np.round(np.clip(q.color, 0, 1) * 255).astype("u1"), "VEC4", True, 34962)
+                attributes["COLOR_0"] = self.add(np.round(np.clip(q.color[used], 0, 1) * 255).astype("u1"), "VEC4", True, 34962)
             if skin is not None:
-                j, s = strongest(q.w)
+                j, s = strongest(q.w[used])
                 attributes["JOINTS_0"] = self.add(j.astype("u1"), "VEC4", target=34962)
-                s = np.round(s * 65535).astype(int)
+                s = np.round(s * 255).astype(int) * 257  # fine enough, and short in the file
                 s[:, 0] += 65535 - s.sum(1)
                 attributes["WEIGHTS_0"] = self.add(s.astype("<u2"), "VEC4", True, 34962)
-            index = q.tris.reshape(-1).astype("<u2" if len(q.p) < 65536 else "<u4")
+            index = tris.reshape(-1).astype("<u2" if len(used) < 65536 else "<u4")
             prims.append(dict(attributes=attributes, indices=self.add(index, "SCALAR", target=34963), material=[m["name"] for m in mats].index(q.material)))
         self.doc.setdefault("meshes", []).append(dict(name=name, primitives=prims))
         i = len(self.doc["meshes"]) - 1
@@ -462,11 +636,13 @@ class Glb:
 
     def write(self, path):
         self.data += b"\0" * (-len(self.data) % 4)
-        self.doc["buffers"][0]["byteLength"] = len(self.data)
+        self.doc["buffers"] = [dict(byteLength=len(self.data)), dict(byteLength=max(self.long, 1), extensions=dict(EXT_meshopt_compression=dict(fallback=True)))]
         meta = json.dumps(self.doc, separators=(",", ":")).encode()
         meta += b" " * (-len(meta) % 4)
-        path.write_bytes(struct.pack("<4sIII4s", b"glTF", 2, 28 + len(meta) + len(self.data), len(meta), b"JSON") + meta +
+        new = path.with_suffix(".new")  # a game that runs never sees half a file
+        new.write_bytes(struct.pack("<4sIII4s", b"glTF", 2, 28 + len(meta) + len(self.data), len(meta), b"JSON") + meta +
                          struct.pack("<I4s", len(self.data), b"BIN\0") + self.data)
+        new.replace(path)
 
 
 def unpack(data, count, stride, kind):
@@ -532,7 +708,8 @@ def read_glb(path):
             e = v.get("extensions", {}).get("EXT_meshopt_compression")
             if e:
                 o = e.get("byteOffset", 0)
-                views[i] = unpack(data[o:o + e["byteLength"]], e["count"], e["byteStride"], e.get("filter"))
+                raw = data[o:o + e["byteLength"]]
+                views[i] = unpack_triangles(raw, e["count"], e["byteStride"]) if e["mode"] == "TRIANGLES" else unpack(raw, e["count"], e["byteStride"], e.get("filter"))
             else: views[i] = data[v.get("byteOffset", 0):v.get("byteOffset", 0) + v["byteLength"]]
         return views[i]
 

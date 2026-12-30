@@ -51,7 +51,7 @@ void FacePart::plan(const Face& settings, const ModelData& model, const Clips& c
             const int clip = clips.find(shape.animation);
             if (clip < 0) log::warn("Face: model \"{}\" has no animation '{}'", name, shape.animation);
             Poses pose = rest;
-            if (clip >= 0) sample_animation(clips.at(clip), clips.at(clip).duration, pose);
+            if (clip >= 0) clips.sample(clip, clips.at(clip).duration, pose);
             for (std::size_t i = 0; i < pose.size(); ++i) {
                 const Quat turn = normalize(conjugate(rest[i].rotation) * pose[i].rotation);
                 const Vec3 way = pose[i].position - rest[i].position;

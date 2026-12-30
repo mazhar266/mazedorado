@@ -100,6 +100,8 @@ void solve_limb(const Rig& rig, const Limb& limb, Vec3 target, Vec3 pole, float 
 // Places of all nodes in the model.
 void places_of(const ModelData& model, const Poses& local, Poses& result);
 Poses rest_pose(const ModelData& model);
+// Writes the place, rotation or scale of `pose` that the channel has at that time; nothing if it has no keys.
+void sample_channel(const AnimationChannel& channel, float time, Pose& pose);
 
 int find_node(const ModelData& model, const std::string& model_name, std::string_view what, const std::string& name);
 

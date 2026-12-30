@@ -118,7 +118,8 @@ float CameraEffects::lens_radius(float focus, float f_stop, float projection_y) 
 
 GraphTexture CameraEffects::add_focus(RenderGraph& graph, const Inputs& in, float focus, float lens, int quality) {
     const int half_width = (in.width + 1) / 2, half_height = (in.height + 1) / 2;
-    const int tiles_x = (half_width + kTile / 2 - 1) / (kTile / 2), tiles_y = (half_height + kTile / 2 - 1) / (kTile / 2);
+    const int tiles_x = (half_width + kTile / 2 - 1) / (kTile / 2),
+              tiles_y = (half_height + kTile / 2 - 1) / (kTile / 2);
     const auto picture = [&](Format format, int w, int h, const char* name) {
         return graph.create({.format = format, .width = w, .height = h, .name = name});
     };
@@ -187,8 +188,8 @@ GraphTexture CameraEffects::add_focus(RenderGraph& graph, const Inputs& in, floa
 
 GraphTexture CameraEffects::add_motion_blur(RenderGraph& graph, const Inputs& in, float shutter, bool sky_moves) {
     const int tiles_x = (in.width + kTile - 1) / kTile, tiles_y = (in.height + kTile - 1) / kTile;
-    const GraphTexture tiles_id = graph.create(
-        {.format = Format::RG16Float, .width = tiles_x, .height = tiles_y, .name = "motion in tiles"});
+    const GraphTexture tiles_id =
+        graph.create({.format = Format::RG16Float, .width = tiles_x, .height = tiles_y, .name = "motion in tiles"});
     const GraphTexture result_id = graph.create(
         {.format = Format::RGBA16Float, .width = in.width, .height = in.height, .name = "blurred by motion"});
     Push whole;
@@ -241,9 +242,7 @@ GraphBuffer CameraEffects::add_exposure(RenderGraph& graph, const Inputs& in, co
     graph.add_pass("exposure")
         .write(counts_id, State::ShaderWriteCompute)
         .write(nothing_id, State::ShaderWriteCompute)
-        .run([=, this](PassContext& p) {
-            run(p, expose_, push, in, {}, {}, {}, {}, {}, p.texture(nothing_id), 1, 1);
-        });
+        .run([=, this](PassContext& p) { run(p, expose_, push, in, {}, {}, {}, {}, {}, p.texture(nothing_id), 1, 1); });
     return counts_id;
 }
 

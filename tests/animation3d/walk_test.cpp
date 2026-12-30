@@ -143,6 +143,48 @@ TEST_CASE_FIXTURE(Walkers, "in every direction and at every speed, a foot stands
     }
 }
 
+TEST_CASE_FIXTURE(Walkers, "with feet on the ground, slow and steep ways take shorter steps, and the body stays up") {
+    struct Way {
+        float speed, slope;       // metres per second, degrees uphill
+        float shortest, longest;  // from one place of a foot to its next one, metres
+    };
+    const auto walk = [&](const Way& way, float& lowest) {
+        const Entity ground = floor({way.slope, 0, 0});
+        const float up = std::tan(to_radians(way.slope));
+        const Entity e = walker();
+        registry.add(e, People::feet());
+        std::vector<Vec3> places;
+        Vec3 last{};
+        bool stood = false;
+        for (int i = 0; i < 480; ++i) {
+            go(e, Vec3{0, up, -1} * way.speed);
+            const Vec3 now = at(e, "ball_l");
+            const bool stands = length(now - last) / kStep < 0.1f * way.speed;
+            if (i > 120 && stands && !stood) places.push_back(now);
+            if (i > 120) lowest = std::min(lowest, at(e, "pelvis").y - registry.get<Transform>(e).position.y);
+            stood = stands;
+            last = now;
+        }
+        registry.destroy(e);
+        registry.destroy(ground);
+        REQUIRE(places.size() > 3);
+        return length((places.back() - places.front()) * Vec3{1, 0, 1}) / static_cast<float>(places.size() - 1);
+    };
+    float flat = 10;
+    const float usual = walk({1.0f, 0, 0, 0}, flat);
+    CHECK(usual == doctest::Approx(1).epsilon(0.03));
+    for (const Way& way : {Way{0.5f, 0, 0.66f, 0.76f}, Way{0.8f, 12, 0.7f, 0.85f}, Way{0.8f, 25, 0.4f, 0.6f}}) {
+        CAPTURE(way.speed);
+        CAPTURE(way.slope);
+        float lowest = 10;
+        const float step = walk(way, lowest);
+        MESSAGE("a step of " << step << " m, the pelvis " << (flat - lowest) * 100 << " cm lower than on flat ground");
+        CHECK(step > way.shortest);
+        CHECK(step < way.longest);
+        CHECK(lowest > flat - 0.06f);
+    }
+}
+
 TEST_CASE_FIXTURE(Walkers, "standing, walking, running, stopping and turning without a jump") {
     const Entity e = walker();
     Speeds body({"pelvis", "head"}), feet({"foot_l", "foot_r"});
@@ -320,6 +362,19 @@ TEST_CASE("animations of another model, for somebody with other legs") {
     w.registry.get<Animator>(e).animations_from = {AssetId("models/person")};
     CHECK(w.system.animation_length(e, "walk") == 1);
     CHECK_FALSE(w.system.animation_length(e, "jog"));
+
+    // Two libraries with the same names: that of the first one in the list counts, for all people.
+    Writer slow(1.0f);
+    slow.animation("walk", 2, [](float t) { return walking(t / 2, 0.5f, 2, 0); });
+    slow.animation("limp", 3, [](float t) { return walking(t / 3, 0.3f, 3, 0); });
+    w.write(slow, "tall.glb");
+    w.load("models/tall");
+    w.registry.get<Animator>(e).animations_from = {AssetId("models/tall"), AssetId("models/person")};
+    CHECK(w.system.animation_length(e, "walk") == 2);
+    CHECK(w.system.animation_length(e, "limp") == 3);
+    w.registry.get<Animator>(e).animations_from = {AssetId("models/person"), AssetId("models/tall")};
+    CHECK(w.system.animation_length(e, "walk") == 1);
+    CHECK(w.system.animation_length(e, "limp") == 3);
 }
 
 TEST_CASE_FIXTURE(Walkers, "inertial changes: fast ones that interrupt each other never jump") {

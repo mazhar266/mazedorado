@@ -121,7 +121,7 @@ TEST_CASE("a walk: standing feet do not slide, and nothing jumps") {
         w.registry.add(e, People::feet());
         const float up = std::tan(to_radians(c.slope));
         Smoothness body({"pelvis", "head"}), feet({"foot_l", "foot_r"});
-        float slides = 0, wrong = 0;
+        float slides = 0, wrong = 0, lifted = 0;
         std::map<std::string, Vec3> stood;
         for (int i = 0; i < 300; ++i) {
             const float way = c.played * kStep * static_cast<float>(i);
@@ -145,16 +145,21 @@ TEST_CASE("a walk: standing feet do not slide, and nothing jumps") {
                     stood.erase(foot);
                     continue;
                 }
-                const Vec3 now = w.at(e, foot.c_str());
+                // The toes stay where they are. The heel, too, until the leg behind needs it.
+                const Vec3 now = w.at(e, ball.c_str());
                 const auto [it, is_new] = stood.try_emplace(foot, now);
                 if (!is_new) slides = std::max(slides, length(now - it->second));
                 // On stairs one end of the foot can be over the edge.
-                const float heel = std::abs(w.above(e, foot.c_str())), toes = std::abs(w.above(e, ball.c_str()));
-                wrong = std::max(wrong, c.steps ? std::min(heel, toes) : std::max(heel, toes));
+                const float heel = w.above(e, foot.c_str()), toes = std::abs(w.above(e, ball.c_str()));
+                if (p < 0.25f)
+                    wrong = std::max(wrong, c.steps ? std::min(std::abs(heel), toes) : std::max(std::abs(heel), toes));
+                else if (!c.steps)
+                    wrong = std::max({wrong, toes, -heel});
+                lifted = std::max(lifted, heel);
             }
         }
         MESSAGE(c.name << ": slides " << slides * 1000 << " mm, off the ground " << wrong * 1000
-                       << " mm, largest changes of speed " << body.largest << " and " << feet.largest << " m/s");
+                       << " mm, heel up to " << lifted * 1000 << " mm, largest changes of speed " << body.largest << " and " << feet.largest << " m/s");
         CHECK(slides < 0.5f * kCentimetre);
         CHECK(wrong < kCentimetre);
         CHECK(body.largest < 0.8f);

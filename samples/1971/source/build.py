@@ -11,7 +11,7 @@ from geometry import ROOT
 import land
 import surfaces
 from land import at, height
-from layout import BOATS, BUILDINGS, CARTS, FIELDS, LAMPS, LILY, LINES, PALMS, POND, ROADS, SANDBAGS, STALLS, WATER, WRECKS
+from layout import BOATS, BUILDINGS, CARTS, FIELDS, LAMPS, LILY, LINES, PALMS, POND, ROADS, SANDBAGS, SHADE, STALLS, WATER, WRECKS
 
 FLOOR = .3                                                          # as in houses.py
 rng = random.Random(197108)
@@ -162,8 +162,8 @@ def far_bank():
     for model, rows in places.items():
         q = np.array(rows)
         turn = np.radians(q[:, 3]) / 2
-        scatter("set_bank_" + model, model, (q[:, :3], np.stack([0 * turn, np.sin(turn), 0 * turn, np.cos(turn)], 1), q[:, [4, 5, 4]]), ("_far",))
-        prop(f"set_bank_{model}_far", 0, 0, 0, distance=0, shadow=False, tint=(206, 214, 206))
+        scatter("bank_" + model, model, (q[:, :3], np.stack([0 * turn, np.sin(turn), 0 * turn, np.cos(turn)], 1), q[:, [4, 5, 4]]), ("_far",))
+        prop(f"bank_{model}_far", 0, 0, 0, distance=0, shadow=False, tint=(206, 214, 206))
 
 
 def house(model, x, z, turn, w, d):
@@ -176,8 +176,12 @@ def house(model, x, z, turn, w, d):
         a, b = turned(x, z, turn, dx, dz)
         block(a, b, bw, bd, bh, y, name, turn, layer)
     if model == "mosque":
-        part(0, 0, w + .6, d + .6, 4.2)
+        part(0, 0, w + .8, d + .8, 3.6)
         return
+    if model != "mosque":                                            # rain runs from the eaves; weather.lua says how much
+        a, b = turned(x, z, turn, 0, d / 2 + 2.0)
+        add("drops", (a, 2.25, b), turn, tags=["drops"], ParticleEmitter3D=dict(rate=0, max_particles=60, box=[w + 1, .06, .1], direction=[0, -1, 0], speed=.4, spread=2, gravity=9.8, lifetime=.62, lifetime_random=.1,
+            size_start=.016, size_end=.02, color_start=[214, 226, 232, 170], color_end=[206, 220, 228, 120], fade_in=.02, stretch=.03, lit=True, softness=.02))
     part(0, .6, w + .4, d + 1.6, FLOOR + .3, -.3, layer="ground")
     part(0, d / 2 + 1.72, 1.4 if model in ("hut", "home") else 2.8, .56, .45, -.3, layer="ground")
     part(0, -d / 2, w, .2, 3, FLOOR)
@@ -277,6 +281,9 @@ def village():
     for x in (-24, 58, 118):
         prop("signal", x, -136.8, 0, yaw=0, distance=150)
         block(x, -136.8, .3, .3, 5, -.1)
+    for x, z in ((-7, 44), (7.5, 41), (-3.5, 33), (5, 24), (-20, 47), (18, 46), (-8, 20), (30, -46), (-62, -70), (-9, 50)):
+        add("firefly", (x, float(height(x, z)) + .9, z), tags=["firefly"], ParticleEmitter3D=dict(rate=0, max_particles=40, box=[9, 1.5, 7], direction=[0, 1, 0], speed=.22, speed_random=.6, spread=180, lifetime=4.2, lifetime_random=.5,
+            size_start=.03, size_end=.03, color_start=[206, 255, 110, 255], color_end=[190, 240, 90, 0], fade_in=.45, intensity=7, blend="additive", drag=.4, wind=[.12, .05, .1], softness=.05))
     # Work by the water and in the yards
     prop("ghat", -76.5, -70.6, -.05, yaw=-46, distance=80)
     for x, z, a in ((-9.5, 44.5, 12), (-24, 46.2, -8), (19, 45.5, 20), (-58, -92, 70)):
@@ -288,6 +295,40 @@ def village():
         prop("bicycle", x, z, 0, yaw=a, distance=60)
     for x, z, a in ((1.9, 4.35, 90),):
         prop("drying", x, z, FLOOR, yaw=a, scale=.62, distance=50)
+
+
+def rooms():
+    """Things of the house, lamps in some rooms, and the egrets."""
+    for i, (name, x, z, turn, w, d) in enumerate(BUILDINGS):
+        def put(model, dx, dz, y=0.):
+            a, b = turned(x, z, turn, dx, dz)
+            if model == "lamp":
+                lamp(a, b, FLOOR + y)
+            else:
+                prop(model, a, b, FLOOR + y, yaw=f(-180, 180), distance=24)
+        if name in ("hut", "home"):
+            u, v = w / 2 - .55, d / 2 - .55
+            put("basket_wide", -u, -v)
+            put(("stool", "basket_lid")[i % 2], u - .2, -v + .9)
+            put("brass_pot", u, -v)
+            put("bowl", u - .45, -v + .1)
+            if i in (6, 10, 13, 17, 26):
+                put("lamp", -u + .9, -v)
+        elif name == "clinic":
+            put("lamp", .8, -.35, .865)
+            put("stool", 0, .5)
+            put("brass_pot", -2.1, -2.4)
+        elif name == "school":
+            put("lamp", -5.3, -2.7)
+            put("basket_lid", 5.6, -2.8)
+        elif name in ("market", "station"):
+            put("lamp", -w / 2 + .7, -d / 2 + .8)
+            put("stool", 1.2, .3)
+    for i in range(1, 7):                                           # a flock in the air, moved by scripts/life.lua
+        for part in ("body", "left", "right"):
+            prop("egret_" + part, 0, 30, -60, distance=0, shadow=False, name=f"egret_{part}{i}")
+    for x, z, a in ((27, -20, 40), (29.5, -23, 110), (33, 30, -60), (48, -12, 10), (62, 24, 150), (-60.5, -73, -120), (-28, -92, 80), (103, -40, 30), (24, -44, 200), (-9.5, 48.6, 70), (57, -78, 0)):
+        prop("egret", x, z, yaw=a, distance=60, scale=f(.92, 1.1))
 
 
 def tint(low=.86, warm=.06):
@@ -318,6 +359,7 @@ def plant(model, x, z, solid=True, **more):
 
 def grow():
     """Trees around houses, along the banks and in groves; crops in the fields; grass everywhere that nobody walks."""
+    rng.seed(1971)                                                  # the trees stay where they are when something else changes
     taken = []
 
     def free(x, z, r):
@@ -329,6 +371,9 @@ def grow():
     for x, z in PALMS:
         plant(rng.choice(["coconut", "coconut_b"]), x, z)
         taken.append((x, z, 1.4))
+    for model, x, z in SHADE:
+        plant(model, x, z)
+        taken.append((x, z, 2.2))
     for x, z, a in CARTS:
         taken.append((x, z, 2.2))
     for x, z, *_ in SANDBAGS + STALLS + WRECKS + LAMPS + LINES:
@@ -474,14 +519,14 @@ def grow():
 
 
 def actor(model, key, x, z, yaw=180):
-    from characters import cast
-    h, w = cast[model][-2:]
-    prop(model, x, z, .01, yaw, [w, h, w], key, distance=74, Animator={"animation": "idle", "overlay_node": "torso"})
+    """A person with everything that belongs to it; `key` is the name in the game and decides who it is."""
+    from people_scene import entities as people
+    people(add, key, x, z, yaw)
 
 
 def scene():
     surfaces.build()
-    add("sky", Environment=dict(sky="texture", sky_texture="images/overcast_soil_puresky", sky_intensity=1.1, ambient_intensity=.95, exposure=.14, tone_mapping="aces",
+    add("sky", Environment=dict(sky="gradient", sky_color=[104, 138, 170], horizon_color=[206, 212, 208], ground_color=[176, 188, 190], sky_intensity=1, clouds=.74, cloud_darkness=.5, cloud_color=[226, 226, 222], cloud_size=1500, cloud_speed=9, ambient_intensity=.95, exposure=.14, tone_mapping="aces",
                                 fog_start=4, fog_density=.0085, fog_color=[176, 188, 190], fog_height=WATER, fog_fade_height=11, fog_light=1.3, fog_forward=.7, fog_noise=.35, fog_noise_size=14,
                                 reflections=1, contact_shadows=.25, bounce_light=1, contrast=1.08, saturation=1.05, vignette=.18, grain=.08))
     add("weather", Weather=dict(rain=.5, wetness=.8, puddles=.8, wind_direction=250, wind_speed=3, wind_gusts=.55, gust_size=14))
@@ -489,11 +534,12 @@ def scene():
     sun["components"]["Transform"]["rotation"] = [-40, -132, 0]
     flash = add("flash", (0, 20, 0), DirectionalLight=dict(intensity=0, color=[206, 220, 255], cast_shadows=False))
     flash["components"]["Transform"]["rotation"] = [-52, 40, 0]
-    add("camera", (0, 2, 39), Camera3D=dict(fov=54))
+    add("camera", (0, 2, 39), Camera3D=dict(fov=54, motion_blur=.5))
     ground()
     tracks()
     far_bank()
     village()
+    rooms()
     grow()
     for x, z, w, d, dense in ((POND[0], POND[1], 34, 38, .05), (0, -138, 22, 60, .045), (LILY[0], LILY[1], 32, 24, .05), (0, 58, 190, 22, .03)):
         add("mist", (x, WATER + .9, z), FogVolume=dict(size=[w, 2.6, d], density=dense, color=[206, 214, 214], softness=3))
@@ -512,7 +558,7 @@ def scene():
 
 
 def manifest():
-    assets, preload = [], ["models/carbine"]
+    assets, preload = [], ["models/people_motion", "models/people_motion_rifle", "models/people_motion_sari", "models/people_carbine"]
     fonts = {"NotoSans-Regular": "ui", "NotoSans-Bold": "bold", "NotoSerif-Bold": "serif", "NotoSansBengali-Regular": "bn", "NotoSansBengali-Bold": "heavy"}
     for kind in ("scene", "script", "model", "material", "image", "font", "sound"):
         for path in sorted((ROOT / (kind + "s")).glob("*")):
@@ -524,7 +570,7 @@ def manifest():
                 if key in ("ui", "bold"):
                     options["fallbacks"] = ["fonts/" + ("bn" if key == "ui" else "heavy")]
             if kind == "image":
-                if key in ("landing", "chart") or key.startswith("ui_"):
+                if key == "chart" or key.startswith("ui_"):
                     typ = "texture"
                     options["filter"] = "linear"
                 elif path.suffix == ".hdr":
@@ -536,7 +582,7 @@ def manifest():
             if key == "crossing":
                 options["stream"] = True
             entry = dict(id=kind + "s/" + key, type=typ, path=str(path.relative_to(ROOT)))
-            if kind == "model" and (key.startswith("set_") or key.split("_")[0] in ("mango", "jackfruit", "raintree", "sapling", "coconut", "date", "betel", "banana", "bamboo")):
+            if kind == "model" and (key.startswith(("set_", "bank_")) or key.split("_")[0] in ("mango", "jackfruit", "raintree", "sapling", "coconut", "date", "betel", "banana", "bamboo")):
                 options["simplify"] = False                          # plants bring their own levels
             if options:
                 entry["options"] = options

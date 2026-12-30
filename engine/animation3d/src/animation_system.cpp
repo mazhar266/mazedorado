@@ -260,8 +260,11 @@ struct AnimationSystem3D::Impl {
         const float size = std::abs(world.scale.y);
         const Vec3 forward = rotate(world.rotation, {0, 0, -1});
         const float first = static_cast<float>(e.index % 16) * 0.37f;
-        body.walker->advance({size > 0.0f ? *velocity / size : Vec3{}, motion::angles_of(forward).yaw, dt, first});
-        if (!body.base.sources.back().animations.empty()) return;  // something else is shown
+        body.walker->advance({size > 0.0f ? *velocity / size : Vec3{}, motion::angles_of(forward).yaw, dt, first,
+                              body.feet != nullptr, body.feet ? body.feet->gradient() : 0.0f});
+        const bool shown = body.base.sources.back().animations.empty();
+        body.stride.step(shown ? body.walker->stride() : 1.0f, 0.2f, dt);
+        if (!shown) return;
         for (const motion::Walker::Step& step : body.walker->steps())
             events.push_back({e, *step.animation, step.left ? "step_left" : "step_right"});
     }

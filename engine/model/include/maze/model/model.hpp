@@ -45,10 +45,11 @@ struct ImageData {  // manifest type "image"; rows from top to bottom, tightly p
     int width = 0;
     int height = 0;
     bool is_float = false;  // false: 4 x 8 bit per pixel; true: 4 x 32 bit float (Hdr)
-    std::vector<std::byte> pixels;  // the full size only, always there
+    std::vector<std::byte> pixels;  // the full size only; an ImagePrepare may move them into `prepared`
     ImageUsage usage = ImageUsage::Color;
     ImageFilter filter = ImageFilter::Linear;
     ImageWrap wrap = ImageWrap::Repeat;
+    bool compress = true;  // false: a card gets exactly these pixels
     std::shared_ptr<const PreparedImage> prepared;  // only with an ImagePrepare, see register_model_assets
 };
 inline constexpr int kMaxImageSize = 16384;  // pixels in each direction
@@ -59,6 +60,9 @@ Result<ImageData> decode_image_data(std::span<const std::byte> file, ImageUsage 
 // Slow work on a decoded picture that should be done while an asset loads, such as `prepared`. Called on worker threads,
 // for several pictures at once. An error, or an exception, makes the asset fail; it can also leave the picture as it is.
 using ImagePrepare = std::function<Result<void>(ImageData&)>;
+// The last step, on the main thread, before anybody else sees the picture. It can take the picture to where it is used
+// and free what is not needed in main memory any more.
+using ImageFinish = std::function<void(const std::shared_ptr<ImageData>&)>;
 
 // --- Materials -----------------------------------------------------------------------------------------------
 
@@ -288,8 +292,8 @@ Pose pose_from_matrix(const Mat4& matrix);
 // calls it on a worker. What it leaves out is said in one warning in the log.
 Result<ModelData> parse_model(const AssetSource& source, const ImagePrepare& prepare = {});
 
-// "image", "material", "model". `prepare` is called for every picture, also for those inside of models, after it is
-// decoded. Hot reload calls it again for the new picture.
-void register_model_assets(AssetManager& assets, ImagePrepare prepare = {});
+// "image", "material", "model". `prepare` and `finish` are called for every picture, also for those inside of models,
+// after it is decoded. Hot reload calls them again for the new picture.
+void register_model_assets(AssetManager& assets, ImagePrepare prepare = {}, ImageFinish finish = {});
 
 }  // namespace maze

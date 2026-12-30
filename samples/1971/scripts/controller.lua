@@ -1,6 +1,7 @@
 local N = require("scripts/navigation")
 local Sound = require("scripts/sound")
 local Cast = require("scripts/cast")
+local Body = require("scripts/body")
 local C = {}
 local input,M = maze.input,maze.math
 
@@ -23,17 +24,51 @@ local function target(g,focus)
     return best
 end
 
+-- The guided walk (only while its key is held) goes around what stands in the way, on the side that it chose first, and
+-- never turns into deep water. In a dead end it walks back, first a little, then further, until it comes nearer again.
+local turns={0,.45,.9,1.4,1.8,2.2,2.6,-.45,-.9,-1.4,-1.8}
+local function around(g,tx,tz,dt)
+    local w,dist=g.way,N.distance(g.x,g.z,tx,tz)
+    local x,z=(tx-g.x)/dist,(tz-g.z)/dist
+    w.time,w.back=w.time+dt,w.back-dt
+    if w.time>1 then
+        if w.back<=0 and N.distance(g.x,g.z,w.x,w.z)<.5 then
+            w.tries=math.min(w.tries+1,6)
+            w.back,w.side=.5+w.tries*.7,-w.side
+        end
+        w.far=w.far+w.time
+        if dist<w.near-2 then w.tries,w.near,w.far=0,dist,0
+        elseif w.far>13 then w.side,w.near,w.far=-w.side,dist,0 end  -- no way around on this side
+        w.x,w.z,w.time=g.x,g.z,0
+    end
+    if w.back>0 then
+        local turn=w.side*2.1
+        x,z=math.cos(turn)*x-math.sin(turn)*z,math.sin(turn)*x+math.cos(turn)*z
+    end
+    local y,deep=g.y+.78,math.min(N.water-.35,N.ground(g.x,g.z)-.05)
+    for _,turn in ipairs(turns) do
+        turn=turn*w.side
+        local dx,dz=math.cos(turn)*x-math.sin(turn)*z,math.sin(turn)*x+math.cos(turn)*z
+        if not maze.physics.sphere_cast(g.x,y,g.z,g.x+dx*.85,y,g.z+dz*.85,.25,{ignore=g.player})
+            and (turn==0 and w.back<=0 or N.ground(g.x+dx*1.2,g.z+dz*1.2)>deep) then
+            if turn~=0 then w.side=turn>0 and 1 or -1 end
+            return dx,dz
+        end
+    end
+    return x,z
+end
+
 function C.ready(g)
     g.weapon,g.ammo,g.pack=1,{6,10},{24,20}
     g.hp,g.stamina,g.safe=100,100,0
     g.shot,g.cool,g.hurt,g.confirm,g.reload,g.swing,g.step=0,0,0,0,0,0,0
     g.low,g.prone,g.exhausted,g.vault=false,false,false,0
     g.eye,g.zoom,g.side,g.shoulder,g.pitch=1.48,0,1,1,-9
+    g.cam=nil
+    g.way={x=g.x,z=g.z,time=0,tries=0,back=0,side=1,near=0,far=0}
     g.player:set("CharacterController3D",{height=1.78})
     g.player:set_velocity(0,0,0)
-    g.hero:set("MeshRenderer",{model="models/rafiq"})
-    g.hero:stop_overlay()
-    g.hero:play("idle")
+    Body.ready(g)
 end
 
 local function fight(g,dt,locked)
@@ -53,17 +88,16 @@ local function fight(g,dt,locked)
     elseif g.cool<=0 and not g.wet then
         if input.pressed(g.bind.swap) then
             g.weapon,g.cool=3-n,.56
-            g.hero:set("MeshRenderer",{model=n==1 and "models/carbine" or "models/rafiq"})
-            g.hero:play_overlay("switch",{restart=true})
+            Body.switch(g)
             Sound.effect(g,"cloth",.7)
         elseif (input.pressed(g.bind.reload) or g.ammo[n]==0) and g.ammo[n]<max and g.pack[n]>0 then
             g.reload=1.7
-            g.hero:play_overlay("reload",{restart=true})
+            Body.reload(g)
             Sound.effect(g,"action",.72)
         elseif input.down("fire") and (locked or not input.down(g.bind.focus)) and g.ammo[n]>0 and not g.protected then
             local a=locked or target(g,false)
             g.cool,g.shot,g.ammo[n]=n==1 and .57 or .3,.16,g.ammo[n]-1
-            g.hero:play_overlay("fire",{restart=true})
+            Body.fire(g.hero_body)
             Sound.effect(g,"report",.52)
             g:flash(g.hero)
             if a then
@@ -107,7 +141,7 @@ function C.move(g,dt)
     local x,z=M.ground_move(input.axis("x"),-input.axis("z"),g.yaw)
     if focus and input.axis("z")<-.05 then
         if (locked and (g.ammo[g.weapon]+g.pack[g.weapon]>0)) or (g.last and dist<1.38) or dist<.4 then x,z=0,0
-        else x,z=(tx-g.x)/dist,(tz-g.z)/dist end
+        else x,z=around(g,tx,tz,dt) end
     end
     local moving=math.abs(x)+math.abs(z)>.035
     local sprint=moving and input.down("run") and not (g.low or g.prone or g.aim or g.exhausted or g.wet)
@@ -140,7 +174,7 @@ function C.move(g,dt)
     elseif sprint then clip="sprint"
     elseif moving then clip=g.aim and "walk" or "run"
     elseif g.aim then clip="aim" end
-    g.hero:play(clip,{fade=.14,speed=clip=="run" and .85 or 1})
+    Body.hero(g,clip,dt,grounded,x*speed,z*speed)
     if moving and grounded then
         g.step=g.step+dt*speed
         if g.step>.92 then
@@ -156,26 +190,41 @@ function C.move(g,dt)
     g.lock=locked
 end
 
+-- The camera follows like a person who walks behind: it is a little late, it gives way to walls at once and comes back
+-- slowly. While aiming it is stiff, because there it must be exact.
 function C.camera(g,dt)
     local x,y,z=g.player:position()
     local damp=M.damp
-    g.zoom=damp(g.zoom,g.aim and 1 or 0,13,dt)
-    g.side=damp(g.side,g.shoulder,12,dt)
+    local c=g.cam
+    if not c or N.distance(c.x,c.z,x,z)>4 then
+        c={x=x,y=y,z=z,room=1,lens=56,run=0}
+        g.cam=c
+    end
+    g.zoom=damp(g.zoom,g.aim and 1 or 0,g.aim and 13 or 7,dt)
+    g.side=damp(g.side,g.shoulder,7,dt)
     g.hero:set_position(x,y-(g.wet and .44 or 0),z)
     g.hero:set_rotation(0,g.facing,0)
+    local stiff=9+30*g.zoom
+    c.x,c.y,c.z=damp(c.x,x,stiff,dt),damp(c.y,y,6+30*g.zoom,dt),damp(c.z,z,stiff,dt)
+    local vx,_,vz=g.player:velocity()
+    c.run=damp(c.run,M.clamp((math.sqrt(vx*vx+vz*vz)-2.2)/2,0,1),2.6,dt)
     local yaw,pitch=g.yaw,g.pitch+g.shot*g.opt.shake*.62
-    local dist=3.12-1.42*g.zoom
+    local dist=3.12-1.42*g.zoom+.42*c.run
     local rx,rz=M.ground_move(1,0,yaw)
     local offset=g.side*(.62-.13*g.zoom)
-    local pivot=y+g.eye+.16
-    local cx,cy,cz=M.orbit(x+rx*offset,pivot,z+rz*offset,yaw,pitch,dist)
+    local pivot=c.y+g.eye+.16-.12*c.run
+    local cx,cy,cz=M.orbit(c.x+rx*offset,pivot,c.z+rz*offset,yaw,pitch,dist)
     local hit=maze.physics.sphere_cast(x,pivot,z,cx,cy,cz,.146,{ignore=g.player})
     local ratio=hit and M.clamp((hit.distance-.045)/dist,0,1) or 1
+    c.room=ratio<c.room and ratio or damp(c.room,ratio,3.2,dt)
+    ratio=c.room
     cx,cy,cz=M.lerp(x,cx,ratio),M.lerp(pivot,cy,ratio),M.lerp(z,cz,ratio)
     g.hero:set("MeshRenderer",{visible=ratio*dist>.71})
     g.camera:set_position(cx,cy,cz)
     g.camera:set_rotation(pitch,yaw,0)
-    g.camera:set("Camera3D",{fov=56-g.zoom*16})
+    c.lens=damp(c.lens,56-g.zoom*16+5*c.run,8,dt)
+    -- The village behind the player is soft while he aims, never while he walks.
+    g.camera:set("Camera3D",{fov=c.lens,focus_distance=g.zoom>.5 and g.lock and N.distance(cx,cz,g.lock.x,g.lock.z) or 0,f_stop=4})
     if g.lock then g.camera:look_at(g.lock.x,1.21,g.lock.z) end
 end
 

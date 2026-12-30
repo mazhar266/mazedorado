@@ -1,0 +1,16 @@
+{
+  "version": 1,
+  "kind": "skin",
+  "scatter": 0.6,
+  "base_color_image": "images/people_patrol2_skin",
+  "normal_image": "images/people_patrol2_skin_normal",
+  "metallic_roughness_image": "images/people_patrol2_skin_packed",
+  "occlusion_image": "images/people_patrol2_skin_packed",
+  "roughness": 1,
+  "detail_normal_image": "images/people_pores_normal",
+  "detail_uv_scale": [
+    15.6,
+    15.6
+  ],
+  "detail_normal_scale": 0.4
+}

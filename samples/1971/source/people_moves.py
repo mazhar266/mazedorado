@@ -120,7 +120,7 @@ class Armed:
 # Carriages of the rifle relative to the chest.
 LOW = (.155, -.185, -.175, 50, -17, 10)
 PORT = (.150, -.215, -.215, 58, 36, 10)
-AIM = (.098, .165, -.335, 0, 0, 0)  # in the room of the figure
+AIM = (.082, .245, -.325, 0, 0, 0)  # in the room of the figure
 CROUCH = (.115, -.10, -.25, 28, 6, 8)
 
 
@@ -164,7 +164,14 @@ class Moves:
         self.f, self.hands = figure, Hands(figure)
         self.armed = Armed(figure, self.hands)
 
-    def take(self, name, *a, **k): return carry_over(self.f, name, *a, **k)
+    # Clips of people who stand or walk upright, and how far their straightest knee is bent.
+    UPRIGHT = dict(idle=5, walk=5, jog=14, rifle_run=14, run=14, sprint=16, rifle_idle=12, rifle_walk=9, strafe=9, turn=6, hit=8, greeting=5, help=5, pickup=6)
+
+    def take(self, name, *a, **k):
+        m = carry_over(self.f, name, *a, **k)
+        for n, knee in self.UPRIGHT.items():
+            if name.replace("-", "_").startswith(n): return pm.tall(m, knee)
+        return m
 
     def relaxed(self, m):
         self.hands.curl(m, "l", (15, 24, 14), thumb=(4, 8, 10))
@@ -188,40 +195,40 @@ class Moves:
         T, hold, out = self.take, self.armed.hold, {}
         low = lambda m, f=.75: hold(m, [(0, *LOW)], f)
         out["idle"] = low(sway(upright(T("idle-subtle").close(), 1, 2), "head", [("y", 5, 1, 0), ("x", 1.5, 1, 1)]), .8)
-        m = T("idle-a").close()
+        m = pm.narrow(T("idle-a").close(), .6)
         out["idle2"] = low(sway(sway(upright(m, 1, 2), "neck", [("y", 14, 1, 0), ("x", 3, 2, .5)]), "head", [("y", 16, 1, .3)]), .8)
         # Other ways to stand: the butt on the ground, or the rifle on the shoulder.
-        m = self.hands.curl(sway(upright(T("idle-a").close(), 1, 1), "neck", [("y", 10, 1, 0)]), "l", (15, 24, 14), thumb=(4, 8, 10))
+        m = self.hands.curl(sway(upright(pm.narrow(T("idle-a").close(), .5), 1, 1), "neck", [("y", 10, 1, 0)]), "l", (15, 24, 14), thumb=(4, 8, 10))
         at = self.f.solve(m)["chest"]
         low_ = (.385 - at[0, 1])
         hold(m, [(0, .262, low_, -.165, 4, 84, 6)], 0, left=[(0, 0)], right=[(0, 0)])
         self.hand_path(m, "r", [(0, .045, -.075, -.395)], (-.55, -.62, .20), (.12, .10, .95), [(0, 1)])
         self.hands.curl(m, "r", (50, 54, 34), thumb=(16, 20, 22))
         out["idle_rest"] = m
-        m = self.hands.curl(sway(upright(T("idle-listening").close(), 1, 2), "head", [("y", 8, 1, 0)]), "l", (15, 24, 14), thumb=(4, 8, 10))
+        m = self.hands.curl(sway(upright(pm.narrow(T("idle-listening").close(), .6), 1, 2), "head", [("y", 8, 1, 0)]), "l", (15, 24, 14), thumb=(4, 8, 10))
         hold(m, [(0, .205, -.12, .115, 12, 78, 0)], .9, left=[(0, 0)], right=[(0, 0)])
         at = self.f.solve(m)
         self.grasp(m, "r", at["chest"] + np.einsum("tij,j->ti", m.turns["chest"], np.array([.125, .015, -.185])), (-.30, .88, .18), (-.62, -.18, .70), "none", np.eye(3), (52, 56, 36), (14, 18, 20), (.7, -.8, .2))
         out["idle_sling"] = m
-        out["walk"] = low(upright(pace(T("walk-relaxed").close(), 1.22), 2, 1), .7)
-        out["run"] = hold(upright(pace(T("rifle-run").close(), 2.06), 3, 1), [(0, *PORT)], .7)
-        out["jog"] = hold(pace(T("rifle-run").close(), 3.2), [(0, *PORT)], .7)
-        out["sprint"] = hold(upright(pace(T("sprint").close(), 4.38), 7, 4, -8), [(0, *PORT)], .7)
+        out["walk"] = low(upright(pace(T("walk").close(), 1.22, 1.35, knee=6), 2, 1), .7)
+        out["run"] = hold(upright(pace(T("rifle-run").close(), 2.06, knee=20), 3, 1), [(0, *PORT)], .7)
+        out["jog"] = hold(pace(T("run-female").close(), 3.2, 1.25, knee=20), [(0, *PORT)], .7)
+        out["sprint"] = hold(upright(pace(T("sprint").close(), 4.38, knee=22), 7, 4, -8), [(0, *PORT)], .7)
 
         def shoulder(m, spine=0.):
             """The left side goes forward, the cheek to the stock."""
             upright(m, spine, -2, 0)
             m.bend("spine", euler(0, -13)).bend("torso", euler(0, -13)).bend("chest", euler(0, -13)).bend("clavicle_l", euler(0, -12))
-            return m.bend("neck", euler(-4, 17, -3)).bend("head", euler(-5, 20, -8))
+            return m.bend("neck", euler(-13, 15, -6)).bend("head", euler(-4, 19, -12))
 
         def aim(m, spine=0.):
             shoulder(m, spine)
             return hold(m, [(0, *AIM)], 0)
         out["aim"] = aim(T("rifle-idle").close())
-        out["aim_walk"] = aim(pace(T("rifle-walk").close(), 1.4))
-        out["aim_back"] = aim(self.back(pace(T("rifle-walk").close(), 1.4)))
-        out["aim_left"] = aim(pace_side(T("strafe-left").close(), 1.4))
-        out["aim_right"] = aim(pace_side(T("strafe-right").close(), 1.4))
+        out["aim_walk"] = aim(pace(T("walk").close(), 1.4, 1.5, knee=11))
+        out["aim_back"] = aim(self.back(pace(T("walk").close(), 1.4, 1.5, knee=11)))
+        out["aim_left"] = aim(pace_side(T("strafe-right").close(), 1.4))
+        out["aim_right"] = aim(pace_side(T("strafe-left").close(), 1.4))
         # Low: on one knee, back upright enough to look over a wall.
         def low_body(m, back=30, head=-24):
             return m.bend("spine", euler(back * .5)).bend("torso", euler(back * .5)).bend("neck", euler(head * .3)).bend("head", euler(head * .5))
@@ -319,9 +326,9 @@ class Moves:
         m.bend("neck", euler(-12, 6), amount=look).bend("head", euler(-14, 8, 4), amount=look)
         w = (.055, .02, -.315, 26, 14, 18)
         self.armed.hold(m, [(0, *LOW), (.28, *w), (.62, w[0], w[1] - .02, w[2], 30, 18, 22), (.95, *w), (1.08, w[0], w[1] - .022, w[2], 26, 12, 18), (1.4, *w), (1.7, *LOW)], .6, right=[(0, 1), (.12, 0), (1.5, 0), (1.7, 1)])
-        knob, open_ = (.075, -.045, .055), (.075, -.015, .150)
-        path = [(0, .06, -.05, .08), (.24, *knob), (.33, .070, .015, .055), (.45, .070, .015, .150), (.68, .20, -.30, .10), (.80, .20, -.31, .09), (1.0, .045, .125, -.015), (1.10, .040, .085, -.015), (1.22, .070, .015, .150),
-                (1.33, .070, .015, .055), (1.42, *knob), (1.7, .06, -.05, .08)]
+        knob = (.075, -.045, .021)
+        path = [(0, .06, -.05, .08), (.24, *knob), (.33, .070, .015, .021), (.45, .070, .015, .116), (.68, .20, -.30, .10), (.80, .20, -.31, .09), (1.0, .045, .125, -.015), (1.10, .040, .085, -.015), (1.22, .070, .015, .116),
+                (1.33, .070, .015, .021), (1.42, *knob), (1.7, .06, -.05, .08)]
         self.hand_path(m, "r", path, (-.42, -.30, -.85), (.25, -.90, .35), [(0, 0), (.14, 1), (1.45, 1), (1.6, 0)])
         self.hands.curl(m, "r", (40, 46, 28), thumb=(20, 20, 16), amount=keys(m.count, m.length, [(0, 0), (.14, 1), (1.45, 1), (1.6, 0)])[:, 0])
         return m
@@ -329,7 +336,7 @@ class Moves:
     def vault(self):
         """One hand on the wall, both legs over it."""
         a = self.take("jump-start", .1, .60)
-        b = self.take("slide-start") if False else self.take("jump-air").still(0, 6, .15)
+        b = self.take("jump-air").still(0, 6, .15)
         m = a.then(b, .12).sample(21, .66)
         t = np.linspace(0, 1, m.count)
         up = np.sin(np.pi * t)
@@ -370,15 +377,15 @@ class Moves:
                 m.bend(f"hand_{s}", m.turns["chest"] @ hand @ np.swapaxes(m.turns[f"hand_{s}"], -1, -2))
             return R(m)
         calm = [("y", 6, 1, 0), ("x", 1.5, 1, 1)]
-        still = lambda: sway(upright(T("idle-subtle").close(), 1, 2), "head", calm)
+        still = lambda: sway(upright(pm.narrow(T("idle-subtle").close(), .6), 1, 2), "head", calm)
         out["idle"] = joined(still()) if woman else R(still())
-        out["idle2"] = R(sway(upright(T("idle-a").close(), 1, 2), "neck", [("y", 16, 1, 0), ("x", 3, 2, .4)]))
-        out["idle3"] = sway(T("idle-foldarms").close(), "head", [("y", 9, 1, 1), ("x", 2, 1, 0)])
+        out["idle2"] = R(sway(upright(pm.narrow(T("idle-a").close()), 1, 2), "neck", [("y", 16, 1, 0), ("x", 3, 2, .4)]))
+        out["idle3"] = sway(pm.narrow(T("idle-foldarms").close()), "head", [("y", 9, 1, 1), ("x", 2, 1, 0)])
         out["listen"] = joined(self.listen()) if woman else self.listen()
-        out["walk"] = R(upright(pace(T("walk-female" if woman else "walk-relaxed").close(), 1.2 if woman else 1.35, quick), 2, 1))
-        out["walk_fast"] = R(upright(pace(T("walk-formal").close(), 2.15, quick + .1), 1, 0))
-        out["walk_slow"] = R(upright(pace(T("walk").close(), .9, quick), 4, 3))
-        out["run"] = R(upright(pace(T("run-female" if woman else "jog").close(), 3.22, quick), 6 if woman else 8, 4, -7))
+        out["walk"] = R(upright(pace(T("walk-female" if woman else "walk-formal").close(), 1.2 if woman else 1.35, quick, knee=5), 2, 1))
+        out["walk_fast"] = R(upright(pace(T("walk-formal").close(), 2.15, quick + .1, knee=6), 1, 0))
+        out["walk_slow"] = R(upright(pace(T("walk").close(), .9, quick, knee=4), 4, 3))
+        out["run"] = R(upright(pace(T("run-female").close(), 3.22, quick, knee=20), 6, 4, -7))
         out["crouch"] = over_head(T("crouch-idle").close(), self.hands)
         m = T("tired-hunched").close()
         m.length = 2.4
@@ -387,13 +394,13 @@ class Moves:
         out["sit"] = R(T("sitting-idle").close())
         out["sit_ground"] = R(T("sit-ground-idle").close())
         out["sit_talk"] = T("sitting-talking").close()
-        out["talk"] = T("idle-talking").close()
+        out["talk"] = pm.narrow(T("idle-talking").close())
         out["wave"] = T("help-one-arm").close()
         out["greet"] = T("greeting")
         out["interact"] = T("pickup-table").sample(33, 1.1)
         out["pick_up"] = T("pick-up")
         out["kneel"] = T("kneel")
-        out["carry_walk"] = pace(T("walk-carry").close(), 1.35, quick + .1)
+        out["carry_walk"] = pace(T("walk-carry").close(), 1.35, quick + .1, knee=6)
         out["hit"] = T("hit-chest")
         out["shiver"] = self.shiver()
         for s in ("left", "right"): out[f"turn_{s}"] = R(T(f"turn-{s}-90"))
@@ -401,7 +408,7 @@ class Moves:
         if woman:
             out["read"] = self.read()
             # A hand at the end of the sari on the shoulder.
-            m = R(sway(upright(T("idle-a").close(), 1, 1), "head", [("y", 7, 1, 0)]))
+            m = R(sway(upright(pm.narrow(T("idle-a").close()), 1, 1), "head", [("y", 7, 1, 0)]))
             at = m.figure.solve(m)
             self.grasp(m, "r", at["chest"] + np.einsum("tij,j->ti", m.turns["chest"], np.array([-.035, .020, -.205])), (-.80, .42, .25), (-.25, -.85, .35), "none", np.eye(3), (40, 44, 26), (14, 16, 14), (.55, -.85, .1))
             out["idle_sari"] = m
@@ -421,7 +428,7 @@ class Moves:
 
     def read(self):
         """Amina with the register: the open book on the left hand, the right one goes down the page."""
-        m = sway(upright(self.take("idle-subtle").close().sample(121, 4.), 0, 1), "head", [("y", 2.5, 2, 0)])
+        m = sway(upright(pm.narrow(self.take("idle-subtle").close(), .5).sample(121, 4.), 0, 1), "head", [("y", 2.5, 2, 0)])
         m.bend("neck", euler(-13, 5)).bend("head", euler(-13, 6))
         at = m.figure.solve(m)["chest"]
         self.grasp(m, "l", at + [-.045, -.235, -.225], (.80, .22, -.56), (.52, .10, .85), "book", euler(38, 10, 0), (22, 26, 16), (-10, 4, 8), (-.6, -.85, .2))
@@ -432,7 +439,7 @@ class Moves:
         return m
 
     def listen(self):
-        m = self.relaxed(upright(self.take("idle-subtle").close(), 0, 0))
+        m = self.relaxed(upright(pm.narrow(self.take("idle-subtle").close(), .6), 0, 0))
         m.bend("neck", euler(-3, 0, 5)).bend("head", euler(-4, 0, 7))
         return sway(m, "head", [("x", 3.2, 2, 0), ("z", 1.5, 1, 1)])
 
@@ -445,7 +452,7 @@ class Moves:
         out = {}
         for name, source, speed in (("old_idle", "idle-subtle", 0), ("old_walk", "walk-cautious", 1.0), ("old_walk_fast", "walk-injured", 1.9)):
             m = self.take(source).close()
-            if speed: pace(m, speed, 1.35)
+            if speed: pace(m, speed, 1.35, knee=16)
             m.bend("spine", euler(-9)).bend("torso", euler(-8)).bend("chest", euler(-7)).bend("neck", euler(9)).bend("head", euler(10))
             at = m.figure.solve(m)
             phase = np.linspace(0, 2 * np.pi, m.count)
@@ -489,7 +496,7 @@ def faces(figure):
     shape("face_open", dict(jaw=(-13, 0, 0)), dict(mouth=(-1.2, -.6, .4), lipup=(0, .8, 0)))
     shape("face_narrow", dict(jaw=(-5, 0, 0)), dict(mouth=(-5.5, 0, -3), lipup=(0, -.4, -3.2), lipdown=(0, .4, -3.2), cheek=(-1.2, 0, 0)))
     shape("face_wide", dict(jaw=(-4, 0, 0)), dict(mouth=(3.2, .4, 1.8), lipup=(0, .6, .5), cheek=(.8, .8, 0)))
-    shape("face_smile", dict(lidup=(-3, 0, 0), liddown=(4, 0, 0)), dict(mouth=(4.0, 3.4, 2.4), cheek=(.8, 2.2, -.8), lipup=(0, .4, .8), browout=(0, .5, 0)))
+    shape("face_smile", dict(lidup=(-3, 0, 0), liddown=(4, 0, 0)), dict(mouth=(6.0, 6.5, 3.2), cheek=(1.2, 3.0, -1.0), lipup=(0, .2, .8), browout=(0, .5, 0)))
     shape("face_brows", None, dict(browin=(0, 3.2, 0), browout=(0, 2.6, 0)))
     shape("face_worry", dict(lidup=(-3, 0, 0)), dict(browin=(-1.4, 3.6, -.3), browout=(0, -1.4, 0), mouth=(.4, -1.8, .4), lipdown=(0, .6, 0)))
     shape("face_stern", dict(lidup=(-5, 0, 0), liddown=(3, 0, 0)), dict(browin=(-1.8, -2.8, -.6), browout=(0, -.6, 0), mouth=(-.6, -.8, 0), lipup=(0, -.6, 0), lipdown=(0, .8, 0)))

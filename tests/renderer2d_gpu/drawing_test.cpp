@@ -1,6 +1,7 @@
 // --draw-every in a 3D game: everything but the picture is the same.
 #include <fstream>
 
+#include "../animation3d/person.hpp"
 #include "../support/glb_writer.hpp"
 #include "../support/replay_states.hpp"
 #include "../support/temp_dir.hpp"
@@ -99,4 +100,95 @@ TEST_CASE("engine: a 3D game runs the same with less drawing, and without") {
     CHECK(drawn.frames.back().find("scenes/two") != std::string::npos);
     check_same_states(drawn, replay_states(dir.path(), input, 150, 0));
     check_same_states(drawn, replay_states(dir.path(), input, 150, 4));
+}
+
+namespace {
+
+// A person with every component of maze/animation3d/motion.hpp goes over a step, holds and looks
+// at things.
+void write_people(const TempDir& dir) {
+    person::Writer w;
+    const auto turned = [](const char* joint, Vec3 degrees) {
+        person::Moment m = person::standing();
+        m.turned[joint] = Quat::from_euler(degrees);
+        return m;
+    };
+    w.animation("idle", 1, [](float) { return person::standing(); });
+    w.animation("walk", 1, [](float t) { return person::walking(t, 1.0f, 1, 0); });
+    w.animation("wave", 0.5f, [&](float t) { return turned("upperarm_r", {0, 0, 90 * t}); });
+    w.animation("open", 0, [&](float) { return turned("jaw", {-15, 0, 0}); }, {"jaw"});
+    const int positions = w.accessor("VEC3", std::vector<float>{-0.2f, 1, 0, 0.2f, 1, 0, 0, 1.5f, 0});
+    w.json["accessors"][positions]["min"] = {-0.2f, 1, 0};
+    w.json["accessors"][positions]["max"] = {0.2f, 1.5f, 0};
+    w.json["scenes"] = {{{"nodes", {0, w.mesh({{"POSITION", positions}})}}}};
+    w.json["scene"] = 0;
+    const Bytes data = w.glb();
+    std::ofstream(dir / "person.glb", std::ios::binary)
+        .write(reinterpret_cast<const char*>(data.data()), static_cast<std::streamsize>(data.size()));
+
+    dir.write("project.json", R"({"version": 2, "dimension": "3d", "name": "People", "id": "people",
+        "start_scene": "scenes/one", "window": {"width": 160, "height": 90}, "graphics": {"quality": "low"},
+        "input": {"actions": {}, "axes": {"x": {"negative": ["key:a"], "positive": ["key:d"]}}}})");
+    dir.write("assets.json", R"({"version": 1, "assets": [
+        {"id": "scenes/one", "type": "scene", "path": "one.json"},
+        {"id": "scripts/walker", "type": "script", "path": "walker.lua"},
+        {"id": "models/person", "type": "model", "path": "person.glb"}]})");
+    dir.write("one.json", R"({"version": 2, "dimension": "3d", "entities": [
+        {"components": {"Transform": {"position": [0, -0.5, 0], "scale": [30, 1, 30]}, "MeshRenderer": {"shape": "box"},
+            "Collider3D": {}}},
+        {"components": {"Transform": {"position": [0, 0.07, -2.5], "scale": [2, 0.14, 2]},
+            "MeshRenderer": {"shape": "box"}, "Collider3D": {}}},
+        {"components": {"DirectionalLight": {}}},
+        {"components": {"Weather": {"wind_speed": 6}}},
+        {"name": "thing", "components": {"Transform": {"position": [-0.4, 1.4, -4]}, "MeshRenderer": {"shape": "sphere"}}},
+        {"components": {"Transform": {"position": [0, 1.5, 5]}, "Camera3D": {}}},
+        {"name": "hero", "id": "hero", "components": {"Transform": {}, "CharacterController3D": {},
+            "Script": {"script": "scripts/walker"}}},
+        {"name": "body", "parent": "hero", "components": {"Transform": {}, "MeshRenderer": {"model": "models/person"},
+            "Animator": {"inertial": true},
+            "Locomotion": {"feet": ["foot_l", "foot_r"], "stances": [{"idle": "idle", "moves": [{"animation": "walk"}]}]},
+            "AnimationLayers": {"layers": [{"name": "arm", "additive": true, "mask": [{"node": "upperarm_r"}]}]},
+            "FootIK": {"feet": ["foot_l", "foot_r"], "toes": ["ball_l", "ball_r"]},
+            "HandIK": {"hands": [{"hand": "hand_l"}]},
+            "Aim": {"chain": [{"node": "spine_02", "share": 0.5}, {"node": "spine_03"}]},
+            "LookAt": {"chain": [{"node": "neck", "share": 0.5}, {"node": "head"}], "eyes": ["eye_l", "eye_r"]},
+            "Face": {"shapes": [{"name": "open", "animation": "open"}], "mouth": "open", "blink": "open"},
+            "SpringBones": {"chains": [{"root": "scarf_1"}], "colliders": [{"node": "spine_03", "radius": 0.12}]}}}]})");
+    dir.write("walker.lua", R"(
+        local Walker = {}
+        function Walker:on_start() self.step, self.body = 0, maze.find("body") end
+        function Walker:on_update(dt)
+            self.step = self.step + 1
+            local _, y = self.entity:velocity()
+            self.entity:set_velocity(maze.input.axis("x") * 0.6, y, self.step < 150 and -1.0 or 0)
+            if self.step == 20 then self.body:watch(maze.find("thing")) end
+            if self.step == 40 then self.body:play_layer("arm", "wave", { loop = false }) end
+            if self.step == 60 then self.body:hold("hand_l", { world = true, x = -0.3, y = 1.2, z = -2 }) end
+            if self.step == 80 then self.body:aim(20, 10) end
+            if self.step == 100 then self.body:let_go("hand_l") self.body:set_expression("open", 0.5) end
+        end
+        function Walker:on_late_update()
+            if self.step % 3 ~= 0 then return end
+            local line = {}
+            for _, node in ipairs { "foot_l", "ball_r", "pelvis", "hand_l", "hand_r", "eye_l", "scarf_4" } do
+                local x, y, z = self.body:node_position(node)
+                line[#line + 1] = x and string.format("%.7g %.7g %.7g", x, y, z) or "nothing"
+            end
+            print(self.step, table.concat(line, " "))
+        end
+        return Walker)");
+}
+
+}  // namespace
+
+TEST_CASE("engine: people move the same with less drawing, and without") {
+    const TempDir dir;
+    write_people(dir);
+    const Json input = Json::parse(R"([{"frame": 70, "binding": "key:d", "value": 1}, {"frame": 120, "binding": "key:d", "value": 0}])");
+    const ReplayStates drawn = replay_states(dir.path(), input, 200, 1);
+    CHECK(drawn.script_errors == 0);
+    CHECK(std::none_of(drawn.log.begin() + static_cast<std::ptrdiff_t>(drawn.log.size() / 2), drawn.log.end(),
+                       [](const std::string& line) { return line.find("nothing") != std::string::npos; }));
+    check_same_states(drawn, replay_states(dir.path(), input, 200, 0));
+    check_same_states(drawn, replay_states(dir.path(), input, 200, 5));
 }

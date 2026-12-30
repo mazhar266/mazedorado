@@ -70,6 +70,18 @@ ExtractView make_view(const View3D& view, int width, int height) {
     return v;
 }
 
+namespace {
+constexpr std::size_t kMoreItems = 256;  // such as decals; without room for them the list would double its size
+
+// For a list that is filled anew in each picture. The first picture of a scene can have a hundred times as many things
+// as the following ones, when the field has taken over what stands still. Nobody needs that memory again.
+template <class T> void make_room(std::vector<T>& list, std::size_t size) {
+    if (list.capacity() >= size && list.capacity() / 8 <= std::max<std::size_t>(size, 512)) return;
+    std::vector<T>().swap(list);
+    list.reserve(size);
+}
+}  // namespace
+
 void Extractor::forget() {
     first_picture_ = true;
     field_.clear();
@@ -249,6 +261,7 @@ void Extractor::collect(const Registry& registry, float alpha, Vec3 camera) {
         items += r.items;
         return false;
     });
+    make_room(scene_.items, items + kMoreItems);
     scene_.items.assign(items, {});
     scene_.skin_rows.assign(std::size_t{joints} * 3, {});
 }
@@ -309,6 +322,7 @@ void Extractor::place(const Registry& registry, const ExtractView& view, const R
     // Remember the places for the next picture.
     scene_.skin_rows.insert(scene_.skin_rows.end(), past_rows_.begin(), past_rows_.end());
     past_rows_.assign(scene_.skin_rows.begin(), scene_.skin_rows.begin() + old_rows);
+    make_room(past_worlds_, scene_.items.size());
     past_worlds_.resize(scene_.items.size());
     past_lods_.resize(scene_.items.size());
     for (std::size_t i = 0; i < scene_.items.size(); ++i) {

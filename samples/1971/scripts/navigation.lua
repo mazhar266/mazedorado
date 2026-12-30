@@ -19,12 +19,7 @@ function N.clear(g,x,z,u,v,y,h)
     return not maze.physics.raycast(x,y or 1.36,z,u,h or 1.3,v,{ignore=g.player})
 end
 
-function N.pose(a,clip,speed)
-    if a.clip~=clip or a.speed~=speed then
-        a.clip,a.speed=clip,speed
-        a.body:play(clip,{fade=.16,speed=speed or 1,loop=clip~="down"})
-    end
-end
+function N.pose(a,clip,speed) require("scripts/body").pose(a,clip,speed) end
 
 function N.place(a,x,z,yaw)
     local y=N.ground(x,z)
