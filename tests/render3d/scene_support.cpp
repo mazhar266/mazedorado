@@ -158,6 +158,14 @@ void World::open_assets() {
     must(assets.open_manifest(dir.path(), "assets.json"));
 }
 
+void World::load_all() {
+    for (const auto& [id, make] : materials)
+        loaded_materials_.push_back(assets.load_now<MaterialData>(AssetId(id)));
+    for (const auto& [id, make] : models)
+        loaded_models_.push_back(assets.load_now<ModelData>(AssetId(id)));
+    assets.wait_all();
+}
+
 Entity World::add(Vec3 position, Vec3 rotation, Vec3 scale) {
     const Entity e = registry.create();
     registry.add(e, Transform{position, rotation, scale});

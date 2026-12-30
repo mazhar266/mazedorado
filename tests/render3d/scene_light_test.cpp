@@ -101,11 +101,9 @@ TEST_CASE("the material gives back what it gets and not more") {
         }
     }
     world.open_assets();
-    world.assets.wait_all();
+    world.load_all();
     world.look({0, 0, 8}, {});
-    world.draw(3);
-    world.assets.wait_all();
-    world.draw();
+    world.draw(4);
     // Under an evenly white sky every white thing disappears.
     const Picture p = world.lit();
     float low = 10, high = 0;

@@ -222,13 +222,14 @@ namespace {
 
 // Two worlds with the same history, in which something always moves; only the second one keeps shadows.
 struct Twins {
-    Twins(gpu::Device& device, bool with_card) : on_card(with_card) {
+    // `kept`: whether the second one keeps shadows.
+    Twins(gpu::Device& device, bool with_card, bool kept = true) : on_card(with_card) {
         for (std::size_t w = 0; w < 2; ++w) {
             RenderSettings3D settings = plain_settings();
             settings.gpu_culling = on_card;
             settings.lod_pixels = 0;
             settings.wind_shadows = false;
-            settings.still_shadows = w == 1 ? 1.0f : 0.0f;
+            settings.still_shadows = w == 1 && kept ? 1.0f : 0.0f;
             worlds[w] = std::make_unique<World>(device, 160, 90, settings);
             World& world = *worlds[w];
             world.material("cloth", [] {
@@ -269,12 +270,28 @@ struct Twins {
                 // Only the graphics card knows its triangles.
                 work[w] += on_card ? static_cast<std::uint64_t>(stats.draw_calls) : stats.triangles;
             });
-            largest = std::max(largest, difference(worlds[0]->lit(), worlds[1]->lit()));
+            const Picture a = worlds[0]->lit(), b = worlds[1]->lit();
+            const float off = difference(a, b);
+            if (off > 0 && largest == 0) where(a, b);
+            largest = std::max(largest, off);
         }
         return largest;
     }
     float run(int pictures) {
         return run(pictures, [](World&, std::size_t, float) {});
+    }
+    // Says what is different, for the machines that nobody can look at.
+    void where(const Picture& a, const Picture& b) const {
+        int count = 0;
+        for (int y = 0; y < a.height; ++y) {
+            for (int x = 0; x < a.width; ++x) {
+                const Vec3 p = a.at(x, y), q = b.at(x, y);
+                if (length(p - q) == 0 || ++count > 3) continue;
+                MESSAGE("picture ", picture, ", pixel ", x, " ", y, ": ", p.x, " ", p.y, " ", p.z, " and ", q.x, " ",
+                        q.y, " ", q.z);
+            }
+        }
+        MESSAGE("picture ", picture, ": ", count, " pixels differ");
     }
     // Draws until everything else is known to stand still, and says whether that saves work now.
     bool saves() {
@@ -293,6 +310,16 @@ struct Twins {
 };
 
 }  // namespace
+
+TEST_CASE("the same scene twice gives the same picture twice") {
+    gpu::Device* d = device();
+    if (!d) return;
+    bool on_card = false;
+    SUBCASE("chosen by the processor") {}
+    SUBCASE("chosen by the graphics card") { on_card = true; }
+    Twins twins(*d, on_card, false);
+    CHECK(twins.run(20) == 0);
+}
 
 TEST_CASE("still_shadows: kept shadows of still things give the same picture with less work") {
     gpu::Device* d = device();

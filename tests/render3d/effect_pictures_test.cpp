@@ -165,7 +165,7 @@ TEST_CASE("pictures: morning between trees" * doctest::skip()) {
     e.exposure = 0.2f;
     world.look({0, 1.7f, 2}, {0.3f, 2.2f, -8}, 58);
     show.view = world.view;
-    world.assets.wait_all();
+    world.load_all();
     show.save("0_plain", nothing);
     show.save("1_light", [](Environment& env, View3D&) { env.fog_light = 1.5f, env.fog_forward = 0.7f; });
     show.save("2_height", [](Environment& env, View3D&) {
@@ -230,7 +230,7 @@ TEST_CASE("pictures: a lamp in the rain" * doctest::skip()) {
     e.exposure = 0.6f;
     world.look({0, 1.9f, 2.4f}, {0.3f, 0.75f, -6}, 60);
     show.view = world.view;
-    world.assets.wait_all();
+    world.load_all();
     show.save("0_plain", nothing);
     show.save("1_fog", [](Environment& env, View3D&) { env.fog_light = 1.5f, env.fog_density = 0.06f; });
     show.save("2_reflections", [](Environment& env, View3D&) { env.reflections = 1; });
@@ -267,7 +267,7 @@ TEST_CASE("pictures: a wet path" * doctest::skip()) {
     e.exposure = 0.4f;
     world.look({0, 1.35f, 0.6f}, {0.2f, 0.85f, -6}, 55);
     show.view = world.view;
-    world.assets.wait_all();
+    world.load_all();
     show.save("0_off", nothing);
     for (const int quality : {1, 2, 3}) {
         RenderSettings3D settings;
@@ -292,7 +292,7 @@ TEST_CASE("pictures: clouds" * doctest::skip()) {
     world.registry.add(sun, DirectionalLight{.color = {255, 230, 195}, .intensity = 4, .cast_shadows = true});
     world.look({0, 1.6f, 1}, {0.4f, 4.2f, -8}, 68);
     show.view = world.view;
-    world.assets.wait_all();
+    world.load_all();
     show.save("0_none", nothing, 6);
     show.save("1_fair", [](Environment& env, View3D&) { env.clouds = 0.35f; }, 6);
     show.save("2_broken", [](Environment& env, View3D&) { env.clouds = 0.65f; }, 6);
@@ -340,7 +340,7 @@ TEST_CASE("pictures: walking past" * doctest::skip()) {
         s.environment.sky_color = {90, 130, 190};
         s.environment.horizon_color = {200, 205, 210};
         world.registry.add(s.entity, s.environment);
-        world.assets.wait_all();
+        world.load_all();
         for (int i = walk ? 0 : 40; i <= (walk ? 40 : 80); ++i) {
             const float x = -1.2f + 0.03f * static_cast<float>(std::min(i, 40));
             world.look({x, 1.5f, 1}, {x + 0.4f, 1.3f, -8}, 55);

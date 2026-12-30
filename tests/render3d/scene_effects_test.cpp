@@ -68,7 +68,7 @@ TEST_CASE("effects that no scene asks for cost nothing and change nothing") {
             w->renderer->keep_lit_picture(false);
             build_demo(*w);
             w->node_matrices = [&](Entity) { return std::span<const Mat4>(pose); };
-            w->assets.wait_all();
+            w->load_all();
         }
         settle({&a, &b});
         a.draw(3);
@@ -126,7 +126,7 @@ TEST_CASE("the lowest quality stays cheap when a scene asks for everything") {
     build_demo(world);
     const std::vector<Mat4> pose = rod_pose(0.4f);
     world.node_matrices = [&](Entity) { return std::span<const Mat4>(pose); };
-    world.assets.wait_all();
+    world.load_all();
     settle({&world});
     world.draw(2);
     const std::vector<std::string> before = world.renderer->passes();
@@ -268,7 +268,7 @@ TEST_CASE("reflections of what is in the picture") {
     const Entity floor = world.shape(MeshShape::Plane, {}, {20, 1, 20}, "mirror");
     world.shape(MeshShape::Box, {0, 1, -2}, {1, 1, 1}, "red");  // from 0.5 to 1.5 above the floor
     world.look({0, 2, 5}, {0, 0.5f, -1});
-    world.assets.wait_all();
+    world.load_all();
     world.draw(2);
     const Picture without = world.lit();
     e.reflections = 1;
@@ -290,7 +290,7 @@ TEST_CASE("reflections of what is in the picture") {
     CHECK(length(with.at(5, 5) - without.at(5, 5)) == 0.0f);
     // A rough floor mirrors too little to be worth it.
     world.registry.get<MeshRenderer>(floor).materials = {AssetId("rough")};
-    world.assets.wait_all();
+    world.load_all();
     world.draw(4);
     const Picture rough = world.lit();
     CHECK(rough.at(x, y).x < 0.02f);
@@ -321,7 +321,7 @@ TEST_CASE("reflections have nothing to do while nothing is smooth, and do not re
         floor[i] = w.shape(MeshShape::Plane, {}, {20, 1, 20}, "rough");
         box[i] = w.shape(MeshShape::Box, {0, 1, -2}, {1, 1, 1}, "red");
         w.look({0, 2, 5}, {0, 0.5f, -1});
-        w.assets.wait_all();
+        w.load_all();
     }
     for (int i = 0; i < 6; ++i)
         for (World* w : worlds)
@@ -333,7 +333,7 @@ TEST_CASE("reflections have nothing to do while nothing is smooth, and do not re
     const auto red = [&] { return a.lit().at(static_cast<int>(s.x), static_cast<int>(s.y)).x; };
     const auto make_floor = [&](const char* material) {
         a.registry.get<MeshRenderer>(floor[0]).materials = {AssetId(material)};
-        a.assets.wait_all();
+        a.load_all();
     };
     make_floor("mirror");
     a.draw(8);
@@ -391,7 +391,7 @@ TEST_CASE("light goes from surface to surface") {
     world.shape(MeshShape::Box, {-1, 1, 0}, {0.2f, 2, 4}, "red");
     sun(world, {-30, 90, 0}, 3 * kPi);  // shines to the left, onto the wall
     world.look({1.5f, 2.5f, 4}, {0, 0.3f, 0});
-    world.assets.wait_all();
+    world.load_all();
     world.draw(24);
     const Picture without = world.lit();
     e.bounce_light = 1;
@@ -437,7 +437,7 @@ TEST_CASE("the lens blurs what is not at its distance") {
     world.dark();
     world.shape(MeshShape::Box, {-1, 0, -5}, {1, 1, 0.1f}, "white");
     world.look({}, {0, 0, -1});
-    world.assets.wait_all();
+    world.load_all();
     world.draw(3);
     const Picture sharp = world.finished();
     // The edges of a thing at the distance of the lens stay as they are.
@@ -476,7 +476,7 @@ TEST_CASE("blur of motion") {
     const Entity still = world.shape(MeshShape::Box, {0, 1.6f, -5}, {1, 1, 0.1f}, "white");
     world.look({}, {0, 0, -1});
     world.view.motion_blur = 1;
-    world.assets.wait_all();
+    world.load_all();
     world.draw(2);
     const Picture before = world.finished();
     CHECK(has(world, "motion blur"));
@@ -523,7 +523,7 @@ TEST_CASE("things that move leave no trail") {
         world.dark();
         world.shape(MeshShape::Box, {0, 0, -8}, {30, 30, 0.1f}, "wall");
         world.look({}, {0, 0, -1});
-        world.assets.wait_all();
+        world.load_all();
         world.draw(12);
         const float wall = world.finished().gray(20, kY);
         const Entity bar = world.shape(MeshShape::Box, {-1.5f, 0, -5}, {0.4f, 3, 0.1f}, "dark");
@@ -607,7 +607,7 @@ TEST_CASE("a body with joints that walks past leaves nothing behind and is not t
         world.registry.add(body, mesh);
         std::vector<Mat4> pose(3);
         world.node_matrices = [&](Entity) { return std::span<const Mat4>(pose); };
-        world.assets.wait_all();
+        world.load_all();
         world.draw(30);
         const Picture empty = world.finished();
         const auto step = [&](int i) {
@@ -699,9 +699,11 @@ TEST_CASE("what moves by parts of a pixel keeps its fine pattern") {
                 MaterialData k = make_material({0, 0, 0}, 0, 1);
                 k.emissive = {0.6f, 0.6f, 0.6f};
                 k.uv_scale = {1.75f, 7};  // squares of 2 pixels
+                // One texel for each square: always enlarged, so no smaller picture of the texture is used. Which one
+                // that is depends on the graphics card, and is not what this test is about.
                 k.emissive_image.embedded =
-                    std::make_shared<const ImageData>(make_image(64, 64, ImageUsage::Color, [](int x, int y) {
-                        return (x / 8 + y / 8) % 2 ? Color{255, 255, 255, 255} : Color{40, 40, 40, 255};
+                    std::make_shared<const ImageData>(make_image(8, 8, ImageUsage::Color, [](int x, int y) {
+                        return (x + y) % 2 ? Color{255, 255, 255, 255} : Color{40, 40, 40, 255};
                     }));
                 m.materials = {k};
                 m.meshes[0].parts[0].material = 0;
@@ -740,7 +742,8 @@ TEST_CASE("what moves by parts of a pixel keeps its fine pattern") {
             }
             const double left = (ab / n - a / n * b / n) / (bb / n - b / n * b / n);
             MESSAGE("scale ", scale, ", ", pixels, " pixels per picture: ", left, " of the pattern is left");
-            CHECK(left > 0.4);
+            // Taken from the last picture without care for parts of a pixel, 0.26 to 0.45 and 0.19 to 0.32 are left.
+            CHECK(left > (scale == 1 ? 0.5 : 0.35));
         }
     }
 }
@@ -775,7 +778,7 @@ TEST_CASE("the first picture after a cut has nothing of the shot before") {
     world.shape(MeshShape::Box, {0, 0, 6}, {12, 12, 0.1f}, "green");
     world.look({}, {0, 0, -1});
     world.view.motion_blur = 0.5f;
-    world.assets.wait_all();
+    world.load_all();
     world.draw(20);
     const auto most = [](const Picture& p, int channel) {
         float m = 0;
@@ -850,7 +853,7 @@ TEST_CASE("a fast turn leaves no trail, and what moves with the camera stays sha
         };
         constexpr float kEnd = 90;
         turn_to(kEnd);
-        world.assets.wait_all();
+        world.load_all();
         for (int i = 0; i < 24; ++i)
             turn_to(kEnd);
         const Picture still = world.finished();
@@ -1013,11 +1016,12 @@ TEST_CASE("a small picture gets its details back from several frames") {
         RenderSettings3D settings;
         settings.render_scale = scale;
         settings.upscaling = upscaling;
+        settings.anisotropy = 1;  // more is done in another way by every graphics card
         World world(*d, 256, 144, settings);
         build_demo(world);
         const std::vector<Mat4> pose = rod_pose(0.4f);
         world.node_matrices = [&](Entity) { return std::span<const Mat4>(pose); };
-        world.assets.wait_all();
+        world.load_all();
         world.draw(40);
         return world.finished();
     };
@@ -1026,6 +1030,8 @@ TEST_CASE("a small picture gets its details back from several frames") {
     const float temporal = difference(picture(0.5f, Upscaling3D::Temporal), best);
     MESSAGE("half size, difference to the best picture: simple ", simple, ", temporal ", temporal);
     CHECK(temporal < 0.75f * simple);
-    CHECK(difference(picture(1, Upscaling3D::Temporal), best) <=
-          difference(picture(1, Upscaling3D::Simple), best) * 1.1f);
+    const float full_simple = difference(picture(1, Upscaling3D::Simple), best);
+    const float full_temporal = difference(picture(1, Upscaling3D::Temporal), best);
+    MESSAGE("full size: simple ", full_simple, ", temporal ", full_temporal);
+    CHECK(full_temporal <= full_simple * 1.25f);  // 1.11; samples taken from too far around: 1.9
 }

@@ -64,6 +64,9 @@ public:
     void material(const std::string& id, std::function<Result<MaterialData>()> make);
     void model(const std::string& id, std::function<Result<ModelData>()> make);
     void open_assets();  // after the last of them, before drawing
+    // Loads all of them and keeps them. AssetManager::wait_all only waits for what somebody has asked for already, and
+    // the renderer asks when it draws: on a slow machine things are then missing in the first pictures.
+    void load_all();
 
     Entity add(Vec3 position, Vec3 rotation = {}, Vec3 scale = {1, 1, 1});
     Entity shape(MeshShape shape, Vec3 position, Vec3 scale = {1, 1, 1}, const std::string& material = {});
@@ -72,7 +75,7 @@ public:
     void look(Vec3 from, Vec3 to, float fov = 60.0f);
 
     void draw(int frames = 1);
-    Picture lit();       // before tone mapping, of the last draw
+    Picture lit();  // before tone mapping, of the last draw
     Picture finished();  // what is shown
 
     gpu::Device& device;
@@ -96,6 +99,8 @@ public:
 private:
     std::string list_;
     Entity environment_;
+    std::vector<AssetHandle<MaterialData>> loaded_materials_;
+    std::vector<AssetHandle<ModelData>> loaded_models_;
 };
 
 ImageData make_image(int width, int height, ImageUsage usage, const std::function<Color(int, int)>& color);
