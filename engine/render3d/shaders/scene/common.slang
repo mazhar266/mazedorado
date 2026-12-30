@@ -64,7 +64,8 @@ struct Frame {
     float sun_shadow_size;        // pixels
     float local_shadow_size;
     uint near_light;              // kNear...: which parts of near_shade and near_glow in light.slang are valid
-    float2 unused;
+    uint quick_fog;               // 1: one look into the volume of the fog instead of four, see fog.slang
+    float unused;
     DirectionalLight directional[kMaxDirectionalLights];
     float4x4 cascades[kMaxCascades]; // world to texture (x, y) and depth
     float4 cascade_texel;            // metres per shadow pixel

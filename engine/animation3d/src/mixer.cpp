@@ -361,16 +361,22 @@ std::shared_ptr<const Clips> Clips::make(std::shared_ptr<const ModelData> model,
     return clips;
 }
 
-void Clips::sample(int i, float time, std::span<Pose> pose) const {
+void Clips::sample(int i, float time, std::span<Pose> pose, const std::vector<bool>* only) const {
     const ModelAnimation& animation = at(i);
     const Borrowed& borrowed = borrowed_[static_cast<std::size_t>(i)];
-    if (borrowed.library < 0) return sample_animation(animation, time, pose);
+    const auto wanted = [&](std::size_t node) { return node < pose.size() && (!only || (*only)[node]); };
+    if (borrowed.library < 0) {
+        for (const AnimationChannel& channel : animation.channels)
+            if (const auto node = static_cast<std::size_t>(channel.node); wanted(node))
+                sample_channel(channel, time, pose[node]);
+        return;
+    }
     const Library& library = libraries_[static_cast<std::size_t>(borrowed.library)];
     Pose one;
     for (const std::uint16_t c : borrowed.channels) {
         const AnimationChannel& channel = animation.channels[c];
         const Joint& joint = library.joints[static_cast<std::size_t>(channel.node)];
-        if (static_cast<std::size_t>(joint.node) >= pose.size()) continue;
+        if (!wanted(static_cast<std::size_t>(joint.node))) continue;
         Pose& to = pose[static_cast<std::size_t>(joint.node)];
         sample_channel(channel, time, one);
         switch (channel.path) {

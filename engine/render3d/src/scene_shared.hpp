@@ -59,7 +59,8 @@ struct FrameConstants {
     float mip_bias = 0, sun_shadow_size = 1;
     float local_shadow_size = 1;
     std::uint32_t near_light = 0;  // NearFlags
-    Float2 unused;
+    std::uint32_t quick_fog = 0;
+    float unused = 0;
     DirectionalConstants directional[kMaxDirectional];
     Mat4 cascades[kMaxCascades];
     Vec4 cascade_texel;

@@ -402,6 +402,7 @@ void Resources::rebuild(GpuMaterial& m, const MaterialData& data, bool fade) {
     m.double_sided = data.double_sided;
     m.ground = data.kind == MaterialKind::Ground;
     m.rich = data.rich() && !m.ground;
+    m.leaves = m.rich && data.kind == MaterialKind::Foliage;
     m.wind = data.wind != WindKind::None;
     m.full_mesh = data.wind == WindKind::Cloth;
     // A tree moves its leaves by some decimetres; everything else can lie down flat.

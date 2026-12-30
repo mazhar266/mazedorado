@@ -7,6 +7,8 @@ maze_add_shaders(maze_render3d "${scene_shaders}/scene.slang"
             motionWindVertex:vertex motionMaskWindVertex:vertex litWindVertex:vertex
             richFragment:fragment richMaskFragment:fragment richSurfaceFragment:fragment
             richMaskSurfaceFragment:fragment groundFragment:fragment groundSurfaceFragment:fragment
+            wetFragment:fragment wetMaskFragment:fragment wetSurfaceFragment:fragment
+            wetMaskSurfaceFragment:fragment leavesMaskFragment:fragment leavesMaskSurfaceFragment:fragment
             decalVertex:vertex decalFragment:fragment decalSurfaceFragment:fragment
             clearVertex:vertex motionVertex:vertex motionSkinnedVertex:vertex motionFragment:fragment
             motionMaskVertex:vertex motionMaskSkinnedVertex:vertex motionMaskFragment:fragment
@@ -30,9 +32,10 @@ maze_add_shaders(maze_render3d "${scene_shaders}/cull.slang" ENTRIES cullMain:co
 maze_add_shaders(maze_render3d "${scene_shaders}/volume.slang" ENTRIES fogLight:compute fogSum:compute)
 maze_add_shaders(maze_render3d "${scene_shaders}/levels.slang" ENTRIES levelMain:compute)
 maze_add_shaders(maze_render3d "${scene_shaders}/reflections.slang"
-    ENTRIES traceMain:compute calmMain:compute applyMain:compute)
+    ENTRIES searchMain:compute decideMain:compute traceMain:compute calmMain:compute applyVertex:vertex applyFragment:fragment)
 maze_add_shaders(maze_render3d "${scene_shaders}/near_light.slang"
-    ENTRIES depthsMain:compute lastMain:compute glowMain:compute calmMain:compute shadeMain:compute)
+    ENTRIES depthsMain:compute lastMain:compute glowMain:compute calmMain:compute shadeMain:compute openMain:compute
+            calmOpenMain:compute shadeOpenMain:compute)
 maze_add_shaders(maze_render3d "${scene_shaders}/camera.slang"
     ENTRIES lensPrepareMain:compute lensTilesMain:compute lensBlurMain:compute lensFillMain:compute
             lensApplyMain:compute motionTilesMain:compute motionBlurMain:compute exposureCountMain:compute

@@ -292,7 +292,7 @@ Plays the animations of the model of the `MeshRenderer` on the same entity. Name
 | `overlay_node` | string | `""` | this node and everything below it; empty: the whole model |
 | `overlay_speed` | float | `1` | at least 0 |
 | `overlay_loop` | bool | `false` | |
-| `inertial` | bool | `false` | true: a change of animation keeps the movement of the body and glides into the new one within `blend_seconds`, instead of mixing both. Good for people |
+| `inertial` | bool | `false` | true: a change of animation keeps the movement of the body and glides into the new one within `blend_seconds`, instead of mixing both. Good for people. A script may change the animation in every step: the body stays close to its animations |
 | `hold` | bool | `true` | without `loop`: stays at the end. false: `animation` becomes empty at the end, and [Locomotion](#locomotion) or the rest pose is shown again |
 | `animations_from` | list of assets `model` | `[]` | models whose animations this one can play, too, see below |
 | `detail` | float | `1` | at least 0; how far away the parts below are still calculated, see [Many people](#many-people). 2: twice as far; 0: always, for a scene of a film |
@@ -361,7 +361,7 @@ Stands, walks and runs in every direction, while `animation` of the `Animator` i
 | `turn_left`, `turn_right` | animations that turn on the spot, by any angle. They run as far as the entity turns, and their own turning is taken away. Without them, [FootIK](#footik) makes small steps |
 
 - Between the speeds and directions of `moves`, the nearest ones are mixed. The animations do not have to begin with the same foot: the moments in which each foot carries the body are found from the feet and brought together.
-- Changes keep the movement of the body, as with `inertial`, and a walk begins with the foot that fits.
+- Changes keep the movement of the body, as with `inertial`, and a walk begins with the foot that fits. Speed, direction and stance may change in every step without harm. Who turns round again and again within a moment stands, or walks to where he gets to.
 - The speed is that of the `CharacterController3D` on the entity or above it, relative to the ground, or else the way that the entity made. `entity:set_movement` says it instead.
 - With `FootIK`, the steps get shorter when the entity is slower than the animation, uphill, downhill and on stairs. Without it, only the animation gets slower, down to `min_rate`.
 - Each foot that comes down gives the event `"step_left"` or `"step_right"` with the name of the animation, for sounds.

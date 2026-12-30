@@ -1,7 +1,9 @@
 // What surfaces close to each other do, found in the depth of the picture; the result is `near_shade` and `near_glow` of
-// light.slang. "depthsMain" finds how deep things are, "lastMain" moves the last lit picture to where its things are now. "glowMain", at half size, looks along a
-// few lines around each pixel: which part of the view is closed, by what, and how much light comes from there. "calmMain"
-// mixes it with neighbours and the last pictures. "shadeMain" brings it to full size and adds fine shadows of the sun.
+// light.slang. "depthsMain" finds how deep things are, "lastMain" moves the last lit picture to where its things are now.
+// "glowMain", at half size, looks along a few lines around each pixel: which part of the view is closed, by what, and how
+// much light comes from there. "calmMain" mixes it with neighbours and the last pictures. "shadeMain" brings it to full
+// size and adds fine shadows of the sun. When no light comes back, "openMain", "calmOpenMain" and "shadeOpenMain" do the
+// same with a third of the looks into pictures.
 #include "common.slang"
 
 ConstantBuffer<Frame> frame : register(b0, space1);
@@ -9,7 +11,8 @@ Texture2D<float> depth_picture : register(t0, space1);
 Texture2D<float2> motion : register(t1, space1);
 Texture2D<float4> colors : register(t2, space1);    // lastMain: the last picture. glowMain: its levels
 Texture2D<float4> glow : register(t3, space1);      // rgb: light, a: open part. shadeMain without it: occlusion.slang's x, y
-Texture2D<float4> open : register(t4, space1);      // xyz: direction to the open sky, w: distance of the surface
+Texture2D<float4> open : register(t4, space1);      // xyz: direction to the open sky, w: distance of the surface;
+                                                    // ...Open...: xy: the direction for the camera, z: open part, w
 Texture2D<float4> last_glow : register(t5, space1);
 Texture2D<float4> last_open : register(t6, space1);
 Texture2D<float4> depths : register(t7, space1);    // x: how deep the thing at this pixel is, metres
@@ -305,4 +308,174 @@ void shadeMain(uint3 id : SV_DispatchThreadID) {
     }
     output[id.xy] = shade;
     if ((options.parts & kNearGlow) != 0) second_output[id.xy] = float4(light, 1.0);
+}
+
+// --- without light that comes back ---
+
+static const int kLineSteps = 5;
+
+[shader("compute")]
+[numthreads(8, 8, 1)]
+void openMain(uint3 id : SV_DispatchThreadID) {
+    if (any(id.xy >= uint2(half_size()))) return;
+    int2 pixel = full_pixel(int2(id.xy));
+    output[id.xy] = float4(0, 0, 1, 60000.0);
+    if (depth_picture.Load(int3(pixel, 0)) <= 0.0) return;
+    float3 p = point_at(pixel);
+    float3 to_camera = frame.camera.w > 0.0 ? float3(0, 0, 1) : normalize(-p);
+    float distance = -p.z;
+    float pixels_per_metre = 0.5 * frame.size.y * abs(frame.projection[1][1]) / (frame.camera.w > 0.0 ? 1.0 : distance);
+    float reach = min(options.radius * pixels_per_metre, 0.35 * frame.size.y);
+
+    // One line: 16 different ones in each 4x4 block, others in every picture.
+    uint2 cell = id.xy & 3;
+    uint turn = options.moving != 0 ? frame.number : 0;
+    float angle = frac(float(((cell.x ^ cell.y) << 2 | cell.x) & 15) / 16.0 + float(turn % 6) / 6.0) * PI;
+    float shift = frac(float((cell.y - cell.x) & 3) / 4.0 + float(turn % 4) / 4.0 + 0.125);
+    float2 along = float2(cos(angle), sin(angle));
+    float ways[kLineSteps];          // pixels from the middle
+    int2 places[2][kLineSteps];
+    float found[2][kLineSteps];      // distances; 0: outside of the picture
+    for (int n = 0; n < kLineSteps; ++n) {
+        float t = (float(n) + shift) / float(kLineSteps);
+        ways[n] = max(t * t * reach, 1.0 + float(n));
+        for (int side = 0; side < 2; ++side) {
+            int2 at = pixel + int2(round(float2(along.x, -along.y) * (side == 0 ? ways[n] : -ways[n])));
+            places[side][n] = at;
+            bool inside = all(at >= 0) && all(at < int2(frame.size.xy));
+            float depth = inside ? depth_picture.Load(int3(at, 0)) : 0.0;
+            found[side][n] = !inside ? 0.0 : depth <= 0.0 ? 1e9 : linear_depth(depth, frame.projection);
+        }
+    }
+    // Everything on both sides is behind it: a blade of grass or a pole. Its neighbours say nothing about where it looks.
+    float solid = 1.0;
+    for (int k = 0; k < 2; ++k) {
+        float width = 2.0 * ways[k] / pixels_per_metre, behind = max(width * 1.5, 0.004 * distance);
+        if (min(found[0][k], found[1][k]) > distance + behind)
+            solid = min(solid, saturate((width / (0.15 + 0.02 * distance) - 0.1) * 2.0));
+    }
+    float3 normal = surface_normal(pixel, p);
+    if (dot(normal, to_camera) < 0.0) normal = -normal;
+    normal = normalize(lerp(to_camera * 0.7 + float3(frame.view[0].y, frame.view[1].y, frame.view[2].y) * 0.7, normal, solid));
+    p += normal * distance * 0.001 + to_camera * distance * 0.0005;  // depth has limited precision
+
+    float3 direction = float3(along, 0);
+    float3 across = normalize(direction - dot(direction, to_camera) * to_camera);
+    float3 axis = cross(across, to_camera);
+    float3 flat = normal - axis * dot(normal, axis);  // the normal in the plane of this direction
+    float flat_length = length(flat);
+    if (flat_length < 1e-3) {
+        output[id.xy] = float4(normal.xy, 1.0, distance);
+        return;
+    }
+    flat /= flat_length;
+    float3 side_way = normalize(cross(axis, flat));  // in the plane and on the surface
+    if (dot(side_way, across) < 0.0) side_way = -side_way;
+    uint mask = 0;
+    float closed = 0.0;
+    for (int s = 0; s < kLineSteps * 2; ++s) {  // the closest first, as in glowMain
+        int side = s & 1, n = s >> 1;
+        float z = found[side][n];
+        if (z <= 0.0 || z >= 1e9) continue;
+        float3 front = view_point(places[side][n], z) - p;
+        float away = length(front);
+        float fade = saturate(4.0 - 4.0 * away / options.radius);
+        if (fade <= 0.0 || away < 1e-4) continue;
+        // What is narrow on this line is as deep as it is wide.
+        float deep = 0.15 + 0.02 * z;
+        if (n + 1 < kLineSteps) {
+            float width = (ways[n + 1] - (n > 0 ? ways[n - 1] : 0.0)) / pixels_per_metre;
+            float before = n > 0 ? found[side][n - 1] : distance, after = found[side][n + 1];
+            if (min(before, after) > z + max(width * 1.5, 0.004 * z)) deep = min(deep, width);
+        }
+        float3 back = front - to_camera * deep;
+        float a = dot(front, side_way) / away, b = dot(back, side_way) / max(length(back), 1e-4);
+        if (dot(front, flat) <= 0.0) a = a < 0.0 ? -1.0 : 1.0;
+        if (dot(back, flat) <= 0.0) b = side == 0 ? 1.0 : -1.0;
+        uint covered = sectors(min(a, b) * 0.5 + 0.5, max(a, b) * 0.5 + 0.5) & ~mask;
+        mask |= covered;
+        closed += float(countbits(covered)) / 32.0 * fade;
+    }
+    float3 way = normal * 0.01;
+    for (uint i = 0; i < 8; ++i) {
+        float x = (float(i) + 0.5) / 4.0 - 1.0;
+        way += (side_way * x + flat * sqrt(1.0 - x * x)) * float(4 - countbits(mask >> (i * 4) & 15u));
+    }
+    // What a camera sees looks towards it, so x and y are enough.
+    output[id.xy] = float4(normalize(way).xy, saturate(1.0 - closed), distance);
+}
+
+[shader("compute")]
+[numthreads(8, 8, 1)]
+void calmOpenMain(uint3 id : SV_DispatchThreadID) {
+    if (any(id.xy >= uint2(half_size()))) return;
+    int2 at = int2(id.xy), limit = half_size() - 1;
+    int2 pixel = full_pixel(at);
+    float4 middle = open.Load(int3(at, 0));
+    output[id.xy] = middle;
+    if (middle.w >= 60000.0) return;
+    float distance = middle.w;
+    float2 slope = depth_slope(pixel, distance) * 2.0;
+    // 4 x 4 pixels have each direction once.
+    int2 first = at - 2 + (options.moving != 0 ? int(frame.number & 1) : 0);
+    float3 sum = 0.0;
+    float weight = 0.0, low = 1.0, high = 0.0;
+    for (int i = 0; i < 16; ++i) {
+        int2 there = clamp(first + int2(i & 3, i >> 2), 0, limit);
+        float4 o = open.Load(int3(there, 0));
+        float expected = distance + dot(float2(there - at), slope);
+        float w = saturate(1.0 - abs(o.w - expected) / (0.02 * distance + 0.03)) + 1e-4;
+        sum += o.xyz * w;
+        weight += w;
+        low = min(low, o.z);
+        high = max(high, o.z);
+    }
+    float3 now = sum / weight;
+    if (options.has_history != 0 && options.moving != 0) {
+        float2 before = (float2(pixel) + 0.5) * frame.size.zw - motion.Load(int3(pixel, 0));
+        if (all(before >= 0.0) && all(before <= 1.0)) {
+            float4 old = last_open.SampleLevel(smooth_sampler, before, 0);
+            // The surface that was there must be this one.
+            float same = saturate(2.0 - abs(old.w - distance) / (0.05 * distance + 0.1));
+            now = lerp(float3(old.xy, clamp(old.z, low, high)), now, lerp(1.0, 0.1, same));
+        }
+    }
+    output[id.xy] = float4(now, distance);
+}
+
+[shader("compute")]
+[numthreads(8, 8, 1)]
+void shadeOpenMain(uint3 id : SV_DispatchThreadID) {
+    if (any(id.xy >= uint2(frame.size.xy))) return;
+    int2 pixel = int2(id.xy);
+    float4 shade = float4(1.0, 1.0, 0.5, 0.5);
+    float depth = depth_picture.Load(int3(pixel, 0));
+    if (depth > 0.0) {
+        float distance = linear_depth(depth, frame.projection);
+        float2 slope = depth_slope(pixel, distance);
+        int2 limit = half_size() - 1, first = pixel / 2;
+        float2 part = float2(pixel & 1) * 0.5;
+        float3 sum = 0.0, most = 0.0;
+        float weight = 0.0;
+        for (int i = 0; i < 4; ++i) {
+            int2 step = int2(i & 1, i >> 1), at = min(first + step, limit);
+            float4 o = open.Load(int3(at, 0));
+            float same = saturate(1.0 - abs(o.w - distance - dot(float2(at * 2 - pixel), slope)) / (0.02 * distance + 0.02));
+            float w = ((step.x == 0 ? 1.0 - part.x : part.x) * (step.y == 0 ? 1.0 - part.y : part.y) + 0.05) * same + 1e-5;
+            sum += o.xyz * w;
+            weight += w;
+            most = o.z > most.z ? o.xyz : most;
+        }
+        // Something so thin that half the size has missed it: rather as bright as the brightest beside it.
+        sum = lerp(most, sum / weight, saturate(weight * 20.0));
+        float3 way = float3(sum.xy, sqrt(saturate(1.0 - dot(sum.xy, sum.xy))));
+        float3 world = way.x * frame.view[0].xyz + way.y * frame.view[1].xyz + way.z * frame.view[2].xyz;
+        shade.x = sum.z;
+        shade.zw = encode_octahedral(normalize(world)) * 0.5 + 0.5;
+        if (options.contact > 0.0) {
+            float3 p = point_at(pixel);
+            shade.y = contact_shadow(pixel, p, surface_normal(pixel, p));
+        }
+    }
+    output[id.xy] = shade;
 }

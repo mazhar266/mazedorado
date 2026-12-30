@@ -34,6 +34,7 @@ struct Item {
     bool in_picture = false;
     bool cover_only = false;  // seen by nobody but the map from above
     bool decal = false;  // `previous` is the inverse of `world`
+    bool moves = false;  // or has moved a moment ago, or has a skeleton
     int order = 0;
     float distance = 0;  // along the view
     float scale = 1;  // largest
@@ -50,6 +51,7 @@ struct Batch {  // items that differ only in their object data: one draw call
 };
 struct DrawList {
     std::vector<Batch> batches;
+    std::size_t solid = 0;  // lists that only write depth: so many come first that have no holes
 };
 
 struct ShadowMap {  // one tile or one cascade
@@ -59,8 +61,12 @@ struct ShadowMap {  // one tile or one cascade
     float range = 0;  // 0: sun
     int x = 0, y = 0, size = 0;  // pixels
     std::uint64_t contents = 0;  // of everything that decides how the map looks
-    bool unchanged = false;  // the texture still has it from the last picture; `list` is empty
+    bool unchanged = false;  // the texture still has it from the last picture; the lists are empty
     DrawList list;
+    // A map of the sun with the setting still_shadows: `list` has only what stands still, and a second texture keeps it.
+    enum class Still { Off, Draw, Keep } still = Still::Off;  // of the second texture; Keep: `list` is empty
+    std::uint64_t still_contents = 0;  // 0: not possible for this map
+    DrawList moving;
 };
 
 struct Scene {
@@ -123,13 +129,18 @@ public:
     double seconds(float alpha) const { return weather_.seconds(alpha); }
     Field& field() { return field_; }
     void feed_field(const Registry& registry);  // after drawing: gives it what stands still
-    void forget_shadows() { drawn_maps_.clear(); }  // their textures are new
+    void forget_shadows() {  // their textures are new
+        drawn_maps_.clear();
+        still_maps_ = {};
+    }
 
 private:
     Field field_;
     bool first_picture_ = true;
     bool use_field_ = false;
     bool wind_shadows_ = true;
+    float still_shadows_ = 0;
+    Vec3 still_camera_;  // where it was when the shadows of still things were decided
     float reach_ = 1;  // the setting detail_distance
     std::vector<std::pair<Entity, const MeshRenderer*>> asked_;
     std::vector<Field::Candidate> candidates_;
@@ -199,6 +210,11 @@ private:
         bool operator==(const DrawnMap&) const = default;
     };
     std::vector<DrawnMap> drawn_maps_;  // what the textures hold since the last picture
+    struct StillMap {
+        std::uint64_t seen = 0;  // still_contents of the last picture
+        std::uint64_t drawn = 0;  // in the second texture
+    };
+    std::array<StillMap, kMaxCascades> still_maps_{};
     std::uint64_t frame_ = 1;
     struct ShadowWish {
         std::size_t light;

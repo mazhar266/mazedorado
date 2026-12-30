@@ -48,7 +48,7 @@ def build():
     material("station_wall", "rough_plaster_broken", 2.7, (236, 214, 178))
     material("mud_wall", "clay_plaster", 2.2, (226, 208, 184), normal=1.3)
     material("plinth", "clay_plaster", 1.7, (188, 180, 170), normal=1.4)
-    material("floor", "clay_floor_001", 2.4, (206, 190, 168), wind="none")
+    material("floor", "clay_floor_001", 2.4, (238, 222, 198), wind="none")
     material("bera", "bamboo_wall_02", 1.9, (232, 220, 194))
     material("mat", "bamboo_wall_03", 1.1, (232, 214, 172))
     material("sticks", "bamboo_wall", 1.5, (206, 194, 170))

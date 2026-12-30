@@ -2,7 +2,17 @@
 
 Two things are kept apart here: frame times on a real graphics card, which are **from before** the village, the people and the effects were made anew, and counts of the present version, which do not depend on the computer.
 
-**Not measured yet: the frame rate of the present version on any graphics card.** It was made on a computer without one. Nothing below says how fast it is now. Until somebody measures it, start with Medium; if it is not smooth, choose Low.
+**Not measured yet: the frame rate of the present version on any graphics card.** It was made on a computer without one. Nothing below says how fast it is now. Until somebody measures it, start with Medium; if it is not smooth, choose Low. One command measures it, see the next part.
+
+## Measure it on your computer
+
+Build the release, close other programs, plug in a laptop, and run this in the root of the repository:
+
+```sh
+python3 samples/1971/source/benchmark.py
+```
+
+It plays two places without a window, the opening and the market road in the rain, on Low, Medium and High at 1920 × 1080, 900 pictures each, and writes `build/1971-benchmark/report.md`: pictures per second, mean, median, slow pictures (p95, p99), the slowest passes on the graphics card and, for the opening, the times of the first version. `report.json` beside it has every detail. `--all` adds Ultra and Cinematic, `--window 1280x720` another size. It needs only Python 3.
 
 ## Frame times before the change
 
@@ -22,12 +32,4 @@ Each run played [smoke.json](smoke.json) once with a fresh preference folder, du
 
 **Medium is the default.** In the first version it stayed under the 16.67 ms target through the 99th percentile in this segment. Full internal 1080p on High fell short of 60 FPS. Lower quality first if frame pacing suffers. Hardware, display, thermal load and scene complexity can change these results. No Windows, macOS or physical controller measurements were made.
 
-## Measure again
-
-From the repository root after building Release, run
-
-```sh
-python3 samples/1971/source/check.py --benchmark build/1971-check
-```
-
-The check writes individual `quality-1.json` through `quality-5.json` reports with frame and subsystem timings. Rerun after changing graphics, map density, timing or the input file.
+<!-- counts -->

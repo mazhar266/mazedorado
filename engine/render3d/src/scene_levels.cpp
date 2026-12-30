@@ -31,7 +31,8 @@ Result<void> PictureLevels::init(gpu::Sampler smooth) {
     return {};
 }
 
-void PictureLevels::fill(PassContext& pass, gpu::Texture from, gpu::Texture target, bool first) {
+void PictureLevels::fill(PassContext& pass, gpu::Texture from, gpu::Texture target, bool first, gpu::Buffer work,
+                         std::uint64_t offset) {
     const gpu::TextureDesc* desc = device_.describe(target);
     if (!desc) return;
     const int mips = desc->mips, width = desc->width, height = desc->height;
@@ -44,7 +45,11 @@ void PictureLevels::fill(PassContext& pass, gpu::Texture from, gpu::Texture targ
         const auto groups = [mip](int size) { return static_cast<std::uint32_t>((std::max(size >> mip, 1) + 7) / 8); };
         pass.commands.set_pipeline(pipeline_);
         pass.commands.bind_group(1, group.value());
-        pass.commands.dispatch({groups(width), groups(height), 1});
+        if (work)
+            pass.commands.dispatch_indirect(work,
+                                            offset + static_cast<std::uint64_t>(mip) * sizeof(gpu::DispatchArguments));
+        else
+            pass.commands.dispatch({groups(width), groups(height), 1});
     };
     const auto change = [&](int mip, State before, State after) {
         const std::array barrier{

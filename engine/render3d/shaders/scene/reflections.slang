@@ -1,12 +1,14 @@
 // Reflections of what is in the picture on smooth and wet surfaces. They replace the reflected sky, which the lit picture
-// already has. In half of the size (or full): "traceMain" follows one ray per pixel, in a direction that the roughness
-// allows, "calmMain" takes the mean with neighbours and with the last pictures. "applyMain" adds the result.
+// already has. "searchMain" looks whether there is such a surface at all, and "decideMain" writes how much all others have
+// to do: nothing, or everything. In half of the size (or full): "traceMain" follows one ray per pixel, in a direction that
+// the roughness allows, "calmMain" takes the mean with neighbours and with the last pictures. "applyFragment" adds the
+// result to the lit picture where something reflects, so that nothing has to be copied.
 #include "common.slang"
 
 ConstantBuffer<Frame> frame : register(b0, space1);
 Texture2D<float> depth_picture : register(t0, space1);
 Texture2D<float4> surfaces : register(t1, space1);   // see `Lit` in scene.slang
-Texture2D<float4> colors : register(t2, space1);     // the lit picture; for traceMain blurred ones with its levels
+Texture2D<float4> colors : register(t2, space1);     // the lit picture, blurred ones in its levels
 Texture2D<float4> traced : register(t3, space1);     // rgb, a: how sure
 Texture2D<float> distances : register(t4, space1);   // metres to what was found
 Texture2D<float4> history : register(t5, space1);
@@ -14,6 +16,8 @@ Texture2D<float2> motion : register(t6, space1);
 TextureCube<float4> specular_cube : register(t7, space1);
 RWTexture2D<float4> output : register(u0, space1);
 RWTexture2D<float> distance_output : register(u1, space1);
+StructuredBuffer<uint> work : register(t8, space1);  // see below
+RWStructuredBuffer<uint> work_output : register(u2, space1);
 SamplerState smooth_sampler : register(s0, space1);
 
 struct Options {
@@ -31,6 +35,15 @@ struct Options {
 #include "trace.slang"
 
 static const float kRoughest = 0.6;  // rougher surfaces mirror so little that the sky alone is good enough
+bool mirrors(float4 surface) { return surface.w >= 0.002 && surface.z <= kRoughest; }
+
+// Places in `work`, as in scene_reflections.cpp. The first ones are the arguments of indirect calls.
+static const uint kWorkSmall = 0;   // groups for the smaller picture
+static const uint kWorkDraw = 3;    // the triangle of applyFragment
+static const uint kWorkFound = 7;   // a smooth surface in this picture, 1 or 0
+static const uint kWorkLast = 8;    // what was decided last
+static const uint kWorkBefore = 9;  // and before it: whether `history` belongs to the last picture
+static const uint kWorkLevels = 10; // groups for each level of the blurred picture
 
 float3 place_of(int2 pixel, float depth) {
     float2 uv = (float2(pixel) + 0.5) * frame.size.zw;
@@ -46,6 +59,42 @@ int2 full_pixel(int2 small) {
     static const int2 kPlaces[4] = { int2(0, 0), int2(1, 1), int2(1, 0), int2(0, 1) };
     int2 pixel = small * 2 + (options.moving != 0 ? kPlaces[frame.number & 3] : int2(0, 0));
     return min(pixel, int2(frame.size.xy) - 1);
+}
+
+groupshared uint found_here;
+[shader("compute")]
+[numthreads(8, 8, 1)]
+void searchMain(uint3 id : SV_DispatchThreadID, uint index : SV_GroupIndex) {
+    if (index == 0) found_here = 0;
+    GroupMemoryBarrierWithGroupSync();
+    if (all(id.xy < uint2(options.size.xy))) {
+        int3 pixel = int3(full_pixel(int2(id.xy)), 0);
+        if (mirrors(surfaces.Load(pixel)) && depth_picture.Load(pixel) > 0.0) InterlockedOr(found_here, 1u);
+    }
+    GroupMemoryBarrierWithGroupSync();
+    if (index == 0 && found_here != 0) InterlockedOr(work_output[kWorkFound], 1u);
+}
+
+[shader("compute")]
+[numthreads(1, 1, 1)]
+void decideMain() {
+    uint found = work_output[kWorkFound] != 0 ? 1 : 0;
+    work_output[kWorkFound] = 0;
+    work_output[kWorkBefore] = work_output[kWorkLast];
+    work_output[kWorkLast] = found;
+    uint2 size = uint2(options.size.xy);
+    work_output[kWorkSmall] = (size.x + 7) / 8 * found;
+    work_output[kWorkSmall + 1] = (size.y + 7) / 8 * found;
+    work_output[kWorkSmall + 2] = found;
+    work_output[kWorkDraw] = 3 * found;
+    work_output[kWorkDraw + 1] = found;
+    work_output[kWorkDraw + 2] = work_output[kWorkDraw + 3] = 0;
+    for (uint i = 0; i <= uint(options.levels); ++i) {
+        uint2 level = max(size >> i, 1u);
+        work_output[kWorkLevels + i * 3] = (level.x + 7) / 8 * found;
+        work_output[kWorkLevels + i * 3 + 1] = (level.y + 7) / 8 * found;
+        work_output[kWorkLevels + i * 3 + 2] = found;
+    }
 }
 
 // A direction of the small mirrors in the surface, as they are seen from `v` (Heitz 2018). z is the normal.
@@ -72,7 +121,7 @@ void traceMain(uint3 id : SV_DispatchThreadID) {
     float depth = depth_picture.Load(int3(pixel, 0));
     if (depth <= 0.0) return;
     float4 surface = surfaces.Load(int3(pixel, 0));
-    if (surface.w < 0.002 || surface.z > kRoughest) return;
+    if (!mirrors(surface)) return;
     float3 normal = decode_octahedral(surface.xy);
     float3 world = place_of(pixel, depth);
     float3 v = to_camera_from(world);
@@ -121,7 +170,7 @@ void calmMain(uint3 id : SV_DispatchThreadID) {
     int2 pixel = full_pixel(at);
     float depth = depth_picture.Load(int3(pixel, 0));
     float4 surface = surfaces.Load(int3(pixel, 0));
-    if (depth <= 0.0 || surface.w < 0.002 || surface.z > kRoughest) {
+    if (depth <= 0.0 || !mirrors(surface)) {
         output[id.xy] = 0.0;
         return;
     }
@@ -163,7 +212,7 @@ void calmMain(uint3 id : SV_DispatchThreadID) {
         }
     }
     float4 now = sum / max(weight, 1e-5);
-    if (options.has_history != 0) {
+    if (options.has_history != 0 && work[kWorkBefore] != 0) {
         // Smooth surfaces: a picture behind the surface, which stands still as if it were a thing. Rough ones move with
         // the surface.
         float2 uv = (float2(pixel) + 0.5) * frame.size.zw;
@@ -191,46 +240,45 @@ void calmMain(uint3 id : SV_DispatchThreadID) {
     output[id.xy] = max(now, 0.0);
 }
 
-[shader("compute")]
-[numthreads(8, 8, 1)]
-void applyMain(uint3 id : SV_DispatchThreadID) {
-    if (any(id.xy >= uint2(frame.size.xy))) return;
-    int2 pixel = int2(id.xy);
-    float4 color = colors.Load(int3(pixel, 0));
+[shader("vertex")]
+Fullscreen applyVertex(uint vertex : SV_VertexID) { return fullscreen_triangle(vertex, 0.5); }
+
+// Is added to the lit picture.
+[shader("fragment")]
+float4 applyFragment(Fullscreen v) : SV_Target {
+    int2 pixel = int2(v.position.xy);
     float4 surface = surfaces.Load(int3(pixel, 0));
+    if (!mirrors(surface)) discard;
     float depth = depth_picture.Load(int3(pixel, 0));
-    if (depth > 0.0 && surface.w >= 0.002 && surface.z <= kRoughest) {
-        float3 normal = decode_octahedral(surface.xy);
-        float4 found = 0.0;
-        if (options.scale == 1) {
-            found = traced.Load(int3(pixel, 0));
-        } else {
-            // Only from pixels of the same surface.
-            float distance = linear_depth(depth, frame.projection);
-            float2 place = (float2(pixel) + 0.5) * 0.5 - 0.5;
-            int2 first = int2(floor(place)), last = int2(options.size.xy) - 1;
-            float2 f = place - floor(place);
-            float weight = 0.0;
-            for (int i = 0; i < 4; ++i) {
-                int2 step = int2(i & 1, i >> 1), at = clamp(first + step, 0, last);
-                int2 other = full_pixel(at);
-                float d = linear_depth(depth_picture.Load(int3(other, 0)), frame.projection);
-                float w = (step.x == 0 ? 1.0 - f.x : f.x) * (step.y == 0 ? 1.0 - f.y : f.y) + 0.01;
-                w *= saturate(1.0 - abs(d - distance) / (0.05 * distance + 0.02)) + 1e-3;
-                found += traced.Load(int3(at, 0)) * w;
-                weight += w;
-            }
-            found /= weight;
+    if (depth <= 0.0) discard;
+    float4 found = 0.0;
+    if (options.scale == 1) {
+        found = traced.Load(int3(pixel, 0));
+    } else {
+        // Only from pixels of the same surface.
+        float distance = linear_depth(depth, frame.projection);
+        float2 place = (float2(pixel) + 0.5) * 0.5 - 0.5;
+        int2 first = int2(floor(place)), last = int2(options.size.xy) - 1;
+        float2 f = place - floor(place);
+        float weight = 0.0;
+        for (int i = 0; i < 4; ++i) {
+            int2 step = int2(i & 1, i >> 1), at = clamp(first + step, 0, last);
+            int2 other = full_pixel(at);
+            float d = linear_depth(depth_picture.Load(int3(other, 0)), frame.projection);
+            float w = (step.x == 0 ? 1.0 - f.x : f.x) * (step.y == 0 ? 1.0 - f.y : f.y) + 0.01;
+            w *= saturate(1.0 - abs(d - distance) / (0.05 * distance + 0.02)) + 1e-3;
+            found += traced.Load(int3(at, 0)) * w;
+            weight += w;
         }
-        if (found.a > 0.001) {
-            float3 mirror = unsqueeze(min(found.rgb / found.a, 0.995));
-            float3 v = to_camera_from(place_of(pixel, depth));
-            float alpha = surface.z * surface.z;
-            float3 mirrored = lerp(reflect(-v, normal), normal, alpha * alpha);
-            float3 sky = specular_cube.SampleLevel(smooth_sampler, mirrored, surface.z * frame.ambient.w).rgb *
-                         frame.ambient.rgb;
-            color.rgb = max(color.rgb + (mirror - sky) * (surface.w * found.a * options.strength), 0.0);
-        }
+        found /= weight;
     }
-    output[id.xy] = color;
+    if (found.a <= 0.001) discard;
+    float3 normal = decode_octahedral(surface.xy);
+    float3 mirror = unsqueeze(min(found.rgb / found.a, 0.995));
+    float3 to_camera = to_camera_from(place_of(pixel, depth));
+    float alpha = surface.z * surface.z;
+    float3 mirrored = lerp(reflect(-to_camera, normal), normal, alpha * alpha);
+    float3 sky = specular_cube.SampleLevel(smooth_sampler, mirrored, surface.z * frame.ambient.w).rgb * frame.ambient.rgb;
+    // Below zero by a little where the sky was darker in the lit picture than here: whoever shows the picture cuts it off.
+    return float4((mirror - sky) * (surface.w * found.a * options.strength), 1.0);
 }

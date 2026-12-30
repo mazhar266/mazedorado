@@ -54,6 +54,7 @@ struct GpuMaterial {
     gpu::Buffer constants;
     bool mask = false, blend = false, double_sided = false;
     bool rich = false;    // needs more than the model of glTF
+    bool leaves = false;  // rich, and nothing but a plant
     bool ground = false;  // has layers
     bool wind = false;    // moves in the wind
     bool full_mesh = false;  // no simpler meshes: a flat sheet would become two triangles, which cannot have folds

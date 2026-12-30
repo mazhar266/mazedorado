@@ -213,6 +213,86 @@ TEST_CASE("many places of one model: the same picture from the processor and fro
     }
 }
 
+TEST_CASE("still_shadows: kept shadows of still things give the same picture with less work") {
+    gpu::Device* d = device();
+    if (!d) return;
+    bool on_card = false;
+    SUBCASE("chosen by the processor") {}
+    SUBCASE("chosen by the graphics card") { on_card = true; }
+    // Two worlds with the same history; only one keeps shadows.
+    std::array<std::unique_ptr<World>, 2> worlds;
+    std::array<Entity, 2> balls, boxes;
+    for (std::size_t w = 0; w < 2; ++w) {
+        RenderSettings3D settings = plain_settings();
+        settings.gpu_culling = on_card;
+        settings.lod_pixels = 0;
+        settings.still_shadows = w == 1 ? 1.0f : 0.0f;
+        worlds[w] = std::make_unique<World>(*d, 240, 135, settings);
+        World& world = *worlds[w];
+        build_field(world, 1200);
+        balls[w] = world.shape(MeshShape::Sphere, {0, 1.5f, 8});
+        boxes[w] = world.shape(MeshShape::Box, {2, 1.5f, 8});
+        world.look({0, 4, 22}, {0, 0, 0});
+    }
+    const auto both = [&](const auto& change) {
+        for (std::size_t w = 0; w < 2; ++w)
+            change(*worlds[w], w);
+    };
+    // Triangles, or draw calls where the graphics card alone knows the triangles.
+    std::array<std::uint64_t, 2> work{};
+    float largest = 0;
+    const auto run = [&](int pictures, const auto& change) {
+        for (int i = 0; i < pictures; ++i) {
+            both([&](World& world, std::size_t w) {
+                change(world, w, static_cast<float>(i) * 0.05f);
+                world.draw();
+                const RenderStats3D& stats = world.renderer->stats();
+                work[w] += on_card ? static_cast<std::uint64_t>(stats.draw_calls) : stats.triangles;
+            });
+            largest = std::max(largest, difference(worlds[0]->lit(), worlds[1]->lit()));
+        }
+    };
+    const auto put = [](World& world, Entity e, Vec3 position) {
+        world.registry.get<Transform>(e).position = position;
+        world.registry.get<PreviousTransform>(e).value.position = position;
+    };
+    const auto rolls = [&](World& world, std::size_t w, float t) { put(world, balls[w], {t, 1.5f, 8}); };
+    run(20, rolls);
+    CHECK(largest == 0);
+    work = {};
+    run(20, rolls);  // now everything else is known to stand still
+    MESSAGE("work in 20 pictures: ", work[0], ", with kept shadows ", work[1]);
+    CHECK(work[1] < work[0] * 3 / 4);
+    CHECK(largest == 0);
+    run(15, [](World&, std::size_t, float) {});  // the ball becomes a still thing
+    CHECK(largest == 0);
+    run(3, [&](World& world, std::size_t w, float t) { put(world, boxes[w], {2, 1.5f + t, 8}); });  // and one starts
+    CHECK(largest == 0);
+    run(15, [&](World& world, std::size_t w, float t) {  // the camera travels, first within the metre
+        world.look({t * 3, 4, 22}, {t * 3, 0, 0});
+        put(world, balls[w], {t, 1.5f, 8});
+    });
+    CHECK(largest == 0);
+    both([&](World& world, std::size_t w) { world.registry.destroy(boxes[w]); });
+    run(3, rolls);
+    CHECK(largest == 0);
+    both([&](World& world, std::size_t) {  // new maps
+        RenderSettings3D settings = world.renderer->settings();
+        settings.shadow_size /= 2;
+        world.renderer->set_settings(settings);
+    });
+    run(4, rolls);
+    CHECK(largest == 0);
+    RenderSettings3D settings = worlds[1]->renderer->settings();
+    settings.still_shadows = 0;
+    worlds[1]->renderer->set_settings(settings);
+    run(3, rolls);
+    settings.still_shadows = 1;
+    worlds[1]->renderer->set_settings(settings);
+    run(4, rolls);
+    CHECK(largest == 0);
+}
+
 TEST_CASE("speed with 100,000 objects" * doctest::skip()) {
     gpu::Device* d = device();
     if (!d) return;

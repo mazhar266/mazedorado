@@ -1,6 +1,7 @@
 #include "scene_near.hpp"
 
 #include <algorithm>
+#include <vector>
 
 #include "shaders/near_light.hpp"
 
@@ -33,7 +34,7 @@ constexpr int kLevels = 6;
 
 NearLight::~NearLight() {
     release();
-    for (const gpu::Pipeline p : {depths_, last_, glow_, calm_, shade_})
+    for (const gpu::Pipeline p : {depths_, last_, glow_, calm_, shade_, open_, calm_open_, shade_open_})
         if (p) device_.destroy(p);
 }
 
@@ -69,9 +70,11 @@ Result<void> NearLight::init(gpu::Sampler smooth) {
     if (!layout) return Error{layout.error()};
     layout_ = layout.value();
     namespace code = shaders::near_light;
-    for (const auto& [target, shader] : {std::pair{&depths_, &code::depthsMain}, std::pair{&last_, &code::lastMain},
-                                         std::pair{&glow_, &code::glowMain}, std::pair{&calm_, &code::calmMain},
-                                         std::pair{&shade_, &code::shadeMain}}) {
+    for (const auto& [target, shader] :
+         {std::pair{&depths_, &code::depthsMain}, std::pair{&last_, &code::lastMain},
+          std::pair{&glow_, &code::glowMain}, std::pair{&calm_, &code::calmMain}, std::pair{&shade_, &code::shadeMain},
+          std::pair{&open_, &code::openMain}, std::pair{&calm_open_, &code::calmOpenMain},
+          std::pair{&shade_open_, &code::shadeOpenMain}}) {
         Result<gpu::Pipeline> made =
             device_.create_compute_pipeline({.layout = layout_, .shader = *shader, .name = shader->entry});
         if (!made) return Error{made.error()};
@@ -80,10 +83,12 @@ Result<void> NearLight::init(gpu::Sampler smooth) {
     return {};
 }
 
-Result<void> NearLight::resize(int width, int height) {
-    if (width == width_ && height == height_) return {};
+Result<void> NearLight::resize(int width, int height, bool bounce) {
+    if (width == width_ && height == height_ && bounce == bounce_) return {};
     release();
-    for (gpu::Texture* t : {&glow_history_[0], &glow_history_[1], &open_history_[0], &open_history_[1]}) {
+    std::vector<gpu::Texture*> wanted{&open_history_[0], &open_history_[1]};
+    if (bounce) wanted.insert(wanted.end(), {&glow_history_[0], &glow_history_[1]});
+    for (gpu::Texture* t : wanted) {
         Result<gpu::Texture> made =
             device_.create_texture({.format = Format::RGBA16Float,
                                     .width = width,
@@ -95,12 +100,13 @@ Result<void> NearLight::resize(int width, int height) {
     }
     width_ = width;
     height_ = height;
+    bounce_ = bounce;
     return {};
 }
 
 NearLight::Outputs NearLight::add_passes(RenderGraph& graph, const Inputs& in) {
     const int half_width = (in.width + 1) / 2, half_height = (in.height + 1) / 2;
-    const bool open = in.open && check(resize(half_width, half_height), "bounced light");
+    const bool open = in.open && check(resize(half_width, half_height, in.bounce > 0.0f), "bounced light");
     const bool bounce = open && in.bounce > 0.0f;
     const auto picture = [&](Format format, int w, int h, int mips, const char* name) {
         return graph.create({.format = format, .width = w, .height = h, .mips = mips, .name = name});
@@ -141,7 +147,35 @@ NearLight::Outputs NearLight::add_passes(RenderGraph& graph, const Inputs& in) {
     const GraphTexture motion = in.motion, depth = in.depth;
 
     GraphTexture glow_id, open_id;
-    if (open) {
+    if (open && !bounce) {
+        const GraphTexture raw_id = picture(Format::RGBA16Float, half_width, half_height, 1, "open directions");
+        graph.add_pass("open sky")
+            .read(depth, State::ShaderReadCompute)
+            .write(raw_id, State::ShaderWriteCompute)
+            .run([=, this](PassContext& p) {
+                run(p, open_, base, {.depth = p.texture(depth), .output = p.texture(raw_id)}, half_width, half_height);
+            });
+        const std::size_t now = number_ & 1;
+        const bool history = valid_ && motion;
+        const GraphTexture old_id = graph.import("last open directions", open_history_[1 - now], !valid_);
+        open_id = graph.import("calm open directions", open_history_[now], true);
+        Push push = base;
+        push.has_history = history ? 1 : 0;
+        auto pass = graph.add_pass("calm open sky");
+        pass.read(depth, State::ShaderReadCompute)
+            .read(raw_id, State::ShaderReadCompute)
+            .write(open_id, State::ShaderWriteCompute);
+        if (history) pass.read(motion, State::ShaderReadCompute).read(old_id, State::ShaderReadCompute);
+        pass.run([=, this](PassContext& p) {
+            run(p, calm_open_, push,
+                {.depth = p.texture(depth),
+                 .motion = history ? p.texture(motion) : gpu::Texture{},
+                 .open = p.texture(raw_id),
+                 .last_open = history ? p.texture(old_id) : gpu::Texture{},
+                 .output = p.texture(open_id)},
+                half_width, half_height);
+        });
+    } else if (open) {
         const int levels = std::min(kLevels, gpu::mip_count(half_width, half_height));
         GraphTexture colors_id;
         if (in.last && bounce) {
@@ -239,7 +273,7 @@ NearLight::Outputs NearLight::add_passes(RenderGraph& graph, const Inputs& in) {
     if (open_id) pass.read(open_id, State::ShaderReadCompute);
     if (light_id) pass.write(light_id, State::ShaderWriteCompute);
     pass.run([=, this](PassContext& p) {
-        run(p, shade_, push,
+        run(p, open && !bounce ? shade_open_ : shade_, push,
             {.depth = p.texture(depth),
              .glow = half_id ? p.texture(half_id) : gpu::Texture{},
              .open = open_id ? p.texture(open_id) : gpu::Texture{},
@@ -252,7 +286,7 @@ NearLight::Outputs NearLight::add_passes(RenderGraph& graph, const Inputs& in) {
 
 void NearLight::finished(bool used) {
     ++number_;
-    valid_ = used && glow_history_[0];
+    valid_ = used && open_history_[0];
     unused_ = used ? 0 : unused_ + 1;
     if (unused_ == kKeepUnused) release();
 }

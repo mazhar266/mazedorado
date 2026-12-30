@@ -57,12 +57,18 @@ const Measured& Measurements::of(const Clips& clips, int clip, const std::array<
     while (hips >= 0 && feet[1] >= 0 && !is_below(model, feet[1], hips))
         hips = rig.parent(hips);
 
+    // The other joints would only cost time: people have many animations, and all are measured in one step.
+    std::vector<bool> needed(model.nodes.size());
+    for (const int end : {feet[0], feet[1], toes[0], toes[1], hips})
+        for (int node = end; node >= 0; node = rig.parent(node))
+            needed[static_cast<std::size_t>(node)] = true;
+
     std::vector<Vec3> ankle[2], toe[2];
     std::vector<float> yaw;
     const Quat hips_rest = hips >= 0 ? rig.place(hips).rotation : Quat{};
     for (int k = 0; k <= kSamples; ++k) {
         pose = rest;
-        clips.sample(clip, step * static_cast<float>(k), pose);
+        clips.sample(clip, step * static_cast<float>(k), pose, &needed);
         for (std::size_t f = 0; f < 2; ++f) {
             ankle[f].push_back(feet[f] >= 0 ? rig.place(feet[f]).position : Vec3{});
             toe[f].push_back(toes[f] >= 0 ? rig.place(toes[f]).position : ankle[f].back());

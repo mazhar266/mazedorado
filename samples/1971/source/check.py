@@ -1,11 +1,8 @@
-"""Check runtime data offline. Optionally compare 1080p launches and preserve full engine reports."""
+"""Checks licences, references, sizes and voices without a network. Needs ffprobe. Frame times: benchmark.py."""
 from pathlib import Path
-import argparse
 import json
-import os
 import re
 import subprocess
-import tempfile
 
 root = Path(__file__).resolve().parents[1]
 repo = root.parents[1]
@@ -65,25 +62,5 @@ def verify():
         raise SystemExit(f"Named, but not in assets.json: {', '.join(missing)}")
 
 
-def measure(player,out):
-    out.mkdir(exist_ok=True,parents=True)
-    for preset in range(1,6):
-        with tempfile.TemporaryDirectory() as pref:
-            folder = Path(pref)/"mazedorado/liberation-1971/saves"
-            folder.mkdir(parents=True)
-            (folder/"options.json").write_text(json.dumps({"quality":preset}))
-            report = out / f"quality-{preset}.json"
-            env = dict(os.environ, MAZE_PREF_DIR=pref, SDL_VIDEODRIVER="dummy", SDL_AUDIODRIVER="dummy")
-            subprocess.run([player,root,"--hidden","--strict","--no-hot-reload","--window","1920x1080",
-                            "--frames","900","--input",root/"smoke.json","--benchmark",report],env=env,check=True)
-            data = json.loads(report.read_text())
-            print(preset,data["frames_per_second"],data["frame_ms"],flush=True)
-
-
-if __name__=="__main__":
-    parser=argparse.ArgumentParser()
-    parser.add_argument("--benchmark",type=Path,help="Directory for raw JSON frame timing files")
-    parser.add_argument("--player",type=Path,default=repo/"build/release/bin/maze_player")
-    args=parser.parse_args()
+if __name__ == "__main__":
     verify()
-    if args.benchmark: measure(args.player,args.benchmark)

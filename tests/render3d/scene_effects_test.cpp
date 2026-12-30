@@ -1,8 +1,10 @@
 // Fog with light in it, reflections in the picture, light between surfaces, the lens, exposure and colours: numbers that
 // follow from the physics, and that none of them costs or changes anything while it is off.
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <initializer_list>
+#include <tuple>
 
 #include "demo_scene.hpp"
 
@@ -293,6 +295,58 @@ TEST_CASE("reflections of what is in the picture") {
     CHECK(rough.at(x, y).x < 0.02f);
 }
 
+TEST_CASE("reflections have nothing to do while nothing is smooth, and do not remember it") {
+    gpu::Device* d = device();
+    if (!d) return;
+    RenderSettings3D settings;  // with temporal anti-aliasing, so that they use the last pictures
+    settings.reflections = 1;
+    World a(*d, 160, 120, settings), b(*d, 160, 120, settings);
+    Entity floor[2], box[2];
+    const std::array worlds{&a, &b};
+    for (std::size_t i = 0; i < 2; ++i) {
+        World& w = *worlds[i];
+        w.material("mirror", [] { return Result<MaterialData>(make_material({255, 255, 255}, 1, 0.0f)); });
+        w.material("rough", [] { return Result<MaterialData>(make_material({255, 255, 255}, 1, 0.9f)); });
+        w.material("red", [] {
+            MaterialData m = make_material({0, 0, 0}, 0, 1);
+            m.emissive = {2, 0, 0};
+            return Result<MaterialData>(m);
+        });
+        w.open_assets();
+        Environment& e = w.dark();
+        e.sky_intensity = e.ambient_intensity = 1;
+        e.sky_color = {0, 0, 255, 255};
+        e.reflections = i == 0 ? 1.0f : 0.0f;
+        floor[i] = w.shape(MeshShape::Plane, {}, {20, 1, 20}, "rough");
+        box[i] = w.shape(MeshShape::Box, {0, 1, -2}, {1, 1, 1}, "red");
+        w.look({0, 2, 5}, {0, 0.5f, -1});
+        w.assets.wait_all();
+    }
+    for (int i = 0; i < 6; ++i)
+        for (World* w : worlds)
+            w->draw();
+    CHECK(has(a, "find reflections"));
+    CHECK(difference(a.finished(), b.finished()) == 0.0f);
+    const Vec3 eye{0, 2, 5}, image{0, -1, -1.5f};
+    const Vec2 s = *a.view.world_to_screen(eye + (image - eye) * (2.0f / 3.0f));
+    const auto red = [&] { return a.lit().at(static_cast<int>(s.x), static_cast<int>(s.y)).x; };
+    const auto make_floor = [&](const char* material) {
+        a.registry.get<MeshRenderer>(floor[0]).materials = {AssetId(material)};
+        a.assets.wait_all();
+    };
+    make_floor("mirror");
+    a.draw(8);
+    CHECK(red() > 1.0f);
+    make_floor("rough");
+    a.draw(3);
+    CHECK(red() < 0.02f);
+    // Smooth again, but the box is gone: its reflection of before must not come back for a moment.
+    a.registry.destroy(box[0]);
+    make_floor("mirror");
+    a.draw(1);
+    CHECK(red() < 0.02f);
+}
+
 TEST_CASE("fine shadows of the sun where the shadow maps are too coarse") {
     gpu::Device* d = device();
     if (!d) return;
@@ -486,6 +540,121 @@ TEST_CASE("things that move leave no trail") {
         for (int column = x_of(-1.5f); column < x_of(x - 0.2f - 2 * 0.08f) - 1; ++column) {
             CAPTURE(column);
             CHECK(p.gray(column, kY) == doctest::Approx(wall).epsilon(0.03));
+        }
+    }
+}
+
+// 120 degrees per second at 60 pictures per second: 10 pixels per picture here. Posts before a wall, and a thing that
+// moves with the camera, as a rifle in the hands does.
+TEST_CASE("a fast turn leaves no trail, and what moves with the camera stays sharp") {
+    gpu::Device* d = device();
+    if (!d) return;
+    constexpr int kWide = 480, kHigh = 270;
+    for (const auto& [upscaling, scale, shutter] : {std::tuple{Upscaling3D::Simple, 1.0f, 0.0f},
+                                                    {Upscaling3D::Temporal, 1.0f, 0.0f},
+                                                    {Upscaling3D::Temporal, 0.67f, 0.0f},
+                                                    {Upscaling3D::Temporal, 0.67f, 0.5f}}) {
+        CAPTURE(static_cast<int>(upscaling));
+        CAPTURE(scale);
+        CAPTURE(shutter);
+        RenderSettings3D settings;
+        settings.upscaling = upscaling;
+        settings.render_scale = scale;
+        settings.motion_blur = true;
+        settings.bloom = 0;
+        settings.sharpness = 0;
+        settings.ambient_occlusion = false;
+        World world(*d, kWide, kHigh, settings);
+        const auto shines = [&](const char* id, float light) {
+            world.material(id, [light] {
+                MaterialData m = make_material({0, 0, 0}, 0, 1);
+                m.emissive = {light, light, light};
+                return Result<MaterialData>(m);
+            });
+        };
+        shines("wall", 0.5f);
+        shines("dark", 0.02f);
+        shines("rifle", 0.15f);
+        world.open_assets();
+        world.dark();
+        const auto around = [](float degrees, Vec3 v) {  // as a camera with this angle sees it
+            const float a = to_radians(degrees), c = std::cos(a), n = std::sin(a);
+            return Vec3{c * v.x + n * v.z, v.y, c * v.z - n * v.x};
+        };
+        for (int i = 0; i < 24; ++i) {
+            const float angle = 15.0f * static_cast<float>(i);
+            const Entity wall = world.shape(MeshShape::Box, around(angle, {0, 0, -12}), {4, 30, 0.1f}, "wall");
+            world.registry.get<Transform>(wall).rotation = {0, angle, 0};
+            world.shape(MeshShape::Box, around(angle + 5, {0, 0, -5}), {0.12f, 6, 0.12f}, "dark");
+        }
+        const Vec3 held{0.12f, -0.02f, -0.6f};
+        const Entity rifle = world.shape(MeshShape::Box, held, {0.05f, 0.05f, 0.3f}, "rifle");
+        const auto turn_to = [&](float angle) {
+            const Vec3 forward = around(angle, {0, 0, -1});
+            world.look({}, forward, 50);
+            world.view.motion_blur = shutter;
+            Transform& t = world.registry.get<Transform>(rifle);
+            t.position = around(angle, held);
+            t.rotation = {0, angle, 0};
+            world.registry.get<PreviousTransform>(rifle).value = t;
+            world.draw();
+        };
+        constexpr float kEnd = 90;
+        turn_to(kEnd);
+        world.assets.wait_all();
+        for (int i = 0; i < 24; ++i)
+            turn_to(kEnd);
+        const Picture still = world.finished();
+        const float wall = still.gray(kWide / 2, 20);
+        std::vector<Picture> pictures;  // in the turn, and the first, second and fourth one after a sudden stop
+        for (float angle = kEnd - 60; angle < kEnd + 0.5f; angle += 2)
+            turn_to(angle);
+        pictures.push_back(world.finished());
+        for (int i = 1; i <= 4; ++i) {
+            turn_to(kEnd);
+            if (i != 3) pictures.push_back(world.finished());
+        }
+        const Vec2 on_screen = *world.view.world_to_screen(around(kEnd, held));
+        const int rifle_x = static_cast<int>(on_screen.x), rifle_y = static_cast<int>(on_screen.y);
+        for (std::size_t i = 0; i < pictures.size(); ++i) {
+            CAPTURE(i);
+            const Picture& p = pictures[i];
+            // The wall is as bright as ever, as soon as no post is near, and also beside the rifle, where the last picture
+            // had the rifle. A turn blurs the posts by half of 10 pixels.
+            const int room = i == 0 && shutter > 0 ? 7 : 3;
+            const auto row = [&](int y) {  // how far off the wall is, and the darkest place
+                std::pair<float, float> off{0, 1};
+                for (int x = room; x < kWide - room; ++x) {
+                    bool free = true;
+                    for (int k = -room; k <= room; ++k)
+                        free = free && still.gray(x + k, y) > 0.98f * wall;
+                    const float is = p.gray(x, y);
+                    if (free)
+                        off.first = std::max(off.first, std::abs(is - wall) / wall);
+                    else
+                        off.second = std::min(off.second, is / wall);
+                }
+                return off;
+            };
+            const auto [worst, darkest] = row(40);
+            const float beside = row(rifle_y).first;
+            // The rifle and its edges are as in the picture that stands still.
+            float edge = 0, inside = 0;
+            for (int y = -16; y <= 16; ++y)
+                for (int x = -16; x <= 16; ++x)
+                    edge += std::abs(p.gray(rifle_x + x, rifle_y + y) - still.gray(rifle_x + x, rifle_y + y));
+            for (int y = -4; y <= 4; ++y)
+                for (int x = -4; x <= 4; ++x)
+                    inside =
+                        std::max(inside, std::abs(p.gray(rifle_x + x, rifle_y + y) - still.gray(rifle_x, rifle_y)));
+            MESSAGE("picture ", i, " upscaling ", static_cast<int>(upscaling), " scale ", scale, " shutter ", shutter,
+                    ": wall off by ", worst, ", beside the rifle ", beside, ", post ", darkest, ", rifle ",
+                    edge / (33 * 33 * wall), " inside ", inside);
+            CHECK(worst < 0.04f);
+            CHECK(beside < 0.1f);
+            CHECK(darkest < 0.7f);
+            CHECK(edge / (33 * 33 * wall) < 0.03f);
+            CHECK(inside < 0.02f);
         }
     }
 }

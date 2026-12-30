@@ -8,7 +8,7 @@
 ConstantBuffer<Frame> frame : register(b0, space1);
 struct Settings {
     float4x4 previous_view_projection;  // of the last picture
-    float4 previous_camera;
+    float4 previous_camera;      // w: 1 if each picture finds the light of only one half of the cells
     float4 previous_forward;     // w: exposure now / exposure then
     uint4 cells;                 // w: number of boxes
     float4 shift;                // of the samples inside of the cells, -0.5 to 0.5; w: 1 if there is a last picture
@@ -154,18 +154,13 @@ float depth_of(float slice) { return settings.near * exp2(slice * settings.range
 
 [shader("compute")]
 [numthreads(4, 4, 4)]
-void fogLight(uint3 id : SV_DispatchThreadID) {
+void fogLight(uint3 id : SV_DispatchThreadID, uint3 group : SV_GroupID) {
     if (any(id >= settings.cells.xyz)) return;
     float3 size = float3(settings.cells.xyz);
     float3 middle = (float3(id) + 0.5) / size;
     float depth = depth_of(middle.z);
     float3 way;
     float3 world = place_in_view(middle.xy, depth, way);
-    // Metres: the wider side.
-    float3 way_beside;
-    float3 beside = place_in_view(middle.xy + float2(1.0 / size.x, 0.0), depth, way_beside);
-    float cell_size = max(distance(world, beside), depth_of((float(id.z) + 1.0) / size.z) - depth);
-
     float4 before = 0.0;
     bool known = false;
     if (settings.shift.w > 0.0) {
@@ -180,6 +175,17 @@ void fogLight(uint3 id : SV_DispatchThreadID) {
             before.rgb *= settings.previous_forward.w;
         }
     }
+    // Whole groups take turns, so that a graphics card really saves the work.
+    bool half = settings.previous_camera.w > 0.0;
+    if (half && known && ((group.x + group.y + group.z + frame.number) & 1) != 0) {
+        output[id] = before;
+        return;
+    }
+    // Metres: the wider side.
+    float3 way_beside;
+    float3 beside = place_in_view(middle.xy + float2(1.0 / size.x, 0.0), depth, way_beside);
+    float cell_size = max(distance(world, beside), depth_of((float(id.z) + 1.0) / size.z) - depth);
+
     float4 now = 0.0;
     uint count = known ? 1 : 4;
     for (uint i = 0; i < count; ++i) {
@@ -190,7 +196,7 @@ void fogLight(uint3 id : SV_DispatchThreadID) {
         now += fog_at(p.xy, depth_of(p.z), cell_size);
     }
     now /= float(count);
-    output[id] = min(known ? lerp(before, now, 0.1) : now, 60000.0);
+    output[id] = min(known ? lerp(before, now, half ? 0.19 : 0.1) : now, 60000.0);
 }
 
 [shader("compute")]

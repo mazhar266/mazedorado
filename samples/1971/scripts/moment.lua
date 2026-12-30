@@ -5,12 +5,13 @@ local Weather=require("scripts/weather")
 local Moment={}
 local input,M=maze.input,maze.math
 
-local function busy(g)
+-- first: the key that began the talk is still new in this step, so it does not end it.
+local function busy(g,first)
     if math.abs(input.axis("x"))+math.abs(input.axis("z"))>.2 or math.abs(input.axis("look_x"))+math.abs(input.axis("look_y"))>.3 then return true end
     local mx,my=input.mouse_motion()
     if math.abs(mx)+math.abs(my)>14 then return true end
     for _,action in ipairs({"interact","focus","cover","prone","reload","swap","shoulder"}) do
-        if input.pressed(g.bind[action]) then return true end
+        if not (first and action=="interact") and input.pressed(g.bind[action]) then return true end
     end
     return input.down("aim") or input.down("fire") or input.pressed("jump")
 end
@@ -42,7 +43,7 @@ function Moment.update(g,dt)
     if not m then return end
     m.time=m.time+dt
     m.quiet=g.line and 0 or m.quiet+dt
-    if busy(g) or g.threats>0 or m.quiet>.7 or m.time>40 then stop(g) return end
+    if busy(g,not m.line) or g.threats>0 or m.quiet>.7 or m.time>40 then stop(g) return end
     if g.line==m.line then return end
     -- A new line is a cut to the one who speaks.
     m.line,m.since=g.line,0

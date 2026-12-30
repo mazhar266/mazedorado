@@ -41,15 +41,17 @@ public:
     void release();
 
 private:
-    Result<void> resize(int width, int height);
+    Result<void> resize(int width, int height, bool bounce);
 
     gpu::Device& device_;
     PictureLevels& levels_;
     gpu::Sampler smooth_;
     gpu::PipelineLayout layout_;
     gpu::Pipeline depths_, last_, glow_, calm_, shade_;
-    std::array<gpu::Texture, 2> glow_history_, open_history_;
+    gpu::Pipeline open_, calm_open_, shade_open_;  // the same for less, without light that comes back
+    std::array<gpu::Texture, 2> glow_history_, open_history_;  // the first two only with that light
     int width_ = 0, height_ = 0;
+    bool bounce_ = false;
     std::uint32_t number_ = 0;
     int unused_ = 0;  // pictures in a row
     bool valid_ = false;

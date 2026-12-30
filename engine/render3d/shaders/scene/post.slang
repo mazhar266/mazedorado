@@ -53,8 +53,8 @@ float3 to_ycocg(float3 c) {
 }
 float3 from_ycocg(float3 c) { return float3(c.x + c.y - c.z, c.x + c.z, c.x - c.y - c.z); }
 
-// Catmull-Rom with 5 bilinear samples: sharper than one bilinear sample.
-float4 sample_history(float2 uv) {
+// Catmull-Rom with 5 bilinear samples: sharper than one bilinear sample. `middle`: alpha of the one in the middle.
+float4 sample_history(float2 uv, out float middle) {
     float2 size = options.size.xy;
     float2 place = uv * size;
     float2 center = floor(place - 0.5) + 0.5;
@@ -65,13 +65,19 @@ float4 sample_history(float2 uv) {
     float2 w3 = f * f * (-0.5 + 0.5 * f);
     float2 w12 = w1 + w2;
     float2 at0 = (center - 1.0) / size, at3 = (center + 2.0) / size, at12 = (center + w2 / w12) / size;
+    float4 center_sample = second.SampleLevel(smooth_sampler, at12, 0);
+    middle = center_sample.a;
     float4 sum = second.SampleLevel(smooth_sampler, float2(at12.x, at0.y), 0) * (w12.x * w0.y) +
                  second.SampleLevel(smooth_sampler, float2(at0.x, at12.y), 0) * (w0.x * w12.y) +
-                 second.SampleLevel(smooth_sampler, at12, 0) * (w12.x * w12.y) +
+                 center_sample * (w12.x * w12.y) +
                  second.SampleLevel(smooth_sampler, float2(at3.x, at12.y), 0) * (w3.x * w12.y) +
                  second.SampleLevel(smooth_sampler, float2(at12.x, at3.y), 0) * (w12.x * w3.y);
     float weight = w12.x * w0.y + w0.x * w12.y + w12.x * w12.y + w3.x * w12.y + w12.x * w3.y;
     return max(sum / weight, 0.0);
+}
+float4 sample_history(float2 uv) {
+    float middle;
+    return sample_history(uv, middle);
 }
 
 [shader("fragment")]
@@ -129,14 +135,14 @@ float4 temporalFragment(Fullscreen v) : SV_Target {
 float2 motion_at(float2 uv, int2 pixel, out float depth) {
     int2 limit = int2(frame.size.xy) - 1, nearest_pixel = pixel;
     depth = -1.0;
-    for (int y = -1; y <= 1; ++y) {
-        for (int x = -1; x <= 1; ++x) {
-            int2 at = clamp(pixel + int2(x, y), 0, limit);
-            float d = depth_picture.Load(int3(at, 0));
-            if (d > depth) {
-                depth = d;
-                nearest_pixel = at;
-            }
+    // The middle and the corners.
+    static const int2 kPlaces[5] = { int2(0, 0), int2(-1, -1), int2(1, -1), int2(-1, 1), int2(1, 1) };
+    for (int i = 0; i < 5; ++i) {
+        int2 at = clamp(pixel + kPlaces[i], 0, limit);
+        float d = depth_picture.Load(int3(at, 0));
+        if (d > depth) {
+            depth = d;
+            nearest_pixel = at;
         }
     }
     if (depth > 0.0) return motion.Load(int3(nearest_pixel, 0));
@@ -159,19 +165,25 @@ float4 upscaleFragment(Fullscreen v) : SV_Target {
     // The place in the small picture. Its pixel i shows what is at i + 0.5 - jitter.
     float2 place = v.uv * options.source.xy + options.jitter;
     int2 pixel = int2(floor(place)), limit = int2(options.source.xy) - 1;
+    // Weights of the 3 x 3 pixels around: for the pixel itself, about as sharp as the mean over a pixel of the result, and
+    // for what is to be expected here.
+    float2 middle_away = float2(pixel) + 0.5 - place;
+    float3 away_x = middle_away.x + float3(-1, 0, 1), away_y = middle_away.y + float3(-1, 0, 1);
+    float3 near_x = exp(-0.6 * away_x * away_x), near_y = exp(-0.6 * away_y * away_y);
+    away_x /= scale.x;
+    away_y /= scale.y;
+    float3 own_x = exp(-3.5 * away_x * away_x), own_y = exp(-3.5 * away_y * away_y);
     float3 mean = 0.0, squares = 0.0, sum = 0.0;
     float weight = 0.0, box_weight = 0.0, closest = 0.0;
     for (int y = -1; y <= 1; ++y) {
         for (int x = -1; x <= 1; ++x) {
             int2 at = pixel + int2(x, y);
-            float2 away = (float2(at) + 0.5 - place) / scale;  // in pixels of the result
             float3 c = to_ycocg(squeeze(picture.Load(int3(clamp(at, 0, limit), 0)).rgb));
-            float w = exp(-3.5 * dot(away, away));  // about as sharp as the mean over a pixel
+            float w = own_x[x + 1] * own_y[y + 1];
             sum += c * w;
             weight += w;
             closest = max(closest, w);
-            float2 near = float2(at) + 0.5 - place;
-            float b = exp(-0.6 * dot(near, near));
+            float b = near_x[x + 1] * near_y[y + 1];
             mean += c * b;
             squares += c * c * b;
             box_weight += b;
@@ -188,8 +200,9 @@ float4 upscaleFragment(Fullscreen v) : SV_Target {
     float2 moved = motion_at(v.uv, middle, depth);
     float2 old_uv = v.uv - moved;
     if (any(old_uv < 0.0) || any(old_uv > 1.0)) return float4(max(unsqueeze(from_ycocg(now)), 0.0), share);
-    float4 before = sample_history(old_uv);
-    float collected = min(second.SampleLevel(smooth_sampler, old_uv, 0).a, 16.0);
+    float collected;
+    float4 before = sample_history(old_uv, collected);
+    collected = min(collected, 16.0);
     float3 history = to_ycocg(squeeze(before.rgb * options.history_scale));
     float speed = length(moved * options.size.xy);
     // Old light that does not fit to anything here is pulled towards what is here now. Where nothing moves and much has

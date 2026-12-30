@@ -135,6 +135,7 @@ Result<void> read_field(const std::string& key, const Json& value, RenderSetting
     if (key == "material_detail") return read(value, s.material_detail, 0, 2);
     if (key == "texture_detail") return read(value, s.texture_detail, 0.1, 1);
     if (key == "wind_shadows") return read(value, s.wind_shadows);
+    if (key == "still_shadows") return read(value, s.still_shadows, 0, 100);
     if (key == "reflections") return read(value, s.reflections, 0, 3);
     if (key == "contact_shadows") return read(value, s.contact_shadows);
     if (key == "bounce_light") return read(value, s.bounce_light);

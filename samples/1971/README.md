@@ -42,7 +42,7 @@ ctest --preset release -R '1971' -j2 --output-on-failure
 python3 samples/1971/source/check.py
 ```
 
-CTest runs the player, editor and three fixed-step replays with isolated saves. The optional offline check uses FFmpeg and ffprobe. The normal player stores settings and the latest checkpoint in the Mazedorado preference directory under `mazedorado/liberation-1971/saves`. Selecting a chapter changes Continue and preserves unlocked chapters. New game restarts the mission and clears the optional letter.
+CTest runs the player, editor and three fixed-step replays with isolated saves. The optional offline check uses ffprobe. `python3 samples/1971/source/benchmark.py` measures the frame times on your computer, see [the benchmark](BENCHMARK.md). The normal player stores settings and the latest checkpoint in the Mazedorado preference directory under `mazedorado/liberation-1971/saves`. Selecting a chapter changes Continue and preserves unlocked chapters. New game restarts the mission and clears the optional letter.
 
 For a Linux folder and zip, run `python3 samples/1971/source/package.py` after the release build. Extract the archive and launch `maze_player` beside `game/`. For other platforms, follow the [native packaging guide](../../docs/guide.md#publishing) with the matching player, licenses and platform libraries. Keep corresponding engine source available when distributing a build.
 

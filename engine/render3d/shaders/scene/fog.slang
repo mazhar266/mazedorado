@@ -62,10 +62,18 @@ float4 fog_from_volume(float3 direction, float start, float2 pixel, float depth,
     float2 w1 = 2.0 / 3.0 - f * f * (1.0 - 0.5 * f), w2 = 1.0 - w0 - w1 - w3;
     float2 a = w0 + w1, b = w2 + w3;
     float2 low = (cell - 0.5 + w1 / a) / size.xy, high = (cell + 1.5 + w3 / b) / size.xy;
-    float4 fog = (fog_volume.SampleLevel(smooth_sampler, float3(low, slice), 0) * a.x +
-                  fog_volume.SampleLevel(smooth_sampler, float3(high.x, low.y, slice), 0) * b.x) * a.y +
-                 (fog_volume.SampleLevel(smooth_sampler, float3(low.x, high.y, slice), 0) * a.x +
-                  fog_volume.SampleLevel(smooth_sampler, float3(high, slice), 0) * b.x) * b.y;
+    float4 fog;
+    if (frame.quick_fog != 0) {
+        // One of the four, each as often as it counts. Temporal anti-aliasing takes the mean over the pictures.
+        float turn = float(frame.number % 64) * 5.588238;
+        float2 random = float2(gradient_noise(pixel + turn), gradient_noise(pixel.yx + 31.0 + turn));
+        fog = fog_volume.SampleLevel(smooth_sampler, float3(select(random < b, high, low), slice), 0);
+    } else {
+        fog = (fog_volume.SampleLevel(smooth_sampler, float3(low, slice), 0) * a.x +
+               fog_volume.SampleLevel(smooth_sampler, float3(high.x, low.y, slice), 0) * b.x) * a.y +
+              (fog_volume.SampleLevel(smooth_sampler, float3(low.x, high.y, slice), 0) * a.x +
+               fog_volume.SampleLevel(smooth_sampler, float3(high, slice), 0) * b.x) * b.y;
+    }
     // The first slice holds the fog up to its end.
     fog = lerp(float4(0, 0, 0, 1), fog, saturate(depth / frame.fog_cells.w));
     float end = frame.fog_cells.z * distance / max(depth, 1e-4);

@@ -11,7 +11,7 @@ from geometry import ROOT
 import land
 import surfaces
 from land import at, height
-from layout import BOATS, BUILDINGS, CARTS, FIELDS, LAMPS, LILY, LINES, PALMS, POND, ROADS, SANDBAGS, SHADE, STALLS, WATER, WRECKS
+from layout import BOATS, BUILDINGS, CARTS, FIELDS, LAMPS, LILY, LINES, PALMS, POND, ROADS, SANDBAGS, SHADE, STALLS, WATER, WRECKS, YARDS
 
 FLOOR = .3                                                          # as in houses.py
 rng = random.Random(197108)
@@ -41,12 +41,16 @@ def slots(model):
     return ["materials/" + m["name"] for m in meta["materials"]]
 
 
+# Things so small or so deep in a room that nobody misses their shadow, but each would be drawn into every shadow map
+SMALL = {"brass_pot", "basket_lid", "bowl", "hen", "hen_legs", "duck", "jars", "chopping"}
+
+
 def prop(model, x, z, y=None, yaw=0, scale=1, name=None, tags=None, distance=110, shadow=True, tint=None, levels=None, lift=0., tilt=(0, 0), fade=0, **more):
     """A model on the ground (or at height y). levels: metres from which its _mid and its _far form are drawn."""
     renderer = {"model": "models/" + model, "materials": slots(model)}
     if distance:
         renderer["draw_distance"] = distance
-    if not shadow:
+    if not shadow or model in SMALL:
         renderer["cast_shadows"] = False
     if levels:
         renderer["lod_models"] = [f"models/{model}_mid", f"models/{model}_far"][:len(levels)]
@@ -188,6 +192,10 @@ def house(model, x, z, turn, w, d):
     part(0, d / 2 + 1.72, 1.4 if model in ("hut", "home") else 2.8, .56, .45, -.3, layer="ground")
     part(0, -d / 2, w, .2, 3, FLOOR)
     part(0, .3, w + .8, d + 1.8, .18, 3.05, "roof")
+    if model in ("school", "clinic", "station", "market"):           # daylight from the yard, which door and windows let in
+        for dz, tall, reach, strong in ((d / 2 - 1.1, 2.1, 6, 3.2), (d / 2 + 1.7, 2.3, 4.5, 1.3)):
+            a, b = turned(x, z, turn, .5, dz)
+            add("daylight", (a, tall, b), PointLight={"color": [222, 230, 236], "range": reach, "intensity": strong}, tags=["daylight"])
     for s in (-1, 1):
         part(s * w / 2, 0, .2, d, 3, FLOOR)
         door = .98 if model not in ("hut", "home") else .55
@@ -366,10 +374,23 @@ TREES = {  # model: distances of the levels, size of the trunk for physics, scal
     "betel": ((22, 60), .2, .8, 1.15), "banana": ((15, 42), .5, .75, 1.25), "bamboo": ((22, 60), 1.4, .8, 1.15)}
 
 
+def way(x, z):
+    """Metres to the nearest path, yard or building."""
+    best = 1e9
+    for _, points, width in ROADS:
+        for (ax, az), (bx, bz) in zip(points, points[1:]):
+            t = max(0, min(1, ((x - ax) * (bx - ax) + (z - az) * (bz - az)) / max((bx - ax) ** 2 + (bz - az) ** 2, 1e-6)))
+            best = min(best, math.hypot(x - ax - t * (bx - ax), z - az - t * (bz - az)) - width / 2)
+    for cx, cz, w, d in [*YARDS, *((b[1], b[2], b[4], b[5]) for b in BUILDINGS)]:
+        best = min(best, math.hypot(max(abs(x - cx) - w / 2, 0), max(abs(z - cz) - d / 2, 0)))
+    return best
+
+
 def plant(model, x, z, solid=True, **more):
     levels, trunk, low, high = TREES[model]
     scale = more.pop("scale", f(low, high))
-    prop(model, x, z, yaw=f(-180, 180), scale=[scale * f(.94, 1.06), scale, scale * f(.94, 1.06)], levels=levels, distance=220, lift=-.04, tilt=(f(-3.5, 3.5), f(-3.5, 3.5)), tint=tint(), **more)
+    prop(model, x, z, yaw=f(-180, 180), scale=[scale * f(.94, 1.06), scale, scale * f(.94, 1.06)], levels=levels, distance=220, lift=-.04, tilt=(f(-3.5, 3.5), f(-3.5, 3.5)), tint=tint(),
+         shadow=way(x, z) < 12, **more)             # the shadow of the others falls where nobody walks
     if solid:
         block(x, z, trunk, trunk, 3, -.4)
 

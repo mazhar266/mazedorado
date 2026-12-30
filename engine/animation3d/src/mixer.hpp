@@ -18,8 +18,8 @@ struct Clips : std::enable_shared_from_this<Clips> {
     int find(std::string_view name) const;  // -1: none
     const ModelAnimation& at(int i) const { return *list[static_cast<std::size_t>(i)]; }
 
-    // Writes the nodes of this model that the animation moves.
-    void sample(int i, float time, std::span<Pose> pose) const;
+    // Writes the nodes of this model that the animation moves; of these only the ones that are true in `only`.
+    void sample(int i, float time, std::span<Pose> pose, const std::vector<bool>* only = nullptr) const;
 
     // Those of `from` count relative to the rest pose of each model, rotations and positions, the latter with the size
     // of the model.

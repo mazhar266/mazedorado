@@ -68,6 +68,9 @@ struct RenderSettings3D {
     float texture_detail = 1.0f;
     // Shadows of plants near the camera move in the wind, so their maps are drawn in every picture.
     bool wind_shadows = true;
+    // Keeps the shadows of things that stand still in a second set of maps, so that only what moves is drawn in every
+    // picture. They are made again when the camera has gone so many metres. 0: off.
+    float still_shadows = 0.0f;
     int reflections = 2;  // 0 to 3: how fine; 0: only the sky is mirrored. Environment.reflections
     bool contact_shadows = true;  // Environment.contact_shadows
     bool bounce_light = true;  // Environment.bounce_light

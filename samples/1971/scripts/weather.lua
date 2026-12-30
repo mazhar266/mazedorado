@@ -14,7 +14,7 @@ local function sky(rain,sun,color,more)
     return s
 end
 local open=sky(.3,3.2,{255,234,204},{lamps=.62,exposure=.18,ambient=1.18,fog=.0074,light=.9,warm=.04,rich=1.03,tall=-41,turn=-132,top={118,140,160},edge={204,210,208},cover=.84,thick=.54,cloud={222,223,220}})
-local grey=sky(.62,1.8,{218,224,230},{exposure=.5,ambient=1.42,fog=.0092,warm=-.07,rich=.98,lamps=1.1,cover=.96,thick=.7})
+local grey=sky(.62,1.8,{218,224,230},{exposure=.5,ambient=1.42,fog=.0092,warm=-.07,rich=.98,lamps=.74,cover=.96,thick=.7})
 local dark=sky(1,.95,{204,214,226},{exposure=.68,ambient=1.55,fog=.0112,light=1.2,warm=-.15,rich=.93,lamps=1.9,tall=-52,turn=-120,cover=1,thick=.86,cloud={186,197,207},top={100,116,132},edge={174,185,190}})
 local gold=sky(.08,5,{255,212,160},{exposure=-.26,ambient=1.28,light=.78,forward=.5,warm=.19,rich=1.08,contrast=1.04,gamma=evening,gain={1,.985,.95},lamps=1.9,tall=-15,turn=-112,
     cover=.66,thick=.5,cloud={228,210,192},top={118,140,166},edge={234,210,178},haze={190,190,182}})
@@ -154,9 +154,10 @@ function W.update(g,dt)
     local x,y,z=g.camera:position()
     local roof=maze.physics.raycast(g.x,g.y+1,g.z,g.x,g.y+4,g.z,{ignore=g.player})
     g.inside=roof~=nil and roof.entity:name()=="roof"
-    -- The camera may still stand outside of the door; then the yard must not turn white.
+    -- The camera may still stand outside of the door; then the eye opens only part of the way, or the yard would turn white.
     local above=g.inside and not g.film and maze.physics.raycast(x,y,z,x,y+4,z,{ignore=g.player})
-    g.adapted=M.approach(g.adapted or 0,above and above.entity:name()=="roof" and 1 or 0,.08*.9)
+    local open_eye=above and (above.entity:name()=="roof" and 1 or .6) or g.inside and not g.film and .6 or 0
+    g.adapted=M.approach(g.adapted or 0,open_eye,.08*.9)
     g.rain=M.clamp(s.rain+.22*math.sin(t*.091)*(s.rain>.2 and 1 or .2),0,1)
     g.storm:set_position(x,y+5,z)
     g.storm:set("ParticleEmitter3D",{rate=g.inside and 0 or g.rain*3600})

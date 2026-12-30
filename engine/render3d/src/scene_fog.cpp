@@ -171,13 +171,15 @@ Result<void> VolumetricFog::prepare(const Registry& registry, const ExtractView&
 
     c.previous_view_projection = last_view_projection_;
     c.previous_camera = last_camera_;
+    const bool half = settings.volumetric_fog == 1;  // each picture finds the light of one half of the cells
+    c.previous_camera.w = half ? 1.0f : 0.0f;
     c.previous_forward = last_forward_;
     c.previous_forward.w = view.exposure / std::max(last_exposure_, 1e-30f);
     c.cells[0] = static_cast<std::uint32_t>(x_);
     c.cells[1] = static_cast<std::uint32_t>(y_);
     c.cells[2] = static_cast<std::uint32_t>(z_);
     c.cells[3] = static_cast<std::uint32_t>(boxes_.size());
-    const std::uint32_t step = number_ % 16 + 1;
+    const std::uint32_t step = (half ? number_ / 2 : number_) % 16 + 1;  // both halves get all places
     c.shift = {halton(step, 2) - 0.5f, halton(step, 3) - 0.5f, halton(step, 5) - 0.5f, valid_ ? 1.0f : 0.0f};
     c.drift = {drift_.x, drift_.y, drift_.z, 1.0f / std::max(environment.fog_noise_size, 0.01f)};
     c.begin = kNearSlice;

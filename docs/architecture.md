@@ -152,7 +152,7 @@ Drawing happens between two steps: `render_scene` mixes `PreviousTransform` and 
 - The main thread owns the registry, Lua, the renderer, audio, the window, the event bus and asset handles.
 - Worker threads read and decode files. An asset loader runs on a worker and returns a function that finishes the asset on the main thread, for example by creating a texture.
 - Safe from any thread: `log`, `AssetId`, the functions in `files.hpp`, `JobSystem::submit`, `wait`, `parallel_for` and `run_on_main`.
-- `parallel_for` may be used to read components, or to write components of different entities, while no entity or component is added or removed.
+- `parallel_for` may be used to read components, or to write components of different entities, while no entity or component is added or removed. The caller works too, but runs no other jobs while it waits, as `wait` does: decoding a picture could stop the game for a moment.
 
 ## Project folder
 
@@ -553,6 +553,8 @@ All times are in milliseconds, with `average`, `median`, `p95`, `p99` and `max`:
 
 A name such as `frame/3D/bloom` is a part of `frame/3D`. The file has no names of folders or users.
 
+**Mesa's software driver (`"software": true`, llvmpipe) does not measure compute passes.** Fog, reflections, ambient occlusion, bounced light, contact shadows, depth of field, motion blur and automatic exposure appear with about 0 ms there, although they take time: it is part of `frame/3D`, but of none of the passes in it. So never conclude from such a file that an effect is free. To learn what an effect costs there, measure with and without it, by turns, and compare the processor time of the program rather than `frame_ms`, because other programs share the same processor. Graphics cards measure these passes like all others.
+
 ## 3D modules
 
 Everything here is in the namespace `maze`, main thread only unless noted.
@@ -856,7 +858,7 @@ What happens to a picture of the type `image`, or inside of a model, from the fi
 | `near shade` * | brings one of the two to full size and adds fine shadows of the sun: at most 12 looks per pixel. Replaces `smooth occlusion` | `contact_shadows`, `bounce_light` |
 | `fog light`, `fog` * | light in the fog, in cells: 249 thousand, 0.9 or 3.1 million. Their number does not depend on the size of the picture | `volumetric_fog` 0 |
 | `scene` | lit surfaces and the sky, then, unless there are reflections, transparent things and particles from back to front | |
-| `blurred picture`, `trace reflections`, `calm reflections`, `reflections` * | follows one ray per pixel through the depth, in half size (steps 1 and 2) or full: at most 24, 40 or 64 steps | `reflections` 0 |
+| `find reflections`, `blurred picture`, `trace reflections`, `calm reflections`, `reflections` * | the first one looks whether anything in the picture is smooth or wet enough; if not, the others have nothing to do. Then one ray per pixel through the depth, in half size (steps 1 and 2) or full: at most 24, 40 or 64 steps. The last one adds the result to the picture, without a copy | `reflections` 0 |
 | `below the water`, `water` * | a copy of the solid picture and its depth, then all [`Water`](components.md#water) with one draw call each. A pixel of water costs a ray through the picture with 12, 28 or 48 steps | |
 | `transparent` * | transparent things and particles, after the reflections | |
 | `temporal anti-aliasing`, or `temporal upscaling` * | mixes in the last frames. The second also makes the picture as large as the screen; everything after it has that size | `anti_aliasing`, `upscaling` |
@@ -934,6 +936,7 @@ Memory of the graphics card for the pictures between the passes, in MB at 1920 x
 | `material_detail` | 0 | 1 | 2 | 2 | 0: a [ground](#material-file) has its two strongest layers at a place and nothing has a parallax, 1: a rougher parallax |
 | `texture_detail` | 1 | 1 | 1 | 1 | 0.1 to 1: how much of the size of pictures is used, in steps of a half, but never less than 512 pixels; skies stay as they are. 0.5 needs a quarter of the memory. A change loads the pictures again; those inside of models follow when the model is loaded next time |
 | `wind_shadows` | false | false | true | true | shadows of plants near the camera move in the wind; their maps are then drawn in every picture |
+| `still_shadows` | 0 | 0 | 0 | 0 | metres, 0 to 100. Above 0, the shadows of the sun of everything that stands still are kept in a second set of maps, and only what moves is drawn in every picture. They are made again when the camera has gone so many metres: until then, things beyond their `draw_distance` keep or miss their shadow. Needs as much memory as the shadow maps themselves. The two maps next to the camera are not kept while plants with shadows move in them (`wind_shadows`) |
 | `detail_distance` | 1 | 1 | 1 | 1 | 0.1 to 4: multiplies `draw_distance`, `fade_distance` and `lod_distances` of every `MeshRenderer`. With 0.6, a game shows less grass far away on slow computers |
 | `max_lights` | 128 | 512 | 1024 | 1024 | point and spot lights in one picture, the most important first |
 | `vsync` | true | true | true | true | |

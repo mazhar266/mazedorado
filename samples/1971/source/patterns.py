@@ -178,11 +178,11 @@ def old_lime():
     grey = a @ np.array([.3, .59, .11])
     fine = (grey / np.median(grey)) ** .55
     big, mid, small = cloud(3), cloud(8), cloud(26)
-    out = np.array([214, 209, 194.]) * np.clip(fine * .62 + .38, .55, 1.08)[..., None]
+    out = np.array([214, 209, 194.]) * np.clip(fine * .42 + .58, .62, 1.06)[..., None]
     out *= (1 - .26 * np.clip(big * .6 + mid * .4 - .38, 0, 1)[..., None] * np.array([.6, .9, 1.5]))
     runs = np.asarray(Image.fromarray(np.uint8(np.repeat(roll.random((1, 90)), 4, 0) * 255)).resize((w, h), Image.BICUBIC), float) / 255
-    out *= (1 - .3 * np.clip(runs - .62, 0, 1) * 2.4 * np.clip(mid * 1.6 - .3, 0, 1))[..., None]
-    bare = np.clip((mid * .55 + small * .45 + (1 - np.clip(fine, .6, 1.2)) * .35 - .69) * 16, 0, 1)[..., None]
+    out *= (1 - .22 * np.clip(runs - .62, 0, 1) * 2.4 * np.clip(mid * 1.6 - .3, 0, 1))[..., None]
+    bare = np.clip((mid * .55 + small * .45 + (1 - np.clip(fine, .6, 1.2)) * .35 - .74) * 12, 0, .62)[..., None]
     out = out * (1 - bare) + np.array([158, 132, 104.]) * np.clip(fine, .7, 1.15)[..., None] * bare
     save_jpg(Image.fromarray(np.uint8(np.clip(out, 0, 255))), "limewash_old")
 

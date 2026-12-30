@@ -513,7 +513,7 @@ For entities with an `Animator`. The functions change the components of the same
 | `set_expression(shape, weight, seconds?)` | | a shape of [`Face`](components.md#face), 0 to 1, within `seconds` (0.3) |
 | `blink()` | | now |
 
-Those for `Locomotion`, `AnimationLayers` and `Face` need the component, because it says what there is. An animation, node, layer, stance or shape that does not exist is an error.
+Those for `Locomotion`, `AnimationLayers` and `Face` need the component, because it says what there is. An animation, node, layer, stance or shape that does not exist is an error. Animations, layers, stances, places to hold and to look at may change in every step without harm: people stay close to their animations and never jump into a pose.
 
 ```lua
 self.rifle:attach(self.entity, "hand_r")

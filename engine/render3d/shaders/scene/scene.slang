@@ -498,6 +498,8 @@ struct Lit {
 static const int kPlain = 0;   // glTF, dry
 static const int kRich = 1;    // everything of surfaces.slang, and wetness
 static const int kLayers = 2;  // a ground, and wetness
+static const int kWet = 3;     // glTF in the rain: nearly everything in a wet scene, so it does not carry the rest of kRich
+static const int kLeaves = 4;  // kRich for plants alone: they fill the picture
 
 // What the pictures say about one pixel.
 struct Look {
@@ -681,7 +683,7 @@ float open_to_sky(float3 world, float3 normal) {
 
 // Water fills the pores: they reflect less light, and the surface gets smooth. In low places it stands above it.
 // Returns how much of the pixel is standing water.
-float make_wet(inout Look look, inout float3 normal, float3 flat_normal, float3 world, float own) {
+float make_wet(inout Look look, inout float3 normal, float3 flat_normal, float3 world, float own, uint kind) {
     float open = weather.wetness > 0.0 || weather.puddles > 0.0 ? open_to_sky(world, flat_normal) : 0.0;
     float wet = max(own, weather.wetness * open);
     if (wet <= 0.0) return 0.0;
@@ -689,7 +691,7 @@ float make_wet(inout Look look, inout float3 normal, float3 flat_normal, float3 
     if (porosity < 0.0) {
         porosity = saturate((look.roughness - 0.35) / 0.5);
         // Water runs off from leaves and skin.
-        if (material.kind == kFoliage || material.kind == kSkin || material.kind == kEye) porosity *= 0.2;
+        if (kind == kFoliage || kind == kSkin || kind == kEye) porosity *= 0.2;
     }
     porosity *= 1.0 - look.metallic;
     float standing = 0.0, edge = 0.0;
@@ -814,9 +816,9 @@ float3 sun_and_lamps_rich(LitVarying v, Surface surface, Rich rich, float3 flat_
 }
 
 // What reflect_rich needs, from the material and the pixel.
-Rich rich_of(LitVarying v, float4 uv, Look look, Axes axes, float3 flat_normal, inout Surface surface, Iris iris) {
+Rich rich_of(LitVarying v, float4 uv, Look look, Axes axes, float3 flat_normal, inout Surface surface, Iris iris, uint kind) {
     Rich r;
-    r.kind = material.kind;
+    r.kind = kind;
     r.albedo = look.base.rgb;
     r.soft_normal = flat_normal;
     r.spread = 0.0;
@@ -911,6 +913,8 @@ float3 sky_on_rich(Rich r, Surface s, float3 flat_normal, Near near, float occlu
 }
 
 Lit lit<let family : int>(LitVarying v, bool front) {
+    const bool rich_family = family == kRich || family == kLeaves;
+    const uint kind = family == kLeaves ? kFoliage : family == kRich ? material.kind : 0;
     Lit result;
     result.color = float4(1, 0, 1, 1);
     result.surface = float4(0, 0, 1, 0);
@@ -929,10 +933,10 @@ Lit lit<let family : int>(LitVarying v, bool front) {
         float2 sink = 0.0;
         if (weather.detail > 0 && material.height_scale > 0.0) sink = sink_of(v, material_uv(uv, 0), flat_normal, to_camera, away);
         look = look_at_ground(v, uv, away, sink);
-    } else if (family == kRich) {
+    } else if (rich_family) {
         if (weather.detail > 0 && (material.flags & kMaterialHeightMap) != 0 && material.height_scale > 0.0 && axes.good)
             uv = walk_into(v, uv, axes, to_camera, distance(v.world, frame.camera.xyz));
-        if (material.kind == kEye) {
+        if (kind == kEye) {
             iris = iris_at(material_uv(uv, 0), axes, to_camera);
             look = look_at_surface(v, uv);
             look.base = material.base_color * v.color;
@@ -957,13 +961,13 @@ Lit lit<let family : int>(LitVarying v, bool front) {
     float3 normal = bump(axes, look);
     float standing = 0.0;
     if (family != kPlain) {
-        if (material.kind == kFoliage) normal = normalize(lerp(normal, float3(0, 1, 0), material.normal_up) + flat_normal * 1e-3);
-        standing = make_wet(look, normal, flat_normal, v.world, v.wetness);
+        if (kind == kFoliage) normal = normalize(lerp(normal, float3(0, 1, 0), material.normal_up) + flat_normal * 1e-3);
+        standing = make_wet(look, normal, flat_normal, v.world, v.wetness, kind);
     }
     bool solid = (material.flags & kMaterialBlend) == 0 || (v.flags & kObjectDecal) != 0;
     Near near = near_surface(v.position.xy, normal, solid);
     // Leaves take less light away from each other than stones do.
-    if (family == kRich && material.kind == kFoliage) near.occlusion = lerp(near.occlusion, 1.0, 0.5 * material.detail.w);
+    if (kind == kFoliage) near.occlusion = lerp(near.occlusion, 1.0, 0.5 * material.detail.w);
     float occluded = min(look.occluded, near.occlusion);
     float3 emissive = material.emissive * frame.forward.w;
     if ((material.flags & kMaterialEmissiveMap) != 0) emissive *= sample_map(emissive_map, 4, v.uv).rgb;
@@ -981,11 +985,11 @@ Lit lit<let family : int>(LitVarying v, bool front) {
     float3 color = emissive;
     float mirrored_part;
     result.surface = float4(encode_octahedral(normal), sqrt(alpha), 0.0);
-    if (family == kPlain || (family == kLayers && standing >= 0.0)) {
+    if (!rich_family) {
         color += sun_and_lamps(v, surface, flat_normal, near);
         color += light_of_sky(surface, flat_normal, near, occluded, mirrored_part);
     } else {
-        Rich rich = rich_of(v, uv, look, axes, flat_normal, surface, iris);
+        Rich rich = rich_of(v, uv, look, axes, flat_normal, surface, iris, kind);
         color += sun_and_lamps_rich(v, surface, rich, flat_normal, near);
         color += light_of_sky(surface, flat_normal, near, occluded, mirrored_part) * rich.sheen_missing;
         color += sky_on_rich(rich, surface, flat_normal, near, occluded, mirrored_part, color, result.surface);
@@ -1019,6 +1023,20 @@ float4 richMaskFragment(LitVarying v, bool front : SV_IsFrontFace) : SV_Target {
 Lit richSurfaceFragment(LitVarying v, bool front : SV_IsFrontFace) { return lit<kRich>(v, front); }
 [shader("fragment")]
 Lit richMaskSurfaceFragment(LitVarying v, bool front : SV_IsFrontFace) { return lit<kRich>(v, front); }
+[shader("fragment")]
+[earlydepthstencil]
+float4 wetFragment(LitVarying v, bool front : SV_IsFrontFace) : SV_Target { return lit<kWet>(v, front).color; }
+[shader("fragment")]
+float4 wetMaskFragment(LitVarying v, bool front : SV_IsFrontFace) : SV_Target { return lit<kWet>(v, front).color; }
+[shader("fragment")]
+[earlydepthstencil]
+Lit wetSurfaceFragment(LitVarying v, bool front : SV_IsFrontFace) { return lit<kWet>(v, front); }
+[shader("fragment")]
+Lit wetMaskSurfaceFragment(LitVarying v, bool front : SV_IsFrontFace) { return lit<kWet>(v, front); }
+[shader("fragment")]
+float4 leavesMaskFragment(LitVarying v, bool front : SV_IsFrontFace) : SV_Target { return lit<kLeaves>(v, front).color; }
+[shader("fragment")]
+Lit leavesMaskSurfaceFragment(LitVarying v, bool front : SV_IsFrontFace) { return lit<kLeaves>(v, front); }
 [shader("fragment")]
 [earlydepthstencil]
 float4 groundFragment(LitVarying v, bool front : SV_IsFrontFace) : SV_Target { return lit<kLayers>(v, front).color; }

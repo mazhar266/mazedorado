@@ -15,7 +15,7 @@ Mazedorado owns the render loop, native input, graphics backend, Jolt physics, t
 | life | What moves without being asked: a flock of egrets, hens in the yards, ducks on the pond, boats at their ropes. It follows from the time alone and takes nothing from `math.random`, so recorded games stay as they are |
 | life | Egrets in the sky and boats that follow the waves. Uses no random numbers of the game, so recorded runs stay the same |
 | sound | Sound layers, spatial falloff and dialogue queue |
-| film, moment | Timed in-engine shots, actors, fades, letterbox and skip; a closer camera while people talk, which any key ends |
+| film, moment | Timed in-engine shots, actors, fades, letterbox and skip; a closer camera while people talk, which any key ends. In both a soft light beside the camera (`Weather.soft`) keeps faces clear |
 | display, menu, hud | Reusable native UI entities, navigation, localization, map and F3 overlays |
 | profile | Options, binding swaps, quality presets and per-section persistence |
 

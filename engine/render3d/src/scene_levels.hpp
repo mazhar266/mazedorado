@@ -15,8 +15,9 @@ public:
     Result<void> init(gpu::Sampler smooth);
 
     // Inside of a pass that writes `target` as ShaderWriteCompute. `from` fills the largest level, if `first` is set;
-    // otherwise the largest level is there already.
-    void fill(PassContext& pass, gpu::Texture from, gpu::Texture target, bool first);
+    // otherwise the largest level is there already. `work`: a buffer with the DispatchArguments of each level.
+    void fill(PassContext& pass, gpu::Texture from, gpu::Texture target, bool first, gpu::Buffer work = {},
+              std::uint64_t offset = 0);
 
 private:
     gpu::Device& device_;

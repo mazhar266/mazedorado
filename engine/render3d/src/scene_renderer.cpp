@@ -123,9 +123,10 @@ struct SceneRenderer3D::Impl {
     gpu::Texture no_sun_shadow, no_local_shadow, no_fog;
     // These keep their contents from picture to picture; only what changes is drawn again.
     gpu::Texture sun_map, local_map, cover_map;
+    gpu::Texture still_map;  // of the sun, with only what stands still: the setting still_shadows
     bool cover_map_new = true;
     int sun_map_size = 0, sun_map_layers = 0, local_map_size = 0;
-    bool sun_map_new = true, local_map_new = true;
+    bool sun_map_new = true, local_map_new = true, still_map_new = true;
     gpu::Pipeline clear_pipeline;  // for one tile of local_map
 
     // Whether some part of the view had more lights than fit is only known on the graphics card. Asked now and then.
@@ -171,7 +172,7 @@ struct SceneRenderer3D::Impl {
     gpu::BindGroup geometry_group, field_group;  // the second with the objects of the field
     gpu::Texture sky_texture;
 
-    enum class Family { Plain, Rich, Ground, Decal };  // of fragment shaders, see scene.slang
+    enum class Family { Plain, Rich, Ground, Decal, Wet, Leaves };  // of fragment shaders, see scene.slang
     struct Variant {
         gpu::Cull cull = gpu::Cull::Back;
         bool skinned = false, mask = false, blend = false;
@@ -201,9 +202,12 @@ struct SceneRenderer3D::Impl {
     CullView picture_cull;
     void draw_decals(PassContext& pass, GeometryPass kind, gpu::BindGroup light_group, gpu::Texture depth);
     void cull_field(gpu::CommandList& commands, const CullView& view, Field::Target target);
+    enum class Part { All, NoLeaves, Solid, Holes };
     void draw_field(PassContext& pass, GeometryPass kind, Field::Target target, const Mat4& view_projection,
-                    gpu::BindGroup light_group, bool no_leaves = false);
+                    gpu::BindGroup light_group, Part part = Part::All);
     CullView shadow_cull(const ShadowMap& map, float texel) const;
+    void draw_depth(PassContext& pass, GeometryPass kind, const DrawList& list, Field::Target target,
+                    const Mat4& view_projection);
     void draw_shadow_map(PassContext& pass, const ShadowMap& map);
     // Things and particles, together from back to front.
     void draw_transparent(PassContext& pass, gpu::BindGroup light_group, gpu::Texture depth, gpu::Texture sun_shadows,
@@ -239,8 +243,8 @@ SceneRenderer3D::Impl::~Impl() {
         if (s) device.destroy(s);
     if (clusters) device.destroy(clusters);
     if (overflow_copy) device.destroy(overflow_copy);
-    for (const gpu::Texture t :
-         {specular_cube, diffuse_cube, table, no_sun_shadow, no_local_shadow, no_fog, sun_map, local_map, cover_map})
+    for (const gpu::Texture t : {specular_cube, diffuse_cube, table, no_sun_shadow, no_local_shadow, no_fog, sun_map,
+                                 local_map, cover_map, still_map})
         if (t) device.destroy(t);
 }
 
@@ -393,7 +397,7 @@ Result<void> SceneRenderer3D::Impl::init() {
     if (Result<void> r = sampler(cloud_sampler, {.name = "clouds"}); !r) return r;
     if (Result<void> r = levels.init(smooth_sampler); !r) return r;
     if (Result<void> r = near_light.init(smooth_sampler); !r) return r;
-    if (Result<void> r = reflections.init(smooth_sampler); !r) return r;
+    if (Result<void> r = reflections.init(smooth_sampler, kPicture); !r) return r;
     if (Result<void> r = camera.init(smooth_sampler); !r) return r;
 
     const std::vector<std::uint32_t> empty(std::size_t{kClustersX} * kClustersY * kClustersZ * (kClusterLights + 1) +
@@ -500,6 +504,13 @@ Result<void> SceneRenderer3D::Impl::prepare_shadow_maps() {
         sun_map_size = settings.shadow_size;
         sun_map_layers = layers;
         sun_map_new = true;
+        if (still_map) device.destroy(still_map);
+        still_map = {};
+    }
+    if (static_cast<bool>(still_map) != (settings.still_shadows > 0.0f && settings.shadow_size > 0)) {
+        const int size = settings.still_shadows > 0.0f ? settings.shadow_size : 0;
+        if (Result<void> r = make(still_map, size, layers, "shadows of still things"); !r) return r;
+        still_map_new = true;
     }
     if (local_map_size != settings.local_shadow_size) {
         local_map_size = 0;
@@ -563,16 +574,19 @@ Result<void> SceneRenderer3D::Impl::resize_history(int width, int height) {
 // `partly`: it dissolves. `wet`: this thing alone.
 SceneRenderer3D::Impl::Variant SceneRenderer3D::Impl::variant_of(const GpuMaterial& material, bool mirrored,
                                                                  bool skinned, bool partly, bool wet) const {
+    const bool mask = material.mask || partly;
     return {.cull = material.double_sided ? gpu::Cull::None
                     : mirrored            ? gpu::Cull::Front
                                           : gpu::Cull::Back,
             .skinned = skinned,
-            .mask = material.mask || partly,
+            .mask = mask,
             .blend = material.blend,
             .wind = material.wind && !skinned,
-            .family = material.ground                      ? Family::Ground
-                      : material.rich || wet || scene->wet ? Family::Rich
-                                                           : Family::Plain};
+            .family = material.ground                              ? Family::Ground
+                      : material.leaves && mask && !material.blend ? Family::Leaves
+                      : material.rich                              ? Family::Rich
+                      : wet || scene->wet                          ? Family::Wet
+                                                                   : Family::Plain};
 }
 
 void SceneRenderer3D::Impl::make_common_pipelines() {
@@ -655,6 +669,14 @@ Result<gpu::Pipeline> SceneRenderer3D::Impl::geometry_pipeline(GeometryPass pass
             desc.shaders.push_back(both   ? mask ? code::richMaskSurfaceFragment : code::richSurfaceFragment
                                    : mask ? code::richMaskFragment
                                           : code::richFragment);
+            break;
+        case Family::Wet:
+            desc.shaders.push_back(both   ? mask ? code::wetMaskSurfaceFragment : code::wetSurfaceFragment
+                                   : mask ? code::wetMaskFragment
+                                          : code::wetFragment);
+            break;
+        case Family::Leaves:
+            desc.shaders.push_back(both ? code::leavesMaskSurfaceFragment : code::leavesMaskFragment);
             break;
         case Family::Ground: desc.shaders.push_back(both ? code::groundSurfaceFragment : code::groundFragment); break;
         case Family::Decal: desc.shaders = {code::decalVertex, both ? code::decalSurfaceFragment : code::decalFragment};
@@ -838,13 +860,15 @@ void SceneRenderer3D::Impl::cull_field(gpu::CommandList& commands, const CullVie
 }
 
 void SceneRenderer3D::Impl::draw_field(PassContext& pass, GeometryPass kind, Field::Target target,
-                                       const Mat4& view_projection, gpu::BindGroup light_group, bool no_leaves) {
+                                       const Mat4& view_projection, gpu::BindGroup light_group, Part part) {
     const Field& field = extractor.field();
     gpu::CommandList& commands = pass.commands;
     gpu::Pipeline pipeline;
     for (const Field::Draw& draw : field.draws()) {
-        if (no_leaves && (draw.material->mask || draw.material->wind)) continue;
+        if (part == Part::NoLeaves && (draw.material->mask || draw.material->wind)) continue;
         const bool partly = draw.partly && kind != GeometryPass::Shadow;
+        const bool holes = draw.material->mask || partly;
+        if ((part == Part::Solid && holes) || (part == Part::Holes && !holes)) continue;
         const Result<gpu::Pipeline> wanted =
             geometry_pipeline(kind, variant_of(*draw.material, draw.mirrored, false, partly, draw.wet));
         if (!check(wanted, "pipeline")) continue;
@@ -887,8 +911,18 @@ CullView SceneRenderer3D::Impl::shadow_cull(const ShadowMap& map, float texel) c
 
 // Inside of a render pass; the field is culled already.
 void SceneRenderer3D::Impl::draw_shadow_map(PassContext& pass, const ShadowMap& map) {
-    draw_list(pass, GeometryPass::Shadow, map.list.batches, map.view_projection, {});
-    if (extractor.field().size() > 0) draw_field(pass, GeometryPass::Shadow, Field::kShadow, map.view_projection, {});
+    draw_depth(pass, GeometryPass::Shadow, map.list, Field::kShadow, map.view_projection);
+}
+
+// What has no holes comes first: it hides many leaves, whose pixels are expensive to test. The result is the same.
+void SceneRenderer3D::Impl::draw_depth(PassContext& pass, GeometryPass kind, const DrawList& list, Field::Target target,
+                                       const Mat4& view_projection) {
+    const std::span<const Batch> all = list.batches;
+    const bool field = extractor.field().size() > 0;
+    draw_list(pass, kind, all.first(list.solid), view_projection, {});
+    if (field) draw_field(pass, kind, target, view_projection, {}, Part::Solid);
+    draw_list(pass, kind, all.subspan(list.solid), view_projection, {});
+    if (field) draw_field(pass, kind, target, view_projection, {}, Part::Holes);
 }
 
 void SceneRenderer3D::Impl::draw_transparent(PassContext& pass, gpu::BindGroup light_group, gpu::Texture depth,
@@ -1038,6 +1072,7 @@ Result<void> SceneRenderer3D::Impl::prepare_frame(const Registry& registry, cons
     f.cascade_texel = {scene->cascade_texel[0], scene->cascade_texel[1], scene->cascade_texel[2],
                        scene->cascade_texel[3]};
     if (Result<void> r = fog.prepare(registry, view, alpha, environment, settings, f); !r) return r;
+    f.quick_fog = fog.active() && settings.volumetric_fog == 1 && temporal ? 1 : 0;
     frame = f;
 
     const auto put = [](gpu::BufferBinding& target, Result<gpu::BufferBinding> made) -> Result<void> {
@@ -1280,14 +1315,49 @@ Result<void> SceneRenderer3D::Impl::draw(const Registry& registry, const View3D&
     if (!scene->cascades.empty()) {
         sun_id = graph.import("shadows of the sun", sun_map, sun_map_new);
         if (std::ranges::any_of(scene->cascades, changed)) {
+            using Still = ShadowMap::Still;
+            const auto draws_still = [](const ShadowMap& map) { return map.still == Still::Draw; };
+            const auto keeps_still = [](const ShadowMap& map) { return map.still != Still::Off; };
+            if (std::ranges::any_of(scene->cascades, keeps_still)) {
+                const GraphTexture still_id = graph.import("shadows of still things", still_map, still_map_new);
+                if (std::ranges::any_of(scene->cascades, draws_still)) {
+                    graph.add_pass("shadows of still things")
+                        .write(still_id, State::DepthWrite)
+                        .run([&, draws_still](PassContext& pass) {
+                            for (std::size_t i = 0; i < scene->cascades.size(); ++i) {
+                                const ShadowMap& map = scene->cascades[i];
+                                if (!draws_still(map)) continue;
+                                cull_field(pass.commands, shadow_cull(map, scene->cascade_texel[i]), Field::kShadow);
+                                pass.commands.begin_rendering(
+                                    {.depth = {.view = {.texture = still_map, .layer = static_cast<int>(i)}}});
+                                draw_shadow_map(pass, map);
+                                pass.commands.end_rendering();
+                            }
+                        });
+                    still_map_new = false;
+                }
+                graph.add_pass("copy still shadows")
+                    .read(still_id, State::CopySource)
+                    .write(sun_id, State::CopyDestination)
+                    .run([&, keeps_still](PassContext& pass) {
+                        for (std::size_t i = 0; i < scene->cascades.size(); ++i) {
+                            const gpu::TextureRegion layer{.layer = static_cast<int>(i)};
+                            if (keeps_still(scene->cascades[i]))
+                                pass.commands.copy_texture(sun_map, layer, still_map, layer);
+                        }
+                    });
+            }
             graph.add_pass("shadows of the sun").write(sun_id, State::DepthWrite).run([&](PassContext& pass) {
                 for (std::size_t i = 0; i < scene->cascades.size(); ++i) {
                     const ShadowMap& map = scene->cascades[i];
                     if (map.unchanged) continue;
-                    cull_field(pass.commands, shadow_cull(map, scene->cascade_texel[i]), Field::kShadow);
-                    pass.commands.begin_rendering(
-                        {.depth = {.view = {.texture = sun_map, .layer = static_cast<int>(i)}}});
-                    draw_shadow_map(pass, map);
+                    const bool kept = map.still != Still::Off;
+                    if (kept && map.moving.batches.empty()) continue;
+                    if (!kept) cull_field(pass.commands, shadow_cull(map, scene->cascade_texel[i]), Field::kShadow);
+                    pass.commands.begin_rendering({.depth = {.view = {.texture = sun_map, .layer = static_cast<int>(i)},
+                                                             .load = kept ? gpu::Load::Keep : gpu::Load::Clear}});
+                    if (!kept) draw_shadow_map(pass, map);
+                    draw_list(pass, GeometryPass::Shadow, map.moving.batches, map.view_projection, {});
                     pass.commands.end_rendering();
                 }
             });
@@ -1303,7 +1373,7 @@ Result<void> SceneRenderer3D::Impl::draw(const Registry& registry, const View3D&
                 pass.commands.begin_rendering({.depth = {.view = {.texture = cover_map}}});
                 draw_list(pass, GeometryPass::Shadow, map.list.batches, map.view_projection, {});
                 if (extractor.field().size() > 0)
-                    draw_field(pass, GeometryPass::Shadow, Field::kShadow, map.view_projection, {}, true);
+                    draw_field(pass, GeometryPass::Shadow, Field::kShadow, map.view_projection, {}, Part::NoLeaves);
                 pass.commands.end_rendering();
             });
         }
@@ -1348,12 +1418,8 @@ Result<void> SceneRenderer3D::Impl::draw(const Registry& registry, const View3D&
             if (motion_id) targets.colors = {{.view = p.view(motion_id), .clear = {0, 0, 0, 0}}};
             cull_field(p.commands, picture_cull, Field::kPicture);
             p.commands.begin_rendering(targets);
-            draw_list(p, motion_id ? GeometryPass::Motion : GeometryPass::Depth, scene->solid_depth.batches,
-                      frame.view_projection, {});
-            if (extractor.field().size() > 0) {
-                draw_field(p, motion_id ? GeometryPass::Motion : GeometryPass::Depth, Field::kPicture,
-                           frame.view_projection, {});
-            }
+            draw_depth(p, motion_id ? GeometryPass::Motion : GeometryPass::Depth, scene->solid_depth, Field::kPicture,
+                       frame.view_projection);
             p.commands.end_rendering();
         });
     }
@@ -1501,21 +1567,20 @@ Result<void> SceneRenderer3D::Impl::draw(const Registry& registry, const View3D&
     };
     const GraphTexture lit_id =
         keep_lit ? graph.import("kept picture", lit, true) : picture(kPicture, width, height, "lit");
-    const GraphTexture solid_id = reflecting ? picture(kPicture, width, height, "solid things") : lit_id;
     GraphTexture surface_id;
     {
         auto pass = graph.add_pass("scene");
-        pass.write(solid_id, State::ColorTarget).read(depth_id, State::DepthRead);
+        pass.write(lit_id, State::ColorTarget).read(depth_id, State::DepthRead);
         if (reflecting) {
             surface_id = picture(kSurface, width, height, "surface");
             pass.write(surface_id, State::ColorTarget);
         }
         read_light(pass);
-        pass.run([&, solid_id, surface_id, depth_id, light_inputs](PassContext& p) {
+        pass.run([&, lit_id, surface_id, depth_id, light_inputs](PassContext& p) {
             const Result<gpu::BindGroup> group = light_group(p, scene_layout, light_inputs);
             if (!check(group, "scene")) return;
             const GeometryPass kind = surface_id ? GeometryPass::LitSurface : GeometryPass::Lit;
-            gpu::RenderPass targets{.colors = {{.view = p.view(solid_id)}},
+            gpu::RenderPass targets{.colors = {{.view = p.view(lit_id)}},
                                     .depth = {.view = p.view(depth_id), .load = gpu::Load::Keep, .read_only = true}};
             if (surface_id) targets.colors.push_back({.view = p.view(surface_id), .clear = {0, 0, 1, 0}});
             p.commands.begin_rendering(targets);
@@ -1536,11 +1601,10 @@ Result<void> SceneRenderer3D::Impl::draw(const Registry& registry, const View3D&
         reflections.add_passes(graph, {.frame = frame_binding,
                                        .depth = depth_id,
                                        .surface = surface_id,
-                                       .solid = solid_id,
+                                       .lit = lit_id,
                                        .motion = motion_id,
                                        .specular = specular_id,
                                        .cube = specular_cube,
-                                       .output = lit_id,
                                        .white = resources.white(),
                                        .width = width,
                                        .height = height,
@@ -1808,6 +1872,7 @@ void SceneRenderer3D::set_settings(const RenderSettings3D& wanted) {
     s.reflections = std::clamp(s.reflections, 0, 3);
     s.material_detail = std::clamp(s.material_detail, 0, 2);
     s.texture_detail = std::clamp(s.texture_detail, 0.1f, 1.0f);
+    s.still_shadows = std::clamp(s.still_shadows, 0.0f, 100.0f);
     s.detail_distance = std::clamp(s.detail_distance, 0.1f, 4.0f);
     s.depth_of_field = std::clamp(s.depth_of_field, 0, 3);
     s.sharpness = std::clamp(s.sharpness, 0.0f, 2.0f);

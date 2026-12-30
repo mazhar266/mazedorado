@@ -107,6 +107,8 @@ Scene& Extractor::extract(const Registry& registry, ExtractView& view, float alp
                                         temporal ? 5.588238f * static_cast<float>(frame_ % 64) : -1.0f);
     scene_.weather.detail = static_cast<std::uint32_t>(settings.material_detail);
     wind_shadows_ = settings.wind_shadows;
+    still_shadows_ = settings.still_shadows;
+    if (length(view.view.position - still_camera_) > still_shadows_) still_camera_ = view.view.position;
     scene_.wet = scene_.weather.wetness > 0.0f || scene_.weather.puddles > 0.0f;
     collect(registry, alpha, view.view.position);
     place(registry, view, settings);
@@ -317,6 +319,10 @@ void Extractor::place(const Registry& registry, const ExtractView& view, const R
     for (std::size_t n = 0; n < records_.size(); ++n) {
         Record& r = records_[n];
         r.still = r.known && moved_[n] == 0 ? past_[r.entity.index].still + 1 : 0;
+        if (still_shadows_ <= 0.0f) continue;
+        constexpr int kCalm = 10;  // pictures
+        for (std::uint32_t i = r.first_item; i < r.first_item + r.items; ++i)
+            scene_.items[i].moves = r.still < kCalm || scene_.items[i].skin != kNoSkin;
     }
 
     // Remember the places for the next picture.
@@ -838,7 +844,7 @@ struct Entry {
     std::uint32_t item;
 };
 
-void make_batches(std::vector<Entry>& entries, const std::vector<Item>& items, DrawList& list,
+void make_batches(std::span<const Entry> entries, const std::vector<Item>& items, DrawList& list,
                   std::vector<std::uint32_t>& instances) {
     for (std::size_t i = 0; i < entries.size(); ++i) {
         if (i == 0 || entries[i].key != entries[i - 1].key)
@@ -856,14 +862,13 @@ bool has_holes(const Item& item) { return item.material->mask || (item.flags & k
 // For lists that only write depth, where the order does not change the result: what has no holes comes first, because
 // it hides leaves and grass, whose pixels are expensive to test.
 void solid_first(DrawList& list) {
-    std::ranges::stable_partition(list.batches, [](const Batch& b) { return !has_holes(*b.first); });
+    const auto holes = std::ranges::stable_partition(list.batches, [](const Batch& b) { return !has_holes(*b.first); });
+    list.solid = list.batches.size() - holes.size();
 }
 // The same, and near things before those that they hide.
 void near_first(DrawList& list) {
-    std::ranges::stable_sort(list.batches, [](const Batch& a, const Batch& b) {
-        const bool ha = has_holes(*a.first), hb = has_holes(*b.first);
-        return ha != hb ? hb : a.distance < b.distance;
-    });
+    std::ranges::stable_sort(list.batches, {}, &Batch::distance);
+    solid_first(list);
 }
 
 // Does this keep the rain away from something? Leaves do not, and neither do people or what they carry.
@@ -897,7 +902,9 @@ void Extractor::make_lists(Vec3 camera) {
     for (ShadowMap& m : scene_.cover)
         maps.push_back(&m);
     const std::size_t first_local = scene_.cascades.size(), cover = first_local + scene_.local_shadows.size();
+    const std::array still_place{still_camera_.x, still_camera_.y, still_camera_.z};
     const std::array wind_time{scene_.weather.wind.time};
+    std::array<std::size_t, kMaxCascades> still_count{};  // so many of the list come first
     enum { Solid, Depth, Transparent, Decals, FirstMap };
     std::vector<std::vector<Entry>> entries(FirstMap + maps.size());
     jobs_.parallel_for(entries.size(), 1, [&](std::size_t begin, std::size_t end) {
@@ -948,13 +955,27 @@ void Extractor::make_lists(Vec3 camera) {
                     map.contents = mix(map.contents, rough_place(items[entry.item]));
                 continue;
             }
+            const bool sun = n - FirstMap < first_local;
             map.contents = mix(field_.size() > 0 ? field_.version() : 0, map.view_projection.m);
-            if (field_.size() > 0 && field_.depends_on_camera()) map.contents = mix(map.contents, camera_place);
+            if (field_.size() > 0 && field_.depends_on_camera())
+                map.contents = mix(map.contents, sun && still_shadows_ > 0.0f ? still_place : camera_place);
             // Shadows far away do not move with the wind: the maps would never stay as they are.
             const bool moves =
                 wind_shadows_ && (n - FirstMap < 2 || (n - FirstMap >= first_local && n - FirstMap < cover));
             if (moves && field_.windy()) map.contents = mix(map.contents, wind_time);
-            for (const Entry& entry : list) {
+            const bool splits = sun && still_shadows_ > 0.0f && !(moves && field_.windy());
+            std::size_t still = list.size();
+            if (splits) {
+                const auto moving = std::ranges::stable_partition(list, [&](const Entry& entry) {
+                    const Item& item = items[entry.item];
+                    return !item.moves && !(moves && item.material->wind);
+                });
+                still = still_count[n - FirstMap] = list.size() - moving.size();
+            }
+            for (std::size_t i = 0; i <= list.size(); ++i) {
+                if (splits && i == still) map.still_contents = map.contents | 1;  // never 0
+                if (i == list.size()) break;
+                const Entry& entry = list[i];
                 const Item& item = items[entry.item];
                 map.contents = mix(mix(map.contents, entry.key), item.world.m);
                 if (item.material->mask) map.contents = mix(map.contents, std::array{item.color.w});
@@ -984,8 +1005,27 @@ void Extractor::make_lists(Vec3 camera) {
         now.push_back(
             {map.x, alone ? -1 - static_cast<int>(i < first_local ? i : 100) : map.y, map.size, map.contents});
         map.unchanged = std::ranges::find(drawn_maps_, now.back()) != drawn_maps_.end();
+        std::span<const Entry> list = entries[FirstMap + i];
+        if (i < first_local) {
+            StillMap& kept = still_maps_[i];
+            const bool again = kept.seen == map.still_contents;
+            kept.seen = map.still_contents;
+            if (map.unchanged) continue;
+            if (map.still_contents != 0) {
+                // Drawn for keeping only when they are the same for the second time: in a flight that is never the case.
+                if (kept.drawn == map.still_contents) {
+                    map.still = ShadowMap::Still::Keep;
+                } else if (again) {
+                    map.still = ShadowMap::Still::Draw;
+                    kept.drawn = map.still_contents;
+                }
+                make_batches(list.subspan(still_count[i]), items, map.moving, scene_.instances);
+                solid_first(map.moving);
+                list = list.first(map.still == ShadowMap::Still::Keep ? 0 : still_count[i]);
+            }
+        }
         if (map.unchanged) continue;
-        make_batches(entries[FirstMap + i], items, map.list, scene_.instances);
+        make_batches(list, items, map.list, scene_.instances);
         solid_first(map.list);
         if (i < cover) ++scene_.stats.shadow_maps_drawn;
     }

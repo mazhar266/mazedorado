@@ -154,3 +154,30 @@ TEST_CASE("waiting for a limited time") {
     CHECK(jobs.wait_for(slow, 0));
     CHECK(jobs.wait_for({}, 0));
 }
+
+TEST_CASE("parallel_for does not run other jobs while it waits") {
+    JobSystem jobs(2);
+    std::atomic<bool> go{false};
+    std::atomic<int> busy{0}, others{0};
+    std::vector<JobHandle> handles;
+    for (int i = 0; i < 2; ++i)
+        handles.push_back(jobs.submit([&] {
+            ++busy;
+            while (!go)
+                std::this_thread::yield();
+        }));
+    while (busy < 2)
+        std::this_thread::yield();
+    for (int i = 0; i < 20; ++i)
+        handles.push_back(jobs.submit([&] { ++others; }));
+    // Every worker is busy, so this thread does all of it, and nothing else.
+    std::atomic<int> sum{0};
+    for (int k = 0; k < 50; ++k)
+        jobs.parallel_for(100, 3, [&](std::size_t begin, std::size_t end) { sum += static_cast<int>(end - begin); });
+    CHECK(sum == 5000);
+    CHECK(others == 0);
+    go = true;
+    for (const JobHandle& handle : handles)
+        jobs.wait(handle);
+    CHECK(others == 20);
+}
