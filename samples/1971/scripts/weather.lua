@@ -21,7 +21,6 @@ local gold=sky(.08,5,{255,212,160},{exposure=-.26,ambient=1.28,light=.78,forward
 -- Dusk: only the sun and what it touches is orange; the shade stays cool, so that clothes and river keep their own colours.
 local dusk=sky(.03,4.1,{255,204,156},{exposure=-.02,ambient=1.28,fog=.0085,light=.75,forward=.5,warm=.17,rich=1.1,contrast=1.1,gamma=evening,gain={1,.975,.92},lamps=2.4,tall=-9.5,turn=-108,
     cover=.6,thick=.55,cloud={224,203,192},top={98,126,170},edge={236,198,160},haze={174,180,190}})
-local dawn=sky(0,4,{255,206,150},{exposure=-.12,ambient=.8,fog=.0125,light=1,warm=.18,rich=1.06,contrast=1.04,lamps=1.6,tall=-11,turn=-206,cover=.62,thick=.45,cloud={232,210,190},top={116,140,166},edge={236,212,182},haze={190,186,178}})
 -- From one beat to the next it only grows darker until the bridge, and lighter from there on: one line through the story.
 local function between(a,b,k)
     local s={}
@@ -35,8 +34,7 @@ end
 local skies={open,open,between(open,grey,.35),between(open,grey,.7),between(open,grey,.85),grey,between(grey,dark,.4),dark,dark,between(dark,grey,.75),gold}
 
 function W.sky(g)
-    if g.film=="departure" or g.menu=="end" then return dusk end
-    if g.vista then return dawn end
+    if g.film=="departure" then return dusk end
     if g.film=="arrival" or not g.index then return open end
     return skies[g.index] or grey
 end

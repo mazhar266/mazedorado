@@ -152,19 +152,13 @@ function Film.update(g,dt)
         return
     end
     if first then arrival(g,t) else departure(g,t) end
-    g.fade=math.max(0,1-t/1.4,first and 0 or 1-(total-t)/1.6)
+    -- The arrival waits in the dark until the painting of the title page has gone.
+    g.fade=M.clamp(math.max(first and 1-(t-.55)/1.2 or 1-t/1.4,first and 0 or 1-(total-t)/1.6),0,1)
 end
 
--- The landing in the first light, for the main menu: a slow walk of the camera that never ends.
-function Film.vista(g,dt)
-    if g.view~="vista" then
-        g.view="vista"
-        Weather.settle(g)
-    end
-    g.drift=(g.drift or 0)+dt
-    local t=g.drift
-    local a=math.sin(t*.045)
-    look(g,-4.6+1.5*a,1.5+.18*math.sin(t*.07),36.6-.6*a,3.4+.7*a,1.25,57,46,19,2)
+-- The camera of the first shot, before the film begins.
+function Film.ready(g)
+    look(g,8.6,.7,61.4,-7.3,1.16,62.9,36)
 end
 
 return Film

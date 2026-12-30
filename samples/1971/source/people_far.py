@@ -63,7 +63,7 @@ def fewer_cards(s, share):
     return Shape(s.material, p, s.n, s.t, s.uv, s.w, s.color, s.tris[keep[card[s.tris[:, 0]]]])
 
 
-def covered(parts, reach, over=None, unlike=.8):
+def covered(parts, reach, over=None, unlike=.8, start=.0012):
     """For the corners of all parts: whether another surface that moves in the same way lies close above them, and how that
     one follows the joints."""
     over = parts if over is None else over
@@ -77,7 +77,7 @@ def covered(parts, reach, over=None, unlike=.8):
     low, high = q[tris].min(1) - reach, q[tris].max(1) + reach
     under, follow = np.zeros(len(p), bool), w.copy()
     for some in np.array_split(np.argsort(p[:, 1]), max(len(p) // 60, 1)):
-        o, d = p[some] + n[some] * .0012, n[some] * reach
+        o, d = p[some] + n[some] * start, n[some] * reach
         near = np.flatnonzero((high >= o.min(0)).all(1) & (low <= o.max(0)).all(1))
         if not len(near): continue
         E, F, A = e[near][None], f[near][None], a[near][None]
@@ -122,7 +122,7 @@ def uncovered(parts):
 def tuck(skin, clothes, head, depth=(0, .0025, .005, .0075, .009, .010)):
     """Skin below close cloth lies deeper the further it is from the hem, so that it stays inside in every pose, and
     moves with the cloth. What is deeper than five rows goes, as nobody sees it. `head`: number of the joint of the head, where skin only sinks."""
-    under, follow = covered(skin, .032, clothes, 1.2)
+    under, follow = covered(skin, .032, clothes, 1.2, -.004)
     row, first = rings(skin, under, len(depth) - 1), 0
     for s in skin:
         r, w = row[first:first + len(s.p)], follow[first:first + len(s.p)]

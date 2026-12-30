@@ -2481,6 +2481,14 @@
       }
     },
     {
+      "id": "images/landing",
+      "type": "texture",
+      "path": "images/landing.png",
+      "options": {
+        "filter": "linear"
+      }
+    },
+    {
       "id": "images/ledger",
       "type": "image",
       "path": "images/ledger.jpg"

@@ -20,9 +20,13 @@ function Menu.open(g,page)
     if page=="main" then g.parent="main" g.theme=.52 end
     if page=="pause" or page=="lost" or page=="letter" then g.parent="pause" end
     if page=="end" then g.parent="main" g.theme=.52 end
-    -- Behind the main menu the village goes on living; the river is seen from the landing.
-    g.vista=page~=nil and g.parent=="main"
-    maze.scene.set_paused(page~=nil and not g.vista)
+    -- The main menu and its pages show the painting; without a camera the world behind it is not drawn.
+    local before=g.title
+    g.title=page~=nil and g.parent=="main"
+    if g.title and not before then g.rise=0 end
+    if before and not g.title then g.leave,g.fade=.5,1.5 end          -- it fades to black before anything else is seen
+    g.camera:set("Camera3D",{active=not g.title or g.warm>0})
+    maze.scene.set_paused(page~=nil)
     maze.input.capture_mouse(page==nil)
 end
 
@@ -69,7 +73,7 @@ local function pages(g,d,t)
             "MakeHuman     /     Mesh2Motion     /     CC0",
             "TinyWorlds     /     OpenGameArt     /     CC0","Noto fonts     /     SIL Open Font License",
             t("কণ্ঠ ও সংগীত","Voices and music").."     /     OpenAI Sound",
-            "ASSET_LICENSES.md"}
+            t("প্রচ্ছদ","Key art").."     /     OpenAI ImageGen","ASSET_LICENSES.md"}
     elseif g.menu=="letter" then
         return t("ভেজা চিঠি","A damp letter"),{
             t("আপা,","Apa,"),"",
@@ -130,9 +134,18 @@ function Menu.frame(g,d)
     if page=="letter" then row("resume",t("চিঠি রাখুন","Keep letter"))
     elseif not main and page~="pause" and page~="end" and page~="lost" then row("back",t("ফিরুন","Back")) end
     d:pin(0,0)
-    if not g.vista then d:cover({5,10,11,150},1) end
-    d:picture(d.w*.36,d.h/2,d.w*.76,d.h*1.5,"ui_side",{4,9,10},1,0,main and .88 or .95)
-    if not main then d:picture(d.w*.36,d.h/2,d.w*.76,d.h*1.5,"ui_side",{4,9,10},1,0,.6) end
+    if g.title then
+        local cut=d:painting(-4)                                      -- its left side is dark enough for a short list of words
+        local dark=main and math.min(.9,cut/300) or (lines or cut>0) and .9 or .55
+        if dark>0 then d:picture(d.w*.36,d.h/2,d.w*.76,d.h*2.4,"ui_side",{4,9,10},1,0,dark) end
+        if page=="archive" and cut>0 then d:shade(500,d.h/2-60,1150,620,.6) end  -- its long lines reach into the bright sky
+        g.rise=math.min(1,g.rise+maze.time.step()*1.8)
+        if g.rise<1 then d:cover({0,0,0,math.floor(255*(1-g.rise))},12) end
+    else
+        d:cover({5,10,11,150},1)
+        d:picture(d.w*.36,d.h/2,d.w*.76,d.h*1.5,"ui_side",{4,9,10},1,0,.95)
+        d:picture(d.w*.36,d.h/2,d.w*.76,d.h*1.5,"ui_side",{4,9,10},1,0,.6)
+    end
     d:pin(0,.5)
     if main then
         d:label(100,108,t("মুক্তিযুদ্ধ   /   বাংলাদেশ","LIBERATION   /   BANGLADESH"),17,d.gold,nil,"bold")

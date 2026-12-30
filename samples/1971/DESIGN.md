@@ -29,7 +29,7 @@ The eleven objectives form seven playable sections, each with a restart point. T
 
 ## A place in the rain
 
-The map, the route, the positions of buildings and people and the rules are those of the first version. What changed is how the village looks.
+The map, the route, the positions of buildings and people and the rules are those of the first version. What changed is how the village looks. One thing is solid that was not: nobody swims or walks through boats any more.
 
 - **Land.** Paths are worn into the ground, with a ridge of grass between the ruts, footprints and puddles. Dykes divide the flooded fields. Banks of mud go down to the pond, the canal and the river. Grass grows from the edges towards the way, never over it.
 - **Building.** Mud plinths, woven bamboo and jute sticks, thatch with loose ends, patched iron, limewash with stains. Rooms hold what people would leave behind: beds, bottles, a folding screen and a wash-stand in the clinic, desks, slates and a board in the school, a ticket window and a clock that stopped in the station, pots, baskets, stools, mats and a few hurricane lamps. Tin trunks and tied bundles stand where families wait. Hens and ducks were left behind and go on as always. The market was left in a hurry: a basket lies where it fell, a stove still smokes, lamps burn on the tables, and a dog sleeps on the step. The mosque is part of the village and quiet: no fighting, no pickups, nothing to hide behind inside.
@@ -48,6 +48,10 @@ Each beat asks for its own sky ([weather.lua](scripts/weather.lua)). It only gro
 | Market road, rail bridge | The heaviest rain, dark clouds, far lightning; lamps stand out |
 | The way back | Rain grows weaker |
 | The last ferry, departure | Low warm sun, clear air over the river, lamps and fireflies |
+
+### Title page
+
+The main menu, the pages it opens and the end page show the painting of the man in indigo who watches the boat in the rain. He is never cut off: a higher window loses only leaves at the left, a wider one goes on in the dark colour of that edge. The world behind it is not drawn. The painting fades to black before a film or a chapter begins.
 
 ### Films and moments
 

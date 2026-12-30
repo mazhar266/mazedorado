@@ -33,7 +33,7 @@ Bangla is the default. Press **L** in a menu for English. Speech stays in Bangla
 
 **Focus** turns toward a nearby visible patrol and stops guided movement. Hold fire to drive the patrol back, or release focus to move and aim freely. Reloading starts automatically on empty with reserves. Let the families catch up before taking attendance. Water outside the jetty and in the pond triggers swimming. Look for an optional letter west of the school.
 
-Settings include difficulty, camera shake, sensitivity, subtitle size, three audio levels and five graphics presets. Low leaves out volumetric fog, reflections and depth of field and draws plants less far; Medium, the default, has all of them in a simple form at two thirds of the resolution; High, Ultra and Cinematic raise resolution, shadows and distances. The present version was not yet measured on a graphics card, see [the benchmark](BENCHMARK.md). In Controls, swap adjacent action bindings with left/right. Edit [project.json](project.json) for arbitrary physical key assignments. F3 toggles route and AI diagnostics.
+Settings include difficulty, camera shake, sensitivity, subtitle size, three audio levels and five graphics presets. Low leaves out volumetric fog, reflections and depth of field and draws plants less far; Medium, the default, has all of them in a simple form and draws the 3D picture at 0.62 of the width and height; High, Ultra and Cinematic raise resolution, shadows and distances. The present version was not yet measured on a graphics card, see [the benchmark](BENCHMARK.md). In Controls, swap adjacent action bindings with left/right. Edit [project.json](project.json) for arbitrary physical key assignments. F3 toggles route and AI diagnostics.
 
 ## Verification and packaging
 

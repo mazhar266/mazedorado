@@ -12,7 +12,19 @@ Build the release, close other programs, plug in a laptop, and run this in the r
 python3 samples/1971/source/benchmark.py
 ```
 
-It plays two places without a window, the opening and the market road in the rain, on Low, Medium and High at 1920 × 1080, 900 pictures each, and writes `build/1971-benchmark/report.md`: pictures per second, mean, median, slow pictures (p95, p99), the slowest passes on the graphics card and, for the opening, the times of the first version. `report.json` beside it has every detail. `--all` adds Ultra and Cinematic, `--window 1280x720` another size. It needs only Python 3.
+In an unpacked package, run the same file from the folder of the player: `python3 samples/1971/source/benchmark.py`, or `python3 game/source/benchmark.py` in the package with this game alone.
+
+It plays two places without a window, the opening and the market road in the rain, on Low, Medium and High at 1920 × 1080, 900 pictures each, and writes `build/1971-benchmark/report.md` (in a package `1971-benchmark/report.md` beside the player): the graphics card, its driver and the system, and for each quality pictures per second, mean, median, slow pictures (p95, p99), the slowest passes on the graphics card and, for the opening, the times of the first version. `report.json` beside it has every detail. The report is written again after every line, so a stopped run keeps what it has. Without a graphics card it says so and measures nothing. `--all` adds Ultra and Cinematic, `--window 1280x720` another size. It needs Python 3.9 or newer. Before the first line it prepares compressed pictures, as a normal game does; this can take some minutes the first time and is not counted.
+
+**Without Python**, measure the opening with the player itself. Start the game, choose the quality under Settings, Graphics, and quit. Then run the line for that quality, in Windows with `maze_player` instead of `./maze_player`:
+
+```sh
+./maze_player samples/1971 --window 1920x1080 --frames 900 --input samples/1971/source/benchmark_opening.json --benchmark low.json
+./maze_player samples/1971 --window 1920x1080 --frames 900 --input samples/1971/source/benchmark_opening.json --benchmark medium.json
+./maze_player samples/1971 --window 1920x1080 --frames 900 --input samples/1971/source/benchmark_opening.json --benchmark high.json
+```
+
+The lines differ only in the name of the file; the quality is the one you chose. In the repository the player is `./build/release/bin/maze_player`. The first run after a change of quality also prepares pictures, so take the second one. It starts a new game: Continue then begins at the first chapter, and chapters that were open stay open.
 
 ## Frame times before the change
 

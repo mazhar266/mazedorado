@@ -22,6 +22,9 @@ function Stage:on_start()
     Sound.start(self)
     Sound.music(self,.52)
     self.clock=0
+    -- The first pictures also draw the river behind the painting. So the film starts at once, with everything on the card.
+    self.warm=8
+    Film.ready(self)
     self:open("main")
     maze.events.on("window:focus_lost",function()
         if not self.menu and not self.film then self:open("pause") end
@@ -33,10 +36,9 @@ function Stage:on_update(dt)
     d:begin()
     Sound.update(self,dt)
     if self.menu then
-        if self.vista then
-            self.clock=(self.clock or 0)+dt
-            Weather.update(self,dt)
-            Film.vista(self,dt)
+        if self.warm>0 then
+            self.warm=self.warm-1
+            if self.warm==0 and self.title then self.camera:set("Camera3D",{active=false}) end
         end
         Menu.frame(self,d)
     elseif self.film then
@@ -61,6 +63,13 @@ function Stage:on_update(dt)
             Weather.update(self,dt)
             Hud.frame(self,d)
         end
+    end
+    if self.leave and not self.menu then
+        self.leave=self.leave-maze.time.step()
+        d.fade=math.max(0,self.leave*2)
+        d:painting(10)
+        d.fade=1
+        if self.leave<=0 then self.leave=nil end
     end
     d:finish()
 end

@@ -629,7 +629,7 @@ def manifest():
                 if key in ("ui", "bold"):
                     options["fallbacks"] = ["fonts/" + ("bn" if key == "ui" else "heavy")]
             if kind == "image":
-                if key == "chart" or key.startswith("ui_"):
+                if key in ("landing", "chart") or key.startswith("ui_"):
                     typ = "texture"
                     options["filter"] = "linear"
                 elif path.suffix == ".hdr":

@@ -876,14 +876,16 @@ Memory of the graphics card for the pictures between the passes, in MB at 1920 x
 
 | | `low` | `medium` | `high` | `ultra` |
 |---|---|---|---|---|
-| without any effect | 12 | 57 | 57 | 57 |
+| without any effect | 12 | 57 | 57 | 65 |
 | volumetric fog | 0 | 6 | 21 | 71 |
-| reflections | 0 | 50 | 50 | 104 |
+| reflections | 0 | 34 | 34 | 88 |
 | contact shadows | 0 | 6 | 6 | 6 |
-| bounce light | 0 | 29 | 50 | 50 |
+| bounce light | 0 | 16 | 50 | 50 |
 | depth of field | 16 | 28 | 28 | 28 |
 | motion blur | 0 | 16 | 16 | 16 |
-| all together | 28 | 172 | 187 | 286 |
+| all together | 28 | 148 | 171 | 278 |
+
+`"upscaling": "temporal"` keeps the depth of the last picture: 8 MB at full size, which `ultra` has in its first row, 3 MB at a `render_scale` of 0.62.
 
 - **Render graph** (`src/render_graph.hpp`, private): a pass names the textures and buffers that it reads and writes, each with its state. The graph finds the order, the barriers, passes that nobody needs, and shares the memory of short-lived textures. Its mistakes name the pass and the resource.
 - **Colours** are linear, 16 bit float, and already multiplied with the exposure, so real light values fit.

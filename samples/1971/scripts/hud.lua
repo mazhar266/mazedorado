@@ -33,7 +33,7 @@ local function film(g,d,t)
     d:box(d.w/2,bar/2-1,d.w+4,bar+2,{3,5,5},1)
     d:box(d.w/2,d.h-bar/2+1,d.w+4,bar+2,{3,5,5},1)
     if g.film=="arrival" then
-        d.fade=M.clamp(math.min(g.elapsed-1.2,(5.5-g.elapsed)*1.6),0,1)  -- gone before the cut
+        d.fade=M.clamp(math.min((g.elapsed-1.7)*2,(5.5-g.elapsed)*2),0,1)  -- gone before the cut
         if d.fade>0 then
             local x,y=d.w*.27,bar+(d.h-2*bar)*.3
             d:shade(x,y+36,820,380,.3)
@@ -134,8 +134,9 @@ function H.frame(g,d)
     d.fade=show(g,"saved",g.saved>0,dt)
     if d.fade>0 then
         d:pin(1,0)
+        d:shade(1132,64,330,150,.42)
         d:picture(1132,48,170,21,"ui_ornament",d.gold,4)
-        d:label(1132,74,t("সংরক্ষিত","Checkpoint saved"),15,d.faint,"center")
+        d:label(1132,74,t("সংরক্ষিত","Checkpoint saved"),16,d.ivory,"center","bold")
     end
     -- The way
     d:pin(0,0)

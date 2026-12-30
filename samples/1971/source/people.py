@@ -198,6 +198,9 @@ class Person:
         kind, how = self.who["hair"]
         if self.who["size"] < 2048 and kind == "short": how = dict(dict(count=560), **how)
         self.parts.append(getattr(hair, kind)(self, **how))
+        if self.who.get("veil"):  # hair that lies close to the cloth over it would come through
+            d, _, covered = lies_below(self.parts[-1].p, self.garments[-1])
+            self.parts[-1].tris = self.parts[-1].tris[~((d > -.009) & covered)[self.parts[-1].tris].any(1)]
         if "whiskers" in self.who: self.parts.append(hair.whiskers(self, **self.who["whiskers"]))
         self.small("eyebrows/" + self.who["brows"], "people_brows_" + self.who["brows"][-3:])
 
@@ -749,6 +752,12 @@ def blouse_shade(tint):
     return shade
 
 
+def lies_below(points, cloth, reach=.035):
+    """How far points lie in front of a cloth (below 0: behind it), its direction there, and whether it covers them at all."""
+    _, _, place, n, d = Surface(cloth.p, triangles(cloth.faces)).find(points)
+    return d, n, (np.abs(d) < reach) & (np.linalg.norm(points - place - n * d[:, None], axis=1) < .004)
+
+
 def sari(p):
     who = p.who
     p.cover = dict(legs=.13, torso=True)
@@ -781,6 +790,11 @@ def sari(p):
     if who.get("veil"):  # the end is drawn over the head
         over = wear.veil(p, Surface(*merge([body, blouse, end, hair.Mass(p, **{k: v for k, v in who["hair"][1].items() if k in ("knot", "size")})])), None)
         over.shade = sari_shade(*colours, width=over.size[0], length=over.size[1], end=0)
+        deep, n, below_ = lies_below(blouse.p, over)
+        blouse.p = blouse.p - n * (np.clip(deep + .007, 0, .003) * below_)[:, None]
+        # There it moves with the cloth above it.
+        part = smooth(below_[:, None].astype(float), triangles(blouse.faces), 3, .5)
+        blouse.w = blouse.w * (1 - part) + wear.carry(blouse.p, Surface(over.p, triangles(over.faces)), over.w) * part
         p.garments.append(over)
 
 
@@ -789,7 +803,7 @@ def elder(p):
     who = p.who
     p.cover = dict(legs=.20, arms=.95, torso=True)
     k = (p.skeleton.head["hips"][1] - p.floor) / .93
-    white = cotton(who["shirt"], fade=.1, folds=.25)
+    white = cotton(who["shirt"], fade=.1, folds=0)  # no stripes, as the lower part has none
     shirt = wear.armpits(p, wear.from_pack(p, "male_casualsuit03", wear.is_top(p), white))
     shirt.hides = True
     line = p.floor + 1.10 * k

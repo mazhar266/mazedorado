@@ -87,6 +87,7 @@ The following groups are supplied with the sample under the repository's [GPL v3
 | chart, ui_* | [interface.py](source/interface.py). Original ink map on folded paper, key and pad symbols, ornament, shades. |
 | trees_far | Pictures of our own trees from several sides, drawn by [views.py](source/views.py). |
 | action, boat, cloth, hit, insects, mud, rain, report, river, select, splash, step, thunder, wind, wood | [Audio builder](source/audio.py). Original filtered noise, tones, envelopes, delays and Vorbis encoding. |
+| images/landing.png | OpenAI ImageGen, original output for this sample. A man in indigo with a red checked gamcha watches a covered boat on a rainy Bengal river. Used as delivered with separate UI text. |
 | sounds/crossing.ogg | OpenAI Sound, instrumental composition generated for this project. Faded ending and Vorbis transcode. |
 | sounds/rafiq1–6.ogg and amina1–6.ogg | OpenAI Sound, two purpose-made fictional voices, original [dialogue](scripts/story.lua). Clipped into eight-second lines, gain adjusted, short edge fades, mono Vorbis. |
 

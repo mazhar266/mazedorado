@@ -58,11 +58,13 @@ function D:label(x,y,text,size,color,align,font,layer,alpha,wrap)
             wrap_width=wrap or 0,color=c},l)
     end
     layer=layer or 5
-    -- A soft edge instead of a box keeps letters clear before a bright sky.
+    -- A soft edge instead of a box keeps letters clear before a bright sky. While letters fade it goes first,
+    -- otherwise only the edge would be seen, like a relief.
     if layer<8 then
+        local a=(alpha or 1)*self.fade
         local o=math.max(1,math.min(1.8,size*.055))
-        write(x+o,y+o,self:tone(D.dark,.9*(alpha or 1)),layer-1)
-        write(x-o*.7,y-o*.4,self:tone(D.dark,.5*(alpha or 1)),layer-1)
+        write(x+o,y+o,self:tone(D.dark,.9*a),layer-1)
+        write(x-o*.7,y-o*.4,self:tone(D.dark,.5*a),layer-1)
     end
     write(x,y,self:tone(color or D.ivory,alpha),layer)
 end
@@ -78,6 +80,19 @@ end
 -- Darkness behind words: all around, or from the left side.
 function D:shade(x,y,w,h,alpha,side)
     self:picture(x,y,w,h,side and "ui_side" or "ui_shade",D.dark,1,0,alpha or .55)
+end
+
+-- The painting of the title page, always as high as the window and with the man at its right edge whole. A higher window
+-- cuts only leaves at the left; a wider one goes on in the dark colour of that edge.
+function D:painting(layer)
+    local old,edge=self.anchor,{7,18,19}
+    local wide=1280*self.h/720
+    self:pin(0,0)
+    self:box(self.w/2,self.h/2,self.w+4,self.h+4,edge,layer)
+    self:picture(self.w-wide/2,self.h/2,wide,self.h,"landing",nil,layer+1)
+    if wide<self.w then self:picture(self.w-wide+150,self.h/2,302,self.h*3,"ui_side",edge,layer+2) end
+    self.anchor=old
+    return math.max(0,wide-self.w)
 end
 
 -- Covers the whole window, whatever its shape.
@@ -111,10 +126,12 @@ function D:key(x,y,label,action,layer,size)
     return w
 end
 
--- About how wide a text is: letters of Bangla are broader than Latin ones.
+-- About how wide a text is. Letters of Bangla with their signs are broader than Latin ones (measured with these fonts).
 function D.width(text,size)
     local n=maze.text.length(text)
-    return n*size*(text:find("[\224-\225]") and .56 or .5)
+    if not text:find("[\224-\225]") then return n*size*.55 end
+    local _,spaces=text:gsub(" ","")
+    return ((n-spaces)*.87+spaces*.26)*size
 end
 
 -- Keys and what they do, in one line around x.
