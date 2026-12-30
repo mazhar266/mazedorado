@@ -5,6 +5,7 @@
 
 #include "device_impl.hpp"
 #include "maze/core/log.hpp"
+#include "spirv.hpp"
 
 namespace maze::gpu {
 namespace {
@@ -143,6 +144,7 @@ Result<Pipeline> Device::create_graphics_pipeline(const GraphicsPipelineDesc& de
     PipelineObject object{.layout = desc.layout, .vertex_buffers = desc.vertex_buffers};
 
     std::vector<nri::ShaderDesc> shaders;
+    std::vector<std::uint32_t> vertex_code;
     bool vertex = false;
     for (const ShaderCode& code : desc.shaders) {
         if (code.stage == ShaderStage::Compute) return wrong("a compute shader does not belong here");
@@ -150,6 +152,11 @@ Result<Pipeline> Device::create_graphics_pipeline(const GraphicsPipelineDesc& de
         object.mesh |= code.stage == ShaderStage::Mesh;
         shaders.push_back(shader_desc(code, d.capabilities.backend));
         if (shaders.back().size == 0) return wrong(std::format("shader '{}' has no code for this backend", code.entry));
+        if (code.stage == ShaderStage::Vertex && d.capabilities.backend != Backend::Direct3D12) {
+            vertex_code = with_invariant_position(code.spirv);
+            shaders.back().bytecode = vertex_code.data();
+            shaders.back().size = vertex_code.size() * sizeof(std::uint32_t);
+        }
     }
     if (vertex == object.mesh) return wrong("needs either a vertex or a mesh shader");
     if (object.mesh && !d.capabilities.mesh_shaders) return wrong("this graphics card has no mesh shaders");

@@ -111,7 +111,8 @@ Skinning blend_joints(uint first, uint4 packed) {
     return s;
 }
 
-// The same operations in every pass, so that the depth of a pixel is always the same number.
+// The same operations in every pass, so that the depth of a pixel is always the same number. The engine and the build see
+// to it that they are also rounded in the same way: engine/gpu/src/spirv.hpp, cmake/MazeShaders.cmake.
 struct Placed {
     precise float3 world;
     precise float4 clip;

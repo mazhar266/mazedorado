@@ -87,10 +87,15 @@ function(maze_add_shaders target source)
             if(stage MATCHES "^(amplification|mesh)$")
                 set(profile sm_6_5)
             endif()
+            # Every pass must round a position in the same way, see engine/gpu/src/spirv.hpp. Slang drops "precise".
+            set(strict "")
+            if(stage STREQUAL "vertex")
+                set(strict -Xdxc -Gis)
+            endif()
             set(output "${directory}/${name}.${function}.dxil.h")
             add_custom_command(OUTPUT "${output}"
                 COMMAND "${maze_slangc}" "${source}" -entry ${function} -stage ${stage}
-                    ${maze_slang_options} ${maze_slang_dxil_options} -profile ${profile} ${includes}
+                    ${maze_slang_options} ${maze_slang_dxil_options} -profile ${profile} ${strict} ${includes}
                     -dxc-path "${MAZE_DXC_DIRECTORY}"
                     -source-embed-style u8 -source-embed-name ${name}_${function}_dxil
                     -depfile "${output}.d" -o "${output}"

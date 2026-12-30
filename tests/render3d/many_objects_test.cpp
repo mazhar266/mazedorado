@@ -1,6 +1,7 @@
 // Very many equal things: 100,000 objects in a wide field.
 #include <chrono>
 #include <cmath>
+#include <format>
 
 #include "scene_support.hpp"
 
@@ -197,6 +198,10 @@ TEST_CASE("many places of one model: the same picture from the processor and fro
             world->draw();
         }
         const Picture a = worlds[0]->lit(), b = worlds[1]->lit();
+        if (difference(a, b) >= 1e-4f) {
+            a.save(std::format("many_places_{}_processor.png", i));
+            b.save(std::format("many_places_{}_card.png", i));
+        }
         CHECK(difference(a, b) < 1e-4f);
         int blue = 0, green = 0;
         for (int n = 0; n < a.width * a.height; ++n) {
