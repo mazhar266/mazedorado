@@ -24,7 +24,7 @@ They are linked into the programs, and every package has their licence texts in 
 
 ## Sample games
 
-The scripts have the MIT licence too, with two exceptions: [1971](repo:samples/1971/LICENSE) and [Skyhop](repo:samples/skyhop/LICENSE) have the GNU General Public License, version 3. The pictures, the helicopter sound and the maps of the tank game are not covered by the MIT licence; do not use them in your own game.
+The scripts have the MIT licence too, with two exceptions: [1971](repo:samples/1971/LICENSE) and [Skyhop](repo:samples/skyhop/LICENSE) have the GNU General Public License, version 3. The pictures, the helicopter sound and the maps of the [tank game](repo:samples/tank/CREDITS.md) have it too; do not use them in a closed game.
 
 Each game lists where its pictures, models, sounds and fonts come from:
 
@@ -35,7 +35,8 @@ Each game lists where its pictures, models, sounds and fonts come from:
 | Kadamati Rally | [Credits](repo:samples/kadamati/CREDITS.md) |
 | Skyhop | [Credits](repo:samples/skyhop/CREDITS.md) |
 | Fossil Street | [Credits](repo:samples/beat-them-up/CREDITS.md) |
-| Tank, Arena, Coin Runner, The Sun Stone | [Origin of the files](Sample-Details#origin-of-the-files) |
+| Tank | [Credits](repo:samples/tank/CREDITS.md) |
+| Arena, Coin Runner, The Sun Stone | [Origin of the files](Sample-Details#origin-of-the-files) |
 
 ## People
 

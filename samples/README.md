@@ -81,7 +81,7 @@ A replay depends on the exact positions in the game. After a change to a level o
 
 ## Origin of the files
 
-- Pictures, helicopter sound and maps in `tank`: version 1 of this repository. The licence of this repository does not cover them, so do not use them in your own game. The pictures, sounds and maps of `shooter`, `platformer` and `rpg` were made for these samples and have the licence of this repository.
+- Pictures, helicopter sound and maps in `tank`: from the course with which version 1 started. They have the GPL v3, so do not use them in a closed game; see [CREDITS.md](tank/CREDITS.md). The pictures, sounds and maps of `shooter`, `platformer` and `rpg` were made for these samples and have the licence of this repository.
 - Pictures and sounds in `beat-them-up`: public domain (CC0) from OpenGameArt.org, listed in [CREDITS.md](beat-them-up/CREDITS.md).
 - `skyhop` has the [GPL v3](skyhop/LICENSE), with original 3D models, a painted sky, synthesized effects, CC0 birdsong and the Lilita One font. See [CREDITS.md](skyhop/CREDITS.md).
 - `1971` has the [GPL v3](1971/LICENSE), with procedurally built models, original sound and art, CC0 surfaces and birdsong, and Noto fonts. See [CREDITS.md](1971/CREDITS.md).

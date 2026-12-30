@@ -182,7 +182,7 @@ Mazedorado has the [MIT licence](LICENSE). You may use and change it, make games
 Not everything in this repository has the MIT licence:
 
 - The sample games [1971](samples/1971) and [Skyhop](samples/skyhop) have the GNU General Public License, version 3; the text is in their folders.
-- The pictures, the helicopter sound and the maps of the sample [tank](samples/tank) come from version 1 and are not covered by the MIT licence. Do not use them in your own game.
+- The pictures, the helicopter sound and the maps of the sample [tank](samples/tank/CREDITS.md) come from the course named above and have the GPL 3 too. Do not use them in a closed game.
 - Fonts, music, sounds and pictures of others keep their licences. They are named in the folder of each game and in [samples/README.md](samples/README.md#origin-of-the-files).
 
 Version 1 and the release 2.0.0 were published under the GNU General Public License, version 3.
