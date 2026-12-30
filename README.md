@@ -4,9 +4,11 @@ A general purpose 2D and 3D game engine in C++20 with Lua, for Linux, Windows an
 
 A game is a folder with data files and Lua scripts. The engine knows nothing about the rules of a game, so a shooter, a platformer, an RPG and a 3D adventure run on the same program, without changing any C++ code.
 
-![Warm by Nightfall, the 3D sample game: a small stove has lit a fire in a mountain village](docs/images/warm-by-nightfall.png)
+![1971, a 3D sample game: Rafiq meets the teacher Amina in front of the village school. The text is in Bangla](docs/images/1971.jpg)
 
-*Warm by Nightfall* is one of four 3D [samples](samples/README.md) made with data and Lua. Race against the clock over 2.4 kilometres in *Kadamati Rally*, jump between floating gardens in *Skyhop* or lead three families to a river landing in [*1971*](samples/1971/README.md).
+[*1971: The Last Ferry*](samples/1971/README.md) is one of four 3D [samples](samples/README.md) made with data and Lua. In a Bengali village in August 1971, during the monsoon, the Mukti Bahini fighter Rafiq helps the teacher Amina reunite three families and bring them to the last boat. The game speaks Bangla, with menus and subtitles also in English.
+
+The others: race against the clock over 2.4 kilometres in *Kadamati Rally*, jump between floating gardens in *Skyhop*, or carry the fire through a snowed-in mountain village in *Warm by Nightfall*.
 
 **For 2D and 3D games**
 
@@ -113,14 +115,19 @@ On Windows, write `build\release\bin\maze_player samples\<name>`. All options of
 
 Press Alt+Enter or F11 for full screen.
 
-To see how fast a game is on your computer, write the time of every part of a frame to a file. `--input` plays a recording, here the first minute of the 3D game:
+To see how fast *1971* is on your computer, close other programs and run this. It plays two places on Low, Medium and High in 1920 × 1080 and writes the results to `build/1971-benchmark/report.md`:
 
 ```bash
-./build/release/bin/maze_player samples/warm-by-nightfall --hidden --window 1920x1080 \
-  --input samples/warm-by-nightfall/tests/win.json --frames 3600 --benchmark result.json
+python3 samples/1971/source/benchmark.py
 ```
 
-This needs a game without saved progress: set the environment variable `MAZE_PREF_DIR` to an empty folder if you have played it. In a package, the launcher `benchmark` does all this.
+It needs a graphics card and Python 3.9 or newer; [the benchmark](samples/1971/BENCHMARK.md) has the details. For any other game, `--benchmark` writes the time of every part of a frame to a file:
+
+```bash
+./build/release/bin/maze_player samples/<name> --window 1920x1080 --frames 3600 --benchmark result.json
+```
+
+In a package, the launcher `benchmark` measures *Warm by Nightfall* in this way.
 
 ## Test
 
