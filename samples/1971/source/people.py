@@ -709,16 +709,18 @@ def lift(p, top, below, distance=.007):
     top.p = np.where(e[:, None], q, top.p)
 
 
-def sari_shade(tint, edge, stripe, width=None, length=None, band_=.046, end=.17):
-    """Cotton with a woven border; `width`: borders at both sides, `length`: at the end, too."""
+def sari_shade(tint, edge, stripe, width=None, length=None, band_=.046, end=.17, hem=False):
+    """Cotton with a woven border; `width`: borders at both sides, `length`: stripes at the end, too; `hem`: or the border."""
     def shade(q):
         u, v = q.uv[:, 0], q.uv[:, 1]
         c = color(tint) * np.ones((len(u), 1), np.float32)
         c = c * (1 + .09 * q.noise(.14, 1) + .05 * q.noise(.012, 2, 2) + .03 * np.sin(u * 2 * np.pi / .004))[:, None]
         far = np.minimum(u, width - u) if width else length - v
+        below = (length - v < far) if hem else False
+        if hem: far = np.minimum(far, length - v)
         b = skin.soft(-far, -band_, -band_ + .002)
         line = skin.soft(-np.abs(far - band_ - .008), -.0032, -.0018) + skin.soft(-np.abs(far - band_ - .017), -.0022, -.0010)
-        other = v if width else u
+        other = np.where(below, u, v) if width else u
         # Small temples in the border.
         k = (other / .022) % 1
         teeth = skin.soft(band_ - .016 - far - .012 * (1 - 2 * np.abs(k - .5)), -.0012, .0012)
@@ -780,7 +782,7 @@ def sari(p):
     low = wear.skirt(p, under, 1.00 * k, .048 * k, wide, None, wear.pleats(who["skin"].get("seed", 1), 6, np.pi - .10, .27), 38, 128, gap=.010, dense=(np.pi - .10, .36, 3.6), steps=100)
     low.shade = sari_shade(*colours, length=low.length)
     low.hides, low.rim = True, .09
-    end = wear.sari_end(p, [blouse, body, low], None)
+    end = wear.sari_end(p, [blouse, body, low], None, veiled=who.get("veil", False))
     end.shade = sari_shade(*colours, width=end.size[0], length=end.size[1])
     at = np.array([0, p.floor + .985 * k, s.head["hips"][2]])
     top = low.p.reshape(low.rows, low.cols, 3)[:4].reshape(-1, 3)
@@ -788,13 +790,17 @@ def sari(p):
     tucked.shade = sari_shade(*colours, length=9.)
     p.garments += [blouse, low, tucked, end]
     if who.get("veil"):  # the end is drawn over the head
-        over = wear.veil(p, Surface(*merge([body, blouse, end, hair.Mass(p, **{k: v for k, v in who["hair"][1].items() if k in ("knot", "size")})])), None)
-        over.shade = sari_shade(*colours, width=over.size[0], length=over.size[1], end=0)
-        deep, n, below_ = lies_below(blouse.p, over)
-        blouse.p = blouse.p - n * (np.clip(deep + .007, 0, .003) * below_)[:, None]
-        # There it moves with the cloth above it.
-        part = smooth(below_[:, None].astype(float), triangles(blouse.faces), 3, .5)
-        blouse.w = blouse.w * (1 - part) + wear.carry(blouse.p, Surface(over.p, triangles(over.faces)), over.w) * part
+        knot = hair.Mass(p, **{k: v for k, v in who["hair"][1].items() if k in ("knot", "size")})
+        knot.w = np.eye(p.w.shape[1])[np.full(len(knot.p), p.skeleton.index["head"])]
+        over = wear.veil(p, [body, blouse, low, tucked, end, knot], None)
+        over.shade = sari_shade(*colours, width=over.size[0], length=over.size[1], end=0, hem=True)
+        for g in (blouse, end):
+            deep, n, below_ = lies_below(g.p, over)
+            g.p = g.p - n * (np.clip(deep + .007, 0, .003) * below_)[:, None]
+            # There it moves with the cloth above it.
+            part = smooth(below_[:, None].astype(float), triangles(g.faces), 3, .5)
+            of_veil = wear.carry(g.p, Surface(over.p, triangles(over.faces)), over.w)
+            g.w = np.pad(g.w, ((0, 0), (0, of_veil.shape[1] - g.w.shape[1]))) * (1 - part) + of_veil * part
         p.garments.append(over)
 
 

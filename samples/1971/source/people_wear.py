@@ -736,8 +736,9 @@ def fitted(person, choose, shade, offset=.004, steps=10, scale=1., loosen=0.):
     return g
 
 
-def sari_end(person, below, shade, length_back=.62, rows=80, cols=38, wide=(.34, .56), size=None):
-    """The end of a sari: from the right hip over the breast and the left shoulder, hanging down at the back."""
+def sari_end(person, below, shade, length_back=.62, rows=80, cols=38, wide=(.34, .56), size=None, veiled=False):
+    """The end of a sari: from the right hip over the breast and the left shoulder, hanging down at the back.
+    `veiled`: it stops behind the shoulder, below the veil, which is the rest of it."""
     f, s = person.floor, person.skeleton
     under = Surface(*merge(below))
     k = size or (s.head["neck"][1] - f) / 1.33
@@ -814,6 +815,14 @@ def sari_end(person, below, shade, length_back=.62, rows=80, cols=38, wide=(.34,
     w = carry(p, under, weights_of(below), cloth.tris, 10)
     w = np.pad(w, ((0, 0), (0, len(s.names) - w.shape[1])))
     line = p.reshape(rows, cols, 3).mean(1)
+    if veiled:
+        rows = int(np.nonzero((at > shoulder) & (line[:, 1] < top - .13))[0][0])
+        p, w = p[:rows * cols], w[:rows * cols]
+        faces = faces[(faces < rows * cols).all(1)]
+        uv, uvfaces = grid_uv(rows, cols)
+        g = Garment(p, faces, uv * [wide[1], way[rows - 1] * 1.02], uvfaces[:, ::-1] if faces[0, 0] != 0 else uvfaces, w, shade)
+        g.size = (wide[1], way[-1] * 1.02)
+        return g
     down = np.nonzero((at > shoulder) & (line[:, 1] < s.head["chest"][1] + .08))[0]
     ways = np.linspace(at[down[0]], 1, 5)
     j = chain(person, "sari_end", "chest", [line[int(np.argmin(np.abs(at - v)))] for v in ways[:4]])
@@ -827,51 +836,69 @@ def sari_end(person, below, shade, length_back=.62, rows=80, cols=38, wide=(.34,
     return g
 
 
-def veil(person, under, shade, rows=40, cols=44, wide=.92, long_=.80):
-    """The end of the sari over the head: from the hair line back over the knot, open at the face, on both shoulders."""
-    s = person.skeleton
+def veil(person, below, shade, rows=50, cols=52, wide=.82, hem=.80):
+    """The end of the sari over the head: from the hair line back over the knot, open at the face, on both shoulders,
+    and in one piece down to the hip, where it ends in a straight hem. `below`: what it lies on; `hem`: its height for a woman of 1.6 m."""
+    s, under = person.skeleton, Surface(*merge(below))
+    k = (s.head["hips"][1] - person.floor) / .90
     eye = (s.head["eye_l"] + s.head["eye_r"]) / 2
-    top = np.array([0, eye[1] + .118, eye[2] + .055])  # where the cloth begins, behind the hair line
     a = np.linspace(-1, 1, cols)
-    across = np.linspace(-.5, .5, cols) * wide
-    # An arch over the head that opens downwards; each row lies further back.
-    arc = lambda r: np.stack([r * np.sin(np.clip(across / r, -np.pi / 2, np.pi / 2)), r * (np.cos(np.clip(across / r, -np.pi / 2, np.pi / 2)) - 1) - np.maximum(np.abs(across) - r * np.pi / 2, 0)], 1)
-    p = np.zeros((rows, cols, 3))
-    way = np.linspace(0, long_, rows)
+    across = a * wide / 2
     c = np.array([0, s.head["head"][1] + .075, eye[2] + .105])  # middle of the skull
+    crown = .125 * (np.pi / 2 + .2)
+    long_ = crown + c[1] + .012 + .125 * np.cos(np.pi / 2 + .2) - (person.floor + hem * k)
+    way = np.linspace(0, long_, rows)
+    # Over the head an arch that opens downwards, each row further back; on the back a sheet with soft folds, whose
+    # borders keep their width.
+    inner = np.minimum(np.abs(across), wide / 2 - .07) / (wide / 2 - .07)
+    half = .205 * k
+    sheet = np.sign(across) * np.where(inner < 1, inner * (half - .07), half - .07 + np.abs(across) - (wide / 2 - .07))
+    p = np.zeros((rows, cols, 3))
     for i, w in enumerate(way):
         ang = min(w / .125, np.pi / 2 + .2)  # over the crown, then down the back
         r = np.interp(w, [0, .12, .3, .8], [.098, .108, .125, .15])
-        out = np.array([0, .125 * np.cos(ang), -.05 + .125 * np.sin(ang) + .02])
-        drop = max(w - .125 * (np.pi / 2 + .2), 0)
-        q = arc(r)
-        back = .55 * np.clip(-q[:, 1] / .3, 0, 1)
-        p[i, :, 0] = q[:, 0]
-        p[i, :, 1] = c[1] + out[1] + .012 + q[:, 1] * (1 - .25 * min(w / .3, 1)) - drop
-        p[i, :, 2] = c[2] + out[2] + .02 * drop + .02 * np.abs(a) ** 2
-    p = push_out(p.reshape(-1, 3), under, .008, .15, 3)
+        bow = np.clip(across / r, -np.pi / 2, np.pi / 2)
+        side = r * (np.cos(bow) - 1) - np.maximum(np.abs(across) - r * np.pi / 2, 0)
+        b, low = soft(w, .18, .55), 1 - soft(w, .18, long_ - .16)
+        p[i, :, 0] = r * np.sin(bow) * (1 - b) + sheet * b
+        p[i, :, 1] = c[1] + .125 * np.cos(ang) + .012 + side * (1 - .25 * min(w / .3, 1)) * low - max(w - crown, 0)
+        p[i, :, 2] = c[2] - .03 + .125 * np.sin(ang) + .02 * a ** 2 * (1 - b) - .05 * b * a ** 2 + b * .012 * np.cos(np.pi * 5 * a) * (inner < 1)
+    flat = p.reshape(-1, 3).copy()
+    p = push_out(flat.copy(), under, .008, .15, 3)
     first = np.arange(2 * cols)[np.abs(np.tile(across, 2)) < .09]  # the edge lies on the hair
     _, _, place, n, _ = under.find(p[first])
     p[first] = place + n * .006
-    lie = np.stack([np.tile(across, rows), np.repeat(way, cols), 0 * np.repeat(way, cols)], 1)
     faces = grid_faces(rows, cols)
-    cloth = Cloth(p, faces, lie, bend=.10, shear=.25)
+    cloth = Cloth(p, faces, flat, bend=.10, shear=.25)
     row, col = np.repeat(np.arange(rows), cols), np.tile(np.arange(cols), rows)
     cloth.hold((row < 2) & (np.abs(across[col]) < .09))
-    cloth.run(150, under, .009, damping=.06, inner=6, friction=.4, reach=.12)
-    cloth.run(30, under, .009, damping=.35, inner=6, friction=.9, reach=.12)
-    cloth.smooth(1, .3)
-    p = push_out(cloth.p, under, .009)
-    n = normals(p, cloth.tris)
+    thick = np.interp(way[row], [.3, long_], [.009, .022])  # further from the hip, which moves by itself
+    # Little weight: the whole cloth hangs on a few points and must not grow longer.
+    cloth.run(150, under, thick, gravity=2.5, damping=.06, inner=10, friction=.3, reach=.12)
+    cloth.run(30, under, thick, gravity=2.5, damping=.35, inner=10, friction=.9, reach=.12)
+    cloth.smooth(3, .35)
+    # The hem lies at one height; what is missing or too much is shared by the cloth above it.
+    last = cloth.p[-cols:, 1]
+    cloth.p[:, 1] += (person.floor + hem * k - last)[col] * soft(way[row], .30, long_)
+    p, tris = push_out(cloth.p, under, thick), cloth.tris
+    line = p.reshape(rows, cols, 3)[:, cols // 2 - 6:cols // 2 + 6].mean(1)
+    n = normals(p, tris)
     uv, uvfaces = grid_uv(rows, cols)
     if ((p - c) * n).sum() < 0: faces, uvfaces = faces[:, ::-1], uvfaces[:, ::-1]
-    w = smooth(carry(p, person.body, person.w), cloth.tris, 22, .5)
+    w = smooth(carry(p, under, weights_of(below)), tris, 12, .5)
     # Around the head it follows the head, not the jaw or the ears.
     near = soft(p[:, 1], s.head["neck"][1] + .02, s.head["head"][1] + .03)[:, None]
     only = np.zeros_like(w)
     only[:, s.index["head"]] = 1
     w = w * (1 - near) + only * near
-    g = Garment(p, faces, uv * [wide, long_], uvfaces, w / w.sum(1, keepdims=True), shade)
+    # Below the shoulder blades it swings a little: on the joints that the free end of a sari has without a veil.
+    free = way[np.nonzero(line[:, 1] < s.head["chest"][1] + .06)[0][0]]
+    ways = np.linspace(free, long_, 5)
+    j = chain(person, "sari_end", "chest", [line[int(np.argmin(np.abs(way - v)))] for v in ways[:4]])
+    s.tail["sari_end4"] = line[-1]
+    w = np.pad(w / w.sum(1, keepdims=True), ((0, 0), (0, len(s.names) - w.shape[1])))
+    w = w * .78 + hang(w, j, way[row], ways[:4], len(s.names)) * .22
+    g = Garment(p, faces, uv * [wide, long_], uvfaces, w, shade)
     g.size = (wide, long_)
     return g
 

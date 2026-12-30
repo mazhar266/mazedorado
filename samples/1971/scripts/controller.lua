@@ -197,7 +197,7 @@ function C.camera(g,dt)
     local damp=M.damp
     local c=g.cam
     if not c or N.distance(c.x,c.z,x,z)>4 then
-        c={x=x,y=y,z=z,room=1,free=1,lens=56,run=0,near=0}
+        c={x=x,y=y,z=z,eye=g.eye,water=0,room=1,free=1,lens=56,run=0,near=0}
         g.cam=c
     end
     g.zoom=damp(g.zoom,g.aim and 1 or 0,g.aim and 13 or 7,dt)
@@ -209,6 +209,9 @@ function C.camera(g,dt)
     g.hero:set_rotation(0,g.facing,0)
     local stiff=9+30*g.zoom
     c.x,c.y,c.z=damp(c.x,x,stiff,dt),damp(c.y,y,6+30*g.zoom,dt),damp(c.z,z,stiff,dt)
+    -- The height of his eyes changes at once when he begins to swim, but the water lifts him slowly: the camera takes its time too.
+    c.water=g.wet and 1 or M.approach(c.water,0,dt*.8)
+    c.eye=damp(c.eye,g.eye,M.lerp(40,5,c.water),dt)
     local vx,_,vz=g.player:velocity()
     c.run=damp(c.run,M.clamp((math.sqrt(vx*vx+vz*vz)-2.2)/2,0,1),2.6,dt)
     c.near=damp(c.near,g.inside and not g.aim and 1 or 0,3,dt)       -- in a room it comes closer, or it would stay outside of the door
@@ -216,7 +219,7 @@ function C.camera(g,dt)
     local dist=3.12-1.42*g.zoom+.42*c.run-1.25*c.near*(1-g.zoom)
     local rx,rz=M.ground_move(1,0,yaw)
     local offset=g.side*(.62-.13*g.zoom)
-    local pivot=c.y+g.eye+.16-.12*c.run
+    local pivot=c.y+c.eye+.16-.12*c.run
     local cx,cy,cz=M.orbit(c.x+rx*offset,pivot,c.z+rz*offset,yaw,pitch,dist)
     local hit=maze.physics.sphere_cast(x,pivot,z,cx,cy,cz,.146,{ignore=g.player})
     local ratio=hit and M.clamp((hit.distance-.045)/dist,0,1) or 1

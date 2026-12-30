@@ -6,6 +6,7 @@ click in this folder:
 
    Play the 3D game        play-warm-by-nightfall.bat
    Drive the 3D rally      play-kadamati-rally.bat
+   Play 1971               play-1971.bat
    Start the editor        editor.bat
    Open the 3D game        drop the folder samples\warm-by-nightfall
    in the editor           on editor.bat
