@@ -2,7 +2,7 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
-Mazedorado 3 is a general purpose 2D and 3D game engine in C++20. It extends version 2: every version 2 project runs unchanged. A game is a folder of JSON and Lua with **no C++**; the generic `maze_player` runs it and `maze_editor` edits it. Version 1 (SDL2, Makefile) is separate code on the branch `v1`; version 3 is developed on `v3`.
+Mazedorado 3 is a general purpose 2D and 3D game engine in C++20. It extends version 2: every version 2 project runs unchanged. A game is a folder of JSON and Lua with **no C++**; the generic `maze_player` runs it and `maze_editor` edits it. Version 1 (SDL2, Makefile) is separate code on the branch `v1`; version 2 is on `v2`, and version 3 is developed on `main`.
 
 ## Commands
 
@@ -51,6 +51,8 @@ The contracts are in the docs. Read the relevant one before changing behaviour, 
 - `docs/lua-api.md`: everything scripts can call, and the callbacks
 - `docs/components.md`: JSON fields, defaults and units of every component
 - `docs/plan.md`: roadmap, decisions, and what is deliberately left for later
+
+The wiki on GitHub is made from `docs/` and `wiki/` by `wiki/build.py`. After changing headings or links, run `python3 wiki/build.py --check`.
 
 Rules that span the code base:
 

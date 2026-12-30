@@ -55,7 +55,7 @@ For a Linux folder and zip, run `python3 samples/1971/source/package.py` after t
 - On Low, Medium and High the shadows of plants do not move in the wind. They are drawn again when the camera has moved one or two metres. Ultra and Cinematic draw them in every picture.
 - On High, Ultra and Cinematic the game loads its pictures twice at the start, first in the size for Medium. That takes longer and needs more memory.
 - The voices are synthetic. Native speakers have not reviewed them yet.
-- Only Linux was tried with this version.
+- On Windows and macOS only automatic tests played this version, on computers without a graphics card.
 
 ## Project notes
 

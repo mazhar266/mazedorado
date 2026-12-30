@@ -520,7 +520,7 @@ Read on:
 - [Lua API](lua-api.md): everything a script can do.
 - [Components](components.md): everything an entity can have.
 - [3D tutorial](tutorial-3d.md): a second small game, with a camera, light and models.
-- [Samples](../samples/README.md): six finished games to read and change.
+- [Samples](../samples/README.md): nine finished games to read and change.
 
 ## When something goes wrong
 

@@ -1,12 +1,12 @@
 # Mazedorado Roadmap
 
-Last updated: 26 December 2026.
+Last updated: 30 December 2026.
 
 | Version | What it is | State |
 |---|---|---|
 | Mazedorado 1 | 2D engine in C++17, SDL2 and Lua | Done, branch `v1` |
-| Mazedorado 2 | General purpose **2D** engine | Works and is tested by hand; not released yet. Branch `main` |
-| Mazedorado 3 | General purpose **2D and 3D** engine. Extends version 2, does not replace it | All parts of 3.0 are written and tested on software drivers; the test on real graphics cards is next. Branch `v3` |
+| Mazedorado 2 | General purpose **2D** engine | Works and is tested by hand; not released yet. Branch `v2` |
+| Mazedorado 3 | General purpose **2D and 3D** engine. Extends version 2, does not replace it | All parts of 3.0 are written and tested on software drivers; the test on real graphics cards is next. Branch `main` |
 
 "General purpose" here means that one engine can make a shooter, a platformer, an RPG or a puzzle game **without changing C++ code**.
 
@@ -265,14 +265,14 @@ What the review before the release candidate left for later, in this order:
 | Decision | Choice | State |
 |---|---|---|
 | Version 2 scope | 2D only | Decided |
-| Where version 2 lives | Branch `main` of this repository; version 1 is on `v1` | Decided |
+| Where version 2 lives | Branch `v2` of this repository; version 1 is on `v1` | Decided |
 | ECS | Write your own again | Decided |
 | 3D physics | Jolt | Decided |
 | Version 3 approach | Extend version 2; no rewrite and no new ECS | Decided |
 | Version 3 scope | General purpose 2D and 3D game engine, desktop only; no film or industrial tools | Decided |
 | 2D in version 3 | Keep `render2d` and Box2D beside the 3D modules | Decided |
 | 3D coordinates | Right-handed, y up, metres; rotation `Ry * Rx * Rz` in degrees; reversed depth | Decided |
-| Where version 3 lives | Branch `v3`, until it is released | Decided |
+| Where version 3 lives | Branch `main`. The branch `v3` holds the state in which it was merged | Decided |
 | 3D projects | `project.json` says `"dimension": "3d"`; then the 3D renderer draws everything, also 2D scenes and elements. 2D projects keep `SDL_Renderer` | Decided |
 | File versions | A file is version 2 only when it uses something new; version 2 names its dimension | Decided |
 | Vendor SDKs (DLSS, XeSS) | Not included: their terms have to be accepted by the person who publishes a game | Decided |
