@@ -1,6 +1,6 @@
 # Mazedorado Roadmap
 
-Last updated: 30 December 2026.
+Last updated: 31 December 2026.
 
 | Version | What it is | State |
 |---|---|---|
@@ -120,7 +120,9 @@ Version 3 is an **extension** of version 2: the same C++20 code base, ECS and Lu
 
 **Optional modules**, after 3.0: vehicle physics, terrain with its editor, and procedural environments. Each is its own CMake target that can be switched off, and no engine module may depend on one.
 
-**Not in version 3:** mobile and console builds, a system for realistic digital humans, and tools for film, virtual production or industrial simulation.
+**Not in version 3.0:** mobile and console builds. There are plans for [Android](platforms/android.md), [iPhone and iPad](platforms/ios.md), [Xbox](platforms/xbox.md), [PlayStation 5](platforms/ps5.md) and [Switch 2](platforms/switch-2.md), with an [overview](platforms/README.md) of the order and the common work.
+
+**Not in version 3:** a system for realistic digital humans, and tools for film, virtual production or industrial simulation.
 
 ### Compatibility with version 2
 
@@ -254,6 +256,8 @@ What the review before the release candidate left for later, in this order:
 14. **`warm-by-nightfall` does not draw the same picture every time**: at frames 300 and 900 of its recorded game, one of two pictures appears; at frame 300 they differ by two sparks. The game itself runs the same.
 15. **The saved quality known before the first loading.** The scripts of a game set it after the pictures have been loaded; if its `texture_detail` is not that of `project.json`, all pictures are loaded a second time. In the game 1971 on High, that takes about 1.6 s and leaves half-empty blocks of memory: 1,905 instead of 1,541 MB, measured with the software driver.
 
+16. **MoltenVK on the Mac replaced.** Khronos has deprecated it. NRI's own Metal part (macOS 26 and newer) is the likely follower, see [iPhone and iPad](platforms/ios.md#the-graphics-question).
+
 ### Choices in version 2 that help version 3
 
 - Keep the renderer behind an interface; game code never calls SDL drawing functions.
@@ -282,6 +286,7 @@ What the review before the release candidate left for later, in this order:
 | Graphics APIs | Vulkan on Linux, Direct3D 12 on Windows (Vulkan can be chosen), Vulkan through MoltenVK on macOS 13.3 and newer | Decided |
 | Results of recorded games | The same on all systems: no fused multiply-add in our code | Decided |
 | Packages for macOS | Apple silicon only | Decided for 3.0 |
+| Consoles and phones | Common groundwork first, then Android, iOS, Xbox, PlayStation 5, Switch 2. Everything under a non-disclosure agreement stays in private repositories | Proposed |
 | Lua version and binding | Lua 5.4 with sol2 at first; check sol2 support before 5.5 | Decided |
 | 2D renderer | `SDL_Renderer` behind the interface | Decided |
 | Networking | Not planned; say if version 3 needs multiplayer | Open |

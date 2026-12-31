@@ -117,7 +117,7 @@ const std::vector<std::string> small_pictures = {"--window", "160x90", "--draw-e
 
 TEST_CASE("links in the documentation lead somewhere") {
     std::vector<std::string> files = {root + "/README.md", root + "/samples/README.md"};
-    for (const fs::directory_entry& entry : fs::directory_iterator(path_from_utf8(root + "/docs")))
+    for (const fs::directory_entry& entry : fs::recursive_directory_iterator(path_from_utf8(root + "/docs")))
         if (entry.path().extension() == ".md") files.push_back(path_to_utf8(entry.path()));
     for (const std::string& file : files) {
         CAPTURE(file);

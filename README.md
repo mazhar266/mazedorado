@@ -170,6 +170,7 @@ On GitHub, a push with `[package]` in the commit message builds test packages fo
 - [Components](docs/components.md)
 - [Lua API](docs/lua-api.md)
 - [Roadmap](docs/plan.md)
+- [Consoles and phones](docs/platforms/README.md): plans for Android, iOS, Xbox, PlayStation 5 and Switch 2
 
 The [wiki](https://github.com/mazhar266/mazedorado/wiki) has the same pages in smaller parts, and an overview of all games. It is made from these files, see [wiki/README.md](wiki/README.md).
 

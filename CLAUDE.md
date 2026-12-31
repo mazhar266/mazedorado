@@ -51,6 +51,7 @@ The contracts are in the docs. Read the relevant one before changing behaviour, 
 - `docs/lua-api.md`: everything scripts can call, and the callbacks
 - `docs/components.md`: JSON fields, defaults and units of every component
 - `docs/plan.md`: roadmap, decisions, and what is deliberately left for later
+- `docs/platforms/`: plans for Android, iOS, Xbox, PlayStation 5 and Switch 2. Public sources only: nothing that is under a non-disclosure agreement may enter this repository
 
 The wiki on GitHub is made from `docs/` and `wiki/` by `wiki/build.py`. After changing headings or links, run `python3 wiki/build.py --check`.
 

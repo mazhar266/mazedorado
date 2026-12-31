@@ -37,6 +37,12 @@ FROM_DOCS = {
     "Lua-API-3D": ("Lua API for 3D scenes", "docs/lua-api.md", ["3D scenes"], []),
     "Sample-Details": ("Sample details", "samples/README.md", None, []),
     "Roadmap": ("Roadmap", "docs/plan.md", None, []),
+    "Consoles-and-Phones": ("Consoles and phones", "docs/platforms/README.md", None, []),
+    "Plan-Android": ("Android", "docs/platforms/android.md", None, []),
+    "Plan-iOS": ("iPhone and iPad", "docs/platforms/ios.md", None, []),
+    "Plan-Xbox": ("Xbox Series X and S", "docs/platforms/xbox.md", None, []),
+    "Plan-PS5": ("PlayStation 5", "docs/platforms/ps5.md", None, []),
+    "Plan-Switch-2": ("Nintendo Switch 2", "docs/platforms/switch-2.md", None, []),
 }
 
 mistakes = []

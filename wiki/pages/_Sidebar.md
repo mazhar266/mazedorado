@@ -34,6 +34,7 @@
 
 **Project**
 - [Roadmap](Roadmap)
+- [Consoles and phones](Consoles-and-Phones): [Android](Plan-Android), [iOS](Plan-iOS), [Xbox](Plan-Xbox), [PS5](Plan-PS5), [Switch 2](Plan-Switch-2)
 - [Versions and branches](Versions-and-Branches)
 - [Licence and credits](Licence-and-Credits)
 - [Troubleshooting](Troubleshooting)
